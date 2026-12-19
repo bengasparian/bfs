@@ -104,7 +104,33 @@ def update_src():
 def words(disp):
     """'Points Per Game' -> 'points per game', keeping acronyms (ERA, WHIP) as they are"""
     return " ".join(w if (w.isupper() and len(w) > 1) else w.lower() for w in disp.split())
-SKIP = {"rating", "personal fouls per game", "double double", "games played", "minutes per game"}
+# only leaderboards ESPN restricts to qualified players, and that people follow (December 2026: unqualified boards like player
+# efficiency rating and opponent average put fringe players on top, and MLB's display value is a whole stat line, not the number)
+CATS = {"nba": {"pointsPerGame": "points per game", "assistsPerGame": "assists per game", "reboundsPerGame": "rebounds per game", "stealsPerGame": "steals per game",
+                "blocksPerGame": "blocks per game", "fieldGoalPercentage": "field goal percentage", "FreeThrowPct": "free throw percentage",
+                "3PointsMadePerGame": "3-pointers made per game", "points": "total points"},
+        "nfl": {"passingYards": "passing yards", "rushingYards": "rushing yards", "receivingYards": "receiving yards", "totalTackles": "total tackles", "sacks": "sacks",
+                "interceptions": "interceptions", "passingTouchdowns": "passing touchdowns", "rushingTouchdowns": "rushing touchdowns", "receptions": "receptions",
+                "receivingTouchdowns": "receiving touchdowns", "totalTouchdowns": "total touchdowns", "passesDefended": "passes defended", "totalPoints": "total points scored"},
+        "nhl": {"goals": "goals", "assists": "assists", "points": "points", "plusMinus": "plus/minus", "penaltyMinutes": "penalty minutes", "wins": "goalie wins",
+                "shutouts": "shutouts", "avgGoalsAgainst": "goals-against average", "savePct": "save percentage"},
+        "mlb": {"avg": "batting average", "homeRuns": "home runs", "RBIs": "RBIs", "runs": "runs scored", "OPS": "OPS", "onBasePct": "on-base percentage",
+                "slugAvg": "slugging percentage", "ERA": "ERA", "wins": "pitching wins", "strikeouts": "strikeouts (pitching)", "saves": "saves", "WHIP": "WHIP",
+                "stolenBases": "stolen bases", "hits": "hits", "holds": "holds"}}
+def fmt(sp, cat, v, dv):
+    """the number itself, written the way the sport writes it"""
+    if v is None: return dv
+    if sp == "mlb":
+        if cat in ("avg", "onBasePct", "slugAvg", "OPS"): return f"{v:.3f}".replace("0.", ".", 1) if v < 1 else f"{v:.3f}"
+        if cat in ("ERA", "WHIP"): return f"{v:.2f}"
+        return f"{int(round(v)):,}"
+    if sp == "nba" and cat in ("fieldGoalPercentage", "FreeThrowPct"): return f"{v:.1f}%"
+    if sp == "nhl" and cat == "savePct": return f"{v:.3f}".replace("0.", ".", 1)
+    if sp == "nhl" and cat == "avgGoalsAgainst": return f"{v:.2f}"
+    if float(v).is_integer(): return f"{int(v):,}"
+    return f"{v:.1f}"
+LG_AW = {"nfl": "NFL", "nba": "NBA", "nhl": "NHL", "mlb": "MLB"}
+LEAD = {"nfl": "the NFL", "nba": "the NBA", "nhl": "the NHL", "mlb": "the majors"}
 
 def qid(*parts): return hashlib.sha1("|".join(map(str, parts)).encode()).hexdigest()[:10]
 
@@ -185,37 +211,41 @@ def leaders(B, src):
         for cat, c in S_.get("leaders", {}).items():
             rows = c["r"]
             if len(rows) < 4: continue
+            if cat not in CATS.get(sp, {}): continue
             nm = [names.get(f"{sp}:{r[0]}") for r in rows]
             if not all(nm) or len(set(nm)) < len(nm): continue
             v0, v1 = rows[0][2], rows[1][2]
-            if v0 is None or v1 is None or rows[0][3] == rows[1][3] or abs(v0 - v1) < 1e-9: continue      # a tie on the board: skip
-            disp = (c.get("d") or cat).strip(); dl = words(disp)
-            if dl in SKIP: continue
+            if v0 is None or v1 is None: continue
+            f0, f1_ = fmt(sp, cat, v0, rows[0][3]), fmt(sp, cat, v1, rows[1][3])
+            if f0 == f1_: continue                                                     # a tie as written: skip
+            disp = CATS[sp][cat]; dl = disp
             tm = teams.get(f"{sp}:{y}:{rows[0][1]}") or ""
-            x = f"{nm[0]}{f' ({tm})' if tm else ''} led with {rows[0][3]}; {nm[1]} was next with {rows[1][3]}. Source: ESPN's {lab} season leaders."
+            # (no team names: ESPN's leaderboard links a player to his latest team, not the one he played for that season)
+            x = f"{nm[0]} led with {f0}; {nm[1]} was next with {f1_}. Source: ESPN's {lab} season leaderboard."
             d = 2 if y >= 2015 else 3
             if y >= 2018 and cat in ("passingYards", "rushingYards", "receivingYards", "goals", "homeRuns", "points", "pointsPerGame"): d = 1
-            B.add(sp, d, f"Who led the {NAME[sp]} in {dl} in {lab}?", nm[0], nm[1:], x, y, f"lead:{sp}:{y}:{cat}")
-            by_cat.setdefault((sp, cat, disp), []).append((y, nm[0], rows[0][3], tm))
+            B.add(sp, d, f"Who led {LEAD[sp]} in {dl} in {lab}?", nm[0], nm[1:], x, y, f"lead:{sp}:{y}:{cat}")
+            by_cat.setdefault((sp, cat, disp), []).append((y, nm[0], f0, tm))
             try:
-                val = float(rows[0][2]); txt = rows[0][3]
-                if txt and re.fullmatch(r"[\d,]+", txt) and val >= 20:
+                val = float(rows[0][2])
+                if float(val).is_integer() and val >= 20 and not (sp == "mlb" and cat in ("avg", "onBasePct", "slugAvg", "OPS", "ERA", "WHIP")):
                     v = int(round(val)); alt = sorted({int(round(v * f)) for f in (0.9, 0.95, 1.05, 1.1)} - {v})
-                    B.add(sp, 3, f"{nm[0]} led the {NAME[sp]} in {dl} in {lab}. How many?", f"{v:,}", [f"{a:,}" for a in alt], x, y, f"val:{sp}:{y}:{cat}")
+                    B.add(sp, 3, f"{nm[0]} led {LEAD[sp]} in {dl} in {lab}. How many?", f"{v:,}", [f"{a:,}" for a in alt], x, y, f"val:{sp}:{y}:{cat}")
             except Exception: pass
     for (sp, cat, disp), L in by_cat.items():
-        dl = words(disp)
+        dl = disp
         for y, n, v, tm in L:
             if sum(1 for q in L if q[1] == n) != 1: continue
             yrs = [season_label(sp, q[0]) for q in L if q[1] != n and abs(q[0] - y) <= 5]
             random.Random(f"{sp}{cat}{y}").shuffle(yrs)
-            B.add(sp, 3, f"In which season did {n} lead the {NAME[sp]} in {dl} ({v})?", season_label(sp, y), yrs, f"{n} led with {v} in {season_label(sp, y)}. Source: ESPN season leaders.", y, f"leadyr:{sp}:{cat}:{y}")
+            B.add(sp, 3, f"In which season did {n} lead {LEAD[sp]} in {dl} ({v})?", season_label(sp, y), yrs, f"{n} led with {v} in {season_label(sp, y)}. Source: ESPN's season leaderboard.", y, f"leadyr:{sp}:{cat}:{y}")
     aw = {}
     for key, S_ in src.get("seasons", {}).items():
         sp, y = key.split(":"); y = int(y)
         for a in S_.get("awards", []):
             n = names.get(f"{sp}:{a[2]}")
-            if n and a[0]: aw.setdefault((sp, a[0]), []).append((y, n, teams.get(f"{sp}:{y}:{a[3]}") or "", a[1] or a[0]))
+            if n and a[0] and not re.search(r"finals mvp|super bowl mvp|world series mvp|conn smythe", a[0], re.I):   # those come from the checked lists
+                aw.setdefault((sp, a[0]), []).append((y, n, "", a[0]))
     for (sp, award), L in aw.items():
         L.sort(); per = {}
         for y, n, tm, desc in L: per.setdefault(y, []).append(n)
@@ -223,7 +253,8 @@ def leaders(B, src):
             if len(per[y]) != 1: continue                                             # shared awards: skip
             pool = [q[1] for q in sorted(L, key=lambda q: abs(q[0] - y)) if q[1] != n]
             lab = season_label(sp, y)
-            B.add(sp, 2 if y >= 2015 else 3, f"Who won the {award} for the {lab} season?", n, pool, f"{n}{f' ({tm})' if tm else ''} won the {desc} for {lab}. Source: ESPN.", y, f"aw:{sp}:{award}:{y}")
+            aw_ = f"the {award}" if award.upper().startswith(LG_AW[sp]) else (f"Major League Baseball's {award}" if sp == "mlb" else f"the {LG_AW[sp]}'s {award}")
+            B.add(sp, 2 if y >= 2015 else 3, f"Who won {aw_} for the {lab} season?", n, pool, f"{n} won {aw_} for {lab}. Source: ESPN's season awards.", y, f"aw:{sp}:{award}:{y}")
 
 def build():
     B = Bank(); champs(B)
