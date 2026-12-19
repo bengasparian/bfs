@@ -75,7 +75,6 @@ async function wallet(force){
 // one play's points: written with the time the server stamps (the rules check it against the game's minimum gap)
 async function award(g,score,onWait){
  const def=G[g],pts=Math.max(0,Math.min(def.max,Math.round(score||0)));
- if(def.np)return {pts,saved:false,isBest:false,why:'practice'};   // new games: points start once the database rules list them (firestore.rules)
  const best=LS('bfs_best')||{};const isBest=pts>(best[g]||0);if(isBest){best[g]=pts;LS('bfs_best',best)}
  const w=await wallet().catch(()=>null);
  if(!w)return {pts,saved:false,isBest,why:!signedIn()?'signin':'practice'};
@@ -88,7 +87,7 @@ async function award(g,score,onWait){
    upd(`weeks/${wk}/pts/${uid()}`,{pts:wkPts,uname:un},null,null)];
   const pb=W.best&&W.best[g];if(pts>(pb||0))writes.push(upd(`best/${g}/s/${uid()}`,{score:pts,uname:un},null,['at']));
   await fsCommit(writes);W.best=Object.assign(W.best||{},{[g]:Math.max(pts,pb||0)})};
- try{await go(w)}catch(e){try{await go(await wallet(true))}catch(e2){console.warn('award',e2);return {pts,saved:false,isBest,why:'error'}}}
+ try{await go(w)}catch(e){try{await go(await wallet(true))}catch(e2){console.warn('award',e2);return {pts,saved:false,isBest,why:def.np?'practice':'error'}}}   // a new game the published database rules don't list yet: a practice play
  await wallet(true);return {pts,saved:true,isBest}}
 async function myBests(){if(!signedIn()||!W.live)return;if(W.best)return;W.best={};
  await Promise.all(Object.keys(G).filter(g=>G[g].max).map(async g=>{const d=await getDoc(`best/${g}/s/${uid()}`).catch(()=>null);if(d)W.best[g]=d.score}))}
@@ -217,7 +216,7 @@ function gate(){if(!MEMBERS())return '<div class="pnote">Points need BFS account
  if(!signedIn())return `<div class="pnote"><b>Sign in to earn points.</b> Every game plays without an account; with one, each play pays points you can spend in the shop, and your best scores go on the leaderboards. <button class="btn" type="button" onclick="openAcc()">Sign in or join</button></div>`;
  if(W.live===false)return '<div class="pnote"><b>Practice mode for now.</b> The points system is being switched on; until then your scores show but no points are saved.</div>';return ''}
 B.render.games=async()=>{await wallet().catch(()=>null);await myBests().catch(()=>{});const best=Object.assign({},LS('bfs_best')||{},W.best||{});
- return `${gate()}${ptsLine(W.doc)}${KINDS.map(([k,n,sub])=>`<section class="psec"><div class="bsech"><h3>${E(n)}</h3><span class="bmut">${E(sub)}</span></div><div class="plgrid">${Object.entries(G).filter(([,g])=>g.k===k).map(([id,g])=>`<button class="plcard pc-${id}" type="button" data-play="${id}"><span class="pci">${SPI(g.sp==='soccer'?'soccer':g.sp)}</span><b>${E(g.n)}</b><small>${E(g.d)}</small><span class="pcf">${g.srv?'<i>Scored after the games</i>':g.np?'<i>New · practice for now</i>':g.max?`<i>${g.max} pts max</i>`:''}${best[id]?`<i>Best ${best[id]}</i>`:''}</span></button>`).join('')}</div></section>`).join('')}`};
+ return `${gate()}${ptsLine(W.doc)}${KINDS.map(([k,n,sub])=>`<section class="psec"><div class="bsech"><h3>${E(n)}</h3><span class="bmut">${E(sub)}</span></div><div class="plgrid">${Object.entries(G).filter(([,g])=>g.k===k).map(([id,g])=>`<button class="plcard pc-${id}" type="button" data-play="${id}"><span class="pci">${SPI(g.sp==='soccer'?'soccer':g.sp)}</span><b>${E(g.n)}</b><small>${E(g.d)}</small><span class="pcf">${g.srv?'<i>Scored after the games</i>':g.max?`<i>${g.max} pts max</i>`:''}${g.np?'<i>New</i>':''}${best[id]?`<i>Best ${best[id]}</i>`:''}</span></button>`).join('')}</div></section>`).join('')}`};
 B.render.shop=async()=>{const [w,tpi]=await Promise.all([wallet().catch(()=>null),teamItems()]);const own=new Set(w&&w.__adm?Object.keys(ITEM):(w&&w.items)||[]),eq=(w&&w.eq)||{},me=PROF.me||{};
  const prev=(id)=>{const it=ITEM[id],k=it.k;switch(it.c){
   case 'av':return avShop(id,64);
