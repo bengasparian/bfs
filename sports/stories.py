@@ -591,6 +591,15 @@ def build():
             elif room > 0: new.append(s); room -= 1
     except Exception as e:
         import traceback; traceback.print_exc(); S.STATS["fail"].append(f"perf stories: {e}")
+    # one season piece a day per league in season (standings tiers, stat races, risers and fallers, award ladders)
+    try:
+        from .stories_season import season_stories
+        def load_any(n):
+            try: return json.load(open(os.path.join(OUT, f"{n}.json")))
+            except Exception: return None
+        new += season_stories(load_any, story, NOW, ET)
+    except Exception as e:
+        import traceback; traceback.print_exc(); S.STATS["fail"].append(f"season stories: {e}")
     seen = set(); new = [s for s in new if not (s["id"] in seen or seen.add(s["id"]))]
     ids = {s["id"] for s in new}
     cut = (NOW - datetime.timedelta(days=KEEP_DAYS)).isoformat()
@@ -607,6 +616,9 @@ def build():
             try: DS[sp] = json.load(open(os.path.join(OUT, f"{sp}.json")))
             except Exception: DS[sp] = None
         enrich(s, DS[sp])
+    # house style and grammar on every sentence (a/an before numbers, "1 assist", doubled words, stray spaces): sports/prose.py
+    from . import prose
+    allst = [prose.walk(s, prose.fix) for s in allst]
     out = {"at": NOW.isoformat(timespec="minutes"), "stories": allst}
     os.makedirs(OUT, exist_ok=True)
     S.dump(out, os.path.join(OUT, "stories.json"))

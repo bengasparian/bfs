@@ -42,7 +42,11 @@ async function strip(sports){
 const ALLS=B.TEAMS.concat(['ucl','mma','boxing']);
 // your home page (per browser): which sports, which sections, which kinds of stories
 const HP0={sports:null,scores:1,top:1,latest:1,heads:1,side:1,kinds:{perf:1,analysis:1,preview:1,power:1,fantasy:1}};
-const HK={perf:['perf'],preview:['preview','upset','recap'],power:['power','poll'],fantasy:['player']};
+function spread(F){const out=[],rest=F.slice();while(rest.length){const l1=out[out.length-1],l2=out[out.length-2];let j=0;
+ // two of a kind in a row is fine when they're different sports; three never, while another kind is close by
+ if(l1){const W=Math.min(12,rest.length),bad=x=>x.k===l1.k&&(!l2||l2.k===l1.k||x.sp===l1.sp);for(j=0;j<W&&bad(rest[j]);j++);if(j>=W)j=0}
+ out.push(rest.splice(j,1)[0])}return out}
+const HK={perf:['perf'],preview:['preview','upset','recap'],power:['power','poll','season'],fantasy:['player']};
 const kindGroup=k=>Object.keys(HK).find(g=>HK[g].includes(k))||'analysis';
 function homePrefs(){try{const v=JSON.parse(localStorage.getItem('bfs_home')||'null');return v?Object.assign({},HP0,v,{kinds:Object.assign({},HP0.kinds,v.kinds||{})}):HP0}catch(e){return HP0}}
 B.homePrefs=homePrefs;
@@ -55,7 +59,7 @@ B.render.news=async(sport,req)=>{
  const DM={};sports.forEach((s,i)=>DM[s]=Ds[i]);
  let L=(S&&S.stories||[]).filter(s=>sports.includes(s.sport)&&(sport!=='all'||HP.kinds[kindGroup(s.kind)]!==0));
  // what leads: the newest important story (fresh power rankings, upsets, previews and streaks ahead of evergreen pieces)
- const W={perf:1.7,upset:1.6,preview:1.5,power:1.4,streak:1.3,skid:1.3,sim:1.3,market:1.3,recap:1.2,player:1.1,turn:1.1};
+ const W={upset:1.6,preview:1.5,power:1.4,season:1.4,perf:1.3,streak:1.3,skid:1.3,sim:1.3,market:1.3,recap:1.2,player:1.1,turn:1.1};
  const age=s=>(Date.now()-new Date(s.first||s.at))/36e5;
  L=L.slice().sort((a,b)=>new Date(b.first||b.at)-new Date(a.first||a.at));
  const pick=L.slice(0,30).sort((a,b)=>(W[b.kind]||1)/(1+age(b)/18)-(W[a.kind]||1)/(1+age(a)/18));
@@ -63,9 +67,13 @@ B.render.news=async(sport,req)=>{
  const ld=pick[0],sec=[];for(const s of pick){if(sec.length>=2)break;if(s===ld)continue;const seen=[ld,...sec].filter(Boolean);if(seen.some(x=>x.kind===s.kind)||(sport==='all'&&seen.some(x=>x.sport===s.sport)))continue;sec.push(s)}
  for(const s of pick){if(sec.length>=2)break;if(s!==ld&&!sec.includes(s))sec.push(s)}
  const used=new Set([ld,...sec].filter(Boolean).map(s=>s.id));
- let feed=L.filter(s=>!used.has(s.id)).map(s=>({t:new Date(s.first||s.at),h:storyRow(s,DM[s.sport])}));
- if((sport==='all'&&HP.kinds.fantasy!==0&&sports.includes('nfl')||sport==='nfl')&&hasNFL())feed=feed.concat(ART.slice(0,sport==='nfl'?40:12).map(a=>({t:new Date(a.upd||a.pub||0),h:artRow(a)})));
+ let feed=L.filter(s=>!used.has(s.id)).map(s=>({t:new Date(s.first||s.at),k:s.kind,sp:s.sport,h:storyRow(s,DM[s.sport])}));
+ if((sport==='all'&&HP.kinds.fantasy!==0&&sports.includes('nfl')||sport==='nfl')&&hasNFL())feed=feed.concat(ART.slice(0,sport==='nfl'?40:12).map(a=>({t:new Date(a.upd||a.pub||0),k:'nfl:'+(a.kind||''),sp:'nfl',h:artRow(a)})));
  feed.sort((a,b)=>b.t-a.t);
+ // mix it up: big-game stories, previews, rankings, season pieces and fantasy land in batches when the data updates, so walk the
+ // newest-first list and, where the next story would be the same kind as the last one, pull forward the nearest one that isn't
+ // (looking at most 12 ahead, so nothing moves far from where its time puts it)
+ feed=spread(feed);
  const n0=st.nmore||30,shown=feed.slice(0,n0);
  const filt=sport==='all'?`<nav class="nwfilt" aria-label="Sports"><button type="button" class="nwcust" data-homecust>⚙ Customize</button>${NAVS().map(([s,n])=>`<a href="#s/${s}/news">${E(n)}</a>`).join('')}</nav>`:'';
  const side=`<aside class="nwside"><div class="panel nhl" id="nheads"><h3>Around the ${sport==='all'?'leagues':E(SPS(sport))}</h3><div class="bload">Loading headlines…</div></div><div id="nside2"></div></aside>`;
@@ -181,7 +189,7 @@ B.favStrip=async sports=>{const o=FV();const T=o.t.filter(x=>sports.includes(x.s
 // ---------------------------------------------------------------- customize the home page
 (()=>{const SPN=[['nfl','NFL'],['nba','NBA'],['nhl','NHL'],['mlb','MLB'],['soccer','Soccer'],['wnba','WNBA'],['ncaaf','College football'],['ncaam','College hoops'],['mma','UFC'],['boxing','Boxing']];
  const SEC=[['scores','Live scores strip'],['top','Top stories'],['latest','Latest from BFS'],['heads','Headlines from around the leagues'],['side','Side panels (No. 1 teams, trending)']];
- const KN=[['perf','Big games (insane performances)'],['preview','Previews, upsets and fight recaps'],['power','Power rankings and polls'],['analysis','Analysis (luck, streaks, projections)'],['fantasy','Fantasy (player form, NFL fantasy articles)']];
+ const KN=[['perf','Big games (insane performances)'],['preview','Previews, upsets and fight recaps'],['power','Rankings, polls and the season (standings tiers, stat races, award ladders)'],['analysis','Analysis (luck, streaks, projections)'],['fantasy','Fantasy (player form, NFL fantasy articles)']];
  function open(){const P=BFS.homePrefs(),on=s=>!P.sports||P.sports.includes(s);
   BFS.ov(`<h2>Customize your home</h2><p class="bmut">Pick what your home page shows. This is saved on this device.</p>
   <h3>Sports</h3><div class="hcsp">${SPN.map(([k,n])=>`<label class="hcchip"><input type="checkbox" data-hs="${k}"${on(k)?' checked':''}><span>${n}</span></label>`).join('')}</div>

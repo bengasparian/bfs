@@ -124,6 +124,9 @@ def stories(D):
         for b in s["blocks"]:
             for t in ([b["p"]] if "p" in b else []) + ((b.get("learn") or {}).get("p") or []):
                 assert "None" not in t and "nan%" not in t and " nan " not in t, f"story {s['id']} has a missing number"
+        from sports import prose
+        for t in prose.texts(s):
+            bad_ = prose.issues(t); assert not bad_, f"story {s['id']}: {bad_[0]} in {t[:80]!r}"
 
 
 CHECKS = {**{s: (lambda D, s=s: team_sport(D, s)) for s in ("nba", "nhl", "mlb", "ncaam", "ncaaf", "nfl", "wnba")},
