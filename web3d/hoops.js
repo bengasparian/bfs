@@ -59,7 +59,7 @@ export async function start(el,done,hud){
  for(let i=0;i<60;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.06,8,6),fireM.clone());m.visible=false;scene.add(m);fireP.push({m,l:0})}
  // the shooter
  const me=await player('basketball','#1d4ed8','#facc15',30,'BFS');scene.add(me.obj);me.play('idle');
- const LV=await S.intro({id:'ft',sport:'Basketball',title:'Around the World',how:['Ten spots from the free-throw line out to the logo, worth more the further out you go.','Pull down to load the shot and stop in the green band on the meter for the perfect arc.','Then flick straight up at the rim. Three makes in a row and you are ON FIRE.']}),D=lvD(LV);
+ const LV=await S.intro({id:'ft',sport:'Basketball',title:'Around the World',how:['Ten spots from the free-throw line out to the logo, worth more the further out you go.','Pull down for power: stop in the green band on the meter. Slide left or right to aim; the dotted line shows the shot.','Flick up to release. Three makes in a row and you are ON FIRE. Higher levels show less of the line.']}),D=lvD(LV);
  // the meter (DOM): how far you've pulled, and the green band
  const meter=document.createElement('div');meter.className='a3meter';meter.innerHTML='<i class="z"></i><i class="f"></i>';S.ui.appendChild(meter);
  let n=0,pts=0,made_=0,streak=0,phase='aim',shot=null,res=null,resT=0,drag=null;
@@ -72,21 +72,31 @@ export async function start(el,done,hud){
   const back=new THREE.Vector3(s.x,0,s.z).normalize();if(back.lengthSq()<.01)back.set(0,0,1);
   camera.position.set(s.x+back.x*3.2+(s.x<0?.9:-.9)*(Math.abs(s.x)>3?1:.4),2.65,s.z+back.z*3.2+.6);camera.lookAt(0,RIM_H-.25,0);
   ball.position.set(s.x,1.1,s.z);shot=null;res=null;drawMeter(0);meter.classList.remove('show');tick();
-  S.tip(n===0?'Pull down to load, then flick up at the rim':'')};
+  S.tip(n===0?'Pull down for power, slide to aim, flick up to shoot':'')};
  const drawMeter=pw=>{const z=meter.querySelector('.z'),f=meter.querySelector('.f');const c=ideal(),w=zoneW();z.style.bottom=(clamp(c-w,0,1.3)/1.3*100)+'%';z.style.height=(2*w/1.3*100)+'%';f.style.height=(clamp(pw,0,1.3)/1.3*100)+'%';
   f.className='f'+(Math.abs(pw-c)<w?' in':'')};
  place();S.call(spot().n.toUpperCase(),'gold','Ten spots. One shot each.');
- S.onDown=p=>{if(phase!=='aim')return;drag={y0:p.y,maxY:0,pts:[p]};meter.classList.add('show');setPose(me,'shootSet',1)};
- S.onMove=(p,path)=>{if(!drag)return;drag.maxY=Math.max(drag.maxY,p.y-drag.y0);drag.pts.push(p);drawMeter(drag.maxY/(p.h*.28))};
- S.onUp=(p,path)=>{if(!drag)return;const d=drag;drag=null;const pw=d.maxY/(p.h*.28);const L=d.pts.slice(-6);const a=L[0],b=p;const up=a.y-b.y;
-  if(pw<.12||up<30){meter.classList.remove('show');setPose(me,{},0);S.tip('Pull down to load, then flick up');return}
-  shoot(pw,Math.atan2(b.x-a.x,Math.max(1,up))*(.16+D*.08))};
- const shoot=(pw,yaw)=>{const s=spot(),c=ideal(),w=zoneW(),err=pw-c;const perfect=Math.abs(err)<w;
+ // aiming: pull DOWN for power (the meter), slide LEFT or RIGHT to aim, and a dotted line shows exactly where the shot will go;
+ // flick up to release. At higher levels the guide shows less of the flight.
+ const GN=48,gP=new Float32Array(GN*3),guide=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(gP,3)),new THREE.PointsMaterial({color:'#ffffff',size:.05,transparent:true,opacity:.85,depthWrite:false}));guide.visible=false;guide.frustumCulled=false;scene.add(guide);
+ const aimOf=(p,d)=>({pw:clamp(d.maxY/(p.h*.28),0,1.3),yaw:clamp((d.x-d.x0)/p.w*.5,-.35,.35)});
+ const drawGuide=(pw,yaw)=>{const L=launchOf(pw,yaw);const q=L.p.clone(),v=L.v.clone();const show=Math.round(GN*(1-D*.55));let n_=0;
+  for(let k=0;k<GN;k++){for(let s=0;s<3;s++){v.y-=G*.012;q.addScaledVector(v,.012)}if(k<show&&q.y>0){gP.set([q.x,q.y,q.z],k*3);n_=k+1}}guide.geometry.setDrawRange(0,n_);guide.geometry.attributes.position.needsUpdate=true;guide.visible=true;
+  guide.material.color.set(L.perfect?'#4ade80':'#ffffff')};
+ S.onDown=p=>{if(phase!=='aim')return;drag={y0:p.y,x0:p.x,x:p.x,maxY:0,pts:[p]};meter.classList.add('show');setPose(me,'shootSet',1)};
+ S.onMove=(p,path)=>{if(!drag)return;if(p.y>drag.y0+drag.maxY-4){drag.maxY=Math.max(drag.maxY,p.y-drag.y0);drag.x=p.x}drag.pts.push(p);const A=aimOf(p,drag);drawMeter(A.pw);drawGuide(A.pw,A.yaw)};
+ S.onUp=(p,path)=>{if(!drag)return;const d=drag;drag=null;guide.visible=false;const A=aimOf(p,d);const L=d.pts.slice(-6);const up=L[0].y-p.y;
+  if(A.pw<.12||up<30){meter.classList.remove('show');setPose(me,{},0);S.tip('Pull down to load, slide to aim, then flick up');return}
+  shoot(A.pw,A.yaw)};
+ // the launch for a given power and aim: in the green band the arc is the one that drops through the middle of the rim
+ const launchOf=(pw,yaw)=>{const s=spot(),c=ideal(),w=zoneW(),err=pw-c;const perfect=Math.abs(err)<w;
   const from=new THREE.Vector3(s.x,2.35,s.z).add(new THREE.Vector3(-s.x,0,-s.z).normalize().multiplyScalar(.25));
   const R=Math.hypot(from.x,from.z),H=RIM_H-from.y,th=(R>9?46:R>5.5?50:53)*Math.PI/180;
   const vNeed=Math.sqrt(G*R*R/(2*Math.cos(th)**2*(R*Math.tan(th)-H)));
-  const v=vNeed*(perfect?1+err*.08:1+err*.55);const dir=Math.atan2(-from.x,-from.z)+yaw;
-  shot={p:from.clone(),v:new THREE.Vector3(Math.sin(dir)*Math.cos(th)*v,Math.sin(th)*v,Math.cos(dir)*Math.cos(th)*v),t:0,touched:null,made:false,maxY:from.y,perfect};
+  const v=vNeed*(perfect?1+err*.08:1+err*.55);const dir=Math.atan2(-from.x,-from.z)-yaw;   // sliding right turns the shot to the right on screen
+  return {p:from,v:new THREE.Vector3(Math.sin(dir)*Math.cos(th)*v,Math.sin(th)*v,Math.cos(dir)*Math.cos(th)*v),perfect}};
+ const shoot=(pw,yaw)=>{const L=launchOf(pw,yaw);
+  shot={p:L.p.clone(),v:L.v.clone(),t:0,touched:null,made:false,maxY:L.p.y,perfect:L.perfect};
   setPose(me,'shootRelease',1);me.stopAnim();phase='fly';meter.classList.remove('show');SND.swish&&SND.tone(300,.06,.08);S.tip('')};
  const rimPts=[];for(let i=0;i<36;i++){const a=i/36*Math.PI*2;rimPts.push(new THREE.Vector3(Math.cos(a)*RIM_R,RIM_H,Math.sin(a)*RIM_R))}
  const step=(h)=>{const b=shot;b.v.y-=G*h;b.p.addScaledVector(b.v,h);b.maxY=Math.max(b.maxY,b.p.y);

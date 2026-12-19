@@ -14,6 +14,10 @@ const G={
  hr:{n:'Home Run Derby',sp:'mlb',k:'arcade',max:100,gap:25,d:'3D, under the lights. Tap on the ball as it reaches the plate: timing sets the direction, where you tap sets the launch. Real exit velocity, launch angle and distance. Five levels.'},
  fg:{n:'Field Goal',sp:'nfl',k:'arcade',max:100,gap:25,d:'3D. Eight kicks from 25 to 60 yards. Read the wind on the ribbons, swipe at the posts; overswing and you hook it. Doink it and it might still go in. Five levels.'},
  so:{n:'Shootout',sp:'nhl',k:'arcade',max:100,gap:20,d:'3D. Five breakaways. Drag to deke and make the goalie slide, then flick up to shoot before you run out of ice. Go high when he drops. Five levels.'},
+ fd:{n:'Flappy Dunk',sp:'nba',k:'arcade',max:100,gap:20,np:1,d:'3D. Tap to bounce the ball and drop it through each hoop from above. Clip the rim and it bounces; miss a hoop and the run ends. Swishes count double.'},
+ ps:{n:'Arcade Hoops',sp:'nba',k:'arcade',max:100,gap:45,np:1,d:'3D, Pop-A-Shot style. 45 seconds at the machine: swipe up to shoot, the length sets the power and the angle aims. The rim starts moving for the last 15.'},
+ qb:{n:'QB Target Throw',sp:'nfl',k:'arcade',max:100,gap:25,np:1,d:'3D. Ten dropbacks: lead your receivers on a go, a slant and an out, away from the defenders, before the pocket collapses.'},
+ gk:{n:'Keeper Reflex',sp:'soccer',k:'arcade',max:100,gap:25,np:1,d:'3D. You are in goal. Read the striker and tap where the shot is going before it crosses the line. Faster shots, more curl and fakes as you go.'},
  spin:{n:'Spin Draft',sp:'all',k:'arcade',max:100,gap:60,d:'NFL, NBA, NHL or MLB: spin a real team, draft one of its players, fill your lineup, then play a full season against the real league.'},
  hl:{n:'Higher or Lower',sp:'all',k:'know',max:150,gap:20,d:'Pick a sport. Real BFS numbers two at a time: higher or lower? 10 a right answer, up to 15 in a row.'},
  gp:{n:'Guess the Player',sp:'all',k:'know',max:100,gap:20,d:'Pick a sport. Clues one at a time: position, team, stat line, initials. Fewer clues, more points.'},
@@ -71,6 +75,7 @@ async function wallet(force){
 // one play's points: written with the time the server stamps (the rules check it against the game's minimum gap)
 async function award(g,score,onWait){
  const def=G[g],pts=Math.max(0,Math.min(def.max,Math.round(score||0)));
+ if(def.np)return {pts,saved:false,isBest:false,why:'practice'};   // new games: points start once the database rules list them (firestore.rules)
  const best=LS('bfs_best')||{};const isBest=pts>(best[g]||0);if(isBest){best[g]=pts;LS('bfs_best',best)}
  const w=await wallet().catch(()=>null);
  if(!w)return {pts,saved:false,isBest,why:!signedIn()?'signin':'practice'};
@@ -212,7 +217,7 @@ function gate(){if(!MEMBERS())return '<div class="pnote">Points need BFS account
  if(!signedIn())return `<div class="pnote"><b>Sign in to earn points.</b> Every game plays without an account; with one, each play pays points you can spend in the shop, and your best scores go on the leaderboards. <button class="btn" type="button" onclick="openAcc()">Sign in or join</button></div>`;
  if(W.live===false)return '<div class="pnote"><b>Practice mode for now.</b> The points system is being switched on; until then your scores show but no points are saved.</div>';return ''}
 B.render.games=async()=>{await wallet().catch(()=>null);await myBests().catch(()=>{});const best=Object.assign({},LS('bfs_best')||{},W.best||{});
- return `${gate()}${ptsLine(W.doc)}${KINDS.map(([k,n,sub])=>`<section class="psec"><div class="bsech"><h3>${E(n)}</h3><span class="bmut">${E(sub)}</span></div><div class="plgrid">${Object.entries(G).filter(([,g])=>g.k===k).map(([id,g])=>`<button class="plcard pc-${id}" type="button" data-play="${id}"><span class="pci">${SPI(g.sp==='soccer'?'soccer':g.sp)}</span><b>${E(g.n)}</b><small>${E(g.d)}</small><span class="pcf">${g.srv?'<i>Scored after the games</i>':g.max?`<i>${g.max} pts max</i>`:''}${best[id]?`<i>Best ${best[id]}</i>`:''}</span></button>`).join('')}</div></section>`).join('')}`};
+ return `${gate()}${ptsLine(W.doc)}${KINDS.map(([k,n,sub])=>`<section class="psec"><div class="bsech"><h3>${E(n)}</h3><span class="bmut">${E(sub)}</span></div><div class="plgrid">${Object.entries(G).filter(([,g])=>g.k===k).map(([id,g])=>`<button class="plcard pc-${id}" type="button" data-play="${id}"><span class="pci">${SPI(g.sp==='soccer'?'soccer':g.sp)}</span><b>${E(g.n)}</b><small>${E(g.d)}</small><span class="pcf">${g.srv?'<i>Scored after the games</i>':g.np?'<i>New · practice for now</i>':g.max?`<i>${g.max} pts max</i>`:''}${best[id]?`<i>Best ${best[id]}</i>`:''}</span></button>`).join('')}</div></section>`).join('')}`};
 B.render.shop=async()=>{const [w,tpi]=await Promise.all([wallet().catch(()=>null),teamItems()]);const own=new Set(w&&w.__adm?Object.keys(ITEM):(w&&w.items)||[]),eq=(w&&w.eq)||{},me=PROF.me||{};
  const prev=(id)=>{const it=ITEM[id],k=it.k;switch(it.c){
   case 'av':return avShop(id,64);
