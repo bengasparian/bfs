@@ -313,7 +313,10 @@ _now=pd.Timestamp.now(tz='UTC'); _TL={}
 for pid_,v_ in (_NST.get('tl') or {}).items():
     try:
         d_=pd.Timestamp(v_['d'])
-        if (_now-d_).days<=(200 if v_['n']>=99 else 35): _TL[pid_]=(int(v_['n']),d_,v_['s'],v_.get('hi'),v_.get('k','weeks'),bool(v_.get('spec')))
+        # Dec 2026: a season-ending timeline saved before headlines were kept with it can't be re-checked (two came from
+        # question headlines like "Is A.J. Brown Out for the Season?"), so it is dropped; the official report and new news decide
+        if v_.get('k')=='season' and 'h' not in v_: continue
+        if (_now-d_).days<=(200 if v_['n']>=99 else 35): _TL[pid_]=(int(v_['n']),d_,v_['s'],v_.get('hi'),v_.get('k','weeks'),bool(v_.get('spec')),v_.get('h',''))
     except Exception: pass
 try:
     _nj=json.load(open('news.json')) if os.path.exists('news.json') else {}
@@ -322,7 +325,7 @@ try:
         if len(P_)!=1 or pd.isna(d_) or (_now-d_).days>35: continue
         if P_[0] in EXEMPT and _REIN.search(h_): _RI[P_[0]]=(d_,it_.get('s') or 'news'); continue
         old_=_TL.get(P_[0])
-        if old_ and d_<=old_[1]: continue   # already known (kept from an earlier run), or older than what is known
+        if old_ and d_<old_[1]: continue   # older than what is known (the same report is read again, so a fixed rule can correct it)
         if it_.get('st')=='ok' or P_[0] in (it_.get('sk') or []):   # the headline says he is playing: a reported absence is over
             _TL.pop(P_[0],None); continue
         if _TLX.search(h_): continue
@@ -335,8 +338,8 @@ try:
         else: continue
         sp_=bool(_SPEC.search(h_) or _SPEC_Q.search(h_))
         if sp_ and old_ and not old_[5]: continue   # a guess never replaces a confirmed report
-        _TL[P_[0]]=(v_[0],d_,it_.get('s') or 'news',v_[1],v_[2],sp_)
-    for pid_,(n_,d_,s_,hi_,kd_,sp_) in _TL.items():
+        _TL[P_[0]]=(v_[0],d_,it_.get('s') or 'news',v_[1],v_[2],sp_,h_)
+    for pid_,(n_,d_,s_,hi_,kd_,sp_,h_) in _TL.items():
         if pid_ not in cur.index or (STATUS.get(pid_) or {}).get('src')=='report': continue
         tm_=IDT.get(cur.at[pid_,'team'],cur.at[pid_,'team'])
         if tm_ not in NXW: continue
@@ -405,7 +408,7 @@ try:
 except Exception as _e: print('news timelines unavailable:',_e)
 try:
     json.dump({'reinstated':{pid_:{'d':d_.isoformat(),'s':s_} for pid_,(d_,s_) in sorted(_RI.items())},
-               'tl':{pid_:{'n':n_,'d':d_.isoformat(),'s':s_,'hi':hi_,'k':kd_,'spec':int(sp_)} for pid_,(n_,d_,s_,hi_,kd_,sp_) in sorted(_TL.items())},
+               'tl':{pid_:{'n':n_,'d':d_.isoformat(),'s':s_,'hi':hi_,'k':kd_,'spec':int(sp_),'h':h_} for pid_,(n_,d_,s_,hi_,kd_,sp_,h_) in sorted(_TL.items())},
                'gs':{pid_:{'s':s_,'d':d_.isoformat(),'src':src_,'wk':wk_} for pid_,(s_,d_,src_,wk_) in sorted(_GS.items())},
                'qs':_NST.get('qs') or {}},open('news_state.json','w'),indent=1)
     if _RI: print('reinstated from the exempt list (kept until the roster catches up):',', '.join(sorted(str(cur.at[p_,'full_name']) if p_ in cur.index and 'full_name' in cur.columns else p_ for p_ in _RI)))
