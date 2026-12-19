@@ -304,6 +304,8 @@ _RI={pid_:(pd.Timestamp(v_['d']),v_['s']) for pid_,v_ in (_NST.get('reinstated')
 # Lamar Jackson's "to be placed on IR" had no timeline BFS could read, the report before it had left the feed, and he
 # showed with no status)
 _SPEC=_re.compile(r"\b(could|may|might|if|would|possibly|potentially|considering|weighing|fears?|feared)\b",_re.I)
+# a headline that asks ("Is X Out for the Season?") or explains ("Injury Update", "Outlook") is a guess, not a report (Dec 2026)
+_SPEC_Q=_re.compile(r"\?|^\s*(is|are|will|could|should|does|did|has|have|can|what|when|how|why)\b|\binjury update\b|\bwhat we know\b|\boutlook\b",_re.I)
 _TLIR=_re.compile(r"\b(placed on|land(?:s|ing)? on|go(?:es|ing)? on|head(?:s|ed|ing)? to|to) (?:the )?(?:ir|injured reserve)\b",_re.I)
 _TLIND=_re.compile(r"\b(out indefinitely|(?:miss|misses|missing) (?:an? )?(?:extended|significant|extensive|lengthy) (?:period|time|stretch|amount)|extended absence)\b",_re.I)
 NEWS_TL=0; _GS={}
@@ -331,7 +333,7 @@ try:
         elif ir_: v_=(4,None,'ir')
         elif ind_: v_=(1,None,'ind')
         else: continue
-        sp_=bool(_SPEC.search(h_))
+        sp_=bool(_SPEC.search(h_) or _SPEC_Q.search(h_))
         if sp_ and old_ and not old_[5]: continue   # a guess never replaces a confirmed report
         _TL[P_[0]]=(v_[0],d_,it_.get('s') or 'news',v_[1],v_[2],sp_)
     for pid_,(n_,d_,s_,hi_,kd_,sp_) in _TL.items():

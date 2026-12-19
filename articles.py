@@ -1148,7 +1148,7 @@ def breaking_events():
         if h.get('st') not in ('out', 'doubtful'): continue
         hl = h.get('h', '')
         if INGAME_RE.search(hl) and not re.search(r'season', hl, re.I): continue   # hurt during a game: not a status for the next one
-        if SPEC_RE.search(hl) or NOTOUT_RE.search(hl): continue   # "could miss the season": wait for the confirmation
+        if spec(hl) or NOTOUT_RE.search(hl): continue   # "could miss the season" or "Is he out for the season?": wait for the confirmation
         nh = {k: h[k] for k in ('h', 'd', 's', 'u', 'p', 'so', 'sd', 'sk') if k in h}   # the report, kept with the story
         # only the player the "out" is about ("Saquon Barkley set to play, DeVonta Smith ruled out": Smith); "doubtful" is
         # its own status ("Emeka Egbuka considered doubtful": not ruled out)
@@ -1209,6 +1209,10 @@ def boxed(gs):
     """every game has a box score (live, or the official stats the morning after)"""
     return all(box_rows(g) for g in gs)
 SPEC_RE = re.compile(r"\b(could|may|might|if|would|possibly|potentially|considering|weighing|fears?|feared)\b", re.I)   # not confirmed yet
+# December 2026: "Is Parker Washington Out for the Season? Injury Update and Fantasy Football Outlook" was read as a report
+# that he was out for the season. A headline that asks a question, or that is a status explainer, is never a confirmation.
+QUESTION_RE = re.compile(r"\?|^\s*(is|are|will|could|should|does|did|has|have|can|what|when|how|why)\b|\binjury update\b|\bwhat we know\b|\boutlook\b", re.I)
+def spec(hl): return bool(SPEC_RE.search(hl or '') or QUESTION_RE.search(hl or ''))
 REINAPP_RE = re.compile(r"\b(appl(y|ies|ied)|fil(e|es|ed|ing)|seek(s|ing)?|looking to get|request(s|ed)?|petition(s|ed)?)\b[^.;:]{0,40}\breinstat", re.I)   # applied for reinstatement
 REINSTATED_RE = re.compile(r"\b((has been|was|is|gets|got|officially|been)\s+reinstated|reinstated by|(nfl|league) reinstates)\b", re.I)
 NOTREIN_RE = re.compile(r"\b(not|n't|never)( yet)?( been)? reinstat|\bwon't (apply|seek)|\bnot (apply|seek)", re.I)   # "NFL has not yet reinstated"
@@ -1239,9 +1243,9 @@ def correct_breaking():
         elif kind == 'season' and said_at:
             later = [y[0] for y in (D.get('sched') or {}).get(p['t']) or [] if len(y) > 5 and y[5] and pdt(y[5]) and pdt(y[5]) > said_at and y[0] in played]
             if later: why = f"{p['n']} played again in week {later[0]}"
-        if not why and kind == 'season' and h and SPEC_RE.search(hl) and 'for the season' not in (p.get('injn') or ''):
+        if not why and kind == 'season' and h and spec(hl) and 'for the season' not in (p.get('injn') or ''):
             ir = any(b.get('kind') == 'breaking' and str(b.get('key', '')).startswith(f"brk-{p['id']}-ir") for b in ARTS.values())
-            why = f"the report it was based on ({src}) said the injury could end his season, which is not a confirmation" + ("; he is headed to injured reserve, which means at least four games" if ir else '')
+            why = (f"the report it was based on ({src}) only asked whether he was out for the season; it was not a confirmation" if QUESTION_RE.search(hl) else f"the report it was based on ({src}) said the injury could end his season, which is not a confirmation") + ("; he is headed to injured reserve, which means at least four games" if ir else '')
             verdict = 'That was premature'
         if not why and kind == 'out' and h:
             mw = re.search(r'\bweek (\d+)', hl, re.I)
