@@ -1,0 +1,132 @@
+// Home Run Derby (baseball, 3D): ten pitches under the lights. Tap ON the ball as it reaches the plate. When you tap sets your
+// timing (early pulls it, late pushes it the other way); where you tap, against the ball, sets the launch (tap under the ball and
+// you lift it, over it and you roll it over). Exit velocity, launch angle and distance are worked out the way Statcast reports
+// them, and the ball flies with drag and backspin lift fitted to real carry (103 mph at 28 degrees goes about 405 feet).
+// Take a ball outside the zone and you get the pitch back. Three homers in a row earns a golden ball worth double.
+import {THREE,stage,lvD,player,setPose,crowd,canvasTex,noise,SND,clamp,lerp,ease,rand} from './core.js';
+const FT=.3048,G=9.81,KD=.0056,KL=.0012,BR=.037;
+const MOUND=-18.44,ZONE={w:.43,lo:.5,hi:1.07};
+// the fence: 330 ft down the lines, 375 in the gaps, 400 to dead centre (phi = spray angle, 0 = centre, -45 = the left-field line)
+const fence=phi=>(400-70*Math.pow(Math.min(1,Math.abs(phi)/45),1.3))*FT;
+const PITCH=[{n:'Fastball',k:1,brk:[0,0]},{n:'Changeup',k:.84,brk:[0,-1.5]},{n:'Curveball',k:.8,brk:[1.2,-6.5]},{n:'Cutter',k:.95,brk:[-2.6,-.8]},{n:'Sinker',k:.97,brk:[1.8,-3.2]}];
+function ground(){return canvasTex(2048,2048,(c,w,h)=>{const s=w/170,X=m=>(m+85)*s,Z=m=>(m+150)*s;      // x -85..85, z -150..20
+ c.fillStyle='#2f7a37';c.fillRect(0,0,w,h);
+ for(let i=-30;i<30;i++)for(let j=-30;j<30;j++){if((i+j)%2)continue;c.save();c.translate(X(0),Z(0));c.rotate(Math.PI/4);c.fillStyle='rgba(255,255,255,.055)';c.fillRect(i*6*s,j*6*s,6*s,6*s);c.restore()}
+ noise(c,w,h,.07,80000,'10,40,10');
+ // the infield dirt: an arc 95 ft from the mound, the grass inside the base paths, the mound and the plate circle
+ c.fillStyle='#9a6a44';c.beginPath();c.moveTo(X(0),Z(4));c.lineTo(X(-30),Z(-26));c.arc(X(0),Z(MOUND),28.96*s,Math.PI+Math.atan2(7.6,30)*.9,-Math.atan2(7.6,30)*.9);c.lineTo(X(0),Z(4));c.fill();
+ c.fillStyle='#2f7a37';c.beginPath();c.moveTo(X(0),Z(-1.6));c.lineTo(X(-17.8),Z(-19.4));c.lineTo(X(0),Z(-37.2));c.lineTo(X(17.8),Z(-19.4));c.closePath();c.fill();
+ noise(c,w,h,.05,40000,'10,40,10');c.fillStyle='#9a6a44';c.beginPath();c.arc(X(0),Z(MOUND),2.74*s,0,7);c.fill();c.beginPath();c.arc(X(0),Z(0),3.96*s,0,7);c.fill();
+ noise(c,w,h,.06,30000,'60,30,10');
+ c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=s*.1;c.beginPath();c.moveTo(X(0),Z(0));c.lineTo(X(-105),Z(-105));c.moveTo(X(0),Z(0));c.lineTo(X(105),Z(-105));c.stroke();
+ c.strokeRect(X(-1.52),Z(-.9),1.22*s,1.83*s);c.strokeRect(X(.3),Z(-.9),1.22*s,1.83*s);
+ c.fillStyle='#f8fafc';c.beginPath();c.moveTo(X(-.216),Z(-.216));c.lineTo(X(.216),Z(-.216));c.lineTo(X(.216),Z(0));c.lineTo(X(0),Z(.216));c.lineTo(X(-.216),Z(0));c.fill();
+ for(const [x,z] of [[19.4,-19.4],[0,-38.8],[-19.4,-19.4]])c.fillRect(X(x)-.19*s,Z(z)-.19*s,.38*s,.38*s);
+ c.fillStyle='#f1f5f9';c.fillRect(X(-.3),Z(MOUND)-.05*s,.6*s,.15*s)},{})}
+export async function start(el,done,hud){
+ const S=await stage(el,{bg:'#02040c',bloom:.38,exposure:.85,fov:38,hfov:30,envI:.12});const {scene,camera}=S;scene.fog=new THREE.Fog('#02040c',90,260);
+ const st=new Float32Array(1500*3);for(let i=0;i<1500;i++){const a=Math.random()*Math.PI*2,e=Math.random()*1.2+.1,r=380;st.set([Math.cos(a)*Math.cos(e)*r,Math.sin(e)*r,Math.sin(a)*Math.cos(e)*r],i*3)}
+ scene.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(st,3)),new THREE.PointsMaterial({color:'#cbd5e1',size:1.2,sizeAttenuation:false,fog:false})));
+ const gr=new THREE.Mesh(new THREE.PlaneGeometry(170,170),new THREE.MeshStandardMaterial({map:ground(),roughness:.95,color:'#d6dcd6'}));gr.rotation.x=-Math.PI/2;gr.position.set(0,0,-65);gr.receiveShadow=true;scene.add(gr);
+ const out=new THREE.Mesh(new THREE.PlaneGeometry(600,600),new THREE.MeshStandardMaterial({color:'#0b1a10',roughness:1}));out.rotation.x=-Math.PI/2;out.position.y=-.03;scene.add(out);
+ const mound=new THREE.Mesh(new THREE.CylinderGeometry(1.2,2.74,.25,32),new THREE.MeshStandardMaterial({color:'#8d5f3c',roughness:1}));mound.position.set(0,.125,MOUND);mound.receiveShadow=true;scene.add(mound);
+ scene.add(new THREE.HemisphereLight('#9db8ff','#13200f',.35));
+ const key=new THREE.DirectionalLight('#fff7e8',1.8);key.position.set(-20,40,25);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-25,right:25,top:10,bottom:-45,near:1,far:120});key.shadow.bias=-.0004;scene.add(key);
+ // the outfield wall: padded, with the distances painted on
+ const N=64,wallP=[],wallUV=[],idx=[];for(let i=0;i<=N;i++){const phi=-48+96*i/N,r=fence(clamp(phi,-45,45)),a=phi*Math.PI/180;const x=Math.sin(a)*r,z=-Math.cos(a)*r;wallP.push(x,0,z,x,2.44,z);wallUV.push(i/N*8,0,i/N*8,1);if(i<N){const b=i*2;idx.push(b,b+2,b+1,b+1,b+2,b+3)}}
+ const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(wallP,3));wg.setAttribute('uv',new THREE.Float32BufferAttribute(wallUV,2));wg.setIndex(idx);wg.computeVertexNormals();
+ const wallT=canvasTex(512,128,(c,w,h)=>{c.fillStyle='#0f3d24';c.fillRect(0,0,w,h);noise(c,w,h,.15,4000);c.fillStyle='#facc15';c.fillRect(0,0,w,7);c.strokeStyle='rgba(0,0,0,.35)';c.lineWidth=2;for(let x=0;x<w;x+=64){c.beginPath();c.moveTo(x,8);c.lineTo(x,h);c.stroke()}},{});wallT.wrapS=THREE.RepeatWrapping;
+ scene.add(new THREE.Mesh(wg,new THREE.MeshStandardMaterial({map:wallT,side:THREE.DoubleSide,roughness:.8})));
+ for(const [phi,t] of [[-45,'330'],[-22.5,'375'],[0,'400'],[22.5,'375'],[45,'330']]){const a=phi*Math.PI/180,r=fence(phi)-.05;const m=new THREE.Mesh(new THREE.PlaneGeometry(2.4,1.1),new THREE.MeshBasicMaterial({transparent:true,map:canvasTex(256,128,(c,w,h)=>{c.font='900 92px "Barlow Condensed",Impact,sans-serif';c.fillStyle='#f8fafc';c.textAlign='center';c.textBaseline='middle';c.fillText(t,w/2,h/2+6)})}));
+  m.position.set(Math.sin(a)*r,1.25,-Math.cos(a)*r);m.lookAt(0,1.25,0);scene.add(m)}
+ const foulM=new THREE.MeshBasicMaterial({color:'#fde047'});for(const sx of [-1,1]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,14,8),foulM);const r=fence(45)+.3;p.position.set(sx*Math.sin(Math.PI/4)*r,7,-Math.cos(Math.PI/4)*r);scene.add(p)}
+ // the stands: one sloped bowl behind the wall, 12 rows deep, full of fans
+ {const M=60,sp=[],si=[];for(let i=0;i<=M;i++){const phi=-47+94*i/M,a=phi*Math.PI/180,R=fence(clamp(phi,-45,45))+3;for(const [dr,y] of [[0,2.2],[17.5,13.6],[18,16.5]])sp.push(Math.sin(a)*(R+dr),y,-Math.cos(a)*(R+dr));if(i<M){const b=i*3;si.push(b,b+3,b+1,b+1,b+3,b+4,b+1,b+4,b+2,b+2,b+4,b+5)}}
+  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));sg.setIndex(si);sg.computeVertexNormals();scene.add(new THREE.Mesh(sg,new THREE.MeshStandardMaterial({color:'#0b1224',roughness:.9,side:THREE.DoubleSide})))}
+ const rows=[];for(let r=0;r<12;r++)rows.push({n:120,at:t=>{const phi=-45+90*t,a=phi*Math.PI/180,R=fence(phi)+3.6+r*1.42;return new THREE.Vector3(Math.sin(a)*R,2.2+r*.93,-Math.cos(a)*R)},face:0});
+ const fans=crowd(scene,rows,{dim:.14});
+ // light towers and the big board
+ const lampM=new THREE.MeshBasicMaterial({color:'#fffdf0'}),steel=new THREE.MeshStandardMaterial({color:'#334155',metalness:.6,roughness:.4});
+ for(const phi of [-60,-30,30,60]){const a=phi*Math.PI/180,R=Math.abs(phi)>45?70:128;const x=Math.sin(a)*R,z=-Math.cos(a)*R;const m=new THREE.Mesh(new THREE.CylinderGeometry(.5,.8,42,8),steel);m.position.set(x,21,z);scene.add(m);
+  for(let k=0;k<3;k++)for(let j=0;j<4;j++){const l=new THREE.Mesh(new THREE.BoxGeometry(1.3,.9,.3),lampM);l.position.set(x+(j-1.5)*1.5*Math.cos(a),42+k*1.1,z+(j-1.5)*1.5*Math.sin(a));l.lookAt(0,0,0);scene.add(l)}}
+ const boardT=canvasTex(1024,512,(c,w,h)=>{c.fillStyle='#020617';c.fillRect(0,0,w,h);const g=c.createLinearGradient(0,0,w,0);g.addColorStop(0,'#ff4fd8');g.addColorStop(1,'#22d3ee');c.fillStyle=g;c.font='italic 900 150px "Barlow Condensed",Impact,sans-serif';c.textAlign='center';c.fillText('BFS',w/2,190);c.font='900 92px "Barlow Condensed",Impact,sans-serif';c.fillStyle='#f8fafc';c.fillText('HOME RUN DERBY',w/2,330);
+  c.fillStyle='rgba(255,255,255,.06)';for(let y=0;y<h;y+=6)c.fillRect(0,y,w,2)});
+ const board=new THREE.Mesh(new THREE.PlaneGeometry(26,13),new THREE.MeshBasicMaterial({map:boardT,toneMapped:false}));board.position.set(-24,24,-150);board.lookAt(0,4,0);scene.add(board);
+ // the strike zone (faint), the ball and its glowing trail
+ const zoneL=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-ZONE.w/2,ZONE.lo,0),new THREE.Vector3(ZONE.w/2,ZONE.lo,0),new THREE.Vector3(ZONE.w/2,ZONE.hi,0),new THREE.Vector3(-ZONE.w/2,ZONE.hi,0)]),new THREE.LineBasicMaterial({color:'#e2e8f0',transparent:true,opacity:.28}));scene.add(zoneL);
+ const ballT=canvasTex(256,128,(c,w,h)=>{c.fillStyle='#f5f5f4';c.fillRect(0,0,w,h);noise(c,w,h,.05,3000);c.strokeStyle='#dc2626';c.lineWidth=3;c.setLineDash([4,4]);c.beginPath();for(let x=0;x<=w;x+=2)c.lineTo(x,h/2+Math.sin(x/w*Math.PI*4)*h*.3);c.stroke()});
+ const ball=new THREE.Mesh(new THREE.SphereGeometry(BR,20,14),new THREE.MeshStandardMaterial({map:ballT,roughness:.6,color:'#e5e5e5'}));ball.castShadow=true;scene.add(ball);ball.visible=false;
+ const TR=90,trP=new Float32Array(TR*3),trail=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(trP,3)),new THREE.LineBasicMaterial({color:'#7dd3fc',transparent:true,opacity:.85,blending:THREE.AdditiveBlending}));trail.frustumCulled=false;scene.add(trail);let trN=0;
+ // the players and the bat
+ const pitcher=await player('baseball','#b91c1c','#f8fafc',Math.floor(rand(11,59)));pitcher.obj.position.set(0,.25,MOUND);scene.add(pitcher.obj);pitcher.play('idle');
+ const batter=await player('baseball','#1d4ed8','#f8fafc',27,'BFS');batter.obj.position.set(-.78,0,.05);batter.obj.rotation.y=Math.PI/2;scene.add(batter.obj);batter.play('idle');setPose(batter,'batStance',1);
+ const bat=new THREE.Mesh(new THREE.CylinderGeometry(.033,.014,.86,14),new THREE.MeshPhysicalMaterial({color:'#c08a52',roughness:.35,clearcoat:.8}));bat.geometry.translate(0,.43,0);bat.castShadow=true;scene.add(bat);
+ let LV=1,D=0,n=0,hrs=0,pts=0,streak=0,longest=0,phase='intro',pitch=null,swing=null,hit=null,resT=0,res=null,takes=0,gold=false,waitT=0;
+ const bug=()=>{S.bug(`PITCH ${Math.min(n+1,10)} OF 10${gold?' · GOLDEN BALL':''}`,`${hrs} HR · ${pts} PTS`);hud(`Pitch ${Math.min(n+1,10)}/10 · ${hrs} HR · ${pts} pts`)};
+ const camHome=()=>{camera.position.set(.3,1.72,4.1);camera.lookAt(-.1,1.0,-12)};camHome();
+ const newPitch=()=>{const lvl=n/9;const nn=n+Math.round(D*6),types=nn<2?[0]:nn<4?[0,1]:nn<6?[0,1,2]:[0,1,2,3,4];const type=types[Math.floor(Math.random()*types.length)];const P=PITCH[type];
+  const mph=lerp(60+D*14,79+D*16,lvl)*P.k*rand(.97,1.03);const inZ=Math.random()<.8-D*.15;
+  const tgt=inZ?new THREE.Vector3(rand(-.17,.17),rand(.58,1.0),0):new THREE.Vector3((Math.random()<.5?-1:1)*rand(.32,.45),rand(.35,1.25),0);
+  const p0=new THREE.Vector3(-.45,1.85,MOUND+1.4),T=p0.distanceTo(tgt)/(mph*.44704),a=new THREE.Vector3(P.brk[0],P.brk[1]-G,0);
+  const v0=tgt.clone().sub(p0).sub(a.clone().multiplyScalar(.5*T*T)).divideScalar(T);
+  pitch={type,mph,inZ:Math.abs(tgt.x)<ZONE.w/2+BR&&tgt.y>ZONE.lo-BR&&tgt.y<ZONE.hi+BR,p0,v0,a,T,t:-1.25,tgt,thrown:false};bug();S.tip(n===0?'Tap ON the ball as it reaches the plate':`${P.n} coming`)};
+ const ballAt=t=>pitch.p0.clone().addScaledVector(pitch.v0,t).addScaledVector(pitch.a,.5*t*t);
+ const toScreen=v=>{const p=v.clone().project(camera),r=S.renderer.domElement.getBoundingClientRect();return {x:(p.x+1)/2*r.width,y:(1-p.y)/2*r.height,h:r.height}};
+ const SWING=.15;   // seconds from the tap until the bat reaches the plate
+ const doSwing=p=>{if(phase!=='pitch'||swing||!pitch)return;swing={t:0,at:pitch.t+SWING,tap:p};setPose(batter,'batSwing',0);SND.swish()};
+ S.onDown=p=>doSwing(p);S.onKey=()=>{const sc=toScreen(new THREE.Vector3(0,(ZONE.lo+ZONE.hi)/2,0));doSwing({x:sc.x,y:sc.y,h:sc.h})};
+ const fly=(ev,la,phi)=>{const v=ev*.44704,a=phi*Math.PI/180,l=la*Math.PI/180;return {p:new THREE.Vector3(.1,.9,-.2),v:new THREE.Vector3(Math.sin(a)*Math.cos(l)*v,Math.sin(l)*v,-Math.cos(a)*Math.cos(l)*v),t:0,ev,la,phi,landed:false,hr:false,wall:false}};
+ const accel=(v,h)=>{const s=v.length(),hz=Math.hypot(v.x,v.z)||1;
+  // drag against the motion; backspin lift at right angles to it, in the vertical plane of the flight
+  const lift=new THREE.Vector3(-v.x/hz*v.y,hz,-v.z/hz*v.y).normalize().multiplyScalar(KL*s*s);v.addScaledVector(v,-KD*s*h).addScaledVector(lift,h);v.y-=G*h};
+ const stepFly=(f,h)=>{accel(f.v,h);f.p.addScaledVector(f.v,h);
+  const r=Math.hypot(f.p.x,f.p.z),phi=Math.atan2(f.p.x,-f.p.z)*180/Math.PI;
+  if(!f.landed&&!f.hr&&Math.abs(phi)<=45&&r>=fence(phi)){if(f.p.y>2.44)f.hr=true;else if(!f.wall){f.wall=true;f.v.x*=-.3;f.v.z*=-.3;f.p.addScaledVector(new THREE.Vector3(f.p.x,0,f.p.z).normalize(),-.1);SND.thud()}}
+  if(f.p.y<BR){if(!f.landed)f.landed=true;f.p.y=BR;f.v.y*=-.35;f.v.x*=.6;f.v.z*=.6}};
+ // the distance Statcast would report: where the flight would come down on the field
+ const project=(ev,la,phi)=>{const f=fly(ev,la,phi);for(let i=0;i<4000&&f.p.y>0;i++){accel(f.v,.005);f.p.addScaledVector(f.v,.005)}return Math.hypot(f.p.x,f.p.z)/FT};
+ const result=(kind,big,sub)=>{res=kind;resT=S.t;S.call(big,kind==='hr'?'gold':kind==='ball'?'good':'bad',sub)};
+ const contact=()=>{const pb=ballAt(pitch.T),sc=toScreen(pb);const tap=swing.tap;const e=swing.at-pitch.T;        // e > 0: late
+  const dy=(tap.y-sc.y)/(sc.h*.06),dx=(tap.x-sc.x)/(sc.h*.07);const reach=Math.hypot(dx,dy*.8);
+  if(Math.abs(e)>.1-D*.03||reach>1-D*.25)return false;
+  const sq=clamp(1-Math.abs(dy)*.5-Math.pow(Math.abs(e)/.1,1.6)*.4-Math.abs(dx)*.15,0,1);
+  const ev=Math.round(clamp(58+56*sq+rand(-2,2),40,118)),la=Math.round(clamp(20+dy*34+rand(-3,3),-25,75)),phi=Math.round(e/.1*44+rand(-4,4));
+  hit=fly(ev,la,phi);hit.ft=Math.round(project(ev,la,phi));ball.visible=true;trN=0;SND.crack();S.shake(.05);
+  if(sq>.8&&la>18&&la<40)S.slowmo(.35,.5);return true};
+ const nextPitch=()=>{n++;bug();if(n>=10){finish();return}phase='wait';waitT=S.t;setPose(batter,'batStance',1);batter.play('idle');ball.visible=false;hit=null;swing=null;pitch=null;camHome();trail.visible=false};
+ S.onFrame=(dt,t)=>{pitcher.update(dt);batter.update(dt);fans.update(t,dt);
+  if(phase==='wait'&&t-waitT>.9){phase='pitch';newPitch();setPose(pitcher,'pitchSet',.9)}
+  // the bat follows the hands; in the swing it sweeps from over his shoulder, through the zone, and around
+  const hL=new THREE.Vector3(),hR=new THREE.Vector3();batter.bones.LeftHand.getWorldPosition(hL);batter.bones.RightHand.getWorldPosition(hR);bat.position.copy(hL).lerp(hR,.5);
+  const s=swing?clamp(swing.t/(SWING*2),0,1):0;const th=lerp(.15,Math.PI*1.25,ease(s)),el=s<.5?lerp(1.05,-.05,s*2):lerp(-.05,.6,(s-.5)*2);
+  bat.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(Math.sin(th)*Math.cos(el),Math.sin(el),Math.cos(th)*Math.cos(el)));
+  if(swing){swing.t+=dt;batter.w=Math.min(1,swing.t/SWING)}
+  if(phase==='pitch'&&pitch){pitch.t+=dt;
+   if(pitch.t<-.55)setPose(pitcher,'pitchSet',.9);else if(pitch.t<-.05)setPose(pitcher,'pitchCock',ease(clamp((pitch.t+.55)/.4,0,1)));else setPose(pitcher,'pitchThrow',1);
+   if(window.__bfs3dAuto&&!swing&&pitch.t>=pitch.T-SWING-dt*.5){const sc=toScreen(ballAt(pitch.T));doSwing({x:sc.x,y:sc.y,h:sc.h})}   // test hook
+   if(pitch.t>=0){if(!pitch.thrown){pitch.thrown=true;ball.visible=true;SND.tone(160,.06,.15)}
+    if(!hit){ball.position.copy(ballAt(Math.min(pitch.t,pitch.T+.25)));ball.rotation.x+=dt*40}
+    if(swing&&!swing.done&&pitch.t>=swing.at){swing.done=true;contact()}
+    if(!hit&&pitch.t>pitch.T+.3&&!res){
+     if(swing){streak=0;gold=false;result('k','STRIKE','Swing and a miss')}
+     else if(!pitch.inZ&&takes<3){takes++;result('ball','BALL','Good eye: you get that pitch back')}
+     else{streak=0;result('k','STRIKE','Looking. Swing at strikes')}
+     phase='res'}}}
+  if(hit){for(let k=0;k<6;k++)stepFly(hit,dt/6);hit.t+=dt;ball.position.copy(hit.p);
+   if(trN<TR){trP.set([hit.p.x,hit.p.y,hit.p.z],trN*3);trN++;trail.geometry.setDrawRange(0,trN);trail.geometry.attributes.position.needsUpdate=true;trail.visible=true}
+   // the broadcast camera: up and behind home, following the ball out
+   if(hit.t>.15){camera.position.lerp(new THREE.Vector3(hit.p.x*.15,lerp(1.72,14,clamp(hit.t,0,1)),lerp(4.1,26,clamp(hit.t,0,1))),dt*2.5);camera.lookAt(hit.p.x*.8,Math.max(2,hit.p.y*.8),Math.min(-10,hit.p.z*.85))}
+   if(!res&&(hit.hr||hit.landed||hit.wall&&hit.t>1||hit.t>7)){phase='res';
+    const phi=Math.atan2(hit.p.x,-hit.p.z)*180/Math.PI,stat=`${hit.ft} ft · ${hit.ev} mph · ${hit.la}°`;
+    if(hit.hr){hrs++;streak++;const v=Math.min(13,7+Math.max(0,Math.floor((hit.ft-350)/20)))*(gold?2:1);pts+=v;longest=Math.max(longest,hit.ft);SND.cheer(1.3);SND.horn();fans.cheer(1);S.confetti(hit.p.clone(),120);
+     result('hr',hit.ft>=450?'MOONSHOT!':gold?'GOLDEN HOMER!':'GONE!',`${stat} · +${v}`);gold=streak>=3&&!gold;if(gold)setTimeout(()=>S.call('GOLDEN BALL','gold','Next homer counts double'),1300)}
+    else{streak=0;gold=false;SND.groan();
+     if(Math.abs(hit.phi)>45||Math.abs(phi)>45)result('foul','FOUL BALL',stat);
+     else if(hit.la<10)result('out','GROUNDER',`${hit.ev} mph · ${hit.la}°. Tap a touch lower on the ball`);
+     else if(hit.la>48)result('out','POP UP',`${hit.la}°. Tap a touch higher on the ball`);
+     else if(hit.wall)result('out','OFF THE WALL',`${stat}. So close`);
+     else result('out',hit.ev<85?'WEAK CONTACT':'FLY OUT',`${stat}${Math.abs(hit.phi)>30?'. Time it closer to straightaway':''}`)}}}
+  if(res&&t-resT>(res==='hr'?2.6:res==='ball'?1.1:1.6)){const was=res;res=null;if(was==='ball'){phase='wait';waitT=t;ball.visible=false;pitch=null;swing=null;setPose(batter,'batStance',1);return}nextPitch()}};
+ const finish=()=>{phase='done';setTimeout(()=>{const sc=Math.min(100,pts);S.stop();done(sc,`${hrs} home run${hrs===1?'':'s'}${longest?`, longest ${longest} ft`:''}.`+S.record('hr',LV,sc))},900)};
+ bug();LV=await S.intro({id:'hr',sport:'Baseball',title:'Home Run Derby',how:['Ten pitches. Tap ON the ball right as it reaches the plate.','Early pulls it, late pushes it the other way. Tap under the ball to lift it, over it to drive it.','Take a ball outside the zone and you get the pitch back. Three homers in a row earns a golden ball worth double.']});D=lvD(LV);phase='wait';waitT=S.t;
+ return {stop:()=>S.stop()}}

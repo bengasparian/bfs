@@ -9,11 +9,11 @@ const B=BFS,E=esc,st=B.st,$=id=>document.getElementById(id);
 // ------------------------------------------------------------------ the games (max = most points one play can pay;
 // gap = seconds a real play takes at least; both are also in firestore.rules)
 const G={
- ft:{n:'Free Throw',sp:'nba',k:'arcade',max:100,gap:25,d:'Hold to load the shot, release in the green while the rim sways. Swish 10, make 8. The window shrinks every shot.'},
- pk:{n:'Penalty Shootout',sp:'soccer',k:'arcade',max:100,gap:25,d:'Press where you want it, hold for power, release. Strike it clean into a corner and the keeper can\'t get there.'},
- hr:{n:'Home Run Derby',sp:'mlb',k:'arcade',max:100,gap:25,d:'Read the windup: fastball, changeup or curve. Time the swing to the plate; perfect contact goes 445 feet.'},
- fg:{n:'Field Goal',sp:'nfl',k:'arcade',max:100,gap:25,d:'Aim into the wind, then hit the power window; too much hooks it. 25 to 60 yards.'},
- so:{n:'Shootout',sp:'nhl',k:'arcade',max:100,gap:20,d:'The goalie glides post to post. Shoot where he isn\'t; top shelf beats the pads.'},
+ ft:{n:'Around the World',sp:'nba',k:'arcade',max:100,gap:25,d:'3D. Ten spots from the free-throw line out to the logo. Pull down into the green band, flick up at the rim. Three in a row and you\'re on fire. Five levels, Rookie to Legend.'},
+ pk:{n:'Penalty Shootout',sp:'soccer',k:'arcade',max:100,gap:25,d:'3D. Swipe to the spot you want, swipe fast for pace, curve it to bend it. Every keeper has a style, and some learn where you like to shoot. Five levels.'},
+ hr:{n:'Home Run Derby',sp:'mlb',k:'arcade',max:100,gap:25,d:'3D, under the lights. Tap on the ball as it reaches the plate: timing sets the direction, where you tap sets the launch. Real exit velocity, launch angle and distance. Five levels.'},
+ fg:{n:'Field Goal',sp:'nfl',k:'arcade',max:100,gap:25,d:'3D. Eight kicks from 25 to 60 yards. Read the wind on the ribbons, swipe at the posts; overswing and you hook it. Doink it and it might still go in. Five levels.'},
+ so:{n:'Shootout',sp:'nhl',k:'arcade',max:100,gap:20,d:'3D. Five breakaways. Drag to deke and make the goalie slide, then flick up to shoot before you run out of ice. Go high when he drops. Five levels.'},
  spin:{n:'Spin Draft',sp:'all',k:'arcade',max:100,gap:60,d:'NFL, NBA, NHL or MLB: spin a real team, draft one of its players, fill your lineup, then play a full season against the real league.'},
  hl:{n:'Higher or Lower',sp:'all',k:'know',max:150,gap:20,d:'Pick a sport. Real BFS numbers two at a time: higher or lower? 10 a right answer, up to 15 in a row.'},
  gp:{n:'Guess the Player',sp:'all',k:'know',max:100,gap:20,d:'Pick a sport. Clues one at a time: position, team, stat line, initials. Fewer clues, more points.'},
