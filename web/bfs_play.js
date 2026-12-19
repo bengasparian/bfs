@@ -17,7 +17,7 @@ const G={
  spin:{n:'Spin Draft',sp:'all',k:'arcade',max:100,gap:60,d:'NFL, NBA, NHL or MLB: spin a real team, draft one of its players, fill your lineup, then play a full season against the real league.'},
  hl:{n:'Higher or Lower',sp:'all',k:'know',max:150,gap:20,d:'Pick a sport. Real BFS numbers two at a time: higher or lower? 10 a right answer, up to 15 in a row.'},
  gp:{n:'Guess the Player',sp:'all',k:'know',max:100,gap:20,d:'Pick a sport. Clues one at a time: position, team, stat line, initials. Fewer clues, more points.'},
- tr:{n:'Trivia Blitz',sp:'all',k:'know',max:100,gap:30,d:'Pick a sport. 10 questions from today\'s real numbers in 60 seconds. 10 a right answer.'},
+ tr:{n:'Trivia Blitz',sp:'all',k:'know',max:100,gap:30,d:'Pick a sport. 10 questions from more than a thousand: champions and MVPs back to 1980, World Cups back to 1930, stat leaders and awards back to 2004, and this season\'s numbers. 90 seconds, and no repeats until you\'ve seen them all.'},
  gr:{n:'Daily Grid',sp:'nba',k:'know',max:200,gap:72000,d:'Nine squares, each a team and a stat. Name a player who fits each one. One puzzle a day.'},
  pick:{n:"Pick'em",sp:'all',k:'predict',srv:1,d:"Pick today's winners. A right pick pays more the less BFS believed in it (up to 40 a game)."},
  dfs:{n:'Daily Draft',sp:'nba',k:'fantasy',srv:1,d:'Five players under the cap for tonight\'s games, scored on their real box scores.'},
@@ -350,6 +350,22 @@ async function qbank(sp){const LS_=lsOf(sp);const [L,Ds,ADV]=await Promise.all([
    const o=uniq([y,...shuffle([y-8,y-5,y-3,y-2,y-1,y+1,y+2,y+3,y+5,y+8]).slice(0,3)]).map(String);add(m[1]>=5000?3:2,`${m[2]}: what year? ${m[5]}`,String(y),o,`${m[2]}: ${m[4]}`,'hist')})}
  return Q}
 // ten questions: 3 warm-ups, 4 pros, 3 experts, never more than two of one kind and never the same question twice
+// Trivia Blitz mixes this season's numbers with the history bank (data/trivia.json: champions since 1980, World Cups since 1930,
+// season leaders and awards since 2004). Questions you've seen are remembered on this device and skipped until you've seen them all.
+const SEENK='bfs_trseen';
+const qhash=s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return (h>>>0).toString(36)};
+function histMix(Q,H,sp){let seen;try{seen=new Set(JSON.parse(localStorage.getItem(SEENK)||'[]'))}catch(e){seen=new Set()}
+ const want=sp==='all'?null:sp;const hist=(H&&H.q||[]).filter(q=>!want||q.sp===want).map(q=>({id:'h'+q.id,q:q.q,o:q.o,a:q.o[q.a],ex:q.x,d:q.d,ty:'h'+q.t}));
+ const cur=Q.map(q=>Object.assign({id:'c'+qhash(q.q)},q));
+ const pool=hist.concat(cur);let fresh=pool.filter(q=>!seen.has(q.id));
+ if(fresh.length<10){pool.forEach(q=>seen.delete(q.id));fresh=pool}               // seen them all: start the cycle again
+ // six from history and four from this season (or all ten from whichever has questions), warm-ups first
+ const H6=quizSet(fresh.filter(q=>q.id[0]==='h'),hist.length?(cur.length?6:10):0);
+ let qs=H6.concat(quizSet(fresh.filter(q=>q.id[0]==='c'),10-H6.length));
+ if(qs.length<10)qs=qs.concat(quizSet(fresh.filter(q=>!qs.includes(q)),10-qs.length));
+ qs=qs.slice(0,10).sort((a,b)=>a.d-b.d);qs.forEach(q=>seen.add(q.id));
+ try{localStorage.setItem(SEENK,JSON.stringify([...seen].slice(-8000)))}catch(e){}
+ return qs}
 function quizSet(Q,n=10){const out=[],used=new Set(),per={};const ok=q=>!used.has(q.q)&&(per[q.ty]||0)<2;
  const take=(L,k)=>{for(const q of shuffle(L.slice())){if(k<=0||out.length>=n)break;if(!ok(q))continue;used.add(q.q);per[q.ty]=(per[q.ty]||0)+1;out.push(q);k--}};
  take(Q.filter(q=>q.d===1),3);take(Q.filter(q=>q.d===2),4);take(Q.filter(q=>q.d===3),3);if(out.length<n){Object.keys(per).forEach(k=>per[k]=0);take(Q,n-out.length)}
@@ -359,7 +375,7 @@ const qord=n=>n+(n%100>=11&&n%100<=13?'th':({1:'st',2:'nd',3:'rd'})[n%10]||'th')
 const DL=['','Warm-up','Pro','Expert'];
 // ---- Trivia Blitz: 10 questions, warm-ups first, experts last, 90 seconds
 function TR(el,done,hud,sp){let alive=true,score=0,i=0,end=0,timer=0,streak=0;
- (async()=>{const Q=await qbank(sp);const qs=quizSet(Q,10);if(qs.length<5){card(el,'<p>Not enough live numbers for this sport right now. Try All sports.</p>');return}
+ (async()=>{const [Q,H]=await Promise.all([qbank(sp),B.data('trivia').catch(()=>null)]);const qs=histMix(Q,H,sp);if(qs.length<5){card(el,'<p>Not enough questions for this sport right now. Try All sports.</p>');return}
   end=performance.now()+90000;
   const clock=()=>{if(!alive)return;const left=Math.max(0,Math.ceil((end-performance.now())/1000));hud(`${left}s · ${i}/${qs.length} · ${score} pts`);const b=el.querySelector('.trbar i');if(b)b.style.width=(100*left/90)+'%';if(left<=0){alive=false;done(score,`${score/10} right before the clock ran out.`);return}timer=setTimeout(clock,250)};clock();
   const ask=()=>{if(!alive)return;if(i>=qs.length){alive=false;clearTimeout(timer);done(score,`${score/10} of ${qs.length} right.`);return}const q=qs[i];

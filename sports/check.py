@@ -129,11 +129,23 @@ def stories(D):
             bad_ = prose.issues(t); assert not bad_, f"story {s['id']}: {bad_[0]} in {t[:80]!r}"
 
 
+
+def trivia(D):
+    """every question: four distinct options, one right answer, an explanation, a known sport and difficulty, unique ids"""
+    Q = D["q"]; assert len(Q) >= 500, f"only {len(Q)} questions"
+    ids = [q["id"] for q in Q]; assert len(ids) == len(set(ids)), "duplicate question ids"
+    for q in Q:
+        assert q["sp"] in ("nfl", "nba", "nhl", "mlb", "soccer", "college"), q["id"]
+        assert q["d"] in (1, 2, 3) and q["q"].endswith("?"), q["id"]
+        assert len(q["o"]) == 4 and len({o.lower() for o in q["o"]}) == 4 and all(o.strip() for o in q["o"]), f"options {q['id']}"
+        assert 0 <= q["a"] < 4 and q["x"], q["id"]
+        assert "None" not in q["q"] + q["x"] + " ".join(q["o"]), q["id"]
+
 CHECKS = {**{s: (lambda D, s=s: team_sport(D, s)) for s in ("nba", "nhl", "mlb", "ncaam", "ncaaf", "nfl", "wnba")},
           **{f"{s}_fantasy": (lambda D, s=s: fantasy(D, s)) for s in ("nba", "nhl", "mlb")},
           **{s: (lambda D, s=s: soccer(D, s)) for s in ("epl", "laliga", "bund", "seriea", "ligue1", "mls")},
           **{f"adv_{s}": adv for s in ("nba", "wnba", "nfl", "nhl")},
-          "mma": mma, "boxing": boxing, "stories": stories, "leaders": leaders}
+          "mma": mma, "boxing": boxing, "stories": stories, "leaders": leaders, "trivia": trivia}
 
 for name, fn in CHECKS.items():
     f = os.path.join(OUT, f"{name}.json")

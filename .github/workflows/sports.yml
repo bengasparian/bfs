@@ -73,6 +73,10 @@ jobs:
         id: stories
         continue-on-error: true
         run: python -m sports.stories
+      - name: Trivia bank (champions since 1980, season leaders and awards since 2004)
+        id: trivia
+        continue-on-error: true
+        run: python -m sports.trivia
       - name: Check every file (a file that fails goes back to its last good version)
         run: python -m sports.check
       - name: Save
