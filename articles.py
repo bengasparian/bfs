@@ -1211,7 +1211,7 @@ def boxed(gs):
 SPEC_RE = re.compile(r"\b(could|may|might|if|would|possibly|potentially|considering|weighing|fears?|feared)\b", re.I)   # not confirmed yet
 # December 2026: "Is Parker Washington Out for the Season? Injury Update and Fantasy Football Outlook" was read as a report
 # that he was out for the season. A headline that asks a question, or that is a status explainer, is never a confirmation.
-QUESTION_RE = re.compile(r"\?|^\s*(is|are|will|could|should|does|did|has|have|can|what|when|how|why)\b|\binjury update\b|\bwhat we know\b|\boutlook\b", re.I)
+QUESTION_RE = re.compile(r"\?|^\s*(is|are|will|could|should|does|did|has|have|can|what|when|how|why)\b|\binjury update\b|\bwhat we know\b|\boutlook\b|\b(likely|probably|reportedly feared|in danger of|at risk of)\b", re.I)
 def spec(hl): return bool(SPEC_RE.search(hl or '') or QUESTION_RE.search(hl or ''))
 REINAPP_RE = re.compile(r"\b(appl(y|ies|ied)|fil(e|es|ed|ing)|seek(s|ing)?|looking to get|request(s|ed)?|petition(s|ed)?)\b[^.;:]{0,40}\breinstat", re.I)   # applied for reinstatement
 REINSTATED_RE = re.compile(r"\b((has been|was|is|gets|got|officially|been)\s+reinstated|reinstated by|(nfl|league) reinstates)\b", re.I)
@@ -1233,6 +1233,8 @@ def correct_breaking():
         p = PI.get(m.group(1)) if m else None
         if not p: continue
         kind, w, pub = m.group(2), a.get('wk'), pdt(a.get('pub'))
+        if kind == 'out' and re.search(r"for the season|season over|done for the season|rest of the season", (a.get('title') or '') + ' ' + (a.get('dek') or ''), re.I) and 'for the season' not in (p.get('injn') or ''):
+            kind = 'season'   # rewritten as season-ending from a status BFS no longer has (Dec 2026: Drake Maye)
         played = {r[0] for r in p.get('gl') or [] if any(v for v in r[1:])}   # weeks he took the field with a stat
         u = next((x.get('u') for x in a.get('src') or [] if x.get('u')), None)
         h = byu.get(u) or (a.get('nh') if (a.get('nh') or {}).get('u') == u else None)
@@ -1247,6 +1249,8 @@ def correct_breaking():
             ir = any(b.get('kind') == 'breaking' and str(b.get('key', '')).startswith(f"brk-{p['id']}-ir") for b in ARTS.values())
             why = (f"the report it was based on ({src}) only asked whether he was out for the season; it was not a confirmation" if QUESTION_RE.search(hl) else f"the report it was based on ({src}) said the injury could end his season, which is not a confirmation") + ("; he is headed to injured reserve, which means at least four games" if ir else '')
             verdict = 'That was premature'
+        if not why and kind == 'season' and h and not SEASON_RE.search(hl) and 'for the season' not in (p.get('injn') or ''):
+            why = f"the report it was based on ({src}) said he would miss his next game, not that his season was over"; verdict = 'That was premature'
         if not why and kind == 'out' and h:
             mw = re.search(r'\bweek (\d+)', hl, re.I)
             g_ = next((y for y in (D.get('sched') or {}).get(p['t']) or [] if at and pub and len(y) > 5 and y[5] and pdt(y[5]) and at - datetime.timedelta(hours=8) <= pdt(y[5]) <= max(pub, at)), None)

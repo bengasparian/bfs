@@ -305,7 +305,7 @@ _RI={pid_:(pd.Timestamp(v_['d']),v_['s']) for pid_,v_ in (_NST.get('reinstated')
 # showed with no status)
 _SPEC=_re.compile(r"\b(could|may|might|if|would|possibly|potentially|considering|weighing|fears?|feared)\b",_re.I)
 # a headline that asks ("Is X Out for the Season?") or explains ("Injury Update", "Outlook") is a guess, not a report (Dec 2026)
-_SPEC_Q=_re.compile(r"\?|^\s*(is|are|will|could|should|does|did|has|have|can|what|when|how|why)\b|\binjury update\b|\bwhat we know\b|\boutlook\b",_re.I)
+_SPEC_Q=_re.compile(r"\?|^\s*(is|are|will|could|should|does|did|has|have|can|what|when|how|why)\b|\binjury update\b|\bwhat we know\b|\boutlook\b|\b(likely|probably|reportedly feared|in danger of|at risk of)\b",_re.I)
 _TLIR=_re.compile(r"\b(placed on|land(?:s|ing)? on|go(?:es|ing)? on|head(?:s|ed|ing)? to|to) (?:the )?(?:ir|injured reserve)\b",_re.I)
 _TLIND=_re.compile(r"\b(out indefinitely|(?:miss|misses|missing) (?:an? )?(?:extended|significant|extensive|lengthy) (?:period|time|stretch|amount)|extended absence)\b",_re.I)
 NEWS_TL=0; _GS={}
