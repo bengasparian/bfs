@@ -46,6 +46,19 @@ def names(S, season):
     return dict(zip(W.player_id.astype(str), W.player_display_name.astype(str)))
 
 
+
+def drive_stats(P, side_col):
+    """per team (as offense when side_col is posteam, as defense when defteam): drives, points per drive, touchdown, field goal,
+    punt and turnover rates, three-and-outs"""
+    d = P[P.posteam.notna() & P.drive.notna() & P.fixed_drive_result.notna()].groupby(["game_id", "posteam", "drive"]).agg(
+        res=("fixed_drive_result", "first"), plays=("play_type", lambda x: int(x.isin(["pass", "run"]).sum())), defteam=("defteam", "first")).reset_index()
+    d["pts"] = d.res.map({"Touchdown": 7, "Field goal": 3, "Opp touchdown": -7, "Safety": -2}).fillna(0)
+    d["tno"] = (d.res == "Punt") & (d.plays <= 3); d["to"] = d.res.isin(["Turnover", "Opp touchdown"])
+    g = d.groupby(side_col).agg(n=("pts", "size"), ppd=("pts", "mean"), td=("res", lambda r: (r == "Touchdown").mean()), fg=("res", lambda r: (r == "Field goal").mean()),
+                                punt=("res", lambda r: (r == "Punt").mean()), tno=("tno", "mean"), to=("to", "mean"))
+    return g, g.mean(numeric_only=True)
+
+
 def team_tables(P):
     """per-team offense and defense numbers, league-wide"""
     pl = P[P.play_type.isin(["pass", "run"]) & P.epa.notna() & P.posteam.notna()].copy()
@@ -455,6 +468,94 @@ def hidden_story(D, P, O, Dd, LO, LD, nm, story, NOW, used, skip=()):
     return story(sid, "nfl", "deep", title, dek, bl, team=t, sub="hidden", fact=f"{kind}-{t}")
 
 
+
+# ------------------------------------------------------------------------------------------------ a unit: the offense or the defense
+def unit_story(D, P, O, Dd, LO, LD, t, nm, story, NOW, side, best):
+    m = D["teams"][t]; full, short = m["n"], m["s"]; Tf, Ts = f"The {full}", f"the {short}"; N = len(O); off = side == "offense"
+    X, LX = (O, LO) if off else (Dd, LD); x = X.loc[t]
+    r = rk(X, t, "epa", high=off)[0]; word = "offense" if off else "defense"
+    sid = f"deep-nfl-unit-{side}-{t}-{NOW.strftime('%Y%m%d')}"
+    per_g = (x.epa - LX["epa"]) * x.plays / x.games * (1 if off else -1)
+    bl = [{"p": f"{Tf} {'gain' if off else 'allow'} {sg(x.epa, 3)} expected points per play, {ordn(r)} of {N} {'offenses' if off else 'defenses'}. Against an average {word}, that's worth {sg(per_g)} points a game."},
+          {"p": pick(sid + "h", (f"Points and yards can lie; expected points per play doesn't, because it accounts for down, distance and field position on every snap. Let's take {poss_(Ts)} {word} apart: the passing game, "
+                                 "the run game, the big plays, the money downs, the players and what lasts."),
+                     f"Here's the full breakdown of the {word}, snap by snap.")},
+          {"stats": [["EPA per play", sg(x.epa, 3), f"{ordn(r)} of {N}"], ["Success rate", pc(x.succ), f"{ordn(rk(X, t, 'succ', high=off)[0])}"],
+                     ["Explosive plays", pc(x.expl), f"{ordn(rk(X, t, 'expl', high=off)[0])}"], ["Third down", pc(x.third), f"{ordn(rk(X, t, 'third', high=off)[0])}"]]}]
+    bl.append({"h": "Pass or run?"})
+    pe = (x.pass_epa - LX["pass_epa"]) * x.pass_n / x.games * (1 if off else -1); re_ = (x.rush_epa - LX["rush_epa"]) * x.rush_n / x.games * (1 if off else -1)
+    bl.append({"chart": {"type": "cbar", "title": f"{short}: the {word} in expected points a game vs average", "d": 1, "rows": [{"k": "Passing" if off else "Pass defense", "v": round(float(pe), 1)}, {"k": "Running" if off else "Run defense", "v": round(float(re_), 1)}],
+                         "note": "Positive helps the team. Sacks, scrambles and interceptions count in the passing numbers."}})
+    bl.append({"p": f"{'Through the air' if off else 'Against the pass'}: {sg(x.pass_epa, 3)} EPA per dropback ({ordn(rk(X, t, 'pass_epa', high=off)[0])}), sacks on {pc(x.sack)} of dropbacks, interceptions on {pc(x.int)}. "
+                    f"{'On the ground' if off else 'Against the run'}: {sg(x.rush_epa, 3)} EPA per run ({ordn(rk(X, t, 'rush_epa', high=off)[0])}), {pc(x.stuff)} of runs stopped at or behind the line. "
+                    + ("The passing game is the engine, which is how modern offenses win." if off and pe > re_ + 1 else "The run game is unusually valuable, which is rarer than people think." if off and re_ > pe else
+                       "Stopping the pass is the foundation, and that's the half of defense that matters most." if not off and pe > re_ + 1 else "It's built on stopping the run." if not off else "")})
+    bl.append({"h": "Big plays and the money downs"})
+    bl.append({"p": f"{pc(x.expl)} of plays {'go' if off else 'against them go'} for big gains (passes of 20+, runs of 10+; league {pc(LX['expl'])}). On third down {'they convert' if off else 'opponents convert'} {pc(x.third)} (league {pc(LX['third'])}), "
+                    f"and in the red zone {'they score touchdowns' if off else 'opponents score touchdowns'} on {pc(x.rz)} of trips. " + (f"Third-down rates are streaky; early-down success ({pc(x.early_succ)}) is the steadier read." )})
+    ds, dl = drive_stats(P, "posteam" if off else "defteam")
+    if t in ds.index:
+        q_ = ds.loc[t]
+        bl.append({"h": "Drive by drive"})
+        bl.append({"p": f"{'Their' if off else 'Opponents\''} drives end in a touchdown {pc(q_.td, 0)} of the time (league {pc(dl.td, 0)}), a field goal {pc(q_.fg, 0)}, a punt {pc(q_.punt, 0)} and a turnover {pc(q_.to, 0)}. "
+                        f"{pc(q_.tno, 0)} are three-and-outs (league {pc(dl.tno, 0)}). That's {n1(q_.ppd, 2)} points per drive against a league average of {n1(dl.ppd, 2)}, "
+                        f"across {int(q_.n)} drives."})
+    half = P[P.play_type.isin(["pass", "run"]) & P.epa.notna() & ((P.posteam == t) if off else (P.defteam == t))]
+    h1, h2 = half[half.qtr <= 2].epa.mean(), half[half.qtr.between(3, 4)].epa.mean()
+    close_ = half[half.score_differential.abs() <= 8].epa.mean() if "score_differential" in half else float("nan")
+    bl.append({"h": "First half, second half"})
+    bl.append({"p": f"Before halftime the {word} is at {sg(h1, 3)} EPA per play; after it, {sg(h2, 3)}. "
+                    + ((("It gets better after halftime, a sign of a staff that adjusts well." if h2 > h1 + .04 else "It fades after halftime, which usually points at adjustments or depth." if h2 < h1 - .04 else "It's about the same in both halves.")) if off else
+                       ("It tightens up after halftime, a sign of good adjustments." if h2 < h1 - .04 else "It wears down after halftime." if h2 > h1 + .04 else "It's about the same in both halves."))
+                    + (f" With the game within one score, it's {sg(close_, 3)} per play." if not math.isnan(close_) else "")})
+    bl.append({"h": "The players"})
+    if off:
+        q = qbs(P, t, nm); tg = targets(P, t, nm)
+        if len(q): bl.append(table(["Quarterback", "Dropbacks", "EPA/dropback", "CPOE", "Sack rate"], [[r_.name, int(r_.n), sg(r_.epa, 3), sg(r_.cpoe, 1) if not math.isnan(r_.cpoe) else "-", pc(r_.sack)] for r_ in q.head(2).itertuples() if r_.n >= 20]))
+        if len(tg): bl.append(table(["Target", "Share", "Yards", "EPA/target"], [[r_.name, pc(r_.share, 0), int(r_.yds), sg(r_.epa / r_.tg, 2)] for r_ in tg.head(5).itertuples()]))
+        ru = P[(P.posteam == t) & (P.play_type == "run") & P.rusher_player_id.notna() & P.epa.notna()].groupby("rusher_player_id").agg(n=("epa", "size"), epa=("epa", "mean"), yds=("yards_gained", "sum"), name=("rusher_player_name", "last")).reset_index().sort_values("n", ascending=False)
+        if len(ru):
+            r0 = ru.iloc[0]; nm0 = nm.get(str(r0.rusher_player_id), r0["name"])
+            bl.append({"p": f"The lead back, {nm0}, has {int(r0.n)} carries for {int(r0.yds)} yards at {sg(r0.epa, 3)} EPA per carry."
+                            + (f" At quarterback, {q.iloc[0]['name']} is the key: {sg(q.iloc[0].epa, 3)} EPA per dropback." if len(q) else "")})
+    else:
+        dd = P[(P.defteam == t)]
+        full = lambda ser_id, ser_nm: pd.Series([nm.get(str(i), n_) for i, n_ in zip(ser_id, ser_nm)], dtype=object)
+        sk1 = full(dd.sack_player_id.dropna(), dd.sack_player_name.dropna()); hs1 = full(pd.concat([dd.half_sack_1_player_id.dropna(), dd.half_sack_2_player_id.dropna()]), pd.concat([dd.half_sack_1_player_name.dropna(), dd.half_sack_2_player_name.dropna()]))
+        sacks = sk1.value_counts().add(hs1.value_counts() * .5, fill_value=0).sort_values(ascending=False)
+        ints = full(dd.interception_player_id.dropna(), dd.interception_player_name.dropna()).value_counts()
+        hits = full(pd.concat([dd.qb_hit_1_player_id.dropna(), dd.qb_hit_2_player_id.dropna()]), pd.concat([dd.qb_hit_1_player_name.dropna(), dd.qb_hit_2_player_name.dropna()])).value_counts()
+        txt = ""
+        if len(sacks): txt += "The pass rush: " + "; ".join(f"{k} ({n1(v, 1).rstrip('0').rstrip('.')} sacks{', ' + str(int(hits.get(k, 0))) + ' QB hits' if hits.get(k, 0) else ''})" for k, v in sacks.head(3).items()) + ". "
+        if len(ints): txt += "The ball hawks: " + "; ".join(f"{k} ({v} INT{'s' if v > 1 else ''})" for k, v in ints.head(3).items()) + ". "
+        txt += f"As a team: {int(x.sacks)} sacks and {int(x.ints + x.fl)} takeaways."
+        bl.append({"p": txt})
+    # game by game
+    pl = P[P.play_type.isin(["pass", "run"]) & P.epa.notna()]
+    gg = pl[(pl.posteam == t) if off else (pl.defteam == t)].groupby(["week", "game_id"]).agg(epa=("epa", "mean"), opp=("defteam" if off else "posteam", "first")).reset_index().sort_values("week")
+    if len(gg) >= 5:
+        bl.append({"h": "Week by week"})
+        bl.append({"chart": {"type": "bars", "title": f"{short}: {word} EPA per play, every game", "y": "vs league average (positive = good for them)",
+                             "bars": [{"x": f"Wk {int(q_.week)}", "v": round(float((q_.epa - LX['epa']) * (1 if off else -1)), 3), "tip": f"vs {q_.opp}: {sg(q_.epa, 3)}"} for q_ in gg.itertuples()]}})
+        gd = int(((gg.epa > LX["epa"]) if off else (gg.epa < LX["epa"])).sum())
+        bl.append({"p": f"Better than an average {word} in {gd} of {len(gg)} games. Last three: {', '.join(sg(v, 2) for v in gg.epa.tail(3))} EPA per play."})
+    bl.append({"h": "How it compares"})
+    top5 = X.epa.sort_values(ascending=not (off == best)).head(5)
+    bl.append(table(["Rank", "Team", "EPA per play"], [[str(i + 1), D["teams"].get(k, {}).get("s", k), sg(v, 3)] for i, (k, v) in enumerate(top5.items())]))
+    bl.append({"h": "What lasts"})
+    bl.append({"p": ("Passing efficiency is the most stable thing an offense does, and it follows the quarterback. Turnovers, red-zone rates and third downs swing the most. " if off else
+                     "Pass defense varies more from year to year than people expect, and turnovers swing the most of all; pressure and run defense are steadier. ")
+                    + f"For {Ts}, the parts to trust most: success rate ({pc(x.succ)}) and EPA per {'dropback' if off else 'dropback allowed'} ({sg(x.pass_epa, 3)})."})
+    bl.append({"h": "What it means"})
+    bl.append({"p": f"{sg(per_g)} points a game against an average {word} is worth roughly {n1(abs(per_g) * 17 / 35, 1)} wins over a 17-game season (about 35 points of margin is a win). {cap(Ts)} are {m['rec']} and {ordn(m['rk'])} in BFS Power."})
+    nl = nxt(D, t)
+    if nl: bl.append({"p": nl})
+    bl.append(learn())
+    title = (f"How {Ts} built {'the best ' + word if r == 1 else 'one of the best ' + word + 's'} in the NFL" if best else f"What's broken in {poss_(Ts)} {word}")
+    dek = f"{sg(x.epa, 3)} EPA per play, {ordn(r)} of {N}. Pass vs run, the big plays, the money downs, the players, week by week."
+    return story(sid, "nfl", "deep", title, dek, bl, team=t, sub="unit", fact=f"{side}-{t}")
+
+
 def nfl_deep(D, story, NOW, S, old):
     y = D.get("season") or (NOW.year if NOW.month >= 9 else NOW.year - 1)
     P = load(y, S)
@@ -491,5 +592,16 @@ def nfl_deep(D, story, NOW, S, old):
         if s and (not th or s.get("fact") == th.get("fact")): out.append(s)
     except Exception:
         import traceback; traceback.print_exc()
+    tu = today.get("unit"); side = "offense" if NOW.date().toordinal() % 2 == 0 else "defense"; best = (NOW.date().toordinal() // 2) % 2 == 0
+    if tu: side = str(tu.get("fact", "offense-")).split("-")[0]; best = "broken" not in tu["title"]
+    usedu = {s.get("fact") for s in recent if s.get("sub") == "unit" and 0.8 <= age(s) < 30}
+    X = O if side == "offense" else Dd; hi = (side == "offense") == best
+    up_ = [t for t in X.index if (tu and t == tu.get("team")) or (not tu and t not in taken and f"{side}-{t}" not in usedu)]
+    if up_:
+        try:
+            s = unit_story(D, P, O, Dd, LO, LD, max(up_, key=lambda t: X.loc[t, "epa"] if hi else -X.loc[t, "epa"]), nm, story, NOW, side, best)
+            if s: out.append(s)
+        except Exception:
+            import traceback; traceback.print_exc()
     words = lambda s: sum(len(b["p"].split()) for b in s["blocks"] if "p" in b)
     return [s for s in out if words(s) >= 300]

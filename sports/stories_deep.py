@@ -1189,6 +1189,261 @@ def hidden_story(sport, D, T, P, per, L, fact, ADV, story, NOW):
     return s
 
 
+
+# ------------------------------------------------------------------------------------------------ 4. a unit: the offense or the defense
+OFF_K = ["Shooting (eFG%)", "Turnovers", "Offensive rebounds", "Free throws"]
+DEF_K = ["Shot defense (opp eFG%)", "Forcing turnovers", "Defensive rebounds", "Fouling (opp FT rate)"]
+
+
+def unit_story(sport, D, T, P, per, L, t, side, best, ADV, story, NOW):
+    """how a team built the best (or worst) offense or defense: the four factors on that end, the shot profile, the players, the
+    trend, the competition, what is skill and what is luck, and what it means for the season"""
+    tm = Tm(D, t, sport); m = D["teams"][t]; f = per[t]; G = B.games_of(T, t); N = len(per)
+    off = side == "offense"; key = "ortg" if off else "drtg"
+    r, n_ = B.rank(per, t, key, high=off)
+    sid = f"deep-{sport}-unit-{side}-{t}-{NOW.strftime('%Y%m%d')}"
+    val = f[key]; lg = L[key]; gap = (val - lg) if off else (lg - val)
+    vals = sorted((p[key] for p in per.values()), reverse=off)
+    nxt = vals[1] if r == 1 else vals[0]
+    l10 = B.factors(G.tail(10))
+    bl = []
+    word = "offense" if off else "defense"
+    if best:
+        lede = (f"{tm.Full} {'score' if off else 'allow'} {n1(val)} points per 100 possessions, {rk_txt(r, n_, sport)}"
+                + (f", {n1(abs(val - nxt))} points better than anyone else" if r == 1 else "") + f". The league average is {n1(lg)}.")
+    else:
+        lede = (f"{tm.Full} {'score' if off else 'allow'} {n1(val)} points per 100 possessions, {rk_txt(r, n_, sport)}. The league average is {n1(lg)}, "
+                f"so they're giving up {n1(abs(gap))} points per 100 on this end alone.")
+    bl.append({"p": lede})
+    bl.append({"p": pick(sid + "h",
+                         (f"Great {word}s don't happen by accident; there's always a formula. Let's take {poss_(tm.short)} apart and find it: which of the four factors carries it, what the shot profile looks like, "
+                          "who drives it, and how much of it will last.") if best else
+                         (f"A bad {word} is rarely bad at everything. Usually one or two things are broken and the rest is merely average. Let's find out which ones for {tm.short}, who's involved, "
+                          "and whether it's fixable."),
+                         (f"Here's the full breakdown of the {word}: the factors, the shots, the players, the trend and the luck." ))})
+    bl.append({"stats": [[("Offense" if off else "Defense") + " rating", n1(val), rk_txt(r, n_, sport)], ["League average", n1(lg), "points per 100"],
+                         ["Last 10 games", n1(l10[key]), "points per 100"], ["Pace", n1(f["pace"]), "possessions a game"]]})
+    pts = B.points(f, L); ks = OFF_K if off else DEF_K
+    bl.append({"h": "How they do it" if best else "Where it breaks down"})
+    bl.append({"chart": {"type": "cbar", "title": f"{tm.place}: the four factors of the {word}, points per 100 possessions vs the league", "d": 1,
+                         "rows": [{"k": k, "v": fl(pts[k])} for k in ks], "note": "Positive helps the team, negative hurts it, against an average team."}})
+    srt = sorted(((k, pts[k]) for k in ks), key=lambda r_: -r_[1] if best else r_[1])
+    for k, v in srt[:2]:
+        bl.append({"p": f"**{cap(FACT_TEXT[k][0])}** ({sg(v)} per 100): {FACT_TEXT[k][2] if v > 0 else FACT_TEXT[k][1]}. {factor_line(k, f, per, t, sport)}."})
+    k3, v3 = srt[-1]
+    bl.append({"p": (f"The one part that doesn't help: {FACT_TEXT[k3][0]} ({sg(v3)} per 100). " if best and v3 < 0 else
+                     f"The one part that works: {FACT_TEXT[k3][0]} ({sg(v3)} per 100). " if not best and v3 > 0 else "")
+                    + f"Add the four together and you get {sg(sum(pts[k] for k in ks))} points per 100 possessions, close to the {sg(gap)} gap to the league average."})
+    bl.append({"h": "The shot profile"})
+    if off:
+        bl.append({"p": f"{pc(f['tpar'])} of their shots are threes (league {pc(L['tpar'])}), and they make {pc(f['tp'])} of them (league {pc(L['tp'])}). Inside the arc they shoot {pc(f['two'])} "
+                        f"(league {pc(L['two'])}). They score {n1(f['paint_f'])} points a game in the paint ({rk_txt(*B.rank(per, t, 'paint_f'), sport)}), and get {n1(f['fta_g'])} free throws a game. "
+                        + ("That's a modern shot diet: lots of threes and rim attempts, few long twos." if f["tpar"] > L["tpar"] + .03 and f["paint_f"] > L["paint_f"] else
+                           "They live inside, which is efficient when it works and hard to guard." if f["paint_f"] > L["paint_f"] + 4 else
+                           "They lean on the three, which raises the ceiling and the variance." if f["tpar"] > L["tpar"] + .04 else
+                           "It's a fairly balanced diet.")})
+    else:
+        bl.append({"p": f"Opponents take {pc(f['o_tpar'])} of their shots from three against them (league {pc(L['o_tpar'])}) and make {pc(f['o_tp'])} (league {pc(L['o_tp'])}). Inside the arc they shoot "
+                        f"{pc(f['o_two'])} (league {pc(L['o_two'])}). They allow {n1(f['paint_a'])} points a game in the paint ({rk_txt(*B.rank(per, t, 'paint_a', False), sport)}), and block {n1(f['blk_g'])} shots a game "
+                        f"with {n1(f['stl_g'])} steals. "
+                        + ("The real skill on display is the inside number: twos are where a defense has the most control." if abs(f["o_two"] - L["o_two"]) > .02 else
+                           "Inside the arc they're about average, so the edge (or the problem) is elsewhere.")})
+        luck = (L["o_tp"] - f["o_tp"]) * f["o_tpa_g"] * 3
+        if abs(luck) > 1:
+            bl.append({"p": f"One caution: opponents' three-point percentage is mostly outside a defense's control. At a league-average rate, {tm.short} would allow about {n1(abs(luck))} {'more' if luck > 0 else 'fewer'} points a game. "
+                            + ("So part of this defense's ranking is borrowed." if luck > 0 and best else "So part of this defense's problem is bad luck that should fade." if luck < 0 and not best else "")})
+    # players
+    pl = B.players(T, P, t, sport); rot = pl[(pl.g >= max(4, .4 * len(G))) & (pl.mpg >= 15)].head(8)
+    if len(rot):
+        bl.append({"h": "Who drives it" if best else "Who's involved"})
+        lgts = lg_true_shooting(T, set(per))
+        if off:
+            bl.append(table(["Player", "Pts", "TS%", "Usage", "Ast"], [[r_.name, n1(r_.ppg), pc(r_.ts) if not math.isnan(r_.ts) else "-", f"{n1(r_.usg)}%", n1(r_.apg)] for r_ in rot.itertuples()]))
+            top = rot.sort_values("usg", ascending=False).iloc[0]; cre = rot.sort_values("apg", ascending=False).iloc[0]; eff = rot[rot.mpg >= 20].sort_values("ts", ascending=False)
+            txt = f"{top['name']} carries the biggest load ({n1(top.usg)}% usage, {n1(top.ppg)} points on {pc(top.ts)} true shooting; the league average is {pc(lgts)}). "
+            if cre["name"] != top["name"]: txt += f"{cre['name']} runs the offense with {n1(cre.apg)} assists a game. "
+            if len(eff): txt += f"The most efficient regular is {eff.iloc[0]['name']} at {pc(eff.iloc[0].ts)}."
+            bl.append({"p": txt})
+        else:
+            cols = ["Player", "Min", "Reb", "Stl", "Blk"] + (["Def. BPM"] if ADV else [])
+            rows = []
+            for r_ in rot.itertuples():
+                row = [r_.name, n1(r_.mpg), n1(r_.rpg), n1(r_.spg), n1(r_.bpg)]
+                if ADV:
+                    q = (ADV.get("players") or {}).get(r_.pid); db = ((q or {}).get("s") or {}).get("dbpm")
+                    row.append(sg(db[0]) if db and db[0] is not None else "-")
+                rows.append(row)
+            bl.append(table(cols, rows))
+            rim = rot.sort_values("bpg", ascending=False).iloc[0]; hawk = rot.sort_values("spg", ascending=False).iloc[0]
+            txt = f"The rim protector is {rim['name']} ({n1(rim.bpg)} blocks a game); the ball hawk is {hawk['name']} ({n1(hawk.spg)} steals). "
+            if ADV:
+                dd = [(r_.name, ((ADV.get('players') or {}).get(r_.pid) or {}).get('s', {}).get('dbpm')) for r_ in rot.itertuples()]
+                dd = [(nm, v[0]) for nm, v in dd if v and v[0] is not None]
+                if dd:
+                    b0 = max(dd, key=lambda z: z[1]); w0 = min(dd, key=lambda z: z[1])
+                    txt += f"By the box-score estimate of defensive impact (defensive Box Plus/Minus), {b0[0]} grades best ({sg(b0[1])}) and {w0[0]} worst ({sg(w0[1])}). Box-score defense misses a lot (positioning, communication), so read it as a hint."
+            bl.append({"p": txt})
+    # trend
+    rows_ = []
+    for g in G.itertuples():
+        pp = g.poss if g.poss else 1
+        rows_.append((g.date, 100 * (g.pts if off else g.o_pts) / pp, g.opp))
+    if len(rows_) >= 8:
+        bl.append({"h": "Game by game"})
+        bl.append({"chart": {"type": "bars", "title": f"{tm.place}: {'points scored' if off else 'points allowed'} per 100 possessions, every game", "y": f"per 100 vs the league's {n1(lg)}",
+                             "bars": [{"x": pd.Timestamp(d).strftime("%b %-d"), "v": round(float(v - lg) * (1 if off else -1), 1), "tip": f"vs {tname(D, o)}: {n1(v)}"} for d, v, o in rows_[-20:]],
+                             "note": f"Above zero: a better-than-average night for the {word}."}})
+        good_n = sum(1 for _, v, _ in rows_ if (v > lg if off else v < lg))
+        bl.append({"p": f"They've had a better-than-average {word} in {good_n} of {len(rows_)} games. Over the last ten the rating is {n1(l10[key])}, against {n1(val)} for the season"
+                        + (": it's getting better." if (l10[key] > val + 2 if off else l10[key] < val - 2) else ": it's slipping." if (l10[key] < val - 2 if off else l10[key] > val + 2) else ": steady.")})
+    # competition
+    sp = splits(D, G, sport)
+    gd_ = G[G.opp.map(lambda o: opp_power(D, o) > 0)]; fg_ = B.factors(gd_) if len(gd_) >= 3 else None
+    if fg_:
+        bl.append({"h": "Against good teams"})
+        bl.append({"p": f"Against above-average teams, the {word} rates {n1(fg_[key])} per 100 (in {plural(len(gd_), 'game')}), against {n1(val)} overall. "
+                        + (("It holds up against real competition." if (fg_[key] >= val - 2 if off else fg_[key] <= val + 2) else "It's been padded a little by weaker opponents.") if best else
+                           ("It's even worse against good teams." if (fg_[key] < val - 2 if off else fg_[key] > val + 2) else "Good teams don't make it much worse; it's just not good."))})
+    # how it compares, home and road, what lasts
+    bl.append({"h": "How it compares"})
+    top5 = sorted(per.items(), key=lambda kv: -kv[1][key] if (off == best) else kv[1][key])[:5]
+    rows5 = [[str(i + 1), D["teams"][k]["s"], n1(v[key])] for i, (k, v) in enumerate(top5)]
+    if t not in [k for k, _ in top5]: rows5.append([str(r), D["teams"][t]["s"], n1(val)])
+    bl.append(table(["Rank", "Team", ("Offense" if off else "Defense") + " rating"], rows5))
+    fh, fr = B.factors(G[G.home]), B.factors(G[~G.home])
+    if fh and fr and fh["g"] >= 3 and fr["g"] >= 3:
+        bl.append({"p": f"At home the {word} rates {n1(fh[key])}; on the road, {n1(fr[key])}. " + ("It travels." if abs(fh[key] - fr[key]) < 3 else
+                        f"It's {'much better' if (fh[key] > fr[key]) == off else 'much worse'} at home, a gap worth watching when the schedule turns road-heavy.")})
+    sticky = {"Shooting (eFG%)": "partly", "Turnovers": "mostly", "Offensive rebounds": "mostly", "Free throws": "mostly",
+              "Shot defense (opp eFG%)": "partly (the twos stick, the threes wobble)", "Forcing turnovers": "mostly", "Defensive rebounds": "mostly", "Fouling (opp FT rate)": "mostly"}
+    bl.append({"h": "What lasts"})
+    bl.append({"p": "Not every part of a rating is equally real. Over a season, turnover and rebounding rates are the most stable team numbers; shooting percentages, especially from three, swing the most. For this " + word + ": "
+                    + "; ".join(f"{FACT_TEXT[k][0]} ({sg(v)}) should last {sticky[k]}" for k, v in srt[:3]) + "."})
+    # what it means
+    bl.append({"h": "What it means"})
+    bl.append({"p": f"Every point per 100 possessions is worth roughly {WINS_PER_PT[sport]} wins over a {SEASON_G[sport]}-game season, so this {word} is worth about {plural(round(abs(gap) * WINS_PER_PT[sport]), 'win')} "
+                    f"{'above' if gap > 0 else 'below'} an average one. {tm.Short} are {m['rec']} and {ordn(m['rk'])} in BFS Power, "
+                    + (f"and the other end is {rk_txt(*B.rank(per, t, 'drtg' if off else 'ortg', high=not off), sport)}." )})
+    bl.append({"p": ("What could change it: " + ("an injury to the main engine, or the shooting cooling off; turnover and rebounding edges tend to stick, shooting edges wobble." if off else
+                                                  "opponents' three-point luck turning, or the rim protector missing time; forcing turnovers and rebounding tend to stick.")) if best else
+                    ("What would fix it: the biggest leak above. " + ("Better shot selection and fewer turnovers are the fastest wins on offense." if off else "Defensive rebounding and fouling less are the most coachable fixes on defense."))})
+    nl_ = next_line(D, t, sport)
+    if nl_: bl.append({"p": nl_})
+    bl.append(learn_block(sport))
+    nm_ = tm.Short if sport != "ncaam" else tm.Full
+    title = (pick(sid + "t", f"How {tm.short} built {'the best ' + word if r == 1 else 'one of the best ' + word + 's'} in {LEAGUE[sport]}", f"Inside {poss_(tm.short)} {'elite ' if r <= 3 else ''}{word}: the formula")
+             if best else pick(sid + "t", f"Why {poss_(tm.short)} {word} doesn't work, piece by piece", f"What's broken in {poss_(tm.short)} {word}"))
+    dek = (f"{n1(val)} points per 100 possessions, {rk_txt(r, n_, sport)}. The four factors, the shot profile, the players, the trend and the luck." )
+    return story(sid, sport, "deep", title, dek, bl, team=t, sub="unit", fact=f"{side}-{t}")
+
+
+# ------------------------------------------------------------------------------------------------ 5. breakout (or slump): a player against his own past
+def breakout_story(sport, D, T, P, per, L, ADV, story, NOW, used, FAN=None):
+    if not ADV or sport != "nba": return None
+    H = ADV.get("hist") or {}; cols = H.get("cols") or []; ix = {c: i for i, c in enumerate(cols)}
+    if "BPM" not in ix: return None
+    cands = []
+    for pid, q in (ADV.get("players") or {}).items():
+        s_ = q.get("s") or {}
+        if not q.get("q") or not s_.get("bpm") or s_["bpm"][0] is None or q.get("tm") not in {D["teams"][t]["ab"]: t for t in D["teams"]}: continue
+        rows = [r_ for r_ in (H.get("rows") or {}).get(pid, []) if r_[0] != ADV.get("season") and (r_[ix["GP"]] or 0) >= 30 and r_[ix["BPM"]] is not None]
+        if len(rows) < 2: continue
+        prev = rows[-1]; base = np.mean([r_[ix["BPM"]] for r_ in rows[-3:]])
+        d = s_["bpm"][0] - base
+        if f"breakout-{pid}" in used: continue
+        bx = P[(P.pid == pid) & P.played]
+        if len(bx) < 12 or bx["min"].mean() < 24: continue          # a real role: BPM in short minutes is too noisy to build a story on
+        cands.append((abs(d), d, pid, q, prev, rows, base))
+    if not cands: return None
+    z, d, pid, q, prev, rows, base = max(cands, key=lambda c_: c_[0])
+    if z < 2.5: return None
+    up = d > 0; s_ = q["s"]; name = q["n"]; sur = surname(name)
+    t = next(k for k, v in D["teams"].items() if v["ab"] == q["tm"]); tm = Tm(D, t, sport)
+    pl = B.players(T, P, t, sport); me = pl[pl.pid == pid]
+    sid = f"deep-{sport}-breakout-{pid}-{NOW.strftime('%Y%m%d')}"
+    bl = []
+    bl.append({"p": f"{name} has a Box Plus/Minus of {sg(s_['bpm'][0])} this season ({ordn(s_['bpm'][1])} percentile among qualified players). Over his previous {plural(min(3, len(rows)), 'full season')} he averaged {sg(base)}. "
+                    + (f"That's a jump of {n1(d)} points, one of the biggest in the league." if up else f"That's a drop of {n1(-d)} points, one of the steepest in the league.")})
+    bl.append({"p": pick(sid + "h", ("Big jumps get noticed when the points go up. The interesting question is whether the player actually got better, or just got more shots. Let's find out which." if up else
+                                     "Slumps get explained with narratives: age, role, confidence. The numbers usually tell a more specific story. Let's look."),
+                         "Here's what changed, season against season, and whether it's likely to hold.")})
+    tr = [[r_[0], r_[ix["Team"]], str(r_[ix["GP"]]), n1(r_[ix["MPG"]]), pc(r_[ix["TS%"]]) if r_[ix["TS%"]] else "-", n1(r_[ix["USG%"]]) + "%" if r_[ix.get("USG%", 0)] else "-", sg(r_[ix["BPM"]])] for r_ in rows[-4:]]
+    tr.append([ADV.get("season", "now"), q["tm"], str(q.get("gp", "")), n1(me.iloc[0].mpg) if len(me) else "-", pc(s_["ts"][0]) if s_.get("ts") else "-", n1(s_["usg"][0]) + "%" if s_.get("usg") else "-", sg(s_["bpm"][0])])
+    if s_["bpm"][0] > max(r_[ix["BPM"]] for r_ in rows): bl.append({"p": f"It's also his best Box Plus/Minus of any season in BFS's records for him, which go back to {rows[0][0]}."})
+    bl.append({"h": "Season by season"})
+    bl.append(table(["Season", "Team", "GP", "Min", "TS%", "Usage", "BPM"], tr))
+    bl.append({"h": "What changed"})
+    dts = (s_["ts"][0] - prev[ix["TS%"]]) if s_.get("ts") and prev[ix["TS%"]] else 0
+    dus = (s_["usg"][0] - prev[ix["USG%"]]) if s_.get("usg") and prev[ix.get("USG%", 0)] else 0
+    dob = (s_.get("obpm", [0])[0] or 0) - (prev[ix["OBPM"]] or 0) if "OBPM" in ix else 0
+    ddb = (s_.get("dbpm", [0])[0] or 0) - (prev[ix["DBPM"]] or 0) if "DBPM" in ix else 0
+    txt = f"Against last season: true shooting {sg(100 * dts)} points, usage {sg(dus)} points, offensive BPM {sg(dob)} and defensive BPM {sg(ddb)}. "
+    if up:
+        txt += ("The big gain is efficiency, which is the most encouraging kind of breakout: he isn't just shooting more, he's shooting better." if dts > .03 else
+                "The big gain is role: he's using more possessions and holding his efficiency, which is how good players become stars." if dus > 3 and dts > -.01 else
+                "Most of the gain is on defense, the part box scores capture least, so treat it with a little caution." if ddb > dob else
+                "The gain is spread across the board.")
+    else:
+        txt += ("The big drop is efficiency: the same shots aren't going in. That's partly luck and usually recovers somewhat." if dts < -.03 else
+                "He's being asked to do more, and the extra possessions are the hard ones." if dus > 3 else
+                "Most of the drop is on defense." if ddb < dob else "The decline is spread across the board.")
+    bl.append({"p": txt})
+    if len(me):
+        r0 = me.iloc[0]
+        bl.append({"p": f"This season: {n1(r0.ppg)} points, {n1(r0.rpg)} rebounds and {n1(r0.apg)} assists in {n1(r0.mpg)} minutes, on {pc(r0.ts)} true shooting."
+                        + (f" With him on the floor, {tm.short} are {sg(r0.on)} per 48 minutes; with him off, {sg(r0.off)}." if "on" in r0 and not math.isnan(r0.get("on", float('nan'))) and not math.isnan(r0.get("off", float('nan'))) else "")})
+    if len(me):
+        r0 = me.iloc[0]; mine = P[(P.pid == pid) & P.played].sort_values("date")
+        if len(mine) >= 12:
+            l10 = mine.tail(10); ts10 = l10.pts.sum() / max(2 * (l10.fga.sum() + .44 * l10.fta.sum()), 1)
+            bl.append({"h": "Lately"})
+            bl.append({"p": f"Over his last ten games: {n1(l10.pts.mean())} points, {n1((l10.orb + l10.drb).mean())} rebounds and {n1(l10.ast.mean())} assists in {n1(l10['min'].mean())} minutes, on {pc(ts10)} true shooting. "
+                            + ("He's still climbing." if l10.pts.mean() > r0.ppg + 2 and up else "He's cooled a little from his early pace." if l10.pts.mean() < r0.ppg - 2 and up else
+                               "He's started to come out of it." if l10.pts.mean() > r0.ppg + 2 and not up else "There's no sign of a turnaround yet." if not up else "It's holding steady.")})
+            best_ = mine.sort_values("pts", ascending=False).iloc[0]
+            bl.append({"p": f"His best night: {int(best_.pts)} points on {nice_date(best_.date)}. He's scored 20 or more in {int((mine.pts >= 20).sum())} of {len(mine)} games, and 30 or more in {int((mine.pts >= 30).sum())}."})
+        allb = sorted(((v.get('s') or {}).get('bpm', [None])[0] or -99 for v in (ADV.get('players') or {}).values() if v.get('q')), reverse=True)
+        rkb = 1 + sum(1 for v in allb if v > s_["bpm"][0])
+        bl.append({"p": f"Among the {len(allb)} qualified players, his Box Plus/Minus ranks {ordn(rkb)}. " + ("That's All-Star territory." if rkb <= 15 else "That's a quality starter." if rkb <= 60 else "That's a rotation player." if rkb <= 150 else "That's the back end of a rotation.")})
+    bl.append({"h": "Will it last?"})
+    bl.append({"p": ("History says big single-season jumps keep about half to two-thirds of their gain the next year. Efficiency jumps on more shots are the stickiest; jumps that rest on hot shooting from three are the least sticky." if up else
+                     "Most players who drop this far recover part of it, especially when the drop is in shooting percentages. Drops that come with fewer minutes or a smaller role tend to last longer.")
+                    + f" This is his {ordn(len(rows) + 1)} season with enough minutes to judge{', and early-career jumps are the ones most likely to be real' if len(rows) <= 3 else ', and jumps this late in a career more often settle back toward his usual numbers'}."})
+    if len(me):
+        r0 = me.iloc[0]
+        if "onoff" in r0 and not math.isnan(r0.get("onoff", float("nan"))) and (r0.onoff > 0) != up:
+            bl.append({"p": f"One caution: the plus-minus doesn't fully agree. {tm.Short} have been {'better' if r0.onoff < 0 else 'worse'} with him on the bench ({sg(r0.onoff)} on/off). "
+                            "Box Plus/Minus is built from his own box score; on/off reflects the lineups around him. When the two disagree, the truth is usually somewhere in between."})
+        mine = P[(P.pid == pid) & P.played]
+        tpa = mine.tpa.sum() / max(mine.fga.sum(), 1); tp_ = mine.tpm.sum() / max(mine.tpa.sum(), 1); ftr = mine.fta.sum() / max(mine.fga.sum(), 1)
+        bl.append({"h": "How he's scoring"})
+        bl.append({"p": f"{pc(tpa, 0)} of his shots are threes, and he's making {pc(tp_)} of them; he gets {n1(ftr, 2)} free-throw attempts per shot. He's started {int(r0.gs)} of his {int(r0.g)} games. "
+                        + (f"A three-point percentage that high on real volume is the part most likely to cool." if tp_ > .41 and mine.tpa.sum() >= 80 else
+                           f"His three-point percentage is ordinary, so the gains aren't riding on hot shooting." if up and mine.tpa.sum() >= 60 else "")})
+    if FAN:
+        fp = next((p for p in FAN.get("players") or [] if str(p.get("id")) == str(pid)), None)
+        if fp and fp.get("rk_p"):
+            bl.append({"h": "The fantasy angle"})
+            bl.append({"p": f"In ESPN points leagues he's averaging {n1(fp.get('fp', 0))} fantasy points a game, {ordn(fp['rk_p'])} among the players BFS ranks for the rest of the season, and he's rostered in {n1(fp.get('own') or 0, 0)}% of ESPN leagues."
+                            + (" If he's on your waiver wire, he shouldn't be." if up and (fp.get("own") or 0) < 60 else "")})
+    mpg_ = me.iloc[0].mpg if len(me) else 30
+    wins = abs(d) * mpg_ / 48 * 2.7 * D["teams"][t]["gp"] / 82
+    bl.append({"h": "What it means for " + tm.short})
+    bl.append({"p": f"{tm.Short} are {D['teams'][t]['rec']} and {ordn(D['teams'][t]['rk'])} in BFS Power. By the same math that turns Box Plus/Minus into wins (value over replacement), a {n1(abs(d))}-point change in his "
+                    f"{n1(mpg_)} minutes a night is worth about {n1(wins)} wins {'to' if up else 'off'} them so far this season, and about {n1(wins * 82 / max(D['teams'][t]['gp'], 1))} over a full one."})
+    bl.append(learn_block(sport))
+    cmax = max(r_[ix["BPM"]] for r_ in rows)
+    if up and base >= 1.5:
+        title = (f"{name} is having his best season in years. Here's what changed" if s_["bpm"][0] > cmax else f"{name} is playing like his best self again. Here's what changed")
+    elif up:
+        title = pick(sid + "t", f"{name}'s breakout is real. Here's the proof", f"Is {poss_(name)} breakout for real? The numbers, season by season")
+    else:
+        title = pick(sid + "t", f"What happened to {name}? A season-by-season look", f"{poss_(name)} slump, explained")
+    dek = f"Box Plus/Minus {sg(s_['bpm'][0])}, against {sg(base)} over his previous seasons. What changed, and whether it lasts."
+    s = story(sid, sport, "deep", title, dek, bl, team=t, sub="breakout", fact=f"breakout-{pid}", player={"id": pid, "n": name, "hs": hs(sport, pid)})
+    return s
+
+
 # ------------------------------------------------------------------------------------------------ entry
 def words(s): return sum(len(b["p"].split()) for b in s["blocks"] if "p" in b)
 
@@ -1277,4 +1532,26 @@ def _bb_deep(sport, D, story, NOW, sdv, old, ADV=None, FAN=None, want=("without"
                 if s: out.append(s); break
             except Exception:
                 import traceback; traceback.print_exc()
+    # an offense or a defense (alternating by day; the best and the worst take turns), and a player's breakout or slump
+    tu = today.get("unit"); side = "offense" if NOW.date().toordinal() % 2 == 0 else "defense"; best = (NOW.date().toordinal() // 2) % 2 == 0
+    if tu: side, tt_ = str(tu.get("fact", "offense-")).split("-", 1); best = "doesn't work" not in tu["title"] and "broken" not in tu["title"]
+    usedu = {s.get("fact") for s in recent if s.get("sub") == "unit" and 0.8 <= age(s) < 30}
+    key = "ortg" if side == "offense" else "drtg"
+    upool = [t for t in pool if t in per and t not in taken and f"{side}-{t}" not in usedu and D["teams"][t]["gp"] >= 10]
+    if tu: upool = [tu.get("team")] if tu.get("team") in per else []
+    if upool:
+        hi = (side == "offense") == best
+        t = max(upool, key=lambda t: per[t][key] if hi else -per[t][key])
+        try:
+            s = unit_story(sport, D, T, P, per, L, t, side, best, ADV, story, NOW)
+            if s: out.append(s); taken.add(t)
+        except Exception:
+            import traceback; traceback.print_exc()
+    tb = today.get("breakout")
+    usedb = {s.get("fact") for s in recent if s.get("sub") == "breakout" and 0.8 <= age(s) < 45}
+    try:
+        s = breakout_story(sport, D, T, P, per, L, ADV, story, NOW, set() if tb else usedb, FAN)
+        if s and (not tb or s["id"] == tb["id"]): out.append(s)
+    except Exception:
+        import traceback; traceback.print_exc()
     return out
