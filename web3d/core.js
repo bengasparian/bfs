@@ -163,17 +163,23 @@ export async function stage(el,opt={}){
   for(let i=conf.length-1;i>=0;i--){const c=conf[i];c.l-=dt;c.v.y-=6*dt;c.v.multiplyScalar(1-dt*.8);c.m.position.addScaledVector(c.v,dt);c.m.rotation.x+=c.r.x*dt;c.m.rotation.y+=c.r.y*dt;if(c.l<=0||c.m.position.y<0){scene.remove(c.m);c.m.material.dispose();conf.splice(i,1)}}
   // keep in frame: each game lists the points that must stay on screen (its players, the target); the view widens just enough
   // that they clear the score bar at the top and the tips and meters at the bottom, on a tall phone or a wide laptop alike
-  if(S.keep){try{camera.updateMatrixWorld();const h=wrap.clientHeight||640,top=1-2*64/h,bot=1-2*Math.min(170,h*.24)/h;let need=0;const v=new THREE.Vector3();
+  let dolly0=null;
+  if(S.keep){try{
+   // if even the widest sensible lens can't fit them, the camera also steps back (along its own line of sight) for this frame
+   if(S._dolly>0){dolly0=camera.position.clone();camera.getWorldDirection(_dv);camera.position.addScaledVector(_dv,-S._dolly)}
+   camera.updateMatrixWorld();const h=wrap.clientHeight||640,top=1-2*64/h,bot=1-2*Math.min(170,h*.24)/h;let need=0;const v=new THREE.Vector3();
    for(const q of S.keep()){if(!q)continue;v.copy(q).applyMatrix4(camera.matrixWorldInverse);if(v.z>-.2)continue;const ty=v.y/-v.z,tx=Math.abs(v.x/-v.z);
     need=Math.max(need,ty>0?ty/top:-ty/Math.max(.3,bot),tx/(.92*camera.aspect))}
-   const base=baseFov(),want=Math.min(S.maxFov||78,Math.max(base,2*Math.atan(need)*180/Math.PI));
+   const MX=S.maxFov||72,base=baseFov(),want=Math.min(MX,Math.max(base,2*Math.atan(need)*180/Math.PI)),mt=Math.tan(MX*Math.PI/360);
+   S._dolly=clamp((S._dolly||0)+(need>mt*1.01?dt*3:need<mt*.9?-dt*1.5:0),0,6);
    if(Math.abs(want-camera.fov)>.05){camera.fov=lerp(camera.fov,want,Math.min(1,dt*(want>camera.fov?8:2.5)));camera.updateProjectionMatrix()}}catch(e){}}
   let sv=null;if(shk>.001){sv=camera.position.clone();camera.position.add(new THREE.Vector3(rand(-1,1),rand(-1,1),rand(-1,1)).multiplyScalar(shk));shk*=Math.pow(.02,dt)}
-  if(Q===2)composer.render();else renderer.render(scene,camera);if(sv)camera.position.copy(sv);
+  if(Q===2)composer.render();else renderer.render(scene,camera);if(sv)camera.position.copy(sv);if(dolly0)camera.position.copy(dolly0);
   requestAnimationFrame(loop)};
  fit();requestAnimationFrame(loop);return S}
 
 // ------------------------------------------------------------------ athletes
+const _dv=new THREE.Vector3();
 const bones0=m=>{let h=null;m.traverse(n=>{if(!h&&n.isBone&&/Hips$/.test(n.name))h=n});const v=new THREE.Vector3();if(h)h.getWorldPosition(v);return v};
 let GLB=null;const loadGLB=()=>GLB||(GLB=new GLTFLoader().loadAsync(new URL('../assets3d/athlete.glb',import.meta.url).href));
 // which bone each bone points at (a segment's direction runs from the bone to this child)
@@ -194,7 +200,8 @@ export async function athlete(kit={}){
    n.geometry=n.geometry.clone();const si=n.geometry.attributes.skinIndex,sw=n.geometry.attributes.skinWeight,sk=n.skeleton,col=new Float32Array(si.count*3),cc=new THREE.Color();
    model.updateMatrixWorld(true);const hipY=bones0(model).y,pos=n.geometry.attributes.position,wv=new THREE.Vector3();
    for(let i=0;i<si.count;i++){let best=0,bw=-1;for(let k=0;k<4;k++){const w=sw.getComponent(i,k);if(w>bw){bw=w;best=si.getComponent(i,k)}}
-    wv.fromBufferAttribute(pos,i).applyMatrix4(n.matrixWorld);cc.set(kit.paint(sk.bones[best].name.replace(/^mixamorig:?/,''),isJ,wv.y-hipY));col[i*3]=cc.r;col[i*3+1]=cc.g;col[i*3+2]=cc.b}
+    wv.fromBufferAttribute(pos,i);   // the body's own (bind-pose, metres) position, the same frame as the bones' rest positions
+    cc.set(kit.paint(sk.bones[best].name.replace(/^mixamorig:?/,''),isJ,wv.y-hipY,Math.abs(wv.x),wv.y));col[i*3]=cc.r;col[i*3+1]=cc.g;col[i*3+2]=cc.b}
    n.geometry.setAttribute('color',new THREE.BufferAttribute(col,3));
    n.material=new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.66,metalness:0,sheen:.45,sheenRoughness:.6,sheenColor:new THREE.Color('#fff1e6'),clearcoat:.03})}
   else if(kit.skin){const col=new THREE.Color(kit.skin);if(isJ)col.multiplyScalar(.9);n.material=new THREE.MeshPhysicalMaterial({color:col,roughness:.6,sheen:.55,sheenRoughness:.55,sheenColor:new THREE.Color('#ffc2a8'),clearcoat:.06})}
@@ -213,9 +220,8 @@ export async function athlete(kit={}){
    // the built head replaces the mannequin's (its own head is shrunk away), on a shorter, slimmer neck
    if(ath.head){bones.Neck.scale.set(.8,.62,.8);bones.Head.scale.setScalar(.001);
     // an athlete's build: slimmer hips, fuller shoulders and arms (each bone's own scale, undone on its children so nothing stretches)
-    const B=bones,sc=(b,x,y,z)=>b&&b.scale.set(x,y,z);sc(B.Hips,.9,1,.86);sc(B.Spine,1/.9,1,1/.86);sc(B.LeftUpLeg,1/.9*1.04,1,1/.86*1.04);sc(B.RightUpLeg,1/.9*1.04,1,1/.86*1.04);
-    sc(B.LeftLeg,1/1.04,1,1/1.04);sc(B.RightLeg,1/1.04,1,1/1.04);sc(B.Spine2,1.06,1,1.08);sc(B.Neck,.8/1.06,.62,.8/1.08);sc(B.LeftShoulder,1/1.06,1,1/1.08);sc(B.RightShoulder,1/1.06,1,1/1.08);
-    sc(B.LeftArm,1,1.14,1.14);sc(B.RightArm,1,1.14,1.14);sc(B.LeftForeArm,1,1/1.14*1.06,1/1.14*1.06);sc(B.RightForeArm,1,1/1.14*1.06,1/1.14*1.06);sc(B.LeftHand,1,1/1.06,1/1.06);sc(B.RightHand,1,1/1.06,1/1.06)}aimBones(ath);if(ath.gear.length)syncGear(ath)}};
+    // (the body's athletic proportions are built into the model itself: assets3d/athlete.glb)
+    }aimBones(ath);if(ath.gear.length)syncGear(ath)}};
  if(kit.gear)kit.gear.forEach(x=>wear(ath,x));return ath}
 
 // poses: where each body segment points, in the athlete's own frame (x = his left, y = up, z = the way he faces). drop lowers the
@@ -263,8 +269,19 @@ export function kit(sport,col,trim,num='',name='',skin='#c68642'){const G=[];con
   keeper:{upperArm:col,foreArm:col,hand:WH,hips:SH,thigh:SH,shin:col,foot:SH},football:{upperArm:col,foreArm:skin,hips:'#e5e7eb',thigh:'#e5e7eb',shin:col,foot:SH},
   baseball:{upperArm:col,foreArm:skin,hips:WH,thigh:WH,shin:col,foot:SH},hockey:{upperArm:col,foreArm:col,hand:SH,hips:SH,thigh:col,shin:col,foot:SH},
   goalie:{upperArm:col,foreArm:col,hand:WH,hips:col,thigh:WH,shin:WH,foot:SH}}[sport]||{};
- const paint=(b,isJ,y=0)=>{if(b==='Hips'&&y>.03)return col;for(const k in P)if(P[k].test(b))return k==='jersey'?col:(pal[k]||skin);return skin};   // the shirt comes down to the waist
-  const paintJ=(b,isJ,y)=>paint(b,isJ,y);
+ // where each piece of the uniform ends, so the hems are clean lines: sleeve (how far out the arm, in the T-pose), shorts or pants
+ // and socks (height relative to the hips; the knee is about -.5, the ankle about -.95)
+ const CUT={basketball:{sl:.17,sh:-.46,so:-.84,soC:'#f8fafc'},soccer:{sl:.33,sh:-.28,so:-.5},keeper:{sl:.69,sh:-.28,so:-.5},football:{sl:.31,sh:-.56,so:-.6},
+  baseball:{sl:.31,sh:-.6,so:-.62},hockey:{sl:.69,sh:-.36,so:-.4},goalie:{sl:.69,sh:-.36,so:-.4}}[sport]||{sl:.3,sh:-.3,so:-.6};
+ const paint=(b,isJ,y=0,ax=0,ya=1)=>{
+  if(/Hand/.test(b))return pal.hand||skin;
+  if(/(Foot|ToeBase|Toe_End)/.test(b)||ya<.1)return pal.foot||SH;
+  if(/^Neck|Head/.test(b))return skin;
+  if(/(Shoulder|Arm)$/.test(b))return ax<CUT.sl?col:(ax<CUT.sl+.02&&CUT.sl>.2?(trim||col):(CUT.sl>.6?col:skin));        // a trim band at the sleeve's end
+  if(/^(Hips|Spine|Spine1|Spine2)$/.test(b))return y>.05?col:(pal.hips||col);                                             // the shirt comes down to the waist
+  if(/(UpLeg|Leg)$/.test(b)){if(y>CUT.sh)return pal.thigh||pal.hips||col;if(y>CUT.so)return CUT.sh>-.4&&pal.shin&&pal.shin!==skin&&CUT.so>-.45?pal.shin:skin;return CUT.soC||pal.shin||col}
+  return skin};
+  const paintJ=(...a)=>paint(...a);
  const shell=(c2,r=.135)=>new THREE.Mesh(new THREE.SphereGeometry(r,32,20,0,Math.PI*2,0,Math.PI*.58),new THREE.MeshPhysicalMaterial({color:c2,roughness:.22,clearcoat:1,clearcoatRoughness:.08,metalness:.1}));
  if(num!==''){add('Spine2',decal(num,col,trim,name,false,.155),[0,.02,-.005]);if(sport!=='goalie')add('Spine2',decal(num,col,trim,'',true,.15),[0,-.01,.01])}
  if(sport==='football'){const h=shell(col,.118);h.scale.set(1.02,1.1,1.14);const mask=new THREE.Group();const mm=new THREE.MeshStandardMaterial({color:'#9ca3af',metalness:.85,roughness:.25});
