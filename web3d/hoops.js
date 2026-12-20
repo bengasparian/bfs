@@ -113,7 +113,8 @@ export async function start(el,done,hud){
   const prevAbove=b.prevY>RIM_H,below=b.p.y<=RIM_H;const hd=Math.hypot(b.p.x,b.p.z);
   if(!b.made&&prevAbove&&below&&b.v.y<0&&hd<RIM_R-BALL_R*.55+(onFire()?.035:0)){b.made=true;swish=1}
   b.prevY=b.p.y};
- S.onFrame=(dt,t)=>{me.update(dt);me.obj.position.y=drag?Math.sin(clamp(chg.value/1.1,0,1)*Math.PI*.5)*.42:shot&&shot.t<.35?Math.max(0,.42-shot.t*1.6):0;fans.update(t,dt);ribT.offset.x=(t*.04)%1;swish=Math.max(0,swish-dt*1.5);drawNet(t);
+ S.onFrame=(dt,t)=>{me.update(dt);if(!shot&&me.bones.LeftHand){const hl=new THREE.Vector3(),hr=new THREE.Vector3();me.bones.LeftHand.getWorldPosition(hl);me.bones.RightHand.getWorldPosition(hr);const want=hl.lerp(hr,.5);const fw=new THREE.Vector3(-spot().x,0,-spot().z).normalize().multiplyScalar(.1);ball.position.lerp(want.add(fw),1-Math.exp(-dt*20))}   // the ball sits in his hands, never inside him
+ me.obj.position.y=drag?Math.sin(clamp(chg.value/1.1,0,1)*Math.PI*.5)*.42:shot&&shot.t<.35?Math.max(0,.42-shot.t*1.6):0;fans.update(t,dt);ribT.offset.x=(t*.04)%1;swish=Math.max(0,swish-dt*1.5);drawNet(t);
   if(window.__bfs3dAuto&&phase==='aim'&&!shot)shoot(0,0,'perfect');   // test hook
   if(shot){shot.t+=dt;for(let k=0;k<8;k++)step(dt/8);ball.position.copy(shot.p);ball.rotation.x-=dt*12;
    if(onFire()){const f=fireP.find(q=>q.l<=0);if(f){f.l=.5;f.m.position.copy(shot.p);f.m.visible=true}}

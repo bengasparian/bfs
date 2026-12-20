@@ -66,11 +66,15 @@ export async function start(el,done,hud){
    if(trN<TR){trP.set([b.p.x,b.p.y,b.p.z],trN*3);trN++;trail.geometry.setDrawRange(0,trN);trail.geometry.attributes.position.needsUpdate=true;trail.visible=true}
    camera.position.lerp(new THREE.Vector3(b.p.x*.4,4+b.p.y*.3,b.p.z+11),dt*1.5);camera.lookAt(b.p.x*.7,1,b.p.z-6);
    if(b.t>=b.T){phase='res';resT=t;const near=R.map((r,i)=>[i,r.obj.position.distanceTo(new THREE.Vector3(b.to.x,0,b.to.z))]).sort((a,b)=>a[1]-b[1])[0];
-    const dd=Math.min(...Dd.map(d=>d.obj.position.distanceTo(new THREE.Vector3(b.to.x,0,b.to.z))));const yards=Math.round(Math.max(0,-b.to.z+1)/YD);
-    if(dd<.95&&dd<near[1]){res='pick';picks++;streak=0;S.combo(0);S.haptic(90);S.grade('BAD READ','bad','His man was right there');SND.groan();S.call('INTERCEPTED','bad','Throw away from the defender');tick()}
-    else if(near[1]<1.35){res='catch';catches++;streak++;S.combo(streak,streak>=3?2:1);S.haptic([25,25,50]);S.grade(near[1]<.6?'DIME':'ON TARGET',near[1]<.6?'perfect':'good',near[1]<.6?'Hit him in stride':'Catchable ball');const v=6+Math.min(10,Math.floor(yards/4));pts+=v;longest=Math.max(longest,yards);SND.cheer(.8+Math.min(.6,yards/40));fans.cheer(.6+Math.min(.4,yards/40));setPose(R[near[0]],'celebrate',1);
+    const dds=Dd.map(d=>d.obj.position.distanceTo(new THREE.Vector3(b.to.x,0,b.to.z))),dd=Math.min(...dds),di=dds.indexOf(dd);const yards=Math.round(Math.max(0,-b.to.z+1)/YD);
+    if(dd<.95&&dd<near[1]){res='pick';picks++;b.holder=Dd[di];streak=0;S.combo(0);S.haptic(90);S.grade('BAD READ','bad','His man was right there');SND.groan();S.call('INTERCEPTED','bad','Throw away from the defender');tick()}
+    else if(near[1]<1.35){res='catch';catches++;b.holder=R[near[0]];streak++;S.combo(streak,streak>=3?2:1);S.haptic([25,25,50]);S.grade(near[1]<.6?'DIME':'ON TARGET',near[1]<.6?'perfect':'good',near[1]<.6?'Hit him in stride':'Catchable ball');const v=6+Math.min(10,Math.floor(yards/4));pts+=v;longest=Math.max(longest,yards);SND.cheer(.8+Math.min(.6,yards/40));fans.cheer(.6+Math.min(.4,yards/40));setPose(R[near[0]],'celebrate',1);
      S.call(yards>=35?'TOUCHDOWN BOMB!':near[1]<.6?'RIGHT IN STRIDE':'CAUGHT!','good',`${yards} yards · +${v}`);if(yards>=35)S.confetti(b.p.clone(),140,['#facc15','#1e3a8a','#ffffff']);tick()}
-    else{res='inc';streak=0;S.combo(0);S.grade(b.to.z<rPos(near[0],b.thrown+b.T).z?'OVERTHROWN':'UNDERTHROWN','bad',`Missed him by ${n1m(near[1])} m`);SND.groan();S.call('INCOMPLETE','bad',b.to.z<rPos(near[0],b.thrown+b.T).z?'Overthrown':'Underthrown');tick()}}}
+    else{res='inc';b.loose=new THREE.Vector3(b.v.x,b.v.y-G*b.t,b.v.z).multiplyScalar(.6);streak=0;S.combo(0);S.grade(b.to.z<rPos(near[0],b.thrown+b.T).z?'OVERTHROWN':'UNDERTHROWN','bad',`Missed him by ${n1m(near[1])} m`);SND.groan();S.call('INCOMPLETE','bad',b.to.z<rPos(near[0],b.thrown+b.T).z?'Overthrown':'Underthrown');tick()}}}
+  // after the throw: a caught (or picked) ball goes into the catcher's hands and stays there as he runs; an incomplete one falls to the turf and bounces
+  if(phase==='res'&&throwB){const b=throwB;
+   if(b.holder){const hp=new THREE.Vector3(),hq=new THREE.Vector3();b.holder.bones.RightHand.getWorldPosition(hp);b.holder.bones.LeftHand.getWorldPosition(hq);hp.lerp(hq,.5);ball.position.lerp(hp,1-Math.exp(-dt*22))}
+   else if(b.loose){b.loose.y-=G*dt;ball.position.addScaledVector(b.loose,dt);if(ball.position.y<.12){ball.position.y=.12;b.loose.y=Math.abs(b.loose.y)*.45;b.loose.x*=.7;b.loose.z*=.7}}}
   if(phase==='res'&&t-resT>2){R.forEach(r=>setPose(r,{},0,true));n++;if(n>=10){finish();return}setup()}};
  const finish=()=>{phase='done';setTimeout(()=>{const sc=Math.min(100,pts);S.stop();done(sc,`${catches} of 10 completed${longest?`, long of ${longest} yards`:''}${picks?`, ${picks} picked off`:''}.`+S.record('qb',LV,sc))},900)};
  return {stop:()=>S.stop()}}

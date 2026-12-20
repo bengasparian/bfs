@@ -53,10 +53,10 @@ export async function start(el,done,hud){
  const G0=GOALIES[Math.floor(Math.random()*GOALIES.length)];
  // higher levels: quicker reactions, faster slides, tighter angles, a bigger goalie
  const GK={...G0,rt:G0.rt-D*.06,spd:G0.spd+D*1.6,track:G0.track+D*2,size:(G0.size||1)*(1+D*.08)};const GS=GK.size;
- let n=0,goals=0,phase='intro',run=null,shot=null,res=null,resT=0,gx=0,gvx=0,gDown=0,hold=null,bite=null,lastTx=0;
+ const camLook=new THREE.Vector3(0,.7,-6);let n=0,goals=0,phase='intro',run=null,shot=null,res=null,resT=0,gx=0,gvx=0,gDown=0,hold=null,bite=null,lastTx=0;
  const tick=()=>{hud(`Shot ${Math.min(n+1,5)}/5 · ${goals*20} pts`);S.bug(`SHOOTER ${Math.min(n+1,5)} OF 5 · vs ${GK.n.toUpperCase()}`,`${goals} GOAL${goals===1?'':'S'}`)};
- const reset=()=>{run={x:rand(-1.5,1.5),z:START,tx:0,t:0,spd:lerp(4.8,5.6,n/4)+D*.7};run.tx=run.x;shot=null;gx=run.x*.25;gvx=0;gDown=0;bulge=null;back.geometry.attributes.position.array.set(back0);back.geometry.attributes.position.needsUpdate=true;
-  bite=null;lastTx=run.tx;me.obj.position.set(run.x,0,run.z);me.obj.rotation.set(0,Math.PI,0);camera.position.set(run.x*.6+.75,1.9,run.z+3.6);camera.lookAt(run.x*.3+.2,.7,run.z-6);
+ const reset=()=>{puck.visible=true;run={x:rand(-1.5,1.5),z:START,tx:0,t:0,spd:lerp(4.8,5.6,n/4)+D*.7};run.tx=run.x;shot=null;gx=run.x*.25;gvx=0;gDown=0;bulge=null;back.geometry.attributes.position.array.set(back0);back.geometry.attributes.position.needsUpdate=true;
+  bite=null;lastTx=run.tx;me.obj.position.set(run.x,0,run.z);me.obj.rotation.set(0,Math.PI,0);camera.position.set(run.x*.55+.75,1.9,run.z+3.6);camLook.set(lerp(run.x,0,.7)+.2,.7,run.z-6);camera.lookAt(camLook);me.mixer.timeScale=1;
   setPose(me,'stickReady',1);setPose(gk,'keeperReady',1);tick();S.tip(n===0?'Drag to skate and deke, flick up to shoot':'Deke, then flick before you run out of ice')};
  reset();S.call(GK.n.toUpperCase(),'gold',`In net: ${GK.d}`);setTimeout(()=>{phase='skate';SND.whistle()},1300);
  const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),0),hitV=new THREE.Vector3();
@@ -75,7 +75,7 @@ export async function start(el,done,hud){
  S.onUp=(p,path)=>{if(!hold||phase!=='skate'){hold=null;return}hold=null;ring.visible=false;const f=flickOf(p,path);if(f)shoot(f.x,f.y,.95)};
  const shoot=(tx,ty,pw)=>{if(shot)return;const from=new THREE.Vector3(run.x-.35,.03,run.z-.6);const spd=lerp(22,38,clamp(pw,0,1));const wob=Math.max(0,pw-1)*.6;
   const to=new THREE.Vector3(tx+rand(-wob,wob),Math.max(.03,ty+rand(-wob,wob)*.6),0);const T=from.distanceTo(to)/spd;
-  shot={from,to,T,t:0,react:GK.rt+(Math.abs(gvx)>2.5?.08:0)-n*.01};phase='shot';setPose(me,'stickShoot',1);SND.crack();S.tip('')};
+  shot={from,to,T,t:0,react:GK.rt+(Math.abs(gvx)>2.5?.08:0)-n*.01};phase='shot';me.stopAnim();me.tdrop=.06;setPose(me,'stickShoot',1);SND.crack();S.tip('')};
  // where the goalie covers: a body that drops into the butterfly, pads across the ice, a glove high on his left (our right), a blocker on the other side
  const covers=(x,y)=>{const dx=x-gx,d=gDown;
   if(Math.abs(dx)<.28*GS&&y>.2+(1-d)*.3&&y<lerp(1.6,1.05,d)*GS)return 'body';
@@ -91,7 +91,10 @@ export async function start(el,done,hud){
    if(phase==='skate'){run.t+=dt;run.z-=run.spd*dt;const vx=clamp((run.tx-run.x)*6,-5.5,5.5);run.x+=vx*dt;
     if(Math.abs(vx)>3&&Math.random()<.6){const s=spray.find(q=>q.l<=0);if(s){s.l=.4;s.m.position.set(run.x,.05,run.z);s.v.set(-Math.sign(vx)*rand(1,3),rand(.5,1.5),rand(-.5,.5));s.m.visible=true}}
     if(run.z<2.4&&!shot){phase='res';result('miss','NO SHOT','Out of ice. Shoot sooner')}}
-   me.obj.position.set(run.x,Math.abs(Math.sin(run.t*7))*.03,run.z);me.obj.rotation.z=clamp((run.tx-run.x)*-.12,-.25,.25);
+   // skating: a real stride (the run cycle, slowed and crouched), leaning into turns and turning the shoulders a little, all eased
+   me.obj.position.set(run.x,0,run.z);if(phase==='skate'){me.play('run',.25);me.mixer.timeScale=.62;me.tdrop=.13}
+   const lean=clamp((run.tx-run.x)*-.14,-.28,.28);me.obj.rotation.z+=(lean-me.obj.rotation.z)*(1-Math.exp(-dt*8));
+   me.obj.rotation.y+=((Math.PI+clamp((run.tx-run.x)*.18,-.35,.35))-me.obj.rotation.y)*(1-Math.exp(-dt*6));
    // the goalie: on his angle a step out of the net, sliding after the puck (a quick deke leaves him behind)
    // a sharp deke inside the hash marks makes him bite: he slides the way you faked for a moment, and has to recover
    const dvx=(run.tx-lastTx)/Math.max(.016,dt);lastTx=run.tx;
@@ -99,10 +102,15 @@ export async function start(el,done,hud){
    if(bite){bite.t+=dt;if(bite.t>.45+(1-D)*.25)bite=null}
    if(!shot){const want=bite&&bite.t<.3?clamp(gx+bite.dir*.9,-1,1):clamp(run.x*(1.6/Math.max(2,run.z+1.6)),-.75,.75);gvx=clamp((want-gx)*GK.track*(bite?1.6:1),-GK.spd*.6,GK.spd*.6);gx+=gvx*dt;if(GK.patient)gDown=Math.max(0,gDown-dt*2);else if(run.z<6)gDown=Math.min(1,gDown+dt*GK.drop*3)}
    else{shot.t+=dt;if(shot.t>shot.react){gx+=clamp(clamp(shot.to.x,-1.1,1.1)-gx,-GK.spd*dt,GK.spd*dt);if(shot.to.y<.5)gDown=Math.min(1,gDown+dt*6)}
-    const k=Math.min(1,shot.t/shot.T);puck.position.lerpVectors(shot.from,shot.to,k);puck.position.y+=Math.sin(k*Math.PI)*.05;
-    if(k>=1&&!res){const x=shot.to.x,y=shot.to.y,ax=Math.abs(x);const post=(Math.abs(ax-GW/2)<.06&&y<GH+.03)||(Math.abs(y-GH)<.05&&ax<GW/2);
-     const inG=ax<GW/2-.04&&y<GH-.04;const c=inG&&!post?covers(x,y):null;phase='res';
-     if(post){streak_=0;S.combo(0);S.haptic([40,20,40]);SND.post();result('miss','POST!','Ping. So close')}
+    const k=Math.min(1,shot.t/shot.T);
+    if(shot.bounce){shot.bounce.y-=9.8*dt;puck.position.addScaledVector(shot.bounce,dt);if(puck.position.y<.0125){puck.position.y=.0125;shot.bounce.y=Math.abs(shot.bounce.y)*.3;shot.bounce.x*=.8;shot.bounce.z*=.8}}
+    else{puck.position.lerpVectors(shot.from,shot.to,k);puck.position.y+=Math.sin(k*Math.PI)*.05}
+    // the goalie is in front of the line: a save happens where the puck meets him, and it rebounds off him (it never passes through)
+    if(!res&&!shot.chk&&puck.position.z<=.75){shot.chk=1;const x=shot.to.x,y=shot.to.y,ax=Math.abs(x);const inG=ax<GW/2-.04&&y<GH-.04;const c=inG?covers(x,y):null;
+     if(c){shot.saveHere=c;shot.bounce=new THREE.Vector3(Math.sign(x-gx||rand(-1,1))*rand(1.5,3.5),c==='glove'?0:rand(.5,1.5),rand(3,6));if(c==='glove'){shot.bounce.set(0,0,0);puck.visible=false}}}
+    if((k>=1||shot.saveHere)&&!res){const x=shot.to.x,y=shot.to.y,ax=Math.abs(x);const post=(Math.abs(ax-GW/2)<.06&&y<GH+.03)||(Math.abs(y-GH)<.05&&ax<GW/2);
+     const inG=ax<GW/2-.04&&y<GH-.04;const c=shot.saveHere||(inG&&!post?covers(x,y):null);phase='res';
+     if(post&&!shot.saveHere){streak_=0;S.combo(0);S.haptic([40,20,40]);SND.post();result('miss','POST!','Ping. So close')}
      else if(!inG){streak_=0;S.combo(0);SND.groan();result('miss','WIDE','Aim inside the posts')}
      else if(c){streak_=0;S.combo(0);S.haptic(70);S.grade(Math.abs(gvx)<.4?'HE WAS SET':'HE RECOVERED','bad',Math.abs(gvx)<.4?'Make him move first: fake one way':'Shoot to the side he came from');SND.thud();SND.groan();fans.cheer(.3);result('miss',c==='glove'?'GLOVE SAVE!':c==='pad'?'PAD SAVE!':c==='blocker'?'BLOCKER SAVE!':'SAVE!',c==='pad'?'Go high when he drops':'Make him move first')}
      else{goals++;streak_=(streak_||0)+1;S.combo(streak_,streak_);S.haptic([30,30,70]);S.grade(bite?'DEKED HIM':y>.9&&ax>.55?'PICKED THE CORNER':'CLEAN FINISH',bite||y>.9?'perfect':'good',bite?'He bit on the fake':'');if(bite)S.tip('He bit on the deke');SND.horn();SND.cheer(1.3);fans.cheer(1);bulge={x,y,a:1};S.confetti(new THREE.Vector3(x,y,-.6),150,['#dc2626','#1e3a8a','#ffffff']);S.slowmo(.35,.8);
@@ -113,7 +121,9 @@ export async function start(el,done,hud){
   if(!shot){const bp=new THREE.Vector3();blade.getWorldPosition(bp);puck.position.set(bp.x,.0125,bp.z-.08)}
   spray.forEach(s=>{if(s.l>0){s.l-=dt;s.v.y-=6*dt;s.m.position.addScaledVector(s.v,dt);s.m.material.opacity=s.l*1.6;if(s.l<=0)s.m.visible=false}});
   if(bulge){bulge.a=Math.max(0,bulge.a-dt*1.1);const P=back.geometry.attributes.position;for(let k=0;k<P.count;k++){const x=back0[k*3],y=back0[k*3+1]+GH/2;P.setZ(k,-Math.exp(-((x-bulge.x)**2+(y-bulge.y)**2)/.15)*bulge.a*.35)}P.needsUpdate=true}
-  if(run){camera.position.lerp(new THREE.Vector3(run.x*.6+.75,1.9,run.z+3.6),phase==='res'?dt:dt*6);camera.lookAt(lerp(run.x,0,.7)+.2,.7,Math.min(run.z-6,-.5))}
+  // the camera eases after the skater (frame-rate independent), and so does the point it looks at: no snapping on a deke
+  if(run){const kp=1-Math.exp(-dt*(phase==='res'?1.2:4.5)),kl=1-Math.exp(-dt*3.5);camera.position.lerp(new THREE.Vector3(run.x*.55+.75,1.9,run.z+3.6),kp);
+   camLook.lerp(new THREE.Vector3(lerp(run.x,0,.7)+.2,.7,Math.min(run.z-6,-.5)),kl);camera.lookAt(camLook)}
   if(res&&t-resT>2){res=null;n++;if(n>=5){finish();return}phase='skate';reset()}};
  const finish=()=>{phase='done';setTimeout(()=>{S.stop();done(goals*20,`${goals} of 5 in the shootout against ${GK.n}${goals===5?'. Perfect.':'.'}`+S.record('so',LV,goals*20))},900)};
  return {stop:()=>S.stop()}}

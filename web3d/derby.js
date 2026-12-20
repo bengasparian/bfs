@@ -91,10 +91,12 @@ export async function start(el,done,hud){
   const dy=(tap.y-sc.y)/(sc.h*.1),dx=(tap.x-sc.x)/(sc.h*.16);const reach=Math.hypot(dx,dy*.8);
   const ms=Math.round(Math.abs(e)*1000);
   if(Math.abs(e)>.13-D*.04||reach>1.15-D*.25){S.grade(Math.abs(e)>.13-D*.04?(e<0?'WAY EARLY':'WAY LATE'):reach>1.15-D*.25&&dy<0?'SWUNG OVER IT':'SWUNG UNDER IT','bad',Math.abs(e)>.13-D*.04?`${e<0?'Early':'Late'} by ${ms} ms`:'Tap right on the ball');return false}
-  const sq=clamp(1-Math.abs(dy)*.45-Math.pow(Math.abs(e)/.13,1.6)*.4-Math.abs(dx)*.1,0,1);
-  const ev=Math.round(clamp(58+56*sq+rand(-2,2),40,118)),la=Math.round(clamp(20+dy*34+rand(-3,3),-25,75)),phi=Math.round(e/.13*44+rand(-3,3));
+  // contact quality: timing matters most, then how square you hit it. Tuned to derby hitters: a well-timed swing is 105-112 mph off
+  // the bat, a perfect one up to 117, and the launch angle sits in the home-run window (24-34 degrees) when you tap the middle of the ball
+  const sq=clamp(1-Math.abs(dy)*.3-Math.pow(Math.abs(e)/.13,1.5)*.45-Math.abs(dx)*.08,0,1);
+  const ev=Math.round(clamp(72+45*Math.pow(sq,.85)+rand(-1.5,1.5),45,118)),la=Math.round(clamp(27+dy*30+rand(-2,2),-25,75)),phi=Math.round(e/.13*44+rand(-3,3));
   const tq=Math.abs(e)<.025?'PERFECT TIMING':Math.abs(e)<.06?'ON TIME':e<0?'A BIT EARLY':'A BIT LATE';
-  const cq=sq>.85&&la>=18&&la<=38?'BARRELED':la>45?'GOT UNDER IT':la<8?'TOPPED IT':sq>.6?'SOLID CONTACT':'OFF THE END';
+  const cq=sq>.82&&la>=20&&la<=36?'BARRELED':la>45?'GOT UNDER IT':la<8?'TOPPED IT':sq>.6?'SOLID CONTACT':'OFF THE END';
   S.grade(cq==='BARRELED'?'BARRELED!':tq,cq==='BARRELED'||(sq>.85&&Math.abs(e)<.025)?'perfect':sq>.55?'good':'ok',`${cq==='BARRELED'?tq.toLowerCase():cq.toLowerCase()} · ${ev} mph off the bat`);
   hit=fly(ev,la,phi);hit.ft=Math.round(project(ev,la,phi));ball.visible=true;trN=0;SND.crack();S.shake(.05);
   if(sq>.8&&la>18&&la<40)S.slowmo(.35,.5);return true};
@@ -129,8 +131,9 @@ export async function start(el,done,hud){
      if(Math.abs(hit.phi)>45||Math.abs(phi)>45)result('foul','FOUL BALL',stat);
      else if(hit.la<10)result('out','GROUNDER',`${hit.ev} mph · ${hit.la}°. Tap a touch lower on the ball`);
      else if(hit.la>48)result('out','POP UP',`${hit.la}°. Tap a touch higher on the ball`);
-     else if(hit.wall)result('out','OFF THE WALL',`${stat}. So close`);
-     else result('out',hit.ev<85?'WEAK CONTACT':'FLY OUT',`${stat}${Math.abs(hit.phi)>30?'. Time it closer to straightaway':''}`)}}}
+     else if(hit.wall)result('out','OFF THE WALL',`${stat}. Inches short`);
+     else{const need=Math.round(fence(clamp(hit.phi,-45,45))/FT),short_=Math.max(0,need-hit.ft);
+      result('out',hit.ev<88?'WEAK CONTACT':'CAUGHT AT THE TRACK',`Fair, but ${short_} ft short of the ${need} ft wall · ${hit.ev} mph · ${hit.la}°${hit.ev<103?'. Square it up: time it better':''}`)}}}}
   if(res&&t-resT>(res==='hr'?2.6:res==='ball'?1.1:1.6)){const was=res;res=null;if(was==='ball'){phase='wait';waitT=t;ball.visible=false;pitch=null;swing=null;setPose(batter,'batStance',1);return}nextPitch()}};
  const finish=()=>{phase='done';setTimeout(()=>{const sc=Math.min(100,pts);S.stop();done(sc,`${hrs} home run${hrs===1?'':'s'}${longest?`, longest ${longest} ft`:''}.`+S.record('hr',LV,sc))},900)};
  bug();LV=await S.intro({id:'hr',sport:'Baseball',title:'Home Run Derby',how:['Ten pitches. Tap ON the ball right as it reaches the plate.','Early pulls it, late pushes it the other way. Tap under the ball to lift it, over it to drive it.','Take a ball outside the zone and you get the pitch back. Three homers in a row earns a golden ball worth double.']});D=lvD(LV);phase='wait';waitT=S.t;

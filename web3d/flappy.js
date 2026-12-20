@@ -1,56 +1,90 @@
-// Flappy Dunk (3D): tap to bounce the ball up and drop it through each hoop from above. Clip the rim and it bounces off;
-// miss a hoop completely, or hit the floor or the rafters, and the run is over. A clean swish is worth double, and three
-// swishes in a row set the ball on fire. Hoops start moving at higher levels.
-import {THREE,stage,lvD,crowd,canvasTex,noise,SND,clamp,lerp,rand} from './core.js';
-const G=15,FLAP=5.6,SPD0=3.4,GAP=5.2,RIM=.46,BR=.17,TOP=7.4;
+// Flappy Dunk (2D, like the original): tap to bounce the ball up and drop it through each hoop from above. Clip the rim and it
+// bounces off; miss a hoop, or hit the floor, and the run is over. A clean swish is worth double, three in a row sets the ball on
+// fire. Hoops are evenly spaced (about a second and a half apart) and each one is always within reach of the last: never more than
+// a couple of taps higher or a short fall lower. At higher levels the game is faster, the rims are narrower and hoops move.
+// Drawn on a 2D canvas (crisp on every phone); the menus, sounds, streaks and records come from the 3D core like the other games.
+import {stage,lvD,SND,clamp,lerp,rand} from './core.js';
+const VIEW=10;            // the screen is 10 units tall
+const G=24,FLAP=7.6,BR=.34,FLOOR=1.1,CEIL=VIEW-.35;
 export async function start(el,done,hud){
- const S=await stage(el,{bg:'#05060f',bloom:.45,exposure:.85,fov:46,hfov:34,envI:.15});const {scene,camera}=S;scene.fog=new THREE.Fog('#05060f',16,46);
- const floorT=canvasTex(1024,256,(c,w,h)=>{for(let i=0;i<w;i+=16){const g=170+Math.random()*30;c.fillStyle=`rgb(${g+25},${g-25},${g-90})`;c.fillRect(i,0,16,h)}noise(c,w,h,.08,30000,'90,50,20');c.fillStyle='rgba(29,78,216,.8)';c.fillRect(0,h*.55,w,h*.45)},{repeat:[8,1]});
- const floor=new THREE.Mesh(new THREE.PlaneGeometry(400,10),new THREE.MeshPhysicalMaterial({map:floorT,roughness:.35,clearcoat:.6}));floor.rotation.x=-Math.PI/2;floor.position.set(150,0,-1);floor.receiveShadow=true;scene.add(floor);
- scene.add(new THREE.HemisphereLight('#c7d2ff','#2a1a0c',.45));
- const key=new THREE.DirectionalLight('#fff4e0',1.6);key.position.set(4,12,8);key.castShadow=true;key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-12,right:12,top:10,bottom:-2});scene.add(key);scene.add(key.target);
- // a long arena behind: stands with fans, lights and a scrolling ribbon board
- const rows=[];const tier=new THREE.MeshStandardMaterial({color:'#0d1322',roughness:.9});for(let r=0;r<8;r++){const y=.6+r*.8,z=-5-r*1.0;const b=new THREE.Mesh(new THREE.BoxGeometry(400,.8,1),tier);b.position.set(150,y-.4,z);scene.add(b);rows.push({n:520,at:t=>new THREE.Vector3(lerp(-40,340,t),y,z)})}
- const fans=crowd(scene,rows,{dim:.16});
- const lampM=new THREE.MeshBasicMaterial({color:'#fffdf2'});for(let i=-4;i<80;i++){const l=new THREE.Mesh(new THREE.BoxGeometry(1,.1,.5),lampM);l.position.set(i*4.5,TOP+1.4,-2);scene.add(l)}
- const ribT=canvasTex(2048,64,(c,w,h)=>{c.fillStyle='#030712';c.fillRect(0,0,w,h);const g=c.createLinearGradient(0,0,w,0);g.addColorStop(0,'#22d3ee');g.addColorStop(.5,'#ff4fd8');g.addColorStop(1,'#22d3ee');c.fillStyle=g;c.font='italic 900 46px "Barlow Condensed",Impact,sans-serif';c.textBaseline='middle';c.fillText('BFS  ·  FLAPPY DUNK  ·  BFS  ·  FLAPPY DUNK  ·',0,h/2+2)});ribT.wrapS=THREE.RepeatWrapping;ribT.repeat.set(10,1);
- const rib=new THREE.Mesh(new THREE.BoxGeometry(400,.6,.1),new THREE.MeshBasicMaterial({map:ribT,toneMapped:false}));rib.position.set(150,.3,-4.4);scene.add(rib);
- // the ball
- const bt=canvasTex(512,256,(c,w,h)=>{c.fillStyle='#d9581f';c.fillRect(0,0,w,h);noise(c,w,h,.25,26000,'60,20,0');c.strokeStyle='#111';c.lineWidth=5;c.beginPath();c.moveTo(0,h/2);c.lineTo(w,h/2);c.moveTo(w/4,0);c.lineTo(w/4,h);c.moveTo(3*w/4,0);c.lineTo(3*w/4,h);c.stroke()});
- const ball=new THREE.Mesh(new THREE.SphereGeometry(BR,40,28),new THREE.MeshPhysicalMaterial({map:bt,roughness:.7,clearcoat:.15}));ball.castShadow=true;scene.add(ball);
- const wings=[];for(const s of [-1,1]){const w=new THREE.Mesh(new THREE.PlaneGeometry(.34,.16),new THREE.MeshStandardMaterial({color:'#f8fafc',side:THREE.DoubleSide,roughness:.5}));w.geometry.translate(.17*s,0,0);scene.add(w);wings.push({w,s})}
- const fireM=new THREE.MeshBasicMaterial({color:'#ff7a18',transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false});const fire=[];for(let i=0;i<40;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.07,8,6),fireM.clone());m.visible=false;scene.add(m);fire.push({m,l:0})}
- // the hoops: rim, net, a small backboard on a pole
- const rimM=new THREE.MeshStandardMaterial({color:'#ea580c',metalness:.5,roughness:.35,emissive:'#3b1200',emissiveIntensity:.4}),netM=new THREE.LineBasicMaterial({color:'#f1f5f9'}),glassM=new THREE.MeshStandardMaterial({color:'#e0f2fe',transparent:true,opacity:.25,depthWrite:false});
- const mkHoop=()=>{const g=new THREE.Group();const rim=new THREE.Mesh(new THREE.TorusGeometry(RIM,.03,10,40),rimM);rim.rotation.x=Math.PI/2;g.add(rim);
-  const pts=[];for(let i=0;i<12;i++){const a=i/12*Math.PI*2,b=(i+.5)/12*Math.PI*2;pts.push(new THREE.Vector3(Math.cos(a)*RIM,0,Math.sin(a)*RIM),new THREE.Vector3(Math.cos(b)*RIM*.6,-.5,Math.sin(b)*RIM*.6))}
-  g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),netM));const bb=new THREE.Mesh(new THREE.BoxGeometry(1.2,.8,.04),glassM);bb.position.set(0,.35,-RIM-.12);g.add(bb);scene.add(g);return g};
- const hoops=[];
- const LV=await S.intro({id:'fd',sport:'Arcade',title:'Flappy Dunk',how:['Tap to bounce the ball up. Drop it through each hoop from above.','Clip the rim and it bounces off. Miss a hoop, or hit the floor or the rafters, and the run is over.','A clean swish is worth double; three in a row and you are on fire. Hoops start moving at higher levels.']}),D=lvD(LV);
- let x=0,y=3,vy=0,score=0,swishes=0,streak=0,phase='ready',next=GAP*1.6,dead=false,hit=false,spd=SPD0+D*.9;
- const addHoop=()=>{const h=mkHoop();const hy=rand(1.5,TOP-1.6);h.position.set(next,hy,0);h.userData={y0:hy,ph:rand(0,6),mov:Math.random()<D*.8?rand(.4,1.1+D):0,done:false,touched:false};hoops.push(h);next+=GAP*(1-D*.12)};
+ const S=await stage(el,{bg:'#05060f',bloom:0});S.renderer.domElement.style.display='none';
+ const cv=document.createElement('canvas');cv.className='a3c2d';cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block';
+ S.ui.parentNode.insertBefore(cv,S.ui);const c=cv.getContext('2d');
+ let W=0,H=0,DPR=1,U=1;const fit=()=>{const r=cv.getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);U=H/VIEW};
+ fit();new ResizeObserver(fit).observe(cv);
+ const LV=await S.intro({id:'fd',sport:'Arcade',title:'Flappy Dunk',how:['Tap to bounce the ball up, then drop it through each hoop from above.','Clip the rim and it bounces off. Fly past a hoop without scoring, or hit the floor, and the run is over.','A clean swish is worth double; three in a row and you are on fire. Faster, narrower and moving hoops at higher levels.']}),D=lvD(LV);
+ const RIM=.82-D*.2,SPD0=4.1+D*1.1,GAP=6.4-D*.4;          // rim half-width, scroll speed, distance between hoops (units)
+ let x=0,y=5,vy=0,score=0,swishes=0,streak=0,phase='ready',dead=false,spd=SPD0,deadT=0,rot=0,flapT=9;
+ const hoops=[],parts=[],pops=[];let nextX=7,lastY=5;
+ const addHoop=()=>{const lo=Math.max(FLOOR+1.6,lastY-2.0),hi=Math.min(CEIL-1.6,lastY+1.8);const hy=rand(lo,hi);lastY=hy;
+  hoops.push({x:nextX,y0:hy,y:hy,ph:rand(0,6),mov:hoops.length>3&&Math.random()<D*.85?rand(.4,.8+D*.6):0,done:false,touched:false,sw:0});nextX+=GAP*rand(.95,1.08)};
  for(let i=0;i<6;i++)addHoop();
  const tick=()=>{hud(`${score} pts · ${swishes} swish${swishes===1?'':'es'}`);S.bug(`FLAPPY DUNK · ${['ROOKIE','PRO','ALL-STAR','MVP','LEGEND'][LV-1]}`,`${score}`)};tick();S.tip('Tap to flap');
- const flap=()=>{if(dead)return;if(phase==='ready')phase='play';vy=FLAP;SND.tone(520,.06,.08,'triangle',760);wings.forEach(w=>w.w.rotation.z=w.s*.9)};
- S.onDown=flap;S.onKey=flap;
- const die=why=>{if(dead)return;dead=true;S.haptic(120);SND.groan();S.call('GAME OVER','bad',why);S.shake(.08);setTimeout(()=>{const sc=Math.min(100,score*3);S.stop();done(sc,`${score} points from ${hoops.filter(h=>h.userData.done&&h.userData.scored).length} hoops (${swishes} swishes) in Flappy Dunk.`+S.record('fd',LV,sc))},1500)};
- S.onFrame=(dt,t)=>{fans.update(t,dt);ribT.offset.x=(t*.02)%1;
-  if(window.__bfs3dAuto&&phase!=='done'){const h=hoops.find(h=>!h.userData.done&&h.position.x>x-RIM);if(h&&(y<h.position.y+.6+ (h.position.x-x)*.25)&&vy<1)flap();else if(phase==='ready')flap()}   // test hook
-  if(phase==='play'&&!dead){vy-=G*dt;const py=y;y+=vy*dt;x+=spd*dt;spd+=dt*.02;
-   for(const h of hoops){const u=h.userData;if(u.mov)h.position.y=u.y0+Math.sin(t*1.4+u.ph)*u.mov;
-    const dx=x-h.position.x,dy=y-h.position.y,hd=Math.abs(dx);
-    // the rim's two edges (seen side on): bounce off them
-    for(const ex of [-RIM,RIM]){const ddx=dx-ex,dd=Math.hypot(ddx,dy);if(dd<BR+.03){const nx=ddx/dd,ny=dy/dd;const vn=vy*ny+spd*nx;if(vn<0){vy-=1.6*vn*ny}y=h.position.y+ny*(BR+.035);u.touched=true;SND.rim()}}
-    // through the hoop: crossing the rim plane going down, inside the rim
-    if(!u.done&&py>h.position.y&&y<=h.position.y&&hd<RIM-BR*.6){u.done=true;u.scored=true;const sw=!u.touched;score+=sw?2:1;if(sw){swishes++;streak++}else streak=0;S.combo(streak,streak>=3?'🔥':1);S.haptic(sw?[15,20,30]:12);S.pop(sw?'+2':'+1',h.position.clone(),'good');
-     SND.swish();if(sw&&streak>=3){SND.cheer(.6);fans.cheer(.6)}S.call(sw?(streak>=3?'ON FIRE!':'SWISH!'):'BUCKET','good',sw?'+2':'+1');tick()}
-    if(!u.done&&dx>RIM+BR){u.done=true;die('Missed the hoop')}}
-   if(y<BR){y=BR;die('Hit the floor')}if(y>TOP){y=TOP;vy=Math.min(vy,0);die('Hit the rafters')}
-   while(hoops.length&&hoops[0].position.x<x-8){scene.remove(hoops.shift())}if(next<x+30)addHoop()}
-  if(phase==='ready'){y=3+Math.sin(t*3)*.2}
-  if(dead){vy-=G*dt;y=Math.max(BR,y+vy*dt)}
-  ball.position.set(x,y,0);ball.rotation.z-=dt*(spd*3);wings.forEach(w=>{w.w.position.set(x,y+.02,-.02);w.w.rotation.z+=(w.s*-.3-w.w.rotation.z)*dt*6});
-  if(streak>=3&&!dead){const f=fire.find(q=>q.l<=0);if(f){f.l=.5;f.m.position.set(x-.1,y,0);f.m.visible=true}}
-  fire.forEach(f=>{if(f.l>0){f.l-=dt;f.m.scale.setScalar(f.l*2);f.m.material.opacity=f.l*1.6;if(f.l<=0)f.m.visible=false}});
-  camera.position.set(x+2.2,lerp(camera.position.y||3.6,clamp(y,2.6,5),dt*2),9.5);camera.lookAt(x+2.2,clamp(y,2.6,5)-.2,0);key.position.set(x+4,12,8);key.target.position.set(x,0,0)};
+ const flap=()=>{if(dead)return;if(phase==='ready'){phase='play';S.tip('')}vy=FLAP;flapT=0;SND.tone(520,.05,.07,'triangle',760)};
+ cv.addEventListener('pointerdown',e=>{e.preventDefault();flap()});S.onKey=flap;
+ const burst=(px,py,n,cols,sp=5)=>{for(let i=0;i<n;i++){const a=rand(0,Math.PI*2),v=rand(1,sp);parts.push({x:px,y:py,vx:Math.cos(a)*v,vy:Math.sin(a)*v+2,l:rand(.5,1),c:cols[i%cols.length],r:rand(.05,.12)})}};
+ const die=why=>{if(dead)return;dead=true;deadT=0;S.haptic(120);SND.groan();S.call('GAME OVER','bad',why);
+  setTimeout(()=>{const sc=Math.min(100,score*3);S.stop();done(sc,`${score} points from ${hoops.filter(h=>h.scored).length+gone} hoops (${swishes} swishes) in Flappy Dunk.`+S.record('fd',LV,sc))},1500)};
+ let gone=0;
+ // ---- drawing helpers (world units -> pixels; the ball sits a third of the way across the screen)
+ const camX=()=>x-W/U*.32,PX=wx=>(wx-camX())*U,PY=wy=>H-wy*U;
+ const crowd=[];for(let i=0;i<260;i++)crowd.push({x:rand(0,1),y:rand(0,1),c:`hsl(${rand(0,360)},${rand(20,60)}%,${rand(18,40)}%)`,f:rand(0,1)});
+ const drawBg=t=>{const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0b1430');g.addColorStop(.55,'#131a3a');g.addColorStop(1,'#1c1030');c.fillStyle=g;c.fillRect(0,0,W,H);
+  // arena lights
+  for(let i=0;i<8;i++){const lx=((i*W/4-camX()*U*.08)%(W*2)+W*2)%(W*2)-W*.5;const lg=c.createRadialGradient(lx,H*.06,0,lx,H*.06,H*.4);lg.addColorStop(0,'rgba(255,248,220,.22)');lg.addColorStop(1,'rgba(255,248,220,0)');c.fillStyle=lg;c.fillRect(lx-H*.4,0,H*.8,H*.5)}
+  // the crowd, a slow parallax band with camera flashes
+  const band=H*.34,by=H*.2,off=(camX()*U*.15)%W;
+  for(const p of crowd){const px=((p.x*W*1.5-off)%(W*1.5)+W*1.5)%(W*1.5)-W*.25,py=by+p.y*band;c.fillStyle=p.c;c.beginPath();c.arc(px,py,U*.11,0,7);c.fill();
+   if(Math.sin(t*3+p.f*40)>.995){c.fillStyle='rgba(255,255,255,.9)';c.beginPath();c.arc(px,py,U*.08,0,7);c.fill()}}
+  // a scrolling ribbon board
+  const ry=by+band+U*.15,rh=U*.45;const rg=c.createLinearGradient(0,0,W,0);rg.addColorStop(0,'#22d3ee');rg.addColorStop(.5,'#ff4fd8');rg.addColorStop(1,'#22d3ee');c.fillStyle='#030712';c.fillRect(0,ry,W,rh);
+  c.save();c.beginPath();c.rect(0,ry,W,rh);c.clip();c.font=`900 italic ${rh*.75}px "Barlow Condensed",Impact,sans-serif`;c.fillStyle=rg;c.textBaseline='middle';const txt='BFS · FLAPPY DUNK · ';const tw=c.measureText(txt).width;
+  for(let k=-1;k<W/tw+2;k++)c.fillText(txt,k*tw-((t*60)%tw),ry+rh/2);c.restore();
+  // the court
+  const fy=PY(FLOOR);const fg=c.createLinearGradient(0,fy,0,H);fg.addColorStop(0,'#c98a4b');fg.addColorStop(1,'#8a5527');c.fillStyle=fg;c.fillRect(0,fy,W,H-fy);
+  c.fillStyle='rgba(0,0,0,.12)';for(let k=0;k<W/(U*.6)+2;k++){const px=k*U*.6-(camX()*U%(U*.6));c.fillRect(px,fy,1.5,H-fy)}
+  c.fillStyle='rgba(29,78,216,.85)';c.fillRect(0,fy+(H-fy)*.45,W,(H-fy)*.55);c.fillStyle='rgba(255,255,255,.85)';c.fillRect(0,fy+(H-fy)*.45,W,2)};
+ const drawHoop=(h,front)=>{const cx=PX(h.x),cy=PY(h.y),rw=RIM*U,rh=rw*.32;
+  if(!front){// the net hangs from the back of the rim
+   const sw=h.sw;c.strokeStyle='rgba(241,245,249,.85)';c.lineWidth=Math.max(1,U*.035);const nd=U*1.05,bw=rw*.55;
+   for(let i=0;i<=6;i++){const u=i/6,x0=cx-rw+2*rw*u,x1=cx-bw+2*bw*u+Math.sin(sw*20+i)*sw*U*.15;c.beginPath();c.moveTo(x0,cy);c.lineTo(x1,cy+nd*(1+sw*.25));c.stroke()}
+   for(let k=1;k<=3;k++){const v=k/3,w_=lerp(rw,bw,v);c.beginPath();c.moveTo(cx-w_,cy+nd*v*(1+sw*.25));c.lineTo(cx+w_,cy+nd*v*(1+sw*.25));c.stroke()}
+   c.strokeStyle='#b4410c';c.lineWidth=U*.11;c.beginPath();c.ellipse(cx,cy,rw,rh,0,Math.PI,2*Math.PI);c.stroke()}
+  else{c.strokeStyle='#f97316';c.lineWidth=U*.13;c.beginPath();c.ellipse(cx,cy,rw,rh,0,0,Math.PI);c.stroke();
+   c.strokeStyle='rgba(255,220,180,.6)';c.lineWidth=U*.03;c.beginPath();c.ellipse(cx,cy-U*.02,rw,rh,0,.2,Math.PI-.2);c.stroke();
+   if(!h.done){c.fillStyle='rgba(255,255,255,.18)';c.beginPath();c.moveTo(cx,cy-rh-U*.55);c.lineTo(cx-U*.2,cy-rh-U*.85);c.lineTo(cx+U*.2,cy-rh-U*.85);c.fill()}}};
+ const drawBall=t=>{const bx=PX(x),by=PY(y),r=BR*U;
+  if(streak>=3&&!dead){for(let i=0;i<3;i++)parts.push({x:x-.15,y:y+rand(-.1,.1),vx:-rand(.5,2),vy:rand(-.4,.6),l:rand(.2,.45),c:['#ff7a18','#facc15','#ef4444'][i],r:rand(.12,.22)})}
+  // wings
+  const fl=Math.max(0,1-flapT*4),wa=lerp(-.25,.9,fl);c.fillStyle='rgba(255,255,255,.95)';
+  for(const s of [-1,1]){c.save();c.translate(bx-r*.15,by-r*.1);c.rotate(s<0?-wa:-wa*.7);c.scale(1,s<0?1:.75);c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(-r*1.3,-r*1.2,-r*1.9,-r*.2);c.quadraticCurveTo(-r*1.2,-r*.05,0,0);c.fill();c.restore()}
+  const g=c.createRadialGradient(bx-r*.35,by-r*.4,r*.1,bx,by,r);g.addColorStop(0,'#fdba74');g.addColorStop(.55,'#ea6a1f');g.addColorStop(1,'#9a3412');c.fillStyle=g;c.beginPath();c.arc(bx,by,r,0,7);c.fill();
+  c.save();c.translate(bx,by);c.rotate(rot);c.strokeStyle='rgba(20,10,5,.85)';c.lineWidth=Math.max(1.2,r*.09);c.beginPath();c.moveTo(-r,0);c.lineTo(r,0);c.moveTo(0,-r);c.lineTo(0,r);c.stroke();
+  c.beginPath();c.arc(-r*1.15,0,r*.75,-.75,.75);c.stroke();c.beginPath();c.arc(r*1.15,0,r*.75,Math.PI-.75,Math.PI+.75);c.stroke();c.restore();
+  c.fillStyle='rgba(0,0,0,.25)';c.beginPath();c.ellipse(bx,PY(FLOOR)+U*.06,r*clamp(1.2-(y-FLOOR)*.08,.3,1.1),r*.18,0,0,7);c.fill()};
+ S.onFrame=(dt,t)=>{dt=Math.min(dt,.05);flapT+=dt;
+  if(window.__bfs3dAuto&&!dead){const h=hoops.find(h=>!h.done);if(h&&y<h.y+1.1+Math.max(0,(h.x-x))*.25&&vy<1)flap();else if(phase==='ready')flap()}   // test hook
+  if(phase==='play'&&!dead){vy-=G*dt;const py=y;y+=vy*dt;x+=spd*dt;spd+=dt*.03;rot+=dt*spd*1.2;
+   if(y>CEIL){y=CEIL;vy=Math.min(vy,0)}
+   for(const h of hoops){if(h.mov)h.y=h.y0+Math.sin(t*1.3+h.ph)*h.mov;h.sw=Math.max(0,h.sw-dt*1.2);
+    const dx=x-h.x,dy=y-h.y;
+    // the two ends of the rim: the ball bounces off them
+    for(const ex of [-RIM,RIM]){const ddx=dx-ex,dd=Math.hypot(ddx,dy);if(dd<BR+.07){const nx=ddx/dd,ny=dy/dd;const vn=vy*ny+spd*nx*.3;if(vn<0)vy-=1.7*vn*ny;y=h.y+ny*(BR+.075);if(!h.touched){SND.rim()}h.touched=true}}
+    if(!h.done&&py>h.y&&y<=h.y&&Math.abs(dx)<RIM-BR*.55){h.done=true;h.scored=true;const sw=!h.touched;h.sw=1;score+=sw?2:1;if(sw){swishes++;streak++}else streak=0;
+     S.combo(streak,streak>=3?'🔥':1);S.haptic(sw?[15,20,30]:12);pops.push({x:h.x,y:h.y+1,t:0,s:sw?'+2':'+1'});burst(h.x,h.y,sw?26:12,sw?['#facc15','#ffffff','#22d3ee']:['#fdba74','#ffffff']);
+     SND.swish();if(sw&&streak>=3)SND.cheer(.5);S.call(sw?(streak>=3?'ON FIRE!':'SWISH!'):'BUCKET','good',sw?'+2':'+1');tick()}
+    if(!h.done&&dx>RIM+BR){h.done=true;die('Missed the hoop')}}
+   if(y<FLOOR+BR){y=FLOOR+BR;die('Hit the floor')}
+   while(hoops.length&&hoops[0].x<camX()-3){const h=hoops.shift();if(h.scored)gone++}while(nextX<x+W/U+8)addHoop()}
+  if(phase==='ready'){y=5+Math.sin(t*3)*.25;rot+=dt*2}
+  if(dead){deadT+=dt;vy-=G*dt;y=Math.max(FLOOR+BR,y+vy*dt);if(y<=FLOOR+BR)vy=Math.abs(vy)*.45}
+  parts.forEach(p=>{p.l-=dt;p.vy-=8*dt;p.x+=p.vx*dt;p.y+=p.vy*dt});for(let i=parts.length-1;i>=0;i--)if(parts[i].l<=0)parts.splice(i,1);
+  // draw: back of each rim and its net, the ball, then the front of each rim over it
+  c.setTransform(DPR,0,0,DPR,0,0);drawBg(t);
+  for(const h of hoops)if(PX(h.x)>-U*3&&PX(h.x)<W+U*3)drawHoop(h,false);
+  for(const p of parts){c.globalAlpha=clamp(p.l*2,0,1);c.fillStyle=p.c;c.beginPath();c.arc(PX(p.x),PY(p.y),p.r*U,0,7);c.fill()}c.globalAlpha=1;
+  drawBall(t);
+  for(const h of hoops)if(PX(h.x)>-U*3&&PX(h.x)<W+U*3)drawHoop(h,true);
+  for(let i=pops.length-1;i>=0;i--){const p=pops[i];p.t+=dt;if(p.t>1){pops.splice(i,1);continue}c.globalAlpha=1-p.t;c.font=`900 italic ${U*.8}px "Barlow Condensed",Impact,sans-serif`;c.textAlign='center';c.fillStyle='#4ade80';c.fillText(p.s,PX(p.x),PY(p.y+p.t*1.2))}c.globalAlpha=1;
+  c.font=`900 italic ${U*1.4}px "Barlow Condensed",Impact,sans-serif`;c.textAlign='center';c.fillStyle='rgba(255,255,255,.92)';c.fillText(String(score),W/2,U*2.1)};
  return {stop:()=>S.stop()}}

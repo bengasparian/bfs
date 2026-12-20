@@ -51,7 +51,9 @@ export async function start(el,done,hud){
      if(ok){res='save';saves++;streak++;S.combo(streak,streak>=3?2:1);S.haptic([25,25,50]);SND.thud();SND.cheer(.7);fans.cheer(.5);S.call(Math.abs(sh.tx)>2.6&&sh.ty>1.7?'WORLD-CLASS SAVE!':streak>=3?'A WALL!':'SAVED!','good',streak>=3?`${streak} in a row`:'');S.shake(.05)}
      else{res='goal';streak=0;S.combo(0);S.haptic(70);SND.groan();S.call('GOAL','bad',!dive?'You didn\'t move':dive.t<dive.dur*.85?'Too late':'Wrong spot');}
      phase='res';tick()}}}
-  if(res==='save')ball.position.z=Math.min(ball.position.z+dt*3,1.5);if(res==='goal')ball.position.z=Math.max(ball.position.z-dt*5,-1.6);
+  // a save is parried wide: the ball comes off the gloves and away around the post (it never flies through you or the gloves)
+  if(res==='save'){if(!sh.bv)sh.bv=new THREE.Vector3(Math.sign(ball.position.x-(dive?dive.x:0)||ball.position.x||1)*rand(2,4),rand(1.5,3.5),-rand(1.5,3));sh.bv.y-=9.8*dt;ball.position.addScaledVector(sh.bv,dt);
+   if(ball.position.y<BR){ball.position.y=BR;sh.bv.y=Math.abs(sh.bv.y)*.4;sh.bv.x*=.7;sh.bv.z*=.7}ball.rotation.z+=dt*12}if(res==='goal')ball.position.z=Math.max(ball.position.z-dt*5,-1.6);
   // the gloves: resting in front of you, then reaching to the spot (seen in perspective from the goal line)
   const tgt=dive?new THREE.Vector3(dive.x,dive.y,-.25):new THREE.Vector3(0,1.05,.05);if(dive)dive.t+=dt;
   gloves.forEach(({g,s})=>{const k=dive?clamp(dive.t/dive.dur,0,1):1;const want=tgt.clone().add(new THREE.Vector3(s*.13,0,0));g.position.lerp(want,dive?Math.min(1,k*1.6):dt*6);g.rotation.set(0,0,s*-.15)});
