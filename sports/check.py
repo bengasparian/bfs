@@ -130,10 +130,8 @@ def stories(D):
         if s.get("kind") == "deep":   # deep dives: long, every table cell filled, no missing numbers anywhere
             w = sum(len(b["p"].split()) for b in s["blocks"] if "p" in b)
             assert w >= 300, f"deep dive {s['id']} is only {w} words"
-            for b in s["blocks"]:
-                cells = [c for r in ((b.get("table") or {}).get("rows") or []) for c in r] + [c for r in (b.get("stats") or []) for c in r]
-                assert all(c not in ("nan", "nan%", "None", "") and "nan" not in str(c).split() for c in cells), f"deep dive {s['id']} has an empty cell"
-                if "chart" in b: assert all(isinstance(r.get("v"), (int, float)) and r["v"] == r["v"] for r in b["chart"].get("rows") or [] if "v" in r), f"deep dive {s['id']} chart"
+            from sports.deep_check import deep_problem
+            bad_ = deep_problem(s); assert not bad_, f"deep dive {s['id']}: {bad_}"
 
 
 

@@ -645,6 +645,13 @@ def build():
     etd = lambda s: datetime.datetime.fromisoformat(s.get("first", s["at"])).astimezone(ET).date()
     sday = {(s["sport"], etd(s)) for s in new if s["kind"] == "season"}
     kept = [s for s in kept if not (s["kind"] == "season" and (s["sport"], etd(s)) in sday)]
+    # a deep dive that would fail the checks (a missing number, too short) is dropped here rather than failing the whole file
+    try:
+        from .deep_check import deep_problem
+        drop = [s["id"] for s in new + kept if s.get("kind") == "deep" and deep_problem(s)]
+        if drop: print("deep dives dropped:", drop, flush=True)
+        new = [s for s in new if s["id"] not in drop]; kept = [s for s in kept if s["id"] not in drop]
+    except Exception as e: S.STATS["fail"].append(f"deep check: {e}")
     allst = sorted(new + kept, key=lambda s: s["first"], reverse=True)[:400]
     # every story teaches: how to read each chart (worked through with its own numbers), the idea behind it, and the terms it uses
     from .explain import enrich
