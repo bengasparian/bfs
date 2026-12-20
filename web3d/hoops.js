@@ -59,7 +59,8 @@ export async function start(el,done,hud){
  for(let i=0;i<60;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.06,8,6),fireM.clone());m.visible=false;scene.add(m);fireP.push({m,l:0})}
  // the shooter
  const me=await player('basketball','#1d4ed8','#facc15',30,'BFS');scene.add(me.obj);me.play('idle');
- const LV=await S.intro({id:'ft',sport:'Basketball',title:'Around the World',how:['Ten spots from the free-throw line out to the logo, worth more the further out you go.','Shot meter, 2K style: press and hold to rise into your jumper, slide left or right to aim (the dotted line shows the shot), and let go at the top, in the green.','Dead center is an EXCELLENT release. The green shrinks from deep and at higher levels. Three makes in a row and you are ON FIRE: a bigger green and a bonus.']}),D=lvD(LV);
+ const _kh=new THREE.Vector3(0,1.95,0),_kp=a=>[a.obj.position,a.obj.position.clone().add(_kh)];S.keep=()=>[].concat(_kp(me)).filter(Boolean);   // keep the players on screen
+ const LV=await S.intro({id:'ft',sport:'Basketball',title:'Around the World',how:['Ten spots from the free-throw line out to the logo, worth more the further out you go.','Shot meter, 2K style: press and hold to rise into your jumper, slide left or right to aim (the dotted line shows the shot), and let go at the top, in the green.','Your aim drifts as you rise (more from deep): slide against it to keep the dotted line green on the rim.','Dead center is an EXCELLENT release. The green shrinks from deep and at higher levels. Three makes in a row and you are ON FIRE: a bigger green, a steadier aim and a bonus.']}),D=lvD(LV);
  // the shot meter, 2K style: press and hold to rise into your jumper (the meter fills), slide left or right while you hold to
  // aim (the dotted line shows the shot), and let go at the top, in the green. The green is narrower from further out and at
  // higher levels; dead center is an EXCELLENT release that goes exactly down the dotted line. Early comes up short, late long.
@@ -77,23 +78,29 @@ export async function start(el,done,hud){
   S.tip(n===0?'Hold to rise · slide to aim · let go at the top, in the green':'')};
  const GN=48,gP=new Float32Array(GN*3),guide=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(gP,3)),new THREE.PointsMaterial({color:'#ffffff',size:.05,transparent:true,opacity:.85,depthWrite:false}));guide.visible=false;guide.frustumCulled=false;scene.add(guide);
  const yawOf=(p,d)=>clamp((p.x-d.x0)/p.w*.16,-.16,.16);
+ // the sway (like a real jumper drifting): once you start to rise, your aim drifts side to side, more from deep and at higher
+ // levels. Slide against it to keep the dotted line on the rim: what counts is where it points when you let go.
+ const swayAmp=()=>(.006+dist()*.0016)*(1+D*1.4)*(onFire()?.6:1),swayHz=()=>.55+D*.35;
+ const sway=d=>{const u=S.t-d.t0;return swayAmp()*(Math.sin(u*swayHz()*Math.PI*2+d.ph)+.45*Math.sin(u*swayHz()*4.1+d.ph*2))*Math.min(1,u*4)};
+ const AIMTOL=()=>.010+.006*(1-D);                                                // how far off line still drops (radians)
  const drawGuide=yaw=>{const L=launchOf(0,yaw);const q=L.p.clone(),v=L.v.clone();const show=Math.round(GN*(1-D*.55));let n_=0;
   for(let k=0;k<GN;k++){for(let s=0;s<3;s++){v.y-=G*.012;q.addScaledVector(v,.012)}if(k<show&&q.y>0){gP.set([q.x,q.y,q.z],k*3);n_=k+1}}guide.geometry.setDrawRange(0,n_);guide.geometry.attributes.position.needsUpdate=true;guide.visible=true;
-  guide.material.color.set(Math.abs(yaw-aimYaw0())<.012?'#4ade80':'#ffffff')};
- const aimYaw0=()=>0;   // the guide turns green when it's lined up dead on the rim
- S.onDown=p=>{if(phase!=='aim')return;drag={x0:p.x,yaw:0,t0:S.t};chg.start();setPose(me,'shootSet',1);SND.tone&&SND.tone(220,.04,.04)};
- S.onMove=(p,path)=>{if(!drag)return;drag.yaw=yawOf(p,drag);drawGuide(drag.yaw)};
- S.onUp=(p,path)=>{if(!drag)return;const d=drag;drag=null;const v=chg.stop();guide.visible=false;
+  guide.material.color.set(Math.abs(yaw)<AIMTOL()?'#4ade80':'#ffffff')};   // green: lined up on the rim
+ S.onDown=p=>{if(phase!=='aim')return;drag={x0:p.x,yaw:0,t0:S.t,ph:rand(0,6.28)};chg.start();setPose(me,'shootSet',1);SND.tone&&SND.tone(220,.04,.04)};
+ S.onMove=(p,path)=>{if(!drag)return;drag.yaw=yawOf(p,drag)};
+ S.onUp=(p,path)=>{if(!drag)return;const d=drag;drag=null;const v=chg.stop();guide.visible=false;const aimErr=d.yaw+sway(d);
   if(S.t-d.t0<.1){setPose(me,{},0);S.tip('Hold to rise into the shot, then let go at the top');return}
   const w=zoneW(),err=v-GC;let tier,txt,sub='';
   if(Math.abs(err)<=w*.35){tier='perfect';txt='EXCELLENT RELEASE'}
   else if(Math.abs(err)<=w){tier='good';txt=err<0?'SLIGHTLY EARLY':'SLIGHTLY LATE';sub='Still green'}
   else if(Math.abs(err)<=w+.06){tier='ok';txt=err<0?'EARLY':'LATE'}
   else{tier='bad';txt=err<0?'VERY EARLY':'VERY LATE'}
-  S.grade(txt,tier,sub||`Release ${Math.round(clamp(100-Math.abs(err)/.25*100,0,100))}%`);
+  // the aim: off line by more than the tolerance and an excellent release drops a grade (and the ball goes where it pointed)
+  const offLine=Math.abs(aimErr)>AIMTOL();if(offLine&&tier==='perfect'){tier='good'}
+  S.grade(offLine&&(tier==='perfect'||tier==='good')?(aimErr<0?'GOOD RELEASE, PULLED LEFT':'GOOD RELEASE, PUSHED RIGHT'):txt,offLine&&tier==='good'?'ok':tier,sub||(offLine?'Slide against the drift to stay on line':`Release ${Math.round(clamp(100-Math.abs(err)/.25*100,0,100))}%`));
   // inside the green the shot follows the guide (a whisker off unless EXCELLENT); outside it comes up short or long
   const e=tier==='perfect'?0:tier==='good'?err*.12+rand(-.004,.004):err*.55;
-  shoot(e,d.yaw+(tier==='perfect'?0:rand(-.006,.006)),tier)};
+  shoot(e,aimErr,tier)};
  // the launch: e is the release error (0 = the arc that drops through the middle of the rim)
  const launchOf=(e,yaw)=>{const s=spot();
   const from=new THREE.Vector3(s.x,2.35,s.z).add(new THREE.Vector3(-s.x,0,-s.z).normalize().multiplyScalar(.25));
@@ -114,7 +121,7 @@ export async function start(el,done,hud){
   if(!b.made&&prevAbove&&below&&b.v.y<0&&hd<RIM_R-BALL_R*.55+(onFire()?.035:0)){b.made=true;swish=1}
   b.prevY=b.p.y};
  S.onFrame=(dt,t)=>{me.update(dt);if(!shot&&me.bones.LeftHand){const hl=new THREE.Vector3(),hr=new THREE.Vector3();me.bones.LeftHand.getWorldPosition(hl);me.bones.RightHand.getWorldPosition(hr);const want=hl.lerp(hr,.5);const fw=new THREE.Vector3(-spot().x,0,-spot().z).normalize().multiplyScalar(.1);ball.position.lerp(want.add(fw),1-Math.exp(-dt*20))}   // the ball sits in his hands, never inside him
- me.obj.position.y=drag?Math.sin(clamp(chg.value/1.1,0,1)*Math.PI*.5)*.42:shot&&shot.t<.35?Math.max(0,.42-shot.t*1.6):0;fans.update(t,dt);ribT.offset.x=(t*.04)%1;swish=Math.max(0,swish-dt*1.5);drawNet(t);
+ if(drag)drawGuide(drag.yaw+sway(drag));me.obj.position.y=drag?Math.sin(clamp(chg.value/1.1,0,1)*Math.PI*.5)*.42:shot&&shot.t<.35?Math.max(0,.42-shot.t*1.6):0;fans.update(t,dt);ribT.offset.x=(t*.04)%1;swish=Math.max(0,swish-dt*1.5);drawNet(t);
   if(window.__bfs3dAuto&&phase==='aim'&&!shot)shoot(0,0,'perfect');   // test hook
   if(shot){shot.t+=dt;for(let k=0;k<8;k++)step(dt/8);ball.position.copy(shot.p);ball.rotation.x-=dt*12;
    if(onFire()){const f=fireP.find(q=>q.l<=0);if(f){f.l=.5;f.m.position.copy(shot.p);f.m.visible=true}}
@@ -128,5 +135,5 @@ export async function start(el,done,hud){
      S.call(shot.touched==='rim'?'RIMMED OUT':short?'SHORT':'LONG','bad',(wasOnFire?'Fire\'s out. ':'')+(shot.perfect?'Unlucky bounce':shot.tier==='good'?'Green, but it rimmed':'Let go at the top, in the green'))}tick()}
    if(res&&t-resT>1.5){n++;if(n>=10){finish();return}phase='aim';place()}}
   fireP.forEach(f=>{if(f.l>0){f.l-=dt;f.m.position.y+=dt*.6;f.m.scale.setScalar(f.l*2);f.m.material.opacity=f.l*1.6;if(f.l<=0)f.m.visible=false}})};
- const finish=()=>{phase='done';setPose(me,made_>=7?'celebrate':{},made_>=7?1:0);setTimeout(()=>{const sc=Math.min(100,pts);S.stop();done(sc,`${made_} of 10 spots made around the world${made_===10?'. Perfect.':'.'}`+S.record('ft',LV,sc))},1200)};
+ const finish=()=>{phase='done';setPose(me,made_>=7?'celebrate':{},made_>=7?1:0);setTimeout(()=>{const sc=Math.min(100,pts);S.stop();done(S.pay(LV,sc),`${made_} of 10 spots made around the world${made_===10?'. Perfect.':'.'}`+S.record('ft',LV,sc))},1200)};
  return {stop:()=>S.stop()}}

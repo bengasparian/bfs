@@ -48,8 +48,9 @@ export async function start(el,done,hud){
  const blade=new THREE.Mesh(new THREE.BoxGeometry(.3,.07,.012),new THREE.MeshStandardMaterial({color:'#f8fafc',roughness:.6}));blade.position.set(.13,-1.42,0);stick.add(blade);scene.add(stick);
  const spray=[];const sprayM=new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.7});for(let k=0;k<40;k++){const m=new THREE.Mesh(new THREE.SphereGeometry(.025,6,4),sprayM.clone());m.visible=false;scene.add(m);spray.push({m,v:new THREE.Vector3(),l:0})}
  const me=await player('hockey','#1e3a8a','#f8fafc',19,'BFS');scene.add(me.obj);me.play('idle');
+ const _kh=new THREE.Vector3(0,1.95,0),_kp=a=>[a.obj.position,a.obj.position.clone().add(_kh)];S.keep=()=>[].concat(_kp(me),_kp(gk)).filter(Boolean);   // keep the players on screen
  const gk=await player('goalie','#b91c1c','#f8fafc',31);scene.add(gk.obj);gk.play('idle');
- const LV=await S.intro({id:'so',sport:'Hockey',title:'Shootout',how:['Five breakaways. Hold and drag to skate side to side. Fake one way sharply when you get close and the goalie bites.','Flick up to shoot: up-left or up-right picks that side, straight up the middle. A long flick goes high, a short one low.','The ring shows your spot while you flick: green is open, red he has it. Shoot before you run out of ice.']}),D=lvD(LV);
+ const LV=await S.intro({id:'so',sport:'Hockey',title:'Shootout',how:['Five breakaways. Hold and drag to skate side to side. Fake one way sharply when you get close and the goalie bites.','Flick up to shoot: up-left or up-right picks that side, straight up the middle. A long flick goes high, a short one low.','Flick crisply for a SNIPE: a lazy flick is a soft wrister he can get across to, a wild one sprays. Shooting while still cutting hard costs accuracy, so settle the puck after the deke.','The ring shows your spot while you flick: green is open, red he has it. Shoot before you run out of ice.']}),D=lvD(LV);
  const G0=GOALIES[Math.floor(Math.random()*GOALIES.length)];
  // higher levels: quicker reactions, faster slides, tighter angles, a bigger goalie
  const GK={...G0,rt:G0.rt-D*.06,spd:G0.spd+D*1.6,track:G0.track+D*2,size:(G0.size||1)*(1+D*.08)};const GS=GK.size;
@@ -69,11 +70,19 @@ export async function start(el,done,hud){
  // the spot (green open, red covered) while you flick. Six clear targets, so it's your timing and your deke that decide it.
  let streak_=0;
  const flickOf=(p,path)=>{let a=path[0];for(const q of path)if(q.y>=a.y)a=q;const up=a.y-p.y,dx=p.x-a.x;if(up<p.h*.07)return null;   // measured from the lowest point of the drag
-  const ang=Math.atan2(dx,up),col=ang<-.32?-1:ang>.32?1:0,high=up>p.h*.17;return {x:col*.62,y:high?.95:.22}};
+  const ang=Math.atan2(dx,up),col=ang<-.32?-1:ang>.32?1:0,high=up>p.h*.17;
+  // how hard: the flick's speed (screen heights a second). A crisp flick is a snipe; a lazy one is a soft wrister the goalie can
+  // get across to; a wild one over-cooks it and the puck sprays
+  const dt_=Math.max(.016,p.t-a.t),pw=clamp(up/p.h/dt_/2.2,.4,1.5);return {x:col*.62,y:high?.95:.22,pw}};
  S.onMove=(p,path)=>{if(!hold||phase!=='skate')return;run.tx=clamp(hold.rx+(p.x-hold.x0)/p.w*6,-4.5,4.5);const f=flickOf(p,path);
   if(f){ring.visible=true;ring.position.set(f.x,f.y,.02);ring.material.color.set(covers(f.x,f.y)?'#f87171':'#4ade80')}else ring.visible=false};
- S.onUp=(p,path)=>{if(!hold||phase!=='skate'){hold=null;return}hold=null;ring.visible=false;const f=flickOf(p,path);if(f)shoot(f.x,f.y,.95)};
- const shoot=(tx,ty,pw)=>{if(shot)return;const from=new THREE.Vector3(run.x-.35,.03,run.z-.6);const spd=lerp(22,38,clamp(pw,0,1));const wob=Math.max(0,pw-1)*.6;
+ S.onUp=(p,path)=>{if(!hold||phase!=='skate'){hold=null;return}hold=null;ring.visible=false;const f=flickOf(p,path);if(!f)return;
+  // shooting while still cutting hard across the ice costs accuracy: settle the puck after the deke
+  const lat=Math.abs(clamp((run.tx-run.x)*6,-5.5,5.5)),q=f.pw>1.2?'over':f.pw>=.78?'snipe':'soft';
+  if(q==='over')S.grade('OVERCOOKED','bad','Flicked too hard: it sprays');else if(q==='soft')S.grade('SOFT WRISTER','ok','A quicker flick beats the goalie');
+  else if(lat>3.2)S.grade('OFF BALANCE','ok','Shooting mid-cut: settle the puck first');else S.grade('SNIPE','perfect','Crisp release');
+  shoot(f.x,f.y,Math.min(f.pw,1.5),lat)};
+ const shoot=(tx,ty,pw,lat=0)=>{if(shot)return;const from=new THREE.Vector3(run.x-.35,.03,run.z-.6);const spd=lerp(17,38,clamp((pw-.4)/.6,0,1));const wob=Math.max(0,pw-1.2)*1.4+Math.max(0,lat-3.2)*.07*(1+D);
   const to=new THREE.Vector3(tx+rand(-wob,wob),Math.max(.03,ty+rand(-wob,wob)*.6),0);const T=from.distanceTo(to)/spd;
   shot={from,to,T,t:0,react:GK.rt+(Math.abs(gvx)>2.5?.08:0)-n*.01};phase='shot';me.stopAnim();me.tdrop=.06;setPose(me,'stickShoot',1);SND.crack();S.tip('')};
  // where the goalie covers: a body that drops into the butterfly, pads across the ice, a glove high on his left (our right), a blocker on the other side
@@ -125,5 +134,6 @@ export async function start(el,done,hud){
   if(run){const kp=1-Math.exp(-dt*(phase==='res'?1.2:4.5)),kl=1-Math.exp(-dt*3.5);camera.position.lerp(new THREE.Vector3(run.x*.55+.75,1.9,run.z+3.6),kp);
    camLook.lerp(new THREE.Vector3(lerp(run.x,0,.7)+.2,.7,Math.min(run.z-6,-.5)),kl);camera.lookAt(camLook)}
   if(res&&t-resT>2){res=null;n++;if(n>=5){finish();return}phase='skate';reset()}};
- const finish=()=>{phase='done';setTimeout(()=>{S.stop();done(goals*20,`${goals} of 5 in the shootout against ${GK.n}${goals===5?'. Perfect.':'.'}`+S.record('so',LV,goals*20))},900)};
+ S.state=()=>({phase,n,goals,res,run,gx});   // (read by the test scripts)
+ const finish=()=>{phase='done';setTimeout(()=>{S.stop();done(S.pay(LV,goals*20),`${goals} of 5 in the shootout against ${GK.n}${goals===5?'. Perfect.':'.'}`+S.record('so',LV,goals*20))},900)};
  return {stop:()=>S.stop()}}

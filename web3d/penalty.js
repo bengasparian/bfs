@@ -44,16 +44,18 @@ export async function start(el,done,hud){
   c.strokeStyle='rgba(15,23,42,.45)';c.lineWidth=2;for(let x=0;x<w;x+=w/10){c.beginPath();c.moveTo(x,0);c.lineTo(x+20,h);c.stroke()}});
  const ball=new THREE.Mesh(new THREE.SphereGeometry(BR,36,24),new THREE.MeshPhysicalMaterial({map:ballT,roughness:.55,clearcoat:.3,color:'#d4d4d8'}));ball.castShadow=true;scene.add(ball);
  const keeper=await player('keeper','#15803d','#0b0f19',1);scene.add(keeper.obj);keeper.play('idle');
+ const _kh=new THREE.Vector3(0,1.95,0),_kp=a=>[a.obj.position,a.obj.position.clone().add(_kh)];S.keep=()=>[].concat(_kp(kicker),_kp(keeper)).filter(Boolean);   // keep the players on screen
  const kicker=await player('soccer','#1d4ed8','#f8fafc',10,'BFS');scene.add(kicker.obj);kicker.play('idle');
- const LV=await S.intro({id:'pk',sport:'Soccer',title:'Penalty Shootout',how:['Step 1: drag anywhere to place the ring where you want to shoot, as slowly as you like. Let go to lock it in.','Step 2: hold anywhere to strike. Let go in the green: dead center is a PERFECT strike that goes exactly where you aimed. Too early is soft, too late flies.','Keepers learn: go to the same side twice and they start guessing it. Ring high plus a soft touch is a chip, deadly when the keeper goes early.']}),D=lvD(LV);
+ const LV=await S.intro({id:'pk',sport:'Soccer',title:'Penalty Shootout',how:['Step 1: drag anywhere to place the ring where you want to shoot, as slowly as you like. Let go to lock it in.','Step 2: hold anywhere to strike. Let go in the green: dead center is a PERFECT strike that goes exactly where you aimed. Too early is soft, too late flies.','Read the keeper: a guesser leans toward the side he will dive to. Some bluff (more at higher levels). Keepers also learn your favourite side.','Ring high plus a soft touch is a chip, deadly when the keeper goes early.']}),D=lvD(LV);
  const K0=KEEPERS[Math.floor(Math.random()*KEEPERS.length)];
  // higher levels: the keeper reacts sooner, moves faster, reaches further and guesses more
  const K={...K0,react:K0.react-.04-D*.07,spd:K0.spd+.8+D*2.2,reach:K0.reach*(1.08+D*.12),guess:K0.guess+D*.12};
  let n=0,goals=0,phase='intro',shot=null,res=null,resT=0,hist=[],kp={dive:null},streak=0;
  const tick=()=>{hud(`Kick ${Math.min(n+1,5)}/5 · ${goals*20} pts`);S.bug(`KICK ${Math.min(n+1,5)} OF 5 · vs ${K.n.toUpperCase()}`,`${goals} GOAL${goals===1?'':'S'}`)};
  const reset=()=>{ball.position.set(0,BR,SPOT);ball.rotation.set(0,0,0);kicker.obj.position.set(-1.5,0,SPOT+3);kicker.obj.rotation.set(0,Math.atan2(1.5,-3),0);kicker.play('idle');setPose(kicker,{},0);
-  kp={dive:null};keeper.obj.position.set(0,0,.35);keeper.obj.rotation.set(0,0,0);keeper.play('idle',.1);setPose(keeper,'keeperReady',.85);
+  kp={dive:null,plan:null};keeper.obj.position.set(0,0,.35);keeper.obj.rotation.set(0,0,0);keeper.play('idle',.1);setPose(keeper,'keeperReady',.85);
   camera.position.set(1.3,1.8,SPOT+5.4);camera.lookAt(-.1,1.45,0);back.geometry.attributes.position.array.set(back0);back.geometry.attributes.position.needsUpdate=true;bulge=null;tick();const lean=hist.length>=2?hist.reduce((a,b)=>a+b,0)/hist.length:0;S.tip(Math.abs(lean)>.3?`${K.n} has noticed you like the ${lean<0?'left':'right'}. Drag to aim, let go to lock it in`:'Drag to aim · let go to lock it in')};
+
  reset();S.call(K.n.toUpperCase(),'gold',`In goal: ${K.d}`);setTimeout(()=>{if(phase==='intro')phase='aim'},1400);setTimeout(()=>SND.whistle(),300);
  // aiming: where the swipe ends, through the camera, onto the plane of the goal
  const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),0),hit=new THREE.Vector3();
@@ -93,13 +95,18 @@ S.onUp=()=>{if(!sw0)return;sw0=null;
  // the keeper's plan for this kick: commit early to a side (most real keepers must), or wait and react. When he commits he
  // reads the kicker's body: he picks the right side more often at higher levels, and more often still when you keep going to
  // the same side (every keeper learns a little, The Analyst a lot).
- const plan=()=>{const learnt=hist.length>1?hist.slice(0,-1).reduce((a,b)=>a+b,0)/(hist.length-1):0;
-  if(Math.random()<K.guess+.15+n*.04+Math.abs(learnt)*.4*LF){
-   const side0=Math.sign(shot.tx)||(Math.random()<.5?-1:1);
-   const pRead=clamp(.42+D*.22+(Math.sign(learnt)===side0?Math.abs(learnt)*.3*LF:0)-(Math.abs(shot.tx)<1?.1:0),.3,.85);
-   const side=Math.random()<pRead?side0:-side0;
-   return {x:side*(side===side0?clamp(Math.abs(shot.tx)+rand(-.6,.4),1.2,3.2):rand(1.6,3.1)),y:side===side0?clamp(shot.ty+rand(-.5,.4),.3,2.1):rand(.4,1.9)}}
-  return null};
+ // the keeper's plan is made BEFORE the kick, and he gives it away: a guesser leans and shifts his weight toward the side he
+ // will dive to (watch his hips while you aim). Bluffers (more at higher levels, The Gambler most) lean one way and go the other;
+ // waiters stand square and react instead. Every keeper learns your favourite side (The Analyst most), so mix it up.
+ // Nothing here is a coin flip on where YOU shot: beat his plan with what you see, then strike it clean.
+ const decide=()=>{const learnt=hist.length?hist.reduce((a,b)=>a+b,0)/hist.length:0;
+  const guess=Math.random()<clamp(K.guess+.2+n*.05+Math.abs(learnt)*.35*LF,0,.92);
+  if(!guess)return {guess:false,tell:0};
+  const fav=Math.abs(learnt)>.2&&Math.random()<.45+Math.abs(learnt)*.45*LF?Math.sign(learnt):(Math.random()<.5?-1:1);
+  const bluff=Math.random()<(K.n==='The Gambler'?.3:.1)+D*.25;
+  return {guess:true,side:fav,high:Math.random()<.45,tell:bluff?-fav:fav,bluff}};
+ const plan=()=>{const P=kp.plan;if(!P||!P.guess)return null;const s_=P.side;
+  return {x:s_*rand(1.9,3.0),y:P.high?rand(1.35,1.9):rand(.35,.9)}};
  const diveTo=(x,y,dur)=>{kp.dive={x0:keeper.obj.position.x,x:clamp(x,-3.3,3.3),y:clamp(y,0,2.1),t:0,dur}};
  // the keeper's body: a capsule from his hips to his hands when he dives, from his feet to his raised hands when he stands
  const segD=(px,py,ax,ay,bx,by)=>{const vx=bx-ax,vy=by-ay,l=vx*vx+vy*vy||1;const u=clamp(((px-ax)*vx+(py-ay)*vy)/l,0,1);return Math.hypot(px-ax-u*vx,py-ay-u*vy)};
@@ -111,7 +118,9 @@ S.onUp=()=>{if(!sw0)return;sw0=null;
   const L=lerp(.6,1.25,k)*K.reach;return segD(x,y,hx-dir.x*.7,hy-dir.y*.7,hx+dir.x*L,hy+dir.y*L)<R+.12};
  S.onFrame=(dt,t)=>{keeper.update(dt);kicker.update(dt);fans.update(t,dt);ledT.offset.x=(t*.04)%1;ring.position.x=lerp(ring.position.x,aim.x,Math.min(1,dt*16));ring.position.y=lerp(ring.position.y,aim.y,Math.min(1,dt*16));if(phase==='set'||phase==='aimdrag'){ring.visible=true;ring.material.opacity=.7+.3*Math.sin(t*6)}
   if(window.__bfs3dAuto&&phase==='aim'&&!shot)launch((n%2?1:-1)*2.9,1.9,.9,0);   // test hook
-  if(!shot||!shot.launched){if(!kp.dive){keeper.obj.position.x=Math.sin(t*1.7)*.25}}
+  if(!kp.plan&&!shot&&phase!=='done')kp.plan=decide();   // his plan for this kick (made fresh after every reset)
+  if(!shot||!shot.launched){if(!kp.dive){const P=kp.plan,tl=P&&P.guess?P.tell*(.32-D*.12):0;      // the tell: weight shifted toward his side
+    keeper.obj.position.x=lerp(keeper.obj.position.x,Math.sin(t*1.7)*(P&&P.guess?.12:.25)+tl,Math.min(1,dt*3));keeper.obj.rotation.z=lerp(keeper.obj.rotation.z,-tl*.35,Math.min(1,dt*3))}}
   if(shot){shot.t+=dt;
    if(!shot.launched){const k=clamp((shot.t+.42)/.42,0,1);kicker.obj.position.set(lerp(-1.5,-.35,k),0,lerp(SPOT+3,SPOT+.45,k));if(k>.8)setPose(kicker,'kickBack',1);
     if(shot.t>=0){shot.launched=true;setPose(kicker,'kickThrough',1);kicker.stopAnim();SND.kick();
@@ -127,7 +136,7 @@ S.onUp=()=>{if(!sw0)return;sw0=null;
      const saved=shot.saveHere||(inG&&!post&&keeperCovers(shot.tx,shot.ty));
      res=shot.saveHere?'save':post?'post':!inG?(shot.ty>=GH?'over':'wide'):saved?'save':'goal';resT=t;
      if(res==='goal'){goals++;streak++;S.combo(streak,streak);S.haptic([30,30,60]);const corner=Math.abs(shot.tx)>2.6&&shot.ty>1.6;if(shot.chip){SND.cheer(1.4);fans.cheer(1);S.call('THE CHIP!','gold','Cheeky. He went early');S.confetti(new THREE.Vector3(shot.tx,shot.ty,-.5),150);S.slowmo(.3,.8);bulge={x:shot.tx,y:shot.ty,a:.9}}else{SND.cheer(1.2);fans.cheer(1);S.call(corner?'TOP BINS!':'GOAL!','good',corner?'Unstoppable':shot.g&&Math.sign(shot.g.x)!==Math.sign(shot.tx)?'Sent him the wrong way':'');S.confetti(new THREE.Vector3(shot.tx,shot.ty,-.5),150);S.slowmo(.3,.8);bulge={x:shot.tx,y:shot.ty,a:.9}}}
-     else if(res==='save'){streak=0;S.combo(0);S.haptic(80);SND.groan();SND.thud();fans.cheer(.4);S.call('SAVED!','bad',shot.g?`${K.n} read you`:'Right at him');S.shake(.06)}
+     else if(res==='save'){streak=0;S.combo(0);S.haptic(80);SND.groan();SND.thud();fans.cheer(.4);S.call('SAVED!','bad',shot.g?(kp.plan&&kp.plan.bluff?'He leaned one way and went the other':`He guessed ${Math.sign(shot.g.x)<0?'left':'right'}. Watch his hips`):(Math.abs(shot.tx)>2.2?'He waited and got there. Strike it harder, at the top of the green':'He waited and reacted. Go closer to the corners'));S.shake(.06)}
      else if(res==='post'){streak=0;S.combo(0);S.haptic([40,20,40]);SND.post();SND.groan();S.call('OFF THE POST!','bad','So close')}
      else{streak=0;S.combo(0);SND.groan();S.call(res==='over'?'OVER THE BAR':'WIDE','bad',res==='over'?'Swipe a little slower':'Aim inside the posts')}tick()}
     if(res==='goal'&&k>1)ball.position.z=Math.max(-1.85,ball.position.z-dt*6);
@@ -138,5 +147,6 @@ S.onUp=()=>{if(!sw0)return;sw0=null;
    const side=Math.sign(d.x-d.x0||1);keeper.obj.rotation.z=-side*lerp(0,Math.abs(d.x-d.x0)>.8?1.25:.3,k)*(d.y>1.6?.8:1);setPose(keeper,'dive',k)}
   if(bulge){bulge.a=Math.max(0,bulge.a-dt*.9);const P=back.geometry.attributes.position;for(let i=0;i<P.count;i++){const x=back0[i*3],y=back0[i*3+1]+GH/2;const f=Math.exp(-((x-bulge.x)**2+(y-bulge.y)**2)/.5);P.setZ(i,-f*bulge.a*.9*Math.abs(Math.sin(t*12)+.6))}P.needsUpdate=true}
   if(shot&&shot.launched){camera.position.z=lerp(camera.position.z,SPOT+3.6,dt*1.2);camera.position.x=lerp(camera.position.x,.6,dt*1.2);camera.lookAt(-.1,1.45,0)}};
- const finish=()=>{phase='done';setPose(kicker,goals>=4?'celebrate':{},goals>=4?1:0);setTimeout(()=>{S.stop();done(goals*20,`${goals} of 5 penalties against ${K.n}${goals===5?'. Perfect.':'.'}`+S.record('pk',LV,goals*20))},1300)};
+ S.state=()=>({phase,n,goals,plan:kp.plan,aim,res});   // (read by the test scripts)
+ const finish=()=>{phase='done';setPose(kicker,goals>=4?'celebrate':{},goals>=4?1:0);setTimeout(()=>{S.stop();done(S.pay(LV,goals*20),`${goals} of 5 penalties against ${K.n}${goals===5?'. Perfect.':'.'}`+S.record('pk',LV,goals*20))},1300)};
  return {stop:()=>S.stop()}}

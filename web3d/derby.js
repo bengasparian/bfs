@@ -59,6 +59,7 @@ export async function start(el,done,hud){
  const TR=90,trP=new Float32Array(TR*3),trail=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(trP,3)),new THREE.LineBasicMaterial({color:'#7dd3fc',transparent:true,opacity:.85,blending:THREE.AdditiveBlending}));trail.frustumCulled=false;scene.add(trail);let trN=0;
  // the players and the bat
  const pitcher=await player('baseball','#b91c1c','#f8fafc',Math.floor(rand(11,59)));pitcher.obj.position.set(0,.25,MOUND);scene.add(pitcher.obj);pitcher.play('idle');
+ const _kh=new THREE.Vector3(0,1.95,0),_kp=a=>[a.obj.position,a.obj.position.clone().add(_kh)];S.keep=()=>hit&&hit.t>.15?[]:[].concat(_kp(batter),_kp(pitcher)).filter(Boolean);   // keep the players on screen
  const batter=await player('baseball','#1d4ed8','#f8fafc',27,'BFS');batter.obj.position.set(-.78,0,.05);batter.obj.rotation.y=Math.PI/2;scene.add(batter.obj);batter.play('idle');setPose(batter,'batStance',1);
  const bat=new THREE.Mesh(new THREE.CylinderGeometry(.033,.014,.86,14),new THREE.MeshPhysicalMaterial({color:'#c08a52',roughness:.35,clearcoat:.8}));bat.geometry.translate(0,.43,0);bat.castShadow=true;scene.add(bat);
  let LV=1,D=0,n=0,hrs=0,pts=0,streak=0,longest=0,phase='intro',pitch=null,swing=null,hit=null,resT=0,res=null,takes=0,gold=false,waitT=0;
@@ -135,6 +136,6 @@ export async function start(el,done,hud){
      else{const need=Math.round(fence(clamp(hit.phi,-45,45))/FT),short_=Math.max(0,need-hit.ft);
       result('out',hit.ev<88?'WEAK CONTACT':'CAUGHT AT THE TRACK',`Fair, but ${short_} ft short of the ${need} ft wall · ${hit.ev} mph · ${hit.la}°${hit.ev<103?'. Square it up: time it better':''}`)}}}}
   if(res&&t-resT>(res==='hr'?2.6:res==='ball'?1.1:1.6)){const was=res;res=null;if(was==='ball'){phase='wait';waitT=t;ball.visible=false;pitch=null;swing=null;setPose(batter,'batStance',1);return}nextPitch()}};
- const finish=()=>{phase='done';setTimeout(()=>{const sc=Math.min(100,pts);S.stop();done(sc,`${hrs} home run${hrs===1?'':'s'}${longest?`, longest ${longest} ft`:''}.`+S.record('hr',LV,sc))},900)};
+ const finish=()=>{phase='done';setTimeout(()=>{const sc=Math.min(100,pts);S.stop();done(S.pay(LV,sc),`${hrs} home run${hrs===1?'':'s'}${longest?`, longest ${longest} ft`:''}.`+S.record('hr',LV,sc))},900)};
  bug();LV=await S.intro({id:'hr',sport:'Baseball',title:'Home Run Derby',how:['Ten pitches. Tap ON the ball right as it reaches the plate.','Early pulls it, late pushes it the other way. Tap under the ball to lift it, over it to drive it.','Take a ball outside the zone and you get the pitch back. Three homers in a row earns a golden ball worth double.']});D=lvD(LV);phase='wait';waitT=S.t;
  return {stop:()=>S.stop()}}

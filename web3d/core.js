@@ -44,7 +44,9 @@ export const SND={init:ac,tone,
  post:()=>{tone(1250,.5,.16,'triangle',1180);tone(2400,.3,.05,'sine')}};
 
 // ------------------------------------------------------------------ levels and bests (kept on this device)
-export const LEVELS=['Rookie','Pro','All-Star','MVP','Legend'],UNLOCK=70;
+export const LEVELS=['Rookie','Pro','All-Star','MVP','Legend'];
+// every level is open from the start; a harder level pays more of its score in BFS points (Legend pays all of it)
+export const PAY=[.6,.7,.8,.9,1];
 export const lvD=lv=>(clamp(lv,1,5)-1)/4;            // 0 at Rookie, 1 at Legend
 export function career(id){let c=null;try{c=JSON.parse(localStorage.getItem('bfs3d_'+id))}catch(e){}c=c&&typeof c==='object'?c:{};c.top=clamp(+c.top||1,1,5);c.best=c.best||{};c.plays=+c.plays||0;return c}
 
@@ -63,7 +65,8 @@ export async function stage(el,opt={}){
  const ui=document.createElement('div');ui.className='a3ui';ui.innerHTML=`<div class="a3bug"><b></b><span></span></div><div class="a3call"><b></b><small></small></div><div class="a3tip"></div><button class="a3snd" type="button" aria-label="Sound">${MUTE?'🔇':'🔊'}</button>`;wrap.appendChild(ui);
  const low=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
  const fit=()=>{const w=wrap.clientWidth||el.clientWidth||360,h=wrap.clientHeight||el.clientHeight||640;renderer.setSize(w,h,false);composer.setSize(w,h);
-  camera.aspect=w/h;camera.fov=S0.hfov?Math.max(S0.fov,2*Math.atan(Math.tan(S0.hfov*Math.PI/360)/camera.aspect)*180/Math.PI):S0.fov;camera.updateProjectionMatrix()};
+  camera.aspect=w/h;camera.fov=baseFov();camera.updateProjectionMatrix()};
+ const baseFov=()=>S0.hfov?Math.max(S0.fov,2*Math.atan(Math.tan(S0.hfov*Math.PI/360)/camera.aspect)*180/Math.PI):S0.fov;
  const ro=new ResizeObserver(fit);ro.observe(wrap);
  const S={scene,camera,renderer,ui,t:0,alive:true,onFrame:null,onDown:null,onMove:null,onUp:null,onKey:null,
   bug(l,r){ui.querySelector('.a3bug b').textContent=l||'';ui.querySelector('.a3bug span').textContent=r||''},
@@ -102,21 +105,34 @@ export async function stage(el,opt={}){
     start(){on=true;t0=S.t;val=0;C.show()},
     stop(){on=false;const v=val;setTimeout(()=>el.classList.remove('show'),450);return v},hide(){on=false;el.classList.remove('show')},get on(){return on},get value(){return val},
     tick(){if(!on)return;const u=(S.t-t0)/C.fill;val=u<=1?1-Math.pow(1-u,1.6):Math.min(MX,1+(u-1)*.25);el.querySelector('.f').style.left=(val/MX*100)+'%'}};
-   ticks.push(C);return C},
+   ticks.push(C);S.lastCharge=C;return C},
+  // an accuracy meter (Madden-style): a needle sweeps back and forth across a bar; tap when it crosses the middle. o.speed is
+  // sweeps per second, o.green the half-width of the centre band (0..1 of the half bar). Returns -1..1 (0 = dead centre) on stop();
+  // if nobody taps before o.timeout seconds the needle is taken wherever it is (a late tap is still a tap).
+  sweep(o={}){const el=document.createElement('div');el.className='a3pow a3swp';el.innerHTML='<div class="tr"><b class="zn green"></b><b class="zn amber l"></b><b class="zn amber r"></b><b class="mid"></b></div><i class="f"></i><span></span>';ui.appendChild(el);
+   let on=false,t0=0,val=0;
+   const W={speed:o.speed||1.3,green:o.green||.12,label:o.label||'ACCURACY',
+    show(){const g=W.green;const z=el.querySelectorAll('.zn');z[0].style.left=(50-g*50)+'%';z[0].style.width=(g*100)+'%';z[1].style.left=(50-g*150)+'%';z[1].style.width=(g*50)+'%';z[2].style.left=(50+g*50)+'%';z[2].style.width=(g*50)+'%';
+     el.querySelector('span').textContent=W.label;el.classList.add('show')},
+    start(){on=true;t0=S.t;val=-1;W.show()},
+    stop(){on=false;const v=val;setTimeout(()=>el.classList.remove('show'),500);return v},hide(){on=false;el.classList.remove('show')},get on(){return on},get value(){return val},get t0(){return t0},
+    tick(){if(!on)return;const u=(S.t-t0)*W.speed;val=-Math.cos(u*Math.PI);el.querySelector('.f').style.left=((val+1)/2*100)+'%'}};
+   ticks.push(W);S.lastSweep=W;return W},
   confetti(p,n=120,cols=['#ff4fd8','#22d3ee','#facc15','#ffffff']){for(let i=0;i<n&&conf.length<600;i++){const m=new THREE.Mesh(cgeo,new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide}));m.position.copy(p);scene.add(m);
    conf.push({m,v:new THREE.Vector3(rand(-3,3),rand(2,7),rand(-3,3)),r:new THREE.Vector3(rand(-9,9),rand(-9,9),rand(-9,9)),l:rand(1.6,2.6)})}},
   stop(){if(!S.alive)return;S.alive=false;if(window.__bfs3dCur===S)window.__bfs3dCur=null;ro.disconnect();removeEventListener('keydown',key);try{renderer.dispose();composer.dispose&&composer.dispose()}catch(e){}wrap.remove()},
   intro(o){return new Promise(res=>{const C=career(o.id);if(window.__bfs3dAuto){res(o.level||1);return}
-   const d=document.createElement('div');d.className='a3intro';const start=Math.min(C.top,C.last||C.top);
+   const d=document.createElement('div');d.className='a3intro';const start=clamp(C.last||1,1,5);
    d.innerHTML=`<div class="a3ibox"><small>${o.sport}</small><h3>${o.title}</h3><ul>${o.how.map(h=>`<li>${h}</li>`).join('')}</ul>
-    <div class="a3lv">${LEVELS.map((n,k)=>`<button type="button" data-lv="${k+1}" ${k+1>C.top?'disabled':''} class="${k+1===start?'on':''}"><b>${n}</b><span>${C.best[k+1]!=null?'Best '+C.best[k+1]:k+1>C.top?'Locked':'New'}</span></button>`).join('')}</div>
-    <p class="a3goal">${C.top<5?`Score ${UNLOCK} or more at ${LEVELS[C.top-1]} to unlock ${LEVELS[C.top]}.`:'Every level unlocked. Chase your bests.'}</p><button class="a3go" type="button">Play</button></div>`;
+    <div class="a3lv">${LEVELS.map((n,k)=>`<button type="button" data-lv="${k+1}" class="${k+1===start?'on':''}"><b>${n}</b><span>${C.best[k+1]!=null?'Best '+C.best[k+1]:Math.round(PAY[k]*100)+'% pay'}</span></button>`).join('')}</div>
+    <p class="a3goal">Every level is open. Each one is harder than the last and pays more: Rookie pays 60% of your score in points, Pro 70%, All-Star 80%, MVP 90% and Legend all of it.</p><button class="a3go" type="button">Play</button></div>`;
    ui.appendChild(d);let lv=start;
    d.querySelectorAll('[data-lv]').forEach(b=>b.onclick=e=>{e.stopPropagation();if(b.disabled)return;lv=+b.dataset.lv;d.querySelectorAll('[data-lv]').forEach(x=>x.classList.toggle('on',x===b))});
    d.querySelector('.a3go').onclick=e=>{e.stopPropagation();d.remove();ac();res(lv)}})},
+  pay(lv,score){return Math.round(score*PAY[clamp(lv||5,1,5)-1])},
   record(id,lv,score){const C=career(id);C.plays++;C.last=lv;const prev=C.best[lv];if(prev==null||score>prev)C.best[lv]=score;let msg='';
    if(prev!=null&&score>prev)msg=` New best at ${LEVELS[lv-1]}.`;else if(prev==null)msg=` First ${LEVELS[lv-1]} score on the board.`;else msg=` (${LEVELS[lv-1]})`;
-   if(score>=UNLOCK&&lv===C.top&&C.top<5){C.top++;C.last=C.top;msg+=` ${LEVELS[C.top-1]} unlocked!`}
+   if(lv<5)msg+=` ${LEVELS[lv-1]} pays ${Math.round(PAY[lv-1]*100)}%: ${S.pay(lv,score)} points.`
    try{localStorage.setItem('bfs3d_'+id,JSON.stringify(C))}catch(e){}return msg}};
  ui.querySelector('.a3snd').onclick=e=>{e.stopPropagation();MUTE=!MUTE;try{localStorage.setItem('bfs3dmute',MUTE?'1':'0')}catch(x){}e.currentTarget.textContent=MUTE?'🔇':'🔊';if(!MUTE)ac()};
  // input: everything is a press, a drag and a release, in canvas pixels with a time stamp
@@ -145,6 +161,13 @@ export async function stage(el,opt={}){
   ticks.forEach(p=>p.tick());
   try{S.onFrame&&S.onFrame(dt,S.t)}catch(err){console.error(err)}
   for(let i=conf.length-1;i>=0;i--){const c=conf[i];c.l-=dt;c.v.y-=6*dt;c.v.multiplyScalar(1-dt*.8);c.m.position.addScaledVector(c.v,dt);c.m.rotation.x+=c.r.x*dt;c.m.rotation.y+=c.r.y*dt;if(c.l<=0||c.m.position.y<0){scene.remove(c.m);c.m.material.dispose();conf.splice(i,1)}}
+  // keep in frame: each game lists the points that must stay on screen (its players, the target); the view widens just enough
+  // that they clear the score bar at the top and the tips and meters at the bottom, on a tall phone or a wide laptop alike
+  if(S.keep){try{camera.updateMatrixWorld();const h=wrap.clientHeight||640,top=1-2*64/h,bot=1-2*Math.min(170,h*.24)/h;let need=0;const v=new THREE.Vector3();
+   for(const q of S.keep()){if(!q)continue;v.copy(q).applyMatrix4(camera.matrixWorldInverse);if(v.z>-.2)continue;const ty=v.y/-v.z,tx=Math.abs(v.x/-v.z);
+    need=Math.max(need,ty>0?ty/top:-ty/Math.max(.3,bot),tx/(.92*camera.aspect))}
+   const base=baseFov(),want=Math.min(S.maxFov||78,Math.max(base,2*Math.atan(need)*180/Math.PI));
+   if(Math.abs(want-camera.fov)>.05){camera.fov=lerp(camera.fov,want,Math.min(1,dt*(want>camera.fov?8:2.5)));camera.updateProjectionMatrix()}}catch(e){}}
   let sv=null;if(shk>.001){sv=camera.position.clone();camera.position.add(new THREE.Vector3(rand(-1,1),rand(-1,1),rand(-1,1)).multiplyScalar(shk));shk*=Math.pow(.02,dt)}
   if(Q===2)composer.render();else renderer.render(scene,camera);if(sv)camera.position.copy(sv);
   requestAnimationFrame(loop)};

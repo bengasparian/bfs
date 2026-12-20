@@ -1077,6 +1077,8 @@ body[data-tab=players] #ticker,body[data-tab=help] #ticker,body[data-tab=draft] 
 .a3lives{position:absolute;left:12px;top:calc(56px + env(safe-area-inset-top));display:flex;gap:4px;pointer-events:none}
 .a3lives i{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.4)}.a3lives i.on{background:#f43f5e;border-color:#fecdd3;box-shadow:0 0 8px rgba(244,63,94,.7)}
 .a3chg .f{transition:none}
+.a3swp{bottom:calc(112px + env(safe-area-inset-bottom))}.a3swp .f{transition:none}
+.a3swp .mid{position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:#fff;opacity:.9}
 .a3pocket{position:absolute;left:50%;top:calc(58px + env(safe-area-inset-top));width:min(60%,260px);height:10px;transform:translateX(-50%);border-radius:999px;background:rgba(5,8,20,.75);border:1px solid rgba(255,255,255,.3);opacity:0;transition:opacity .2s;pointer-events:none}
 .a3pocket i{display:block;height:100%;border-radius:999px;width:100%}
 .a3pocket span{position:absolute;left:0;right:0;top:12px;text-align:center;font:800 .62rem Inter,system-ui,sans-serif;letter-spacing:.12em;color:#fff;text-shadow:0 1px 4px #000}
@@ -1109,3 +1111,14 @@ body.bfs2 .top{border-top:env(safe-area-inset-top,0px) solid var(--bg)}
  .accdlg{padding-top:calc(20px + env(safe-area-inset-top,0px))!important}
  .sheetbox{padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
 }
+
+/* NFL Fantasy: no "New on BFS" / headlines side panels in the margins; the tool gets the full width */
+.pgrid>.lrail,.pgrid>.prail{display:none!important}
+.pgrid,#players .pgrid{display:block!important}
+
+/* Scrolling: a side panel taller than the window scrolls on its own when the pointer is over it (instead of being stuck
+   with its bottom out of reach), and scrolling inside a panel, table or overlay stays there instead of moving the page behind */
+@media (min-width:900px){
+ .nwside,.cmside{max-height:calc(100vh - var(--hh,120px) - 22px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable;padding-right:4px}
+}
+.lside,.mdside,.prail,.lrail,.bfsov,.bfsovc,.artbox,.accdlg,.sheetbox,.cmmenu,.gsform,.bxt,.tblwrap,.mdb{overscroll-behavior:contain}

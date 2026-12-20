@@ -15,18 +15,13 @@ const G={
  fg:{n:'Field Goal',sp:'nfl',k:'arcade',max:100,gap:25,d:'3D. Eight kicks from 25 to 60 yards. Read the wind on the ribbons, swipe at the posts; overswing and you hook it. Doink it and it might still go in. Five levels.'},
  so:{n:'Shootout',sp:'nhl',k:'arcade',max:100,gap:20,d:'3D. Five breakaways. Drag to deke and make the goalie slide, then flick up to shoot before you run out of ice. Go high when he drops. Five levels.'},
  fd:{n:'Flappy Dunk',sp:'nba',k:'arcade',max:100,gap:20,np:1,d:'Tap to bounce the ball and drop it through each hoop from above, like the original. Clip the rim and it bounces; miss a hoop and the run ends. Swishes count double, three in a row and you are on fire.'},
- ps:{n:'Arcade Hoops',sp:'nba',k:'arcade',max:100,gap:45,np:1,d:'3D, Pop-A-Shot style. 45 seconds at the machine: swipe up to shoot, the length sets the power and the angle aims. The rim starts moving for the last 15.'},
- qb:{n:'QB Target Throw',sp:'nfl',k:'arcade',max:100,gap:25,np:1,d:'3D. Ten dropbacks: lead your receivers on a go, a slant and an out, away from the defenders, before the pocket collapses.'},
- gk:{n:'Keeper Reflex',sp:'soccer',k:'arcade',max:100,gap:25,np:1,d:'3D. You are in goal. Read the striker and tap where the shot is going before it crosses the line. Faster shots, more curl and fakes as you go.'},
- spin:{n:'Spin Draft',sp:'all',k:'arcade',max:100,gap:60,d:'NFL, NBA, NHL or MLB: spin a real team, draft one of its players, fill your lineup, then play a full season against the real league.'},
  hl:{n:'Higher or Lower',sp:'all',k:'know',max:150,gap:20,d:'Pick a sport. Real BFS numbers two at a time: higher or lower? 10 a right answer, up to 15 in a row.'},
  gp:{n:'Guess the Player',sp:'all',k:'know',max:100,gap:20,d:'Pick a sport. Clues one at a time: position, team, stat line, initials. Fewer clues, more points.'},
  tr:{n:'Trivia Blitz',sp:'all',k:'know',max:100,gap:30,d:'Pick a sport. 10 questions from more than a thousand: champions and MVPs back to 1980, World Cups back to 1930, stat leaders and awards back to 2004, and this season\'s numbers. 90 seconds, and no repeats until you\'ve seen them all.'},
  gr:{n:'Daily Grid',sp:'nba',k:'know',max:200,gap:72000,d:'Nine squares, each a team and a stat. Name a player who fits each one. One puzzle a day.'},
  pick:{n:"Pick'em",sp:'all',k:'predict',srv:1,d:"Pick today's winners. A right pick pays more the less BFS believed in it (up to 40 a game)."},
- dfs:{n:'Daily Draft',sp:'nba',k:'fantasy',srv:1,d:'Five players under the cap for tonight\'s games, scored on their real box scores.'},
 };
-const KINDS=[['arcade','Arcade','Timing and aim. Pure skill, a minute a game.'],['know','Know your stuff','Built from BFS\'s real, current numbers.'],['predict','Predict','Picks on real games, scored when they finish.'],['fantasy','Fantasy','Draft and score on real stats.']];
+const KINDS=[['arcade','Arcade','Timing and aim. Pure skill, a minute a game.'],['know','Know your stuff','Built from BFS\'s real, current numbers.'],['predict','Predict','Picks on real games, scored when they finish.']];
 const SPI=s=>`<svg viewBox="0 0 24 24" aria-hidden="true">${B.ICON[s]||B.ICON.all}</svg>`;
 
 // ------------------------------------------------------------------ the shop (id = category_name_price; the rules read the price from the id)
@@ -260,7 +255,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-play
 
 // ------------------------------------------------------------------ the game screen
 let RUN=null,PLAY=0;
-function openGame(g){const def=G[g];closeGame();const my=++PLAY;
+function openGame(g){const def=G[g];if(!def)return;closeGame();const my=++PLAY;
  const o=document.createElement('div');o.id='pgame';o.className='pgame';o.innerHTML=`<div class="pgbar"><b>${E(def.n)}</b><span id="pghud"></span><button type="button" class="bfsx" aria-label="Close game">×</button></div><div class="pgstage" id="pgstage"></div>`;
  document.body.appendChild(o);document.body.classList.add('noscroll');o.querySelector('.bfsx').onclick=closeGame;
  const done=async(score,line)=>{const r0=RUN;RUN=null;if(r0&&r0.stop)setTimeout(()=>r0.stop(),0);
@@ -464,8 +459,7 @@ function PICK(el,done,hud){let alive=true;
 async function savePicks(day,mine,games,odds){if(!signedIn()||!(await rulesLive()))return;const W2=[];
  for(const [k,w] of Object.entries(mine)){const x=games.find(y=>y.s+':'+y.g.id===k);if(!x)continue;const o=odds(x);W2.push(upd(`picks/${uid()}/p/${k.replace(':','_')}`,{s:x.s,g:String(x.g.id),w,p:o?(w==='h'?o.h:w==='a'?o.a:o.d):null,day},null,['at']))}
  if(W2.length)await fsCommit(W2)}
-function DFS(el){card(el,`<p><b>Daily Draft is almost ready.</b> It scores lineups on real box scores after the games, which needs BFS's scoring job switched on. Until then, try Spin Draft in the NFL tools or the arcade.</p><div class="pgbtns"><a class="btn" href="#draft">Spin Draft</a></div>`);return {stop(){}}}
-const GAMES={hl:withSport(HL),gp:withSport(GP),tr:withSport(TR),gr:GR,pick:PICK,dfs:DFS};
+const GAMES={hl:withSport(HL),gp:withSport(GP),tr:withSport(TR),gr:GR,pick:PICK};
 
 // ------------------------------------------------------------------ the header points badge and sign-in refresh
 function badge(){const acc=$('accbtn');if(!acc||$('ptsbadge'))return;const a=document.createElement('a');a.id='ptsbadge';a.className='ptsb';a.href='#s/play/games';a.hidden=true;a.title='Your BFS points';acc.before(a)}

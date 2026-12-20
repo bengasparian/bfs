@@ -650,6 +650,17 @@ def build():
         if s["kind"] == "perf" and "like it" in s.get("dek", ""):
             m = next((re.search(r"only ([\d,]+) (.+?), about one in", b.get("p", "")) for b in s["blocks"] if isinstance(b, dict) and "there have been only" in b.get("p", "")), None)
             if m: s["dek"] = re.sub(r"Only [\d,]+ (games )?like it", f"Only {m.group(1)} {m.group(2)}", s["dek"])
+    # older stories lose the canned openers and sign-offs ("pull up a stool", "no cap"), and the old voice headings get plain ones
+    from .explain import VOICES
+    OLDH = {"Real talk: what this chart is screaming": "What stands out", "Why it works (no cap)": "Why it works", "First time? Here's the map": "How to read it",
+            "So what's the chart actually saying?": "What the chart is saying", "The bar-napkin version": "The short version",
+            "Never read one of these before? Quick tour": "New to this chart? A quick tour"}
+    for s in kept:
+        s["blocks"] = [b for b in s["blocks"] if not (isinstance(b, dict) and (b.get("hook") or b.get("kick")))]
+        for b in s["blocks"]:
+            if isinstance(b, dict) and b.get("h") in OLDH: b["h"] = OLDH[b["h"]]
+            if isinstance(b, dict) and isinstance(b.get("learn"), dict) and b["learn"].get("t") in OLDH: b["learn"]["t"] = OLDH[b["learn"]["t"]]
+        if isinstance(s.get("voice"), dict) and s["voice"].get("k") in VOICES: s["voice"].update(n=VOICES[s["voice"]["k"]]["n"], d=VOICES[s["voice"]["k"]]["d"])
     # one season piece per league per (Eastern) day: an earlier one from the same day is replaced, not stacked
     etd = lambda s: datetime.datetime.fromisoformat(s.get("first", s["at"])).astimezone(ET).date()
     sday = {(s["sport"], etd(s)) for s in new if s["kind"] == "season"}

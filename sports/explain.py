@@ -581,12 +581,12 @@ def enrich(s, D=None):
 # Four BFS voices write the stories, so they don't all sound alike. Each story gets one, picked from its id, so the same
 # story always reads the same. They are BFS's house voices, labeled as such, not invented reporters.
 VOICES = {
-    "bar":    {"n": "Bar Talk", "d": "the friend at the bar who knows every number and won't stop talking about it",
-               "jump": "So what's the chart actually saying?", "idea": "The bar-napkin version", "how": "Never read one of these before? Quick tour"},
+    "bar":    {"n": "Bar Talk", "d": "the friend who knows every number, explained over a drink",
+               "jump": "What the chart is saying", "idea": "The short version", "how": "New to this chart? A quick tour"},
     "film":   {"n": "The Film Room", "d": "sharp, confident takes, every one backed by a number",
                "jump": "What the chart tells us", "idea": "The concept, straight", "how": "How to read it"},
-    "street": {"n": "Street Desk", "d": "loud, fast and honest: the BFS hype desk",
-               "jump": "Real talk: what this chart is screaming", "idea": "Why it works (no cap)", "how": "First time? Here's the map"},
+    "street": {"n": "Quick Hits", "d": "short, direct and to the point",
+               "jump": "What stands out", "idea": "Why it works", "how": "How to read it"},
     "class":  {"n": "Class Is In", "d": "the teacher who loves sports and wants you to get it",
                "jump": "Let's look closer", "idea": "The lesson", "how": "Reading the chart, step by step"},
 }
@@ -815,24 +815,10 @@ def talk_fight(c, s, D):
 TALK = {"scatter": talk_scatter, "dumbbell": talk_dumbbell, "bars": talk_bars, "line": talk_line, "calib": talk_calib, "range": talk_range, "cbar": talk_cbar,
         "odds": talk_odds, "versus": talk_versus, "fight": talk_fight}
 
-# the voice's way into the story (before anything else), and out of it
-HOOK = {
-    "bar": ["Okay, pull up a stool, because this one's been bugging me.", "I'll buy the first round if you can guess where this is going.",
-            "You ever look at a standings page and think, that can't be right? Same.", "Alright, settle in. I've got numbers and opinions, in that order."],
-    "film": ["Let's skip the noise and go straight to the tape.", "Here's the take, and here's the proof.", "Three things matter in this one. Let's go through them.",
-             "The numbers are clear. The interesting part is why."],
-    "street": ["Real talk: the numbers just said something loud.", "No cap, this chart is wild. Let's get into it.", "Everybody's got a take. We've got receipts.",
-               "Lace 'em up. This one moves fast."],
-    "class": ["Let's learn something today. Don't worry, there's no quiz.", "Here's a question worth five minutes of your time.",
-              "Grab a seat. By the end of this, you'll read these charts better than most broadcasters.", "Let's take this one step at a time, together."],
-}
-KICK = {
-    "bar": ["That's my case. Your round.", "Argue with me in the comments, I dare you.", "Anyway, that's why I can't watch a game without a spreadsheet."],
-    "film": ["Bottom line: trust the margin, watch the outliers.", "That's the read. Check back next week and see if it held.", "Numbers first, narratives second. Always."],
-    "street": ["Screenshot this. Receipts age well.", "Respect the numbers. They don't care about the hype.", "That's the word on the street. And on the spreadsheet."],
-    "class": ["Next time you see a chart like this, you'll know exactly what to look for.", "And that's the lesson. You just learned to read it like an analyst.",
-              "Keep this idea in your back pocket; it works in every sport."],
-}
+# no stock openers or sign-offs: a story starts with its news and ends when the analysis does (canned lines like "pull up a
+# stool" or "no cap" read as filler). Kept as names so older code paths still import them.
+HOOK = {k: [] for k in VKEYS}
+KICK = {k: [] for k in VKEYS}
 
 
 def pick(L, s, salt=0):
@@ -857,8 +843,6 @@ def enrich(s, D=None):
             if b.get("x") and b.get("learn"):
                 L = dict(b["learn"]); L["t"] = V["how"] if L.get("t", "").startswith("How to read this chart") else L.get("t"); L["fold"] = True
                 out.append({"learn": L, "x": 1}); continue
-            if first and not b.get("x") and "p" in b:
-                out.append({"p": pick(HOOK[v], s), "x": 1, "hook": 1}); first = False
             out.append(b)
             if "chart" in b:
                 try:
@@ -866,7 +850,6 @@ def enrich(s, D=None):
                 except Exception:
                     P = []
                 if P: out.append({"h": V["jump"], "x": 1, "lvl": 4}); out += [{"p": p, "x": 1} for p in P]
-        out.append({"p": pick(KICK[v], s, 7), "x": 1, "kick": 1})
         s["blocks"] = out
     except Exception:
         pass

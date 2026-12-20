@@ -24,7 +24,7 @@ export async function start(el,done,hud){
  cv.addEventListener('pointerdown',e=>{e.preventDefault();flap()});S.onKey=flap;
  const burst=(px,py,n,cols,sp=5)=>{for(let i=0;i<n;i++){const a=rand(0,Math.PI*2),v=rand(1,sp);parts.push({x:px,y:py,vx:Math.cos(a)*v,vy:Math.sin(a)*v+2,l:rand(.5,1),c:cols[i%cols.length],r:rand(.05,.12)})}};
  const die=why=>{if(dead)return;dead=true;deadT=0;S.haptic(120);SND.groan();S.call('GAME OVER','bad',why);
-  setTimeout(()=>{const sc=Math.min(100,score*3);S.stop();done(sc,`${score} points from ${hoops.filter(h=>h.scored).length+gone} hoops (${swishes} swishes) in Flappy Dunk.`+S.record('fd',LV,sc))},1500)};
+  setTimeout(()=>{const sc=Math.min(100,score*3);S.stop();done(S.pay(LV,sc),`${score} points from ${hoops.filter(h=>h.scored).length+gone} hoops (${swishes} swishes) in Flappy Dunk.`+S.record('fd',LV,sc))},1500)};
  let gone=0;
  // ---- drawing helpers (world units -> pixels; the ball sits a third of the way across the screen)
  const camX=()=>x-W/U*.32,PX=wx=>(wx-camX())*U,PY=wy=>H-wy*U;
