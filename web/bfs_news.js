@@ -59,7 +59,7 @@ B.render.news=async(sport,req)=>{
  const DM={};sports.forEach((s,i)=>DM[s]=Ds[i]);
  let L=(S&&S.stories||[]).filter(s=>sports.includes(s.sport)&&(sport!=='all'||HP.kinds[kindGroup(s.kind)]!==0));
  // what leads: the newest important story (fresh power rankings, upsets, previews and streaks ahead of evergreen pieces)
- const W={news:1.8,deep:1.7,upset:1.6,preview:1.5,power:1.4,season:1.4,perf:1.3,streak:1.3,skid:1.3,sim:1.3,market:1.3,recap:1.2,player:1.1,turn:1.1};
+ const W={close:1.4,poisson:1.3,regress:1.3,news:1.8,deep:1.7,upset:1.6,preview:1.5,power:1.4,season:1.4,perf:1.3,streak:1.3,skid:1.3,sim:1.3,market:1.3,recap:1.2,player:1.1,turn:1.1};
  const age=s=>(Date.now()-new Date(s.first||s.at))/36e5;
  L=L.slice().sort((a,b)=>new Date(b.first||b.at)-new Date(a.first||a.at));
  const pick=L.slice(0,30).sort((a,b)=>(W[b.kind]||1)/(1+age(b)/18)-(W[a.kind]||1)/(1+age(a)/18));

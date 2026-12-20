@@ -1122,3 +1122,13 @@ body.bfs2 .top{border-top:env(safe-area-inset-top,0px) solid var(--bg)}
  .nwside,.cmside{max-height:calc(100vh - var(--hh,120px) - 22px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable;padding-right:4px}
 }
 .lside,.mdside,.prail,.lrail,.bfsov,.bfsovc,.artbox,.accdlg,.sheetbox,.cmmenu,.gsform,.bxt,.tblwrap,.mdb{overscroll-behavior:contain}
+
+/* model charts: distributions (binomial, Poisson) and regression bands */
+.bcs .bf{stroke:var(--acc2,#60a5fa);stroke-width:2;stroke-dasharray:none}
+.bcs .bref{stroke:var(--mute);stroke-width:1.3;stroke-dasharray:5 4;opacity:.8}
+.bcs .bband{fill:color-mix(in srgb,var(--acc2,#60a5fa) 14%,transparent);stroke:none}
+.bcs .bdist{fill:color-mix(in srgb,var(--mute) 45%,transparent)}
+.bcs .bdist.bdh2{fill:var(--c-sell,#f59e0b)}
+.bcs .bdist.bobs{stroke:var(--ink,#fff);stroke-width:2}
+.bcs .bovd{fill:var(--acc2,#60a5fa);stroke:var(--bg);stroke-width:1.5}
+.bcs .bovl{fill:none;stroke:var(--acc2,#60a5fa);stroke-width:1.4;opacity:.6}

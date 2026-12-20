@@ -498,11 +498,12 @@ def boxing_stories(B):
 # ------------------------------------------------------------------------------------------------ run
 # how often each kind may run (days): event stories (upsets, streaks, previews, recaps) publish when the event happens;
 # analysis kinds wait their turn so the feed stays varied, and come sooner when a sport has had a quiet week
-COOL = {"sim": 6, "calib": 20, "quad": 13, "home": 27, "sched": 13, "conf": 13, "corr": 27, "luck": 13, "poll": 6, "market": 5}
+COOL = {"close": 9, "poisson": 30, "regress": 20, "sim": 6, "calib": 20, "quad": 13, "home": 27, "sched": 13, "conf": 13, "corr": 27, "luck": 13, "poll": 6, "market": 5}
 PER_RUN = 2                    # new analysis pieces per sport per run, at most
 
 
 def build():
+    from . import stories_models as M
     old = []
     try: old = json.load(open(os.path.join(OUT, "stories.json"))).get("stories", [])
     except Exception: pass
@@ -551,7 +552,9 @@ def build():
                ("quad", lambda: X.quad_story(sport, D, story, NOW)), ("home", lambda: X.home_story(sport, D, story, NOW)),
                ("sched", lambda: X.sched_story(sport, D, story, NOW)), ("market", lambda: X.market_story(sport, D, story, NOW, vegas)),
                ("conf", lambda: X.conf_story(sport, D, story, NOW)), ("corr", lambda: X.corr_story(sport, D, story, NOW, BX, four, pdo)),
-               ("turn", lambda: X.turn_story(sport, D, story, NOW, BX, four, pdo, recent_turn))]
+               ("turn", lambda: X.turn_story(sport, D, story, NOW, BX, four, pdo, recent_turn)),
+               ("close", lambda: M.close_story(sport, D, story, NOW)), ("poisson", lambda: M.poisson_story(sport, D, story, NOW)),
+               ("regress", lambda: M.regress_story(sport, D, story, NOW))]
         if sport in ("ncaam", "ncaaf"): ana.append(("poll", lambda: poll_story(sport, D)))
         fresh = []
         for kind, fn in ana:
@@ -682,7 +685,7 @@ def build():
         if sp not in DS:
             try: DS[sp] = json.load(open(os.path.join(OUT, f"{sp}.json")))
             except Exception: DS[sp] = None
-        if s.get("kind") not in ("deep", "news"): enrich(s, DS[sp])   # deep dives and news explainers carry their own explainer
+        if s.get("kind") not in ("deep", "news", "close", "poisson", "regress"): enrich(s, DS[sp])   # these carry their own explainer
     # house style and grammar on every sentence (a/an before numbers, "1 assist", doubled words, stray spaces): sports/prose.py
     from . import prose
     allst = [prose.walk(s, prose.fix) for s in allst]

@@ -53,6 +53,8 @@ function scatter(c){
  let o=svgOpen(H,c.title);const yl=v=>c.ypct?Math.round(v*100)+'%':+v.toFixed(2);
  for(const t of ticks(y0,y1,5))o+=`<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" class="bg"/><text x="${L-6}" y="${Y(t)+4}" class="bl" text-anchor="end">${yl(t)}</text>`;
  for(const t of ticks(x0,x1,6))o+=`<line y1="${T}" y2="${H-B}" x1="${X(t)}" x2="${X(t)}" class="bg"/><text x="${X(t)}" y="${H-B+16}" class="bl" text-anchor="middle">${+t.toFixed(2)}</text>`;
+ if(c.fit&&c.band){const [b0,b1]=c.fit,k=+c.band;o+=`<path d="M${X(x0)},${Y(b0+b1*x0+k)}L${X(x1)},${Y(b0+b1*x1+k)}L${X(x1)},${Y(b0+b1*x1-k)}L${X(x0)},${Y(b0+b1*x0-k)}Z" class="bband"/>`}
+ if(c.ref){const a=Math.max(x0,y0),b=Math.min(x1,y1);if(b>a)o+=`<line x1="${X(a)}" y1="${Y(a)}" x2="${X(b)}" y2="${Y(b)}" class="bref"/>`}
  if(c.fit){const [b0,b1]=c.fit;o+=`<line x1="${X(x0)}" y1="${Y(b0+b1*x0)}" x2="${X(x1)}" y2="${Y(b0+b1*x1)}" class="bf"/>`}
  if(c.diag)o+=`<line x1="${X(x0)}" y1="${Y(x0)}" x2="${X(x1)}" y2="${Y(x1)}" class="bf"/>`;
  if(c.quad){if(x0<0&&x1>0)o+=`<line y1="${T}" y2="${H-B}" x1="${X(0)}" x2="${X(0)}" class="bz"/>`;if(y0<0&&y1>0)o+=`<line x1="${L}" x2="${W-R}" y1="${Y(0)}" y2="${Y(0)}" class="bz"/>`;
@@ -152,7 +154,22 @@ function spark(pts,col,w=96,h=26){ // [[date, v]...]
  const d=vs.map((v,i)=>`${i?'L':'M'}${(i*(w-4)/(vs.length-1)+2).toFixed(1)},${(h-3-(v-lo)/r*(h-6)).toFixed(1)}`).join('');
  return `<svg class="bxspk" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${d}" fill="none" stroke="${vis(col)}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`}
 
-function draw(c){SM=(window.innerWidth||800)<600;W=SM?400:640;try{return ({line,bars,scatter,dumbbell,odds,odds2:hbar,hbar,versus,fight,range,calib,cbar,pctl})[c.type](c)||''}catch(e){console.warn('BFS chart',c&&c.type,e);return ''}}
+// a probability distribution: bars are a model's chance of each outcome; c.ov (dots) is a second model or what actually happened;
+// highlighted bars are the tail the story asks about, and the outlined bar is the real result
+function dist(c){
+ const D=c.bars||[];if(!D.length)return '';const H=SM?250:270,L=44,R=12,T=34,B=38;const ov=c.ov||[];
+ const hi=Math.max(...D.map(d=>d.p),...ov.map(d=>d.p),.01)*1.12,Y=v=>T+(H-T-B)*(1-v/hi),bw=(W-L-R)/D.length;let o=svgOpen(H,c.title);
+ for(const t of ticks(0,hi,4))o+=`<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" class="${t===0?'bz':'bg'}"/><text x="${L-5}" y="${Y(t)+4}" class="bl" text-anchor="end">${+(t*100).toFixed(1)}%</text>`;
+ D.forEach((d,i)=>{const x=L+i*bw+bw*.14,w=Math.max(bw*.72,1.5),y=Y(d.p),h=Math.max(Y(0)-y,.5);
+  o+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" class="${d.hi?'bdist bdh2':'bdist'}${d.obs?' bobs':''}"><title>${esc(d.k+': '+(d.p*100).toFixed(2)+'%')}</title></rect>`});
+ ov.forEach((d,i)=>{const cx=L+i*bw+bw/2;o+=`<circle cx="${cx.toFixed(1)}" cy="${Y(d.p).toFixed(1)}" r="${SM?3.6:4.2}" class="bovd"><title>${esc(d.k+': '+(d.p*100).toFixed(2)+'%')}</title></circle>`});
+ if(ov.length>1)o+=`<path d="${ov.map((d,i)=>`${i?'L':'M'}${(L+i*bw+bw/2).toFixed(1)},${Y(d.p).toFixed(1)}`).join('')}" class="bovl"/>`;
+ const every=Math.ceil(D.length/(SM?10:16));D.forEach((d,i)=>{if(i%every&&i!==D.length-1)return;o+=`<text x="${L+i*bw+bw/2}" y="${H-B+15}" class="bl" text-anchor="middle">${esc(d.k)}</text>`});
+ if(c.x)o+=`<text x="${L+(W-L-R)/2}" y="${H-6}" class="bl" text-anchor="middle">${esc(c.x)}</text>`;
+ const lab=c.lab||[];if(lab[0])o+=`<rect x="${L}" y="8" width="12" height="10" rx="2" class="bdist"/><text x="${L+17}" y="17" class="bl">${esc(lab[0])}</text>`;
+ if(lab[1])o+=`<circle cx="${L+(SM?190:260)+6}" cy="13" r="4.2" class="bovd"/><text x="${L+(SM?190:260)+15}" y="17" class="bl">${esc(lab[1])}</text>`;
+ return wrap(c.title,o+'</svg>',c.note)}
+function draw(c){SM=(window.innerWidth||800)<600;W=SM?400:640;try{return ({line,bars,scatter,dumbbell,odds,odds2:hbar,hbar,versus,fight,range,calib,cbar,pctl,dist})[c.type](c)||''}catch(e){console.warn('BFS chart',c&&c.type,e);return ''}}
 return {draw,spark,vis,fmt,sgn,esc};
 })();
 
