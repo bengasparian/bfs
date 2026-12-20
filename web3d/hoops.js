@@ -59,34 +59,36 @@ export async function start(el,done,hud){
  for(let i=0;i<60;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.06,8,6),fireM.clone());m.visible=false;scene.add(m);fireP.push({m,l:0})}
  // the shooter
  const me=await player('basketball','#1d4ed8','#facc15',30,'BFS');scene.add(me.obj);me.play('idle');
- const LV=await S.intro({id:'ft',sport:'Basketball',title:'Around the World',how:['Ten spots from the free-throw line out to the logo, worth more the further out you go.','Pull down for power: stop in the green band on the meter. Slide left or right to aim; the dotted line shows the shot.','Flick up to release. Three makes in a row and you are ON FIRE. Higher levels show less of the line.']}),D=lvD(LV);
+ const LV=await S.intro({id:'ft',sport:'Basketball',title:'Around the World',how:['Ten spots from the free-throw line out to the logo, worth more the further out you go.','Pull down for power: hold it in the green band on the meter. Slide left or right to aim; the dotted line shows the shot.','Let go to shoot (slide back up to cancel). Three makes in a row and you are ON FIRE. Higher levels show less of the line.']}),D=lvD(LV);
  // the meter (DOM): how far you've pulled, and the green band
  const meter=document.createElement('div');meter.className='a3meter';meter.innerHTML='<i class="z"></i><i class="f"></i>';S.ui.appendChild(meter);
  let n=0,pts=0,made_=0,streak=0,phase='aim',shot=null,res=null,resT=0,drag=null;
  const onFire=()=>streak>=3;
  const spot=()=>SPOTS[Math.min(n,9)],dist=()=>Math.hypot(spot().x,spot().z);
  const ideal=()=>.45+.5*clamp(dist()/13,0,1);                                     // where the green band sits for this spot
- const zoneW=()=>{const d=dist();return clamp(.11-d*.0055,.035,.1)*(1-D*.45)*(onFire()?1.5:1)};   // the band narrows further out and at higher levels
+ const zoneW=()=>{const d=dist();return clamp(.14-d*.005,.06,.13)*(1-D*.4)*(onFire()?1.4:1)};   // the band narrows further out and at higher levels
  const tick=()=>{hud(`Spot ${Math.min(n+1,10)}/10 · ${pts} pts`);S.bug(`${spot().n.toUpperCase()} · ${spot().v} PTS`,`${made_} MADE${onFire()?' · 🔥 ON FIRE':''}`)};
  const place=()=>{const s=spot();me.obj.position.set(s.x,0,s.z);me.obj.rotation.set(0,Math.atan2(-s.x,-s.z),0);setPose(me,{},0);me.play('idle');
   const back=new THREE.Vector3(s.x,0,s.z).normalize();if(back.lengthSq()<.01)back.set(0,0,1);
   camera.position.set(s.x+back.x*3.2+(s.x<0?.9:-.9)*(Math.abs(s.x)>3?1:.4),2.65,s.z+back.z*3.2+.6);camera.lookAt(0,RIM_H-.25,0);
   ball.position.set(s.x,1.1,s.z);shot=null;res=null;drawMeter(0);meter.classList.remove('show');tick();
-  S.tip(n===0?'Pull down for power, slide to aim, flick up to shoot':'')};
+  S.tip(n===0?'Pull down for power, slide to aim, let go to shoot':'')};
  const drawMeter=pw=>{const z=meter.querySelector('.z'),f=meter.querySelector('.f');const c=ideal(),w=zoneW();z.style.bottom=(clamp(c-w,0,1.3)/1.3*100)+'%';z.style.height=(2*w/1.3*100)+'%';f.style.height=(clamp(pw,0,1.3)/1.3*100)+'%';
   f.className='f'+(Math.abs(pw-c)<w?' in':'')};
  place();S.call(spot().n.toUpperCase(),'gold','Ten spots. One shot each.');
  // aiming: pull DOWN for power (the meter), slide LEFT or RIGHT to aim, and a dotted line shows exactly where the shot will go;
  // flick up to release. At higher levels the guide shows less of the flight.
  const GN=48,gP=new Float32Array(GN*3),guide=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(gP,3)),new THREE.PointsMaterial({color:'#ffffff',size:.05,transparent:true,opacity:.85,depthWrite:false}));guide.visible=false;guide.frustumCulled=false;scene.add(guide);
- const aimOf=(p,d)=>({pw:clamp(d.maxY/(p.h*.28),0,1.3),yaw:clamp((d.x-d.x0)/p.w*.5,-.35,.35)});
+ // calm on a phone: power uses half the screen height, and a full-width slide only turns the shot about 8 degrees
+ const aimOf=(p,d)=>({pw:clamp(d.maxY/(p.h*.5),0,1.3),yaw:clamp((d.x-d.x0)/p.w*.14,-.14,.14)});
  const drawGuide=(pw,yaw)=>{const L=launchOf(pw,yaw);const q=L.p.clone(),v=L.v.clone();const show=Math.round(GN*(1-D*.55));let n_=0;
   for(let k=0;k<GN;k++){for(let s=0;s<3;s++){v.y-=G*.012;q.addScaledVector(v,.012)}if(k<show&&q.y>0){gP.set([q.x,q.y,q.z],k*3);n_=k+1}}guide.geometry.setDrawRange(0,n_);guide.geometry.attributes.position.needsUpdate=true;guide.visible=true;
   guide.material.color.set(L.perfect?'#4ade80':'#ffffff')};
  S.onDown=p=>{if(phase!=='aim')return;drag={y0:p.y,x0:p.x,x:p.x,maxY:0,pts:[p]};meter.classList.add('show');setPose(me,'shootSet',1)};
- S.onMove=(p,path)=>{if(!drag)return;if(p.y>drag.y0+drag.maxY-4){drag.maxY=Math.max(drag.maxY,p.y-drag.y0);drag.x=p.x}drag.pts.push(p);const A=aimOf(p,drag);drawMeter(A.pw);drawGuide(A.pw,A.yaw)};
- S.onUp=(p,path)=>{if(!drag)return;const d=drag;drag=null;guide.visible=false;const A=aimOf(p,d);const L=d.pts.slice(-6);const up=L[0].y-p.y;
-  if(A.pw<.12||up<30){meter.classList.remove('show');setPose(me,{},0);S.tip('Pull down to load, slide to aim, then flick up');return}
+ S.onMove=(p,path)=>{if(!drag)return;drag.maxY=Math.max(0,p.y-drag.y0);drag.x=p.x;drag.pts.push(p);const A=aimOf(p,drag);drawMeter(A.pw);drawGuide(A.pw,A.yaw)};
+ // let go to shoot (no flick needed); slide back up to where you started to cancel
+ S.onUp=(p,path)=>{if(!drag)return;const d=drag;drag=null;guide.visible=false;const A=aimOf(p,d);
+  if(A.pw<.1){meter.classList.remove('show');setPose(me,{},0);S.tip('Pull down for power, then let go');return}
   shoot(A.pw,A.yaw)};
  // the launch for a given power and aim: in the green band the arc is the one that drops through the middle of the rim
  const launchOf=(pw,yaw)=>{const s=spot(),c=ideal(),w=zoneW(),err=pw-c;const perfect=Math.abs(err)<w;

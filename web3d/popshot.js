@@ -36,7 +36,8 @@ export async function start(el,done,hud){
  const launchOf=(len,ang)=>{const from=new THREE.Vector3(0,1.25,.55);const tgt=new THREE.Vector3(0,RIM_Y,RIM_Z);/* the power scale comes from the distance; aiming is all yours */const R=Math.hypot(tgt.x-from.x,tgt.z-from.z),H=RIM_Y-from.y,th=58*Math.PI/180;
   const vNeed=Math.sqrt(G*R*R/(2*Math.cos(th)**2*(R*Math.tan(th)-H)));const v=vNeed*(.72+len*.56);const dir=Math.PI-ang;/* PI: straight at the machine; a swipe to the right aims right */
   return {p:from,v:new THREE.Vector3(Math.sin(dir)*Math.cos(th)*v,Math.sin(th)*v,Math.cos(dir)*Math.cos(th)*v)}};
- const lenOf=(a,p)=>clamp((a.y-p.y)/(p.h*.45),0,1),angOf=(a,p)=>clamp(Math.atan2(p.x-a.x,Math.max(10,a.y-p.y))*.6,-.4,.4);
+ // calm on a phone: power uses over half the screen, and the angle of the swipe turns the shot only a little
+ const lenOf=(a,p)=>clamp((a.y-p.y)/(p.h*.55),0,1),angOf=(a,p)=>clamp(Math.atan2(p.x-a.x,Math.max(10,a.y-p.y))*.28,-.25,.25);
  S.onDown=p=>{if(phase==='play')sw=p};
  S.onMove=p=>{if(!sw)return;const L=launchOf(lenOf(sw,p),angOf(sw,p)),q=L.p.clone(),v=L.v.clone();const n=Math.round(GN*(1-D*.6));for(let k=0;k<GN;k++){for(let s=0;s<3;s++){v.y-=G*.012;q.addScaledVector(v,.012)}gP.set([q.x,q.y,q.z],k*3)}guide.geometry.setDrawRange(0,n);guide.geometry.attributes.position.needsUpdate=true;guide.visible=sw.y-p.y>20};
  S.onUp=p=>{if(!sw)return;const a=sw;sw=null;guide.visible=false;if(a.y-p.y<25||phase!=='play')return;shoot(lenOf(a,p),angOf(a,p))};

@@ -1040,3 +1040,11 @@ body[data-tab=players] #ticker,body[data-tab=help] #ticker,body[data-tab=draft] 
 .a3goal{color:#94a3b8;font:600 .8rem Inter,system-ui,sans-serif;margin:10px 0 14px}
 .a3go{width:100%;padding:13px;border:0;border-radius:12px;background:var(--acc,#ff4fd8);color:#04060e;font:900 1.05rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;cursor:pointer}
 @keyframes a3fade{from{opacity:0}to{opacity:1}}
+
+/* 3D games: the sweeping power bar (let go in the green) */
+.a3pow{position:absolute;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));width:min(78%,340px);transform:translateX(-50%);opacity:0;transition:opacity .15s;pointer-events:none}
+.a3pow.show{opacity:1}
+.a3pow .tr{position:relative;height:16px;border-radius:999px;background:rgba(5,8,20,.75);border:1px solid rgba(255,255,255,.3);overflow:hidden}
+.a3pow .zn{position:absolute;top:0;bottom:0}.a3pow .zn.green{background:rgba(74,222,128,.75)}.a3pow .zn.amber{background:rgba(250,204,21,.6)}.a3pow .zn.red{background:rgba(248,113,113,.5)}
+.a3pow .f{position:absolute;top:-5px;width:6px;height:26px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 8px rgba(255,255,255,.9)}
+.a3pow span{display:block;margin-top:6px;text-align:center;font:800 .7rem Inter,system-ui,sans-serif;letter-spacing:.14em;color:#e2e8f0}

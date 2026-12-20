@@ -20,12 +20,12 @@ export async function start(el,done,hud){
  const lampM=new THREE.MeshBasicMaterial({color:'#fffdf0'});for(const sx of [-1,1])for(let i=0;i<10;i++){const l=new THREE.Mesh(new THREE.BoxGeometry(.5,.3,2.6),lampM);l.position.set(sx*46,19.6,8-i*9);scene.add(l)}
  // the ball and the spot it will land (shown while you swipe)
  const bg=new THREE.SphereGeometry(.09,24,16);bg.scale(1,1,1.6);const ball=new THREE.Mesh(bg,new THREE.MeshStandardMaterial({color:'#6b2f12',roughness:.55}));ball.castShadow=true;scene.add(ball);
- const mark=new THREE.Mesh(new THREE.RingGeometry(.55,.75,40),new THREE.MeshBasicMaterial({color:'#4ade80',transparent:true,opacity:.85,depthWrite:false}));mark.rotation.x=-Math.PI/2;mark.position.y=.03;mark.visible=false;scene.add(mark);
+ const mark=new THREE.Mesh(new THREE.RingGeometry(.7,1.05,40),new THREE.MeshBasicMaterial({color:'#4ade80',transparent:true,opacity:.95,depthWrite:false}));mark.rotation.x=-Math.PI/2;mark.position.y=.03;mark.visible=false;mark.renderOrder=9;mark.material.depthTest=false;scene.add(mark);
  const TR=60,trP=new Float32Array(TR*3),trail=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(trP,3)),new THREE.LineBasicMaterial({color:'#fde68a',transparent:true,opacity:.7,blending:THREE.AdditiveBlending}));trail.frustumCulled=false;scene.add(trail);let trN=0;
  const qb=await player('football','#1e3a8a','#facc15',12,'BFS');scene.add(qb.obj);qb.play('idle');
  const R=[],Dd=[];for(let i=0;i<3;i++){const r=await player('football','#1e3a8a','#facc15',[11,81,17][i]);scene.add(r.obj);r.play('run');R.push(r);const d=await player('football','#b91c1c','#f8fafc',[24,21,31][i]);scene.add(d.obj);d.play('run');Dd.push(d)}
  const rush=[];for(let i=0;i<3;i++){const a=await player('football','#b91c1c','#f8fafc',[90,94,97][i]);scene.add(a.obj);a.play('idle');rush.push(a)}
- const LV=await S.intro({id:'qb',sport:'Football',title:'QB Target Throw',how:['Ten dropbacks. Three receivers run a go, a slant and an out, each with a defender on him.','Swipe toward the spot you want: the ring on the field shows where it will land. A fast swipe is a bullet, a slow one a lob.','Lead your man into open grass. Near a defender it gets picked off. Hold it too long and you get sacked.']}),D=lvD(LV);
+ const LV=await S.intro({id:'qb',sport:'Football',title:'QB Target Throw',how:['Ten dropbacks. Three receivers run a go, a slant and an out, each with a defender on him.','Touch and drag to move the ring to where the ball should land (drag up to go deeper), then let go to throw.','Lead your man into open grass. Near a defender it gets picked off. Hold it too long and you get sacked.']}),D=lvD(LV);
  let n=0,pts=0,catches=0,picks=0,phase='intro',t0=0,throwB=null,res=null,resT=0,sw=null,longest=0;
  const tick=()=>{hud(`Throw ${Math.min(n+1,10)}/10 · ${pts} pts`);S.bug(`DROPBACK ${Math.min(n+1,10)} OF 10`,`${catches} CATCH${catches===1?'':'ES'}`)};
  const ray=new THREE.Raycaster(),gp=new THREE.Plane(new THREE.Vector3(0,1,0),0),hv=new THREE.Vector3();
@@ -35,13 +35,15 @@ export async function start(el,done,hud){
  const dPos=(i,t)=>{const a=rPos(i,t-(.42-D*.22)),side=i===1?-1:1;return a.add(new THREE.Vector3(side*(.9-D*.4),0,-.6))};
  const setup=()=>{phase='pre';throwB=null;res=null;trN=0;trail.visible=false;mark.visible=false;qb.obj.position.set(0,0,3.2);qb.obj.rotation.y=Math.PI;setPose(qb,{},0,true);qb.play('idle');
   R.forEach((r,i)=>{r.obj.position.copy(rPos(i,0));r.obj.rotation.y=Math.PI});Dd.forEach((d,i)=>{d.obj.position.copy(dPos(i,0));d.obj.rotation.y=0});rush.forEach((a,i)=>{a.obj.position.set((i-1)*1.6,0,-.2);a.obj.rotation.y=0;setPose(a,'keeperReady',.9,true)});
-  ball.position.set(0,1.5,2.95);camera.position.set(0,3.6,9.5);camera.lookAt(0,1,-14);tick();setTimeout(()=>{if(phase==='pre'){phase='live';t0=S.t;SND.whistle();S.tip(n===0?'Swipe toward where you want the ball to land':'')}},700)};
+  ball.position.set(0,1.5,2.95);camera.position.set(0,3.6,9.5);camera.lookAt(0,1,-14);tick();setTimeout(()=>{if(phase==='pre'){phase='live';t0=S.t;SND.whistle();S.tip(n===0?'Drag the ring ahead of a receiver, let go to throw':'')}},700)};
  setup();
- S.onDown=p=>{if(phase==='live')sw=p};
- S.onMove=p=>{if(!sw)return;const g=onField(p);if(!g||sw.y-p.y<20){mark.visible=false;return}mark.visible=true;mark.position.set(g.x,.03,g.z);
-  const open=R.some((r,i)=>r.obj.position.distanceTo(g)<6)&&!Dd.some(d=>d.obj.position.distanceTo(g)<1.4);mark.material.color.set(open?'#4ade80':'#f87171')};
- S.onUp=p=>{if(!sw||phase!=='live'){sw=null;return}const a=sw;sw=null;mark.visible=false;if(a.y-p.y<30)return;const g=onField(p);if(!g||g.z>1)return;
-  const sp=(a.y-p.y)/p.h/Math.max(.04,p.t-a.t);throwTo(g,clamp(sp/3,.35,1.2))};
+ // controls (built for phones): touch anywhere and drag to move the landing ring (drag up to go deeper, sideways to move it
+ // across), calmly; let go to throw there. The ring is green over open grass near a receiver, red near a defender.
+ let ringP=new THREE.Vector3(0,.03,-14),ring0=null;
+ S.onDown=p=>{if(phase!=='live')return;sw=p;ring0=ringP.clone();mark.position.copy(ringP);mark.scale.setScalar(1+Math.abs(ringP.z)/25);mark.visible=true};
+ S.onMove=p=>{if(!sw)return;ringP.set(clamp(ring0.x+(p.x-sw.x)/p.w*26,-22,22),.03,clamp(ring0.z-(sw.y-p.y)/p.h*48,-50,-4));mark.position.copy(ringP);mark.scale.setScalar(1+Math.abs(ringP.z)/25);
+  const open=R.some(r=>r.obj.position.distanceTo(ringP)<6)&&!Dd.some(d=>d.obj.position.distanceTo(ringP)<1.4);mark.material.color.set(open?'#4ade80':'#f87171')};
+ S.onUp=p=>{if(!sw||phase!=='live'){sw=null;return}sw=null;mark.visible=false;throwTo(ringP.clone(),.85)};
  const throwTo=(g,pw)=>{const from=new THREE.Vector3(.25,2.0,3.0),dist=from.distanceTo(new THREE.Vector3(g.x,1.2,g.z));const T=clamp(dist/lerp(13,27,(pw-.35)/.85),.45,2.6);
   const to=new THREE.Vector3(g.x,1.2,g.z),v=to.clone().sub(from).divideScalar(T);v.y+=.5*G*T;throwB={p:from.clone(),v,T,t:0,to,thrown:S.t-t0};phase='air';setPose(qb,'pitchThrow',1);qb.stopAnim();SND.kick();S.tip('')};
  S.onFrame=(dt,t)=>{fans.update(t,dt);qb.update(dt);R.forEach(r=>r.update(dt));Dd.forEach(d=>d.update(dt));rush.forEach(a=>a.update(dt));

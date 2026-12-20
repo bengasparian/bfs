@@ -46,7 +46,7 @@ export async function start(el,done,hud){
  // the players: the kicker, the holder and the line in front of them
  const kicker=await player('football','#1e3a8a','#facc15',3,'BFS'),holder=await player('football','#1e3a8a','#facc15',8);scene.add(kicker.obj,holder.obj);kicker.play('idle');holder.play('idle');
  const line=[];for(let k=0;k<6;k++){const def=k>=3;const a=await player('football',def?'#b91c1c':'#1e3a8a',def?'#f8fafc':'#facc15',def?[90,94,97][k-3]:[62,55,71][k]);scene.add(a.obj);a.play('idle');line.push({a,def,dx:(k%3-1)*1.4+(def?.7:0)})}
- const LV=await S.intro({id:'fg',sport:'Football',title:'Field Goal Challenge',how:['Eight kicks, from 25 to 60 yards, off the hashes and the middle.','Swipe from the ball toward the posts. Swipe faster for more leg, but overswing and you hook it.','Read the ribbons on the uprights and aim into the wind. A curved swipe draws or fades it.']}),D=lvD(LV);
+ const LV=await S.intro({id:'fg',sport:'Football',title:'Field Goal Challenge',how:['Eight kicks, from 25 to 60 yards, off the hashes and the middle.','Drag left or right to move the ring on the posts. Read the ribbons on the uprights and aim into the wind.','Hold: the leg bar sweeps. Let go in the green: it starts at just enough leg for this kick. Past it you overswing and hook it.']}),D=lvD(LV);
  let i=0,pts=0,makes=0,long=0,phase='intro',kick=null,res=null,resT=0,wind=null,spot=null;
  const tick=()=>{hud(`Kick ${Math.min(i+1,8)}/8 · ${pts} pts`);S.bug(`${DIST[Math.min(i,7)]} YARDS · ${['MIDDLE','LEFT HASH','RIGHT HASH'][spot?spot.h:0]}`,`${pts} PTS`)};
  const windTxt=w=>{if(w.mph<1)return 'No wind';const ang=Math.atan2(w.x,-w.z)*180/Math.PI;const dir=Math.abs(ang)<30?'in your face':Math.abs(ang)>150?'at your back':ang>0?'left to right':'right to left';return `Wind ${w.mph} mph ${dir}`};
@@ -56,15 +56,24 @@ export async function start(el,done,hud){
   kicker.obj.position.set(spot.x-1.2,0,spot.z+2.6);kicker.obj.rotation.y=Math.atan2(1.2,-2.6);kicker.play('idle');setPose(kicker,{},0);
   line.forEach(L=>{L.a.obj.position.set(spot.x+L.dx,0,spot.z-(L.def?7.9:6.6));L.a.obj.rotation.y=L.def?0:Math.PI;setPose(L.a,'keeperReady',.9);L.a.play('idle');L.jump=null});
   ball.position.set(spot.x,.28,spot.z);ball.rotation.set(-1.25,0,0);trN=0;trail.visible=false;
-  camera.position.set(spot.x*.6+.3,2.2,spot.z+7.5);camera.lookAt(spot.x*.15,4.2,0);tick();S.tip(i===0?'Swipe from the ball toward the posts. Read the wind on the ribbons.':windTxt(wind))};
+  camera.position.set(spot.x*.6+.3,2.2,spot.z+7.5);camera.lookAt(spot.x*.15,4.2,0);tick();S.tip(i===0?'Drag to aim, let go in the green. Read the ribbons for wind.':windTxt(wind))};
  setup();S.call(`${DIST[0]} YARDS`,'gold','Eight kicks. Make them all.');setTimeout(()=>{phase='aim'},900);
  const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),0),hit=new THREE.Vector3();
  const toGoal=p=>{ray.setFromCamera(new THREE.Vector2(p.x/p.w*2-1,-(p.y/p.h)*2+1),camera);return ray.ray.intersectPlane(plane,hit)?hit.clone():null};
- const launch=(tx,pw,curl)=>{let yaw=Math.atan2(tx-spot.x,spot.z);if(pw>1.05)yaw+=rand(-1,1)*(pw-1.05)*.09;const v=VMAX*(1-D*.05)*Math.min(pw,1),la=(39+rand(-1.5,1.5))*Math.PI/180;
-  kick={p:new THREE.Vector3(spot.x,.28,spot.z),v:new THREE.Vector3(Math.sin(yaw)*Math.cos(la)*v,Math.sin(la)*v,-Math.cos(yaw)*Math.cos(la)*v),curl,t:-.5,launched:false,crossed:false,pw};phase='run';kicker.play('run',.1);S.tip('')};
- S.onDown=()=>{if(phase==='aim')phase='swipe'};
- S.onUp=(p,path)=>{if(phase!=='swipe')return;phase='aim';if(path.length<3)return;const a=path[0],b=path[path.length-1],dy=a.y-b.y,dt=Math.max(.04,b.t-a.t);if(dy<40){S.tip('Swipe up toward the posts');return}
-  const tgt=toGoal(b);if(!tgt)return;const sp=dy/b.h/dt;const pw=clamp(sp/3.4,.3,1.4);const mid=path[Math.floor(path.length/2)],lx=a.x+(b.x-a.x)*((a.y-mid.y)/dy);launch(tgt.x,pw,clamp((mid.x-lx)/b.w*6,-1,1))};
+// controls (built for phones): drag left or right to move the aiming ring on the posts (aim into the wind), and a leg-power bar
+// sweeps while you hold. The green starts at just enough leg to clear the bar from this distance into this wind; past the
+// green you overswing and hook it left. No randomness: where you aim and when you let go decide it.
+const VK=()=>VMAX*(1-D*.05);
+const flight=(pw,tx)=>{const v=VK()*Math.min(pw,1),la=39*Math.PI/180,yaw=Math.atan2(tx-spot.x,spot.z)-(pw>1?(pw-1)*.5:0);const P=new THREE.Vector3(spot.x,.28,spot.z),V=new THREE.Vector3(Math.sin(yaw)*Math.cos(la)*v,Math.sin(la)*v,-Math.cos(yaw)*Math.cos(la)*v);
+ for(let k=0;k<2000&&P.z>0;k++){const h=.005,sp=V.length();V.x+=(-KD*sp*V.x+wind.x*.12)*h;V.z+=(-KD*sp*V.z+wind.z*.08)*h;V.y+=(-G-KD*sp*V.y)*h;P.addScaledVector(V,h);if(P.y<0)return null}return P};
+const needPw=()=>{let lo=.25,hi=1;if(!(flight(1,0)||{y:0}).y||flight(1,0).y<BAR+.25)return 1;for(let k=0;k<14;k++){const m=(lo+hi)/2,f=flight(m,0);if(f&&f.y>BAR+.25)hi=m;else lo=m}return hi};
+const ring=new THREE.Mesh(new THREE.RingGeometry(.35,.48,40),new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.95,depthTest:false}));ring.renderOrder=9;ring.visible=false;scene.add(ring);
+const pow=S.power({period:1.6-D*.35,label:'LEG'});let aimX=0,aim0=0,sw0=null,need=.6;
+const launch=(tx,pw,curl=0)=>{const v=VK()*Math.min(pw,1),la=39*Math.PI/180,yaw=Math.atan2(tx-spot.x,spot.z)-(pw>1?(pw-1)*.5:0);
+ kick={p:new THREE.Vector3(spot.x,.28,spot.z),v:new THREE.Vector3(Math.sin(yaw)*Math.cos(la)*v,Math.sin(la)*v,-Math.cos(yaw)*Math.cos(la)*v),curl,t:-.5,launched:false,crossed:false,pw};phase='run';kicker.play('run',.1);S.tip('')};
+S.onDown=p=>{if(phase!=='aim')return;phase='swipe';sw0=p;aim0=aimX;need=needPw();pow.zones([[clamp(need/1.12,0,.99),1/1.12,'green'],[1/1.12,1,'red']]);pow.start();ring.visible=true};
+S.onMove=p=>{if(phase!=='swipe')return;aimX=clamp(aim0+(p.x-sw0.x)/p.w*7,-6,6)};
+S.onUp=()=>{if(phase!=='swipe')return;const v=pow.stop();ring.visible=false;const pw=v*1.12;if(pw<need)S.tip('Not enough leg');else if(pw>1)S.tip('Overswung: it hooks');launch(aimX,pw)};
  const fail=(big,sub)=>{res='miss';resT=S.t;S.call(big,'bad',sub);SND.groan();tick()};
  const good=(big,sub)=>{res='good';resT=S.t;makes++;long=Math.max(long,DIST[i]);const v=VAL[i];pts+=v;SND.cheer(1.2);SND.whistle();fans.cheer(1);S.call(big,'good',`${sub} · +${v}`);S.confetti(new THREE.Vector3(kick.p.x,kick.p.y,-.5),130,['#facc15','#1e3a8a','#ffffff']);tick()};
  // the ball crosses the plane of the posts
@@ -75,7 +84,8 @@ export async function start(el,done,hud){
   if(ax<HALF)good(ax<.5?'RIGHT DOWN THE MIDDLE':'IT IS GOOD!',`${DIST[i]} yards`);
   else fail(x<0?'WIDE LEFT':'WIDE RIGHT',Math.abs(wind.x)>2.5?'Aim into the wind':'Swipe straight at the posts')};
  S.onFrame=(dt,t)=>{kicker.update(dt);holder.update(dt);line.forEach(L=>L.a.update(dt));fans.update(t,dt);ribT.offset.x=(t*.03)%1;
-  if(window.__bfs3dAuto&&phase==='aim'&&!kick)launch(-wind.x*.09*spot.z/20,1,0);   // test hook
+  if(window.__bfs3dAuto&&phase==='aim'&&!kick)launch(-wind.x*.09*spot.z/20,Math.min(1,needPw()+.05));   // test hook
+  ring.position.set(lerp(ring.position.x,aimX,Math.min(1,dt*14)),BAR+1.6,.05);
   const ws=Math.min(1,wind.mph/18),wy=Math.atan2(-wind.z,wind.x);flags.forEach(F=>{F.m.rotation.y=wy;const P=F.m.geometry.attributes.position;for(let k=0;k<P.count;k++){const x=F.p0[k*3];P.setY(k,F.p0[k*3+1]-x*(1-ws)*.8);P.setZ(k,Math.sin(t*(6+ws*10)-x*6)*.08*x*(.3+ws))}P.needsUpdate=true});
   const WP=wind3.geometry.attributes.position;for(let k=0;k<WN;k++){let x=WP.getX(k)+wind.x*dt*1.2,z=WP.getZ(k)+wind.z*dt*1.2;if(x>26)x-=52;if(x<-26)x+=52;if(z>62)z-=68;if(z<-6)z+=68;WP.setX(k,x);WP.setZ(k,z)}WP.needsUpdate=true;wind3.material.opacity=.08+ws*.4;
   if(kick){kick.t+=dt;
@@ -91,6 +101,6 @@ export async function start(el,done,hud){
     line.forEach(L=>{if(L.def&&L.jump!=null){L.jump+=dt;L.a.obj.position.y=Math.max(0,Math.sin(Math.min(Math.PI,L.jump*4.5))*.75)}});
     const cz=Math.max(kick.p.z+9,9),cp=new THREE.Vector3(kick.p.x*.6,Math.max(2.2,kick.p.y*.55+1.5),cz);camera.position.lerp(cp,dt*1.6);camera.lookAt(lerp(kick.p.x,0,.5),Math.max(3.5,kick.p.y*.7),Math.min(kick.p.z-6,0));
     if(!res&&!kick.crossed&&(kick.t>6||kick.p.y<=.1&&kick.t>.5))fail('NO GOOD',kick.pw<.95?'Short. Swipe faster for more leg':'It died in the wind')}
-   if(res&&S.t-resT>2.2){kick=null;res=null;i++;if(i>=8){finish();return}phase='aim';setup()}}};
+   if(res&&S.t-resT>2.2){kick=null;res=null;i++;if(i>=8){finish();return}phase='aim';aimX=0;setup()}}};
  const finish=()=>{phase='done';setTimeout(()=>{const sc=Math.min(100,pts);S.stop();done(sc,`${makes} of 8 field goals${makes===8?', a perfect day':''}${makes?`, long of ${long} yards`:''}.`+S.record('fg',LV,sc))},800)};
  return {stop:()=>S.stop()}}

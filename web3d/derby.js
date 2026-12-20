@@ -87,10 +87,11 @@ export async function start(el,done,hud){
  const project=(ev,la,phi)=>{const f=fly(ev,la,phi);for(let i=0;i<4000&&f.p.y>0;i++){accel(f.v,.005);f.p.addScaledVector(f.v,.005)}return Math.hypot(f.p.x,f.p.z)/FT};
  const result=(kind,big,sub)=>{res=kind;resT=S.t;S.call(big,kind==='hr'?'gold':kind==='ball'?'good':'bad',sub)};
  const contact=()=>{const pb=ballAt(pitch.T),sc=toScreen(pb);const tap=swing.tap;const e=swing.at-pitch.T;        // e > 0: late
-  const dy=(tap.y-sc.y)/(sc.h*.06),dx=(tap.x-sc.x)/(sc.h*.07);const reach=Math.hypot(dx,dy*.8);
-  if(Math.abs(e)>.1-D*.03||reach>1-D*.25)return false;
-  const sq=clamp(1-Math.abs(dy)*.5-Math.pow(Math.abs(e)/.1,1.6)*.4-Math.abs(dx)*.15,0,1);
-  const ev=Math.round(clamp(58+56*sq+rand(-2,2),40,118)),la=Math.round(clamp(20+dy*34+rand(-3,3),-25,75)),phi=Math.round(e/.1*44+rand(-4,4));
+  // forgiving on a phone: your thumb only needs to land near the ball (a big target), and the timing window is a quarter second
+  const dy=(tap.y-sc.y)/(sc.h*.1),dx=(tap.x-sc.x)/(sc.h*.16);const reach=Math.hypot(dx,dy*.8);
+  if(Math.abs(e)>.13-D*.04||reach>1.15-D*.25)return false;
+  const sq=clamp(1-Math.abs(dy)*.45-Math.pow(Math.abs(e)/.13,1.6)*.4-Math.abs(dx)*.1,0,1);
+  const ev=Math.round(clamp(58+56*sq+rand(-2,2),40,118)),la=Math.round(clamp(20+dy*34+rand(-3,3),-25,75)),phi=Math.round(e/.13*44+rand(-3,3));
   hit=fly(ev,la,phi);hit.ft=Math.round(project(ev,la,phi));ball.visible=true;trN=0;SND.crack();S.shake(.05);
   if(sq>.8&&la>18&&la<40)S.slowmo(.35,.5);return true};
  const nextPitch=()=>{n++;bug();if(n>=10){finish();return}phase='wait';waitT=S.t;batter.rate=16;setPose(batter,'batStance',1);batter.play('idle');ball.visible=false;hit=null;swing=null;pitch=null;camHome();trail.visible=false};

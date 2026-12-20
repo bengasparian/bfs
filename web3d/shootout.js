@@ -2,7 +2,7 @@
 // and a quick move leaves him behind), then flick up at the net to shoot. Shoot before you run out of ice. Every goalie reads the
 // game a little differently, and they get sharper as the shootout goes on. 20 points a goal. A real net: 6 feet by 4 feet.
 import {THREE,stage,lvD,player,setPose,crowd,canvasTex,noise,SND,clamp,lerp,ease,rand} from './core.js';
-const GW=1.83,GH=1.22,ZB=-3.35,RW=13,RC=8.5,START=16.5;
+const GW=1.83,GH=1.22,ZB=-3.35,RW=13,RC=8.5,START=21;
 const GOALIES=[{n:'The Butterfly',d:'drops early and covers the ice',rt:.2,spd:4.2,drop:.05,track:5},{n:'The Brick Wall',d:'big and square to the shooter',rt:.24,spd:3.6,drop:.15,track:4,size:1.12},
  {n:'The Acrobat',d:'quick feet, takes away the corners',rt:.15,spd:5.4,drop:.3,track:6.5},{n:'The Veteran',d:'patient: waits for you to move first',rt:.17,spd:4.6,drop:.22,track:3.4,patient:1}];
 function ice(){return canvasTex(1024,1536,(c,w,h)=>{const s=w/26,X=m=>(m+13)*s,Z=m=>(m+4)*s;             // x -13..13, z -4..34
@@ -49,25 +49,29 @@ export async function start(el,done,hud){
  const spray=[];const sprayM=new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.7});for(let k=0;k<40;k++){const m=new THREE.Mesh(new THREE.SphereGeometry(.025,6,4),sprayM.clone());m.visible=false;scene.add(m);spray.push({m,v:new THREE.Vector3(),l:0})}
  const me=await player('hockey','#1e3a8a','#f8fafc',19,'BFS');scene.add(me.obj);me.play('idle');
  const gk=await player('goalie','#b91c1c','#f8fafc',31);scene.add(gk.obj);gk.play('idle');
- const LV=await S.intro({id:'so',sport:'Hockey',title:'Shootout',how:['Five breakaways from the blue line. Hold and drag to skate side to side; a ring on the net shows your shot (green is open, red he has it).','Fake one way sharply when you get close and he bites: then cut back and shoot the open side.','Flick up to shoot before you run out of ice. Go high when he drops into the butterfly.']}),D=lvD(LV);
+ const LV=await S.intro({id:'so',sport:'Hockey',title:'Shootout',how:['Five breakaways. Hold and drag to skate side to side. Fake one way sharply when you get close and the goalie bites.','Flick up to shoot: up-left or up-right picks that side, straight up the middle. A long flick goes high, a short one low.','The ring shows your spot while you flick: green is open, red he has it. Shoot before you run out of ice.']}),D=lvD(LV);
  const G0=GOALIES[Math.floor(Math.random()*GOALIES.length)];
  // higher levels: quicker reactions, faster slides, tighter angles, a bigger goalie
  const GK={...G0,rt:G0.rt-D*.06,spd:G0.spd+D*1.6,track:G0.track+D*2,size:(G0.size||1)*(1+D*.08)};const GS=GK.size;
  let n=0,goals=0,phase='intro',run=null,shot=null,res=null,resT=0,gx=0,gvx=0,gDown=0,hold=null,bite=null,lastTx=0;
  const tick=()=>{hud(`Shot ${Math.min(n+1,5)}/5 · ${goals*20} pts`);S.bug(`SHOOTER ${Math.min(n+1,5)} OF 5 · vs ${GK.n.toUpperCase()}`,`${goals} GOAL${goals===1?'':'S'}`)};
- const reset=()=>{run={x:rand(-1.5,1.5),z:START,tx:0,t:0,spd:lerp(6.2,7.2,n/4)+D*.8};run.tx=run.x;shot=null;gx=run.x*.25;gvx=0;gDown=0;bulge=null;back.geometry.attributes.position.array.set(back0);back.geometry.attributes.position.needsUpdate=true;
+ const reset=()=>{run={x:rand(-1.5,1.5),z:START,tx:0,t:0,spd:lerp(4.8,5.6,n/4)+D*.7};run.tx=run.x;shot=null;gx=run.x*.25;gvx=0;gDown=0;bulge=null;back.geometry.attributes.position.array.set(back0);back.geometry.attributes.position.needsUpdate=true;
   bite=null;lastTx=run.tx;me.obj.position.set(run.x,0,run.z);me.obj.rotation.set(0,Math.PI,0);camera.position.set(run.x*.6+.75,1.9,run.z+3.6);camera.lookAt(run.x*.3+.2,.7,run.z-6);
-  setPose(me,'stickReady',1);setPose(gk,'keeperReady',1);tick();S.tip(n===0?'Hold and drag to deke, then flick up at the net':'Deke, then shoot before you run out of ice')};
+  setPose(me,'stickReady',1);setPose(gk,'keeperReady',1);tick();S.tip(n===0?'Drag to skate and deke, flick up to shoot':'Deke, then flick before you run out of ice')};
  reset();S.call(GK.n.toUpperCase(),'gold',`In net: ${GK.d}`);setTimeout(()=>{phase='skate';SND.whistle()},1300);
  const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),0),hitV=new THREE.Vector3();
  const toGoal=p=>{ray.setFromCamera(new THREE.Vector2(p.x/p.w*2-1,-(p.y/p.h)*2+1),camera);return ray.ray.intersectPlane(plane,hitV)?hitV.clone():null};
  // a ring on the net shows where a flick from here would go
- const ring=new THREE.Mesh(new THREE.RingGeometry(.09,.125,32),new THREE.MeshBasicMaterial({color:'#4ade80',transparent:true,opacity:.9,depthTest:false}));ring.position.z=.02;ring.visible=false;ring.renderOrder=9;scene.add(ring);
+ const ring=new THREE.Mesh(new THREE.RingGeometry(.13,.19,32),new THREE.MeshBasicMaterial({color:'#4ade80',transparent:true,opacity:.9,depthTest:false}));ring.position.z=.02;ring.visible=false;ring.renderOrder=9;scene.add(ring);
  S.onDown=p=>{if(phase!=='skate')return;hold={x0:p.x,rx:run.tx}};
- S.onMove=p=>{if(!hold||phase!=='skate')return;run.tx=clamp(hold.rx+(p.x-hold.x0)/p.w*9,-5,5);const t=toGoal(p);if(t){ring.visible=true;ring.position.set(clamp(t.x,-1.3,1.3),clamp(t.y,.05,1.5),.02);
-  const c=covers(ring.position.x,ring.position.y);ring.material.color.set(c?'#f87171':'#4ade80')}};
- S.onUp=(p,path)=>{if(!hold||phase!=='skate'){hold=null;return}hold=null;const k=path.filter(q=>q.t>p.t-.18);const a=k[0]||path[0];const dy=a.y-p.y,dt=Math.max(.03,p.t-a.t);
-  ring.visible=false;if(dy>p.h*.06&&dy/p.h/dt>.9){const tgt=toGoal(p);if(tgt)shoot(tgt.x,tgt.y,clamp(dy/p.h/dt/3,.5,1.3))}};
+ // controls (built for phones): hold and drag to skate and deke (calmly: a full-width drag is about 6 metres). To shoot, flick up:
+ // up and to the left or right picks that side, straight up the middle; a long flick goes high, a short one low. The ring shows
+ // the spot (green open, red covered) while you flick. Six clear targets, so it's your timing and your deke that decide it.
+ const flickOf=(p,path)=>{let a=path[0];for(const q of path)if(q.y>=a.y)a=q;const up=a.y-p.y,dx=p.x-a.x;if(up<p.h*.07)return null;   // measured from the lowest point of the drag
+  const ang=Math.atan2(dx,up),col=ang<-.32?-1:ang>.32?1:0,high=up>p.h*.17;return {x:col*.62,y:high?.95:.22}};
+ S.onMove=(p,path)=>{if(!hold||phase!=='skate')return;run.tx=clamp(hold.rx+(p.x-hold.x0)/p.w*6,-4.5,4.5);const f=flickOf(p,path);
+  if(f){ring.visible=true;ring.position.set(f.x,f.y,.02);ring.material.color.set(covers(f.x,f.y)?'#f87171':'#4ade80')}else ring.visible=false};
+ S.onUp=(p,path)=>{if(!hold||phase!=='skate'){hold=null;return}hold=null;ring.visible=false;const f=flickOf(p,path);if(f)shoot(f.x,f.y,.95)};
  const shoot=(tx,ty,pw)=>{if(shot)return;const from=new THREE.Vector3(run.x-.35,.03,run.z-.6);const spd=lerp(22,38,clamp(pw,0,1));const wob=Math.max(0,pw-1)*.6;
   const to=new THREE.Vector3(tx+rand(-wob,wob),Math.max(.03,ty+rand(-wob,wob)*.6),0);const T=from.distanceTo(to)/spd;
   shot={from,to,T,t:0,react:GK.rt+(Math.abs(gvx)>2.5?.08:0)-n*.01};phase='shot';setPose(me,'stickShoot',1);SND.crack();S.tip('')};
@@ -90,7 +94,7 @@ export async function start(el,done,hud){
    // the goalie: on his angle a step out of the net, sliding after the puck (a quick deke leaves him behind)
    // a sharp deke inside the hash marks makes him bite: he slides the way you faked for a moment, and has to recover
    const dvx=(run.tx-lastTx)/Math.max(.016,dt);lastTx=run.tx;
-   if(!shot&&!bite&&run.z<8.5&&Math.abs(dvx)>(GK.patient?30:18)-D*4)bite={dir:Math.sign(dvx),t:0};
+   if(!shot&&!bite&&run.z<8.5&&Math.abs(dvx)>(GK.patient?20:12)-D*3)bite={dir:Math.sign(dvx),t:0};
    if(bite){bite.t+=dt;if(bite.t>.45+(1-D)*.25)bite=null}
    if(!shot){const want=bite&&bite.t<.3?clamp(gx+bite.dir*.9,-1,1):clamp(run.x*(1.6/Math.max(2,run.z+1.6)),-.75,.75);gvx=clamp((want-gx)*GK.track*(bite?1.6:1),-GK.spd*.6,GK.spd*.6);gx+=gvx*dt;if(GK.patient)gDown=Math.max(0,gDown-dt*2);else if(run.z<6)gDown=Math.min(1,gDown+dt*GK.drop*3)}
    else{shot.t+=dt;if(shot.t>shot.react){gx+=clamp(clamp(shot.to.x,-1.1,1.1)-gx,-GK.spd*dt,GK.spd*dt);if(shot.to.y<.5)gDown=Math.min(1,gDown+dt*6)}

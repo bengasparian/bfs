@@ -31,7 +31,7 @@ export async function start(el,done,hud){
   sh={sx,sz,tx,ty,T,t:-1.1-rand(0,.6),curl:(Math.random()<.4+D*.4?rand(-1,1):0)*(.8+D),fake:Math.random()<.15+D*.35,kicked:false};
   ball.position.set(sx,BR,sz);striker.obj.position.set(sx-.9*Math.sin(ang+.6),0,sz+2.4);striker.obj.lookAt(sx*0,0,0);striker.play('idle');setPose(striker,{},0,true);
   dive=null;res=null;phase='run';tick();S.tip(n===0?'Tap where the ball is going':'')};
- const reach=()=>(.78-D*.18);                     // how close your gloves must be to the ball
+ const reach=()=>(.95-D*.2);                     // how close your gloves must be to the ball
  const glovesTo=(x,y,dur)=>{dive={x:clamp(x,-GW/2,GW/2),y:clamp(y,.05,GH),t:0,dur}};
  const act=p=>{if(phase!=='run'||dive||!sh)return;const g=onGoal(p);if(!g)return;const travel=Math.hypot(g.x,(g.y-1.1)*.7);glovesTo(g.x,g.y,clamp(.12+travel*.075,.12,.42));SND.tone(220,.05,.08)};
  S.onDown=act;

@@ -69,6 +69,14 @@ export async function stage(el,opt={}){
   call(big,cls='',sub=''){const c=ui.querySelector('.a3call');c.className='a3call show '+cls;c.querySelector('b').textContent=big;c.querySelector('small').textContent=sub;clearTimeout(c._t);c._t=setTimeout(()=>c.classList.remove('show'),1600)},
   tip(t){const e=ui.querySelector('.a3tip');e.textContent=t||'';e.classList.toggle('show',!!t)},
   slowmo(k,d){tsc=k;slowUntil=S.t+d*k},
+  // a power bar that sweeps up and back while you hold: let go inside the green. zones: [[from,to,'green'|'amber'],...]
+  power(o={}){const el=document.createElement('div');el.className='a3pow';el.innerHTML='<div class="tr"></div><i class="f"></i><span></span>';ui.appendChild(el);let on=false,t0=0,val=0;
+   const P={period:o.period||1.4,label:o.label||'POWER',
+    zones(z){el.querySelectorAll('.zn').forEach(x=>x.remove());const tr=el.querySelector('.tr');for(const [a,b,k] of z){const d=document.createElement('b');d.className='zn '+(k||'green');d.style.left=(a*100)+'%';d.style.width=((b-a)*100)+'%';tr.appendChild(d)}},
+    start(){on=true;t0=S.t;val=0;el.classList.add('show');el.querySelector('span').textContent=P.label},
+    stop(){on=false;el.classList.remove('show');return val},get on(){return on},get value(){return val},
+    tick(){if(!on)return;const u=((S.t-t0)/P.period)%2;val=u<1?u:2-u;el.querySelector('.f').style.left=(val*100)+'%'}};
+   ticks.push(P);return P},
   shake(a){shk=Math.max(shk,a)},
   confetti(p,n=120,cols=['#ff4fd8','#22d3ee','#facc15','#ffffff']){for(let i=0;i<n&&conf.length<600;i++){const m=new THREE.Mesh(cgeo,new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide}));m.position.copy(p);scene.add(m);
    conf.push({m,v:new THREE.Vector3(rand(-3,3),rand(2,7),rand(-3,3)),r:new THREE.Vector3(rand(-9,9),rand(-9,9),rand(-9,9)),l:rand(1.6,2.6)})}},
@@ -95,7 +103,7 @@ export async function stage(el,opt={}){
  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
  const key=e=>{if(e.code==='Space'||e.code==='Enter'){if(S.onKey){e.preventDefault();S.onKey()}}};addEventListener('keydown',key);
  // effects
- const cgeo=new THREE.PlaneGeometry(.06,.1),conf=[];let tsc=1,slowUntil=0,shk=0;
+ const cgeo=new THREE.PlaneGeometry(.06,.1),conf=[],ticks=[];let tsc=1,slowUntil=0,shk=0;
  // quality: 2 = full (bloom, soft shadows, sharp), 1 = no bloom pass, 0 = lower resolution and no shadows. It steps down by itself
  // when frames take too long, and the level is remembered for next time.
  let Q;try{Q=+(window.__bfs3dQ??localStorage.getItem('bfs3dq')??(low?1:2))}catch(e){Q=low?1:2}if(!(Q>=0&&Q<=2))Q=low?1:2;
@@ -109,6 +117,7 @@ export async function stage(el,opt={}){
   if(frames===2||frames===90)scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>{if('envMapIntensity' in m&&!m.userData.envSet){m.envMapIntensity=envI*(m.userData.envMul??1);m.userData.envSet=1}
    // lamps (plain bright materials) are pushed past white so they glow
    if(m.isMeshBasicMaterial&&!m.map&&!m.transparent&&!m.userData.lamp&&m.color.r+m.color.g+m.color.b>2.4){m.color.multiplyScalar(3.2);m.userData.lamp=1}})});
+  ticks.forEach(p=>p.tick());
   try{S.onFrame&&S.onFrame(dt,S.t)}catch(err){console.error(err)}
   for(let i=conf.length-1;i>=0;i--){const c=conf[i];c.l-=dt;c.v.y-=6*dt;c.v.multiplyScalar(1-dt*.8);c.m.position.addScaledVector(c.v,dt);c.m.rotation.x+=c.r.x*dt;c.m.rotation.y+=c.r.y*dt;if(c.l<=0||c.m.position.y<0){scene.remove(c.m);c.m.material.dispose();conf.splice(i,1)}}
   let sv=null;if(shk>.001){sv=camera.position.clone();camera.position.add(new THREE.Vector3(rand(-1,1),rand(-1,1),rand(-1,1)).multiplyScalar(shk));shk*=Math.pow(.02,dt)}

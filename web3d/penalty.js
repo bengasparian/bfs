@@ -45,7 +45,7 @@ export async function start(el,done,hud){
  const ball=new THREE.Mesh(new THREE.SphereGeometry(BR,36,24),new THREE.MeshPhysicalMaterial({map:ballT,roughness:.55,clearcoat:.3,color:'#d4d4d8'}));ball.castShadow=true;scene.add(ball);
  const keeper=await player('keeper','#15803d','#0b0f19',1);scene.add(keeper.obj);keeper.play('idle');
  const kicker=await player('soccer','#1d4ed8','#f8fafc',10,'BFS');scene.add(kicker.obj);kicker.play('idle');
- const LV=await S.intro({id:'pk',sport:'Soccer',title:'Penalty Shootout',how:['Swipe from the ball to the spot you want. A ring on the goal shows where it is going.','Green ring: good pace. Red: too hard, it can fly. A soft swipe to the top (amber) is a chip, deadly if the keeper guesses.','Curve your swipe to bend it. Each keeper has a style, and some learn your favourite side.']}),D=lvD(LV);
+ const LV=await S.intro({id:'pk',sport:'Soccer',title:'Penalty Shootout',how:['Touch and drag to move the ring to where you want to shoot.','Hold: the power bar sweeps. Let go in the green for a clean strike; past it and the ball can fly over.','Let go in the amber at the start with the ring high for a chip, deadly if the keeper dives early. Every keeper has a style.']}),D=lvD(LV);
  const K0=KEEPERS[Math.floor(Math.random()*KEEPERS.length)];
  // higher levels: the keeper reacts sooner, moves faster, reaches further and guesses more
  const K={...K0,react:K0.react-D*.07,spd:K0.spd+D*2.2,reach:K0.reach*(1+D*.12),guess:K0.guess+D*.12};
@@ -53,26 +53,25 @@ export async function start(el,done,hud){
  const tick=()=>{hud(`Kick ${Math.min(n+1,5)}/5 · ${goals*20} pts`);S.bug(`KICK ${Math.min(n+1,5)} OF 5 · vs ${K.n.toUpperCase()}`,`${goals} GOAL${goals===1?'':'S'}`)};
  const reset=()=>{ball.position.set(0,BR,SPOT);ball.rotation.set(0,0,0);kicker.obj.position.set(-1.5,0,SPOT+3);kicker.obj.rotation.set(0,Math.atan2(1.5,-3),0);kicker.play('idle');setPose(kicker,{},0);
   kp={dive:null};keeper.obj.position.set(0,0,.35);keeper.obj.rotation.set(0,0,0);keeper.play('idle',.1);setPose(keeper,'keeperReady',.85);
-  camera.position.set(1.3,1.8,SPOT+5.4);camera.lookAt(-.1,1.45,0);back.geometry.attributes.position.array.set(back0);back.geometry.attributes.position.needsUpdate=true;bulge=null;tick();S.tip('Swipe from the ball to where you want to shoot')};
+  camera.position.set(1.3,1.8,SPOT+5.4);camera.lookAt(-.1,1.45,0);back.geometry.attributes.position.array.set(back0);back.geometry.attributes.position.needsUpdate=true;bulge=null;tick();S.tip('Drag to aim, let go in the green')};
  reset();S.call(K.n.toUpperCase(),'gold',`In goal: ${K.d}`);setTimeout(()=>{if(phase==='intro')phase='aim'},1400);setTimeout(()=>SND.whistle(),300);
  // aiming: where the swipe ends, through the camera, onto the plane of the goal
  const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),0),hit=new THREE.Vector3();
  const toGoal=p=>{ray.setFromCamera(new THREE.Vector2(p.x/p.w*2-1,-(p.y/p.h)*2+1),camera);return ray.ray.intersectPlane(plane,hit)?hit.clone():null};
  const launch=(tx,ty,pw,curl,chip=false)=>{const T=chip?1.3:lerp(1.05,.48,clamp((pw-.25)/.8,0,1));shot={tx,ty,T,pw,curl,chip,t:-.42,launched:false};phase='run';kicker.play('run',.1);hist.push(Math.sign(tx)*(Math.abs(tx)>1?1:0));S.tip('')};
- // a ring on the goal follows your finger while you swipe: green at a good pace, amber soft (a chip), red too hard
- const ring=new THREE.Mesh(new THREE.RingGeometry(.2,.27,40),new THREE.MeshBasicMaterial({color:'#4ade80',transparent:true,opacity:.9,depthTest:false}));ring.position.z=.05;ring.visible=false;ring.renderOrder=9;scene.add(ring);
- let sw0=null;
- S.onDown=p=>{if(phase==='aim'){phase='swipe';sw0=p}};
- S.onMove=(p,path)=>{if(phase!=='swipe'||!sw0)return;const t=toGoal(p);if(!t)return;const dy=sw0.y-p.y;if(dy<20){ring.visible=false;return}
-  const pw=clamp(dy/p.h/Math.max(.04,p.t-sw0.t)/4.5,.25,1.6);ring.position.set(t.x,t.y,.05);ring.visible=true;
-  ring.material.color.set(pw>1.15?'#f87171':pw<.42&&t.y>1.2?'#facc15':'#4ade80')};
- S.onUp=(p,path)=>{if(phase!=='swipe')return;phase='aim';if(path.length<3)return;const a=path[0],b=path[path.length-1],dy=a.y-b.y,dt=Math.max(.04,b.t-a.t);if(dy<40){S.tip('Swipe up toward the goal');return}
-  const tgt=toGoal(b);if(!tgt)return;
-  // the speed of the swipe (screen heights a second) sets the pace; how far the middle bows from a straight line sets the curl
-  const sp=dy/b.h/dt;const pw=clamp(sp/4.5,.25,1.6);const mid=path[Math.floor(path.length/2)],lx=a.x+(b.x-a.x)*((a.y-mid.y)/dy);const curl=clamp((mid.x-lx)/b.w*6,-1,1);
-  ring.visible=false;
-  // only a swipe that's too hard (the red ring) loses accuracy; a soft one at the top half is a chip
-  const wob=Math.max(0,pw-1.15)*.9;const chip=pw<.42&&tgt.y>1.2;launch(tgt.x+rand(-wob,wob),tgt.y+(pw>1.15?(pw-1.15)*2.2:0),pw,curl,chip)};
+// controls (built for phones): touch and drag to move the aiming ring around the goal (it moves calmly, a little at a time),
+// and a power bar sweeps while you hold. Let go in the green for a clean strike; past it and it can fly; in the amber at the
+// start with the ring high, it's a chip. Nothing about it depends on how fast you move your finger.
+const ring=new THREE.Mesh(new THREE.RingGeometry(.2,.27,40),new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.95,depthTest:false}));ring.position.set(0,1.1,.05);ring.visible=false;ring.renderOrder=9;scene.add(ring);
+const pow=S.power({period:1.5-D*.35});const GZ=[.58+D*.05,.82-D*.06];pow.zones([[0,.2,'amber'],[GZ[0],GZ[1],'green'],[.94,1,'red']]);
+let sw0=null,aim=new THREE.Vector2(0,1.1),aim0=null;
+S.onDown=p=>{if(phase!=='aim')return;phase='swipe';sw0=p;aim0=aim.clone();ring.visible=true;pow.start()};
+S.onMove=p=>{if(phase!=='swipe'||!sw0)return;aim.set(clamp(aim0.x+(p.x-sw0.x)/p.w*GW*1.15,-GW/2+.12,GW/2-.12),clamp(aim0.y+(sw0.y-p.y)/p.h*GH*2.2,.15,GH-.12))};
+S.onUp=()=>{if(phase!=='swipe')return;const v=pow.stop();ring.visible=false;
+ const chip=v<.2&&aim.y>1.15,good=v>=GZ[0]&&v<=GZ[1],over=v>GZ[1];
+ // pace: in the green a firm, true strike; short of it softer (the keeper has longer); past it harder but it rises and drifts
+ const pw=chip?.4:good?1.05:over?1.15+(v-GZ[1])*2:lerp(.5,.95,v/GZ[0]);const drift=over?(v-GZ[1])*1.4:0;
+ launch(aim.x+(aim.x>=0?1:-1)*drift*.4,aim.y+(over?(v-GZ[1])*3.2:0),pw,0,chip);if(!good&&!chip)S.tip(over?'Too much power':'A bit soft')};
  // the keeper's plan for this kick: guess a side early, or wait and react
  const plan=()=>{const learnt=K.learn&&hist.length>1?hist.slice(0,-1).reduce((a,b)=>a+b,0)/(hist.length-1):0;
   if(Math.random()<K.guess+n*.04+(K.learn?Math.abs(learnt)*.4:0)){const side=K.learn&&Math.abs(learnt)>.3&&Math.random()<.75?Math.sign(learnt):Math.random()<.5?-1:1;return {x:side*rand(1.6,3.1),y:rand(.4,1.9)}}
@@ -86,7 +85,7 @@ export async function start(el,done,hud){
   if(!kp.dive)return segD(x,y,o.x,0,o.x,2.25*K.reach)<R+.15;
   const d=kp.dive,k=clamp(d.t/d.dur,0,1),dir=new THREE.Vector2(d.x-d.x0,d.y-.9+.001).normalize();const hx=o.x,hy=o.y+.9;
   const L=lerp(.6,1.25,k)*K.reach;return segD(x,y,hx-dir.x*.7,hy-dir.y*.7,hx+dir.x*L,hy+dir.y*L)<R+.12};
- S.onFrame=(dt,t)=>{keeper.update(dt);kicker.update(dt);fans.update(t,dt);ledT.offset.x=(t*.04)%1;
+ S.onFrame=(dt,t)=>{keeper.update(dt);kicker.update(dt);fans.update(t,dt);ledT.offset.x=(t*.04)%1;ring.position.x=lerp(ring.position.x,aim.x,Math.min(1,dt*14));ring.position.y=lerp(ring.position.y,aim.y,Math.min(1,dt*14));
   if(window.__bfs3dAuto&&phase==='aim'&&!shot)launch((n%2?1:-1)*2.9,1.9,.9,0);   // test hook
   if(!shot||!shot.launched){if(!kp.dive){keeper.obj.position.x=Math.sin(t*1.7)*.25}}
   if(shot){shot.t+=dt;
