@@ -3834,6 +3834,7 @@ addEventListener('resize',()=>requestAnimationFrame(moveInd));if(document.fonts&
   if(/^[1-9]$/.test(e.key)){const b=document.querySelectorAll('nav.tabs button[data-t]')[+e.key-1];if(b)b.click();return}
   if(e.key==='?'){toast('<b>Shortcuts</b>: <kbd>/</kbd> search · <kbd>1</kbd>–<kbd>9</kbd> tabs · <kbd>Esc</kbd> close','info')}});
  const f=g('footfresh');if(f)f.innerHTML=`<b>Data</b><br>Stats through week ${D.asof.last_week} · built ${esc(D.asof.built)}<br>${CAN_LIVE?'Scores and news update automatically':'Snapshot copy: live data loads on your own site'}`;})();
+try{setTimeout(pollEspn,600)}catch(e){console.warn('BFS live scores',e)}   // live NFL scores from ESPN (every 30 s while a game is on)
 try{accStart()}catch(e){console.warn('BFS account',e)}try{adsInit()}catch(e){console.warn('BFS ads',e)}fillTeams();renderLearn();tipify(g('help'));newsroomInit();renderAll();mdInitSetup();ROUTING=true;showTab('players');ROUTING=false;favCount();g('botform').onsubmit=e=>{e.preventDefault();botSend(g('botin').value)};try{BFS.bar()}catch(e){}route();addEventListener('popstate',route);requestAnimationFrame(moveInd);pollLive();pollEspn();pollNews();setTimeout(pollBets,4000);
 </script>__SDGAME__<script>/*__BFS_SOCIAL__*/</script>
 </body></html>
