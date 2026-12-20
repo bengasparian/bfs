@@ -58,7 +58,8 @@ export async function stage(el,opt={}){
  const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(renderer),.04).texture;
  const camera=new THREE.PerspectiveCamera(opt.fov||50,1,.05,600);const S0={fov:opt.fov||50,hfov:opt.hfov||0};  // hfov: the narrowest side-to-side view, so portrait phones still see the target
  const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
- const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),opt.bloom??.4,.45,1.0);   // only real highlights bloom (lamps, glints), not lit skin or shirtscomposer.addPass(bloom);composer.addPass(new OutputPass());
+ const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),opt.bloom??.4,.45,1.0);   // only real highlights bloom (lamps, glints), not lit skin or shirts
+ composer.addPass(bloom);composer.addPass(new OutputPass());
  const ui=document.createElement('div');ui.className='a3ui';ui.innerHTML=`<div class="a3bug"><b></b><span></span></div><div class="a3call"><b></b><small></small></div><div class="a3tip"></div><button class="a3snd" type="button" aria-label="Sound">${MUTE?'🔇':'🔊'}</button>`;wrap.appendChild(ui);
  const low=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
  const fit=()=>{const w=wrap.clientWidth||el.clientWidth||360,h=wrap.clientHeight||el.clientHeight||640;renderer.setSize(w,h,false);composer.setSize(w,h);
@@ -78,6 +79,30 @@ export async function stage(el,opt={}){
     tick(){if(!on)return;const u=((S.t-t0)/P.period)%2;val=u<1?u:2-u;el.querySelector('.f').style.left=(val*100)+'%'}};
    ticks.push(P);return P},
   shake(a){shk=Math.max(shk,a)},
+  // phone vibration (ignored where unsupported, and when the sound is muted)
+  haptic(p){try{if(!MUTE&&navigator.vibrate)navigator.vibrate(p)}catch(e){}},
+  // the instant read on an action, the way 2K grades a release: big, quick, coloured by tier ('perfect'|'good'|'ok'|'bad')
+  grade(text,tier='good',sub=''){let g=ui.querySelector('.a3grade');if(!g){g=document.createElement('div');g.className='a3grade';g.innerHTML='<b></b><small></small>';ui.appendChild(g)}
+   g.className='a3grade '+tier;void g.offsetWidth;g.classList.add('show');g.querySelector('b').textContent=text;g.querySelector('small').textContent=sub||'';clearTimeout(g._t);g._t=setTimeout(()=>g.classList.remove("show"),1400);
+   if(tier==='perfect')S.haptic([18,40,18]);else if(tier==='bad')S.haptic(60);else S.haptic(12)},
+  // a floating "+12" that rises from a point in the world
+  pop(text,pos,cls=''){const v=pos.clone().project(camera),r=renderer.domElement.getBoundingClientRect();const d=document.createElement('div');d.className='a3pop '+cls;d.textContent=text;
+   d.style.left=((v.x+1)/2*r.width)+'px';d.style.top=((1-v.y)/2*r.height)+'px';ui.appendChild(d);setTimeout(()=>d.remove(),1200)},
+  // a streak badge: "x2 · 4 IN A ROW"
+  combo(n,mult){let c=ui.querySelector('.a3combo');if(!c){c=document.createElement('div');c.className='a3combo';ui.appendChild(c)}
+   if(!n||n<2){c.classList.remove('show');return}c.innerHTML=`<b>x${mult}</b><span>${n} IN A ROW</span>`;c.classList.remove('bump');void c.offsetWidth;c.classList.add('show','bump')},
+  // lives: hearts in the corner
+  lives(n,max){let c=ui.querySelector('.a3lives');if(!c){c=document.createElement('div');c.className='a3lives';ui.appendChild(c)}c.innerHTML=Array.from({length:max},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')},
+  // a hold-to-charge meter (more control than a sweep): it fills while you hold, from empty to full in o.fill seconds, then keeps
+  // creeping into the red; let go inside the green. Returns the value (0..1.15) when you let go. zones: [[from,to,'green'|'amber'|'red'],...] on a 0..1.15 scale
+  charge(o={}){const el=document.createElement('div');el.className='a3pow a3chg';el.innerHTML='<div class="tr"></div><i class="f"></i><span></span>';ui.appendChild(el);let on=false,t0=0,val=0;const MX=1.15;
+   const C={fill:o.fill||.9,label:o.label||'POWER',
+    zones(z){el.querySelectorAll('.zn').forEach(x=>x.remove());const tr=el.querySelector('.tr');for(const [a,b,k] of z){const d=document.createElement('b');d.className='zn '+(k||'green');d.style.left=(a/MX*100)+'%';d.style.width=((b-a)/MX*100)+'%';tr.appendChild(d)}},
+    show(){el.classList.add('show');el.querySelector('span').textContent=C.label;el.querySelector('.f').style.left='0%'},
+    start(){on=true;t0=S.t;val=0;C.show()},
+    stop(){on=false;const v=val;setTimeout(()=>el.classList.remove('show'),450);return v},hide(){on=false;el.classList.remove('show')},get on(){return on},get value(){return val},
+    tick(){if(!on)return;const u=(S.t-t0)/C.fill;val=u<=1?1-Math.pow(1-u,1.6):Math.min(MX,1+(u-1)*.25);el.querySelector('.f').style.left=(val/MX*100)+'%'}};
+   ticks.push(C);return C},
   confetti(p,n=120,cols=['#ff4fd8','#22d3ee','#facc15','#ffffff']){for(let i=0;i<n&&conf.length<600;i++){const m=new THREE.Mesh(cgeo,new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide}));m.position.copy(p);scene.add(m);
    conf.push({m,v:new THREE.Vector3(rand(-3,3),rand(2,7),rand(-3,3)),r:new THREE.Vector3(rand(-9,9),rand(-9,9),rand(-9,9)),l:rand(1.6,2.6)})}},
   stop(){if(!S.alive)return;S.alive=false;if(window.__bfs3dCur===S)window.__bfs3dCur=null;ro.disconnect();removeEventListener('keydown',key);try{renderer.dispose();composer.dispose&&composer.dispose()}catch(e){}wrap.remove()},

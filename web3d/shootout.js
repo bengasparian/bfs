@@ -67,6 +67,7 @@ export async function start(el,done,hud){
  // controls (built for phones): hold and drag to skate and deke (calmly: a full-width drag is about 6 metres). To shoot, flick up:
  // up and to the left or right picks that side, straight up the middle; a long flick goes high, a short one low. The ring shows
  // the spot (green open, red covered) while you flick. Six clear targets, so it's your timing and your deke that decide it.
+ let streak_=0;
  const flickOf=(p,path)=>{let a=path[0];for(const q of path)if(q.y>=a.y)a=q;const up=a.y-p.y,dx=p.x-a.x;if(up<p.h*.07)return null;   // measured from the lowest point of the drag
   const ang=Math.atan2(dx,up),col=ang<-.32?-1:ang>.32?1:0,high=up>p.h*.17;return {x:col*.62,y:high?.95:.22}};
  S.onMove=(p,path)=>{if(!hold||phase!=='skate')return;run.tx=clamp(hold.rx+(p.x-hold.x0)/p.w*6,-4.5,4.5);const f=flickOf(p,path);
@@ -101,10 +102,10 @@ export async function start(el,done,hud){
     const k=Math.min(1,shot.t/shot.T);puck.position.lerpVectors(shot.from,shot.to,k);puck.position.y+=Math.sin(k*Math.PI)*.05;
     if(k>=1&&!res){const x=shot.to.x,y=shot.to.y,ax=Math.abs(x);const post=(Math.abs(ax-GW/2)<.06&&y<GH+.03)||(Math.abs(y-GH)<.05&&ax<GW/2);
      const inG=ax<GW/2-.04&&y<GH-.04;const c=inG&&!post?covers(x,y):null;phase='res';
-     if(post){SND.post();result('miss','POST!','Ping. So close')}
-     else if(!inG){SND.groan();result('miss','WIDE','Aim inside the posts')}
-     else if(c){SND.thud();SND.groan();fans.cheer(.3);result('miss',c==='glove'?'GLOVE SAVE!':c==='pad'?'PAD SAVE!':c==='blocker'?'BLOCKER SAVE!':'SAVE!',c==='pad'?'Go high when he drops':'Make him move first')}
-     else{goals++;if(bite)S.tip('He bit on the deke');SND.horn();SND.cheer(1.3);fans.cheer(1);bulge={x,y,a:1};S.confetti(new THREE.Vector3(x,y,-.6),150,['#dc2626','#1e3a8a','#ffffff']);S.slowmo(.35,.8);
+     if(post){streak_=0;S.combo(0);S.haptic([40,20,40]);SND.post();result('miss','POST!','Ping. So close')}
+     else if(!inG){streak_=0;S.combo(0);SND.groan();result('miss','WIDE','Aim inside the posts')}
+     else if(c){streak_=0;S.combo(0);S.haptic(70);S.grade(Math.abs(gvx)<.4?'HE WAS SET':'HE RECOVERED','bad',Math.abs(gvx)<.4?'Make him move first: fake one way':'Shoot to the side he came from');SND.thud();SND.groan();fans.cheer(.3);result('miss',c==='glove'?'GLOVE SAVE!':c==='pad'?'PAD SAVE!':c==='blocker'?'BLOCKER SAVE!':'SAVE!',c==='pad'?'Go high when he drops':'Make him move first')}
+     else{goals++;streak_=(streak_||0)+1;S.combo(streak_,streak_);S.haptic([30,30,70]);S.grade(bite?'DEKED HIM':y>.9&&ax>.55?'PICKED THE CORNER':'CLEAN FINISH',bite||y>.9?'perfect':'good',bite?'He bit on the fake':'');if(bite)S.tip('He bit on the deke');SND.horn();SND.cheer(1.3);fans.cheer(1);bulge={x,y,a:1};S.confetti(new THREE.Vector3(x,y,-.6),150,['#dc2626','#1e3a8a','#ffffff']);S.slowmo(.35,.8);
       result('goal',y>.9&&ax>.55?'TOP SHELF!':y<.35&&Math.abs(x-gx)<.15?'FIVE HOLE!':Math.abs(gvx)>2?'DEKED HIM OUT!':'SCORES!','+20')}}}}
   gk.obj.position.set(gx,0,.45);setPose(gk,gDown>.5?'butterfly':'keeperReady',1);
   // the stick follows the shooter's hands; the puck sits on the blade until the shot

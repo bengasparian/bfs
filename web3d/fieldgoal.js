@@ -46,7 +46,7 @@ export async function start(el,done,hud){
  // the players: the kicker, the holder and the line in front of them
  const kicker=await player('football','#1e3a8a','#facc15',3,'BFS'),holder=await player('football','#1e3a8a','#facc15',8);scene.add(kicker.obj,holder.obj);kicker.play('idle');holder.play('idle');
  const line=[];for(let k=0;k<6;k++){const def=k>=3;const a=await player('football',def?'#b91c1c':'#1e3a8a',def?'#f8fafc':'#facc15',def?[90,94,97][k-3]:[62,55,71][k]);scene.add(a.obj);a.play('idle');line.push({a,def,dx:(k%3-1)*1.4+(def?.7:0)})}
- const LV=await S.intro({id:'fg',sport:'Football',title:'Field Goal Challenge',how:['Eight kicks, from 25 to 60 yards, off the hashes and the middle.','Drag left or right to move the ring on the posts. Read the ribbons on the uprights and aim into the wind.','Hold: the leg bar sweeps. Let go in the green: it starts at just enough leg for this kick. Past it you overswing and hook it.']}),D=lvD(LV);
+ const LV=await S.intro({id:'fg',sport:'Football',title:'Field Goal Challenge',how:['Eight kicks, from 25 to 60 yards, off the hashes and the middle.','Step 1: drag left or right to set the ring on the posts. Read the ribbons on the uprights and aim into the wind (the dotted line shows the flight at the lower levels). Let go to lock it.','Step 2: hold anywhere to swing. Let go in the green: it starts at just enough leg, and the top of it is a PERFECT kick. Into the red you overswing and hook it.']}),D=lvD(LV);
  let i=0,pts=0,makes=0,long=0,phase='intro',kick=null,res=null,resT=0,wind=null,spot=null;
  const tick=()=>{hud(`Kick ${Math.min(i+1,8)}/8 · ${pts} pts`);S.bug(`${DIST[Math.min(i,7)]} YARDS · ${['MIDDLE','LEFT HASH','RIGHT HASH'][spot?spot.h:0]}`,`${pts} PTS`)};
  const windTxt=w=>{if(w.mph<1)return 'No wind';const ang=Math.atan2(w.x,-w.z)*180/Math.PI;const dir=Math.abs(ang)<30?'in your face':Math.abs(ang)>150?'at your back':ang>0?'left to right':'right to left';return `Wind ${w.mph} mph ${dir}`};
@@ -56,30 +56,43 @@ export async function start(el,done,hud){
   kicker.obj.position.set(spot.x-1.2,0,spot.z+2.6);kicker.obj.rotation.y=Math.atan2(1.2,-2.6);kicker.play('idle');setPose(kicker,{},0);
   line.forEach(L=>{L.a.obj.position.set(spot.x+L.dx,0,spot.z-(L.def?7.9:6.6));L.a.obj.rotation.y=L.def?0:Math.PI;setPose(L.a,'keeperReady',.9);L.a.play('idle');L.jump=null});
   ball.position.set(spot.x,.28,spot.z);ball.rotation.set(-1.25,0,0);trN=0;trail.visible=false;
-  camera.position.set(spot.x*.6+.3,2.2,spot.z+7.5);camera.lookAt(spot.x*.15,4.2,0);tick();S.tip(i===0?'Drag to aim, let go in the green. Read the ribbons for wind.':windTxt(wind))};
+  camera.position.set(spot.x*.6+.3,2.2,spot.z+7.5);camera.lookAt(spot.x*.15,4.2,0);tick();S.tip(i===0?'Drag left or right to aim into the wind · let go to lock it':windTxt(wind))};
  setup();S.call(`${DIST[0]} YARDS`,'gold','Eight kicks. Make them all.');setTimeout(()=>{phase='aim'},900);
  const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),0),hit=new THREE.Vector3();
  const toGoal=p=>{ray.setFromCamera(new THREE.Vector2(p.x/p.w*2-1,-(p.y/p.h)*2+1),camera);return ray.ray.intersectPlane(plane,hit)?hit.clone():null};
-// controls (built for phones): drag left or right to move the aiming ring on the posts (aim into the wind), and a leg-power bar
-// sweeps while you hold. The green starts at just enough leg to clear the bar from this distance into this wind; past the
-// green you overswing and hook it left. No randomness: where you aim and when you let go decide it.
+// controls, in two calm steps: 1) drag left or right to set the ring on the posts (aim into the wind; at the lower levels a dotted
+// line shows the flight, wind included); let go to lock it. 2) Hold anywhere to swing your leg: the meter fills, and the green
+// starts at just enough leg to clear the bar from this distance. The top of the green is a PERFECT kick; past it you overswing
+// and hook it left. No randomness: where you aim and when you let go decide it.
 const VK=()=>VMAX*(1-D*.05);
 const flight=(pw,tx)=>{const v=VK()*Math.min(pw,1),la=39*Math.PI/180,yaw=Math.atan2(tx-spot.x,spot.z)-(pw>1?(pw-1)*.5:0);const P=new THREE.Vector3(spot.x,.28,spot.z),V=new THREE.Vector3(Math.sin(yaw)*Math.cos(la)*v,Math.sin(la)*v,-Math.cos(yaw)*Math.cos(la)*v);
  for(let k=0;k<2000&&P.z>0;k++){const h=.005,sp=V.length();V.x+=(-KD*sp*V.x+wind.x*.12)*h;V.z+=(-KD*sp*V.z+wind.z*.08)*h;V.y+=(-G-KD*sp*V.y)*h;P.addScaledVector(V,h);if(P.y<0)return null}return P};
 const needPw=()=>{let lo=.25,hi=1;if(!(flight(1,0)||{y:0}).y||flight(1,0).y<BAR+.25)return 1;for(let k=0;k<14;k++){const m=(lo+hi)/2,f=flight(m,0);if(f&&f.y>BAR+.25)hi=m;else lo=m}return hi};
 const ring=new THREE.Mesh(new THREE.RingGeometry(.35,.48,40),new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.95,depthTest:false}));ring.renderOrder=9;ring.visible=false;scene.add(ring);
-const pow=S.power({period:1.6-D*.35,label:'LEG'});let aimX=0,aim0=0,sw0=null,need=.6;
+const chg=S.charge({fill:.95-D*.15,label:'LEG'});let aimX=0,aim0=0,sw0=null,need=.6,mode=null;
+const dotM=new THREE.PointsMaterial({color:'#ffffff',size:.18,transparent:true,opacity:.8,depthWrite:false});const dotP=new Float32Array(40*3);const dots=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(dotP,3)),dotM);dots.frustumCulled=false;dots.visible=false;scene.add(dots);
+const drawPath=()=>{dots.visible=D<.5&&(phase==='set'||phase==='aimdrag');if(!dots.visible)return;const pw=Math.min(1,(need+1)/2),v=VK()*pw,la=39*Math.PI/180,yaw=Math.atan2(aimX-spot.x,spot.z);
+ const P=new THREE.Vector3(spot.x,.28,spot.z),V=new THREE.Vector3(Math.sin(yaw)*Math.cos(la)*v,Math.sin(la)*v,-Math.cos(yaw)*Math.cos(la)*v);let n_=0;const tot=Math.max(1,Math.round(spot.z/ (v*Math.cos(la)) /.005));
+ for(let k=0;k<2000&&P.z>0&&n_<40;k++){const h=.005,sp=V.length();V.x+=(-KD*sp*V.x+wind.x*.12)*h;V.z+=(-KD*sp*V.z+wind.z*.08)*h;V.y+=(-G-KD*sp*V.y)*h;P.addScaledVector(V,h);if(k%Math.max(1,Math.round(tot/40))===0){dotP.set([P.x,P.y,P.z],n_*3);n_++}}
+ dots.geometry.setDrawRange(0,n_);dots.geometry.attributes.position.needsUpdate=true;const end=flight(pw,aimX);dotM.color.set(end&&Math.abs(end.x)<HALF-.3&&end.y>BAR?'#4ade80':'#ffffff')};
 const launch=(tx,pw,curl=0)=>{const v=VK()*Math.min(pw,1),la=39*Math.PI/180,yaw=Math.atan2(tx-spot.x,spot.z)-(pw>1?(pw-1)*.5:0);
  kick={p:new THREE.Vector3(spot.x,.28,spot.z),v:new THREE.Vector3(Math.sin(yaw)*Math.cos(la)*v,Math.sin(la)*v,-Math.cos(yaw)*Math.cos(la)*v),curl,t:-.5,launched:false,crossed:false,pw};phase='run';kicker.play('run',.1);S.tip('')};
-S.onDown=p=>{if(phase!=='aim')return;phase='swipe';sw0=p;aim0=aimX;need=needPw();pow.zones([[clamp(need/1.12,0,.99),1/1.12,'green'],[1/1.12,1,'red']]);pow.start();ring.visible=true};
-S.onMove=p=>{if(phase!=='swipe')return;aimX=clamp(aim0+(p.x-sw0.x)/p.w*7,-6,6)};
-S.onUp=()=>{if(phase!=='swipe')return;const v=pow.stop();ring.visible=false;const pw=v*1.12;if(pw<need)S.tip('Not enough leg');else if(pw>1)S.tip('Overswung: it hooks');launch(aimX,pw)};
+S.onDown=p=>{if(phase!=='aim'&&phase!=='set')return;sw0=p;aim0=aimX;ring.visible=true;need=needPw();
+ if(phase==='aim'){phase='aimdrag';mode='aim';drawPath()}else{mode='charge';const top=1;chg.zones([[clamp(need,0,.99),top,'green'],[top-.04,top,'green'],[1,1.15,'red']]);chg.start()}};
+S.onMove=p=>{if(!sw0)return;if(mode==='charge'&&Math.abs(p.x-sw0.x)+Math.abs(p.y-sw0.y)>16){chg.hide();mode='aim';phase='aimdrag';sw0=p;aim0=aimX;return}
+ if(mode==='aim'){aimX=clamp(aim0+(p.x-sw0.x)/p.w*7,-6,6);drawPath()}};
+S.onUp=()=>{if(!sw0)return;sw0=null;
+ if(mode==='aim'){mode=null;phase='set';drawPath();S.tip('Hold anywhere to kick · let go in the green');return}
+ if(mode!=='charge')return;mode=null;const v=chg.stop();ring.visible=false;dots.visible=false;const pw=v;
+ if(pw<need)S.grade(need-pw>.08?'WAY SHORT':'JUST SHORT','bad','Hold a little longer');else if(pw>1)S.grade(pw>1.06?'HOOKED IT':'OVERSWUNG','bad','Let go before the red');
+ else if(pw>=.96)S.grade('PERFECT LEG','perfect','Every yard you had');else S.grade('GOOD LEG','good','Enough to get there');
+ launch(aimX,pw)};
  const fail=(big,sub)=>{res='miss';resT=S.t;S.call(big,'bad',sub);SND.groan();tick()};
  const good=(big,sub)=>{res='good';resT=S.t;makes++;long=Math.max(long,DIST[i]);const v=VAL[i];pts+=v;SND.cheer(1.2);SND.whistle();fans.cheer(1);S.call(big,'good',`${sub} · +${v}`);S.confetti(new THREE.Vector3(kick.p.x,kick.p.y,-.5),130,['#facc15','#1e3a8a','#ffffff']);tick()};
  // the ball crosses the plane of the posts
  const judge=()=>{const x=kick.p.x,y=kick.p.y,ax=Math.abs(x);
   if(ax<HALF&&Math.abs(y-BAR)<.13){SND.post();if(Math.random()<.5)good('DOINK... GOOD!','Off the crossbar and over');else{kick.v.z*=-.3;kick.v.y*=.5;fail('DOINK!','Off the crossbar, no good')}return}
-  if(y<BAR){fail('NO GOOD',kick.pw<.95?'Short of the bar. Swipe faster':'Under the bar');return}
+  if(y<BAR){fail('NO GOOD',kick.pw<.95?'Short of the bar. Hold a little longer':'Under the bar');return}
   if(Math.abs(ax-HALF)<.16&&y<BAR+UP){SND.post();if(ax<HALF&&Math.random()<.6||ax>=HALF&&Math.random()<.25){kick.v.x*=-.35;good('DOINK... GOOD!','Off the upright and in')}else{kick.v.x*=-.4;kick.v.z*=.3;fail('DOINK!','Off the upright')}return}
   if(ax<HALF)good(ax<.5?'RIGHT DOWN THE MIDDLE':'IT IS GOOD!',`${DIST[i]} yards`);
   else fail(x<0?'WIDE LEFT':'WIDE RIGHT',Math.abs(wind.x)>2.5?'Aim into the wind':'Swipe straight at the posts')};

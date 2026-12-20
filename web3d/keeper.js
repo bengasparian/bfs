@@ -4,7 +4,7 @@
 import {THREE,stage,lvD,player,setPose,crowd,canvasTex,noise,SND,clamp,lerp,rand} from './core.js';
 const GW=7.32,GH=2.44,BR=.11;
 export async function start(el,done,hud){
- const S=await stage(el,{bg:'#050a18',bloom:.3,exposure:.82,fov:58,hfov:70,envI:.12});const {scene,camera}=S;scene.fog=new THREE.Fog('#050a18',40,120);
+ const S=await stage(el,{bg:'#050a18',bloom:.3,exposure:.82,fov:54,hfov:58,envI:.12});const {scene,camera}=S;scene.fog=new THREE.Fog('#050a18',40,120);
  const pitchT=canvasTex(1024,1024,(c,w,h)=>{for(let i=0;i<16;i++){c.fillStyle=i%2?'#2f7d3a':'#358a41';c.fillRect(0,i*h/16,w,h/16)}noise(c,w,h,.08,60000,'10,40,10');const s=w/50;c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=s*.12;
   c.strokeRect(w/2-20.16*s,h-16.5*s,40.32*s,16.5*s);c.strokeRect(w/2-9.16*s,h-5.5*s,18.32*s,5.5*s);c.beginPath();c.moveTo(0,h-1);c.lineTo(w,h-1);c.stroke();c.fillStyle='#fff';c.beginPath();c.arc(w/2,h-11*s,s*.12,0,7);c.fill()},{});
  const f=new THREE.Mesh(new THREE.PlaneGeometry(50,50),new THREE.MeshStandardMaterial({map:pitchT,roughness:.92,color:'#cfd8cf'}));f.rotation.x=-Math.PI/2;f.position.set(0,0,-25);f.rotation.z=Math.PI;f.receiveShadow=true;scene.add(f);
@@ -21,29 +21,35 @@ export async function start(el,done,hud){
  const ball=new THREE.Mesh(new THREE.SphereGeometry(BR,32,22),new THREE.MeshPhysicalMaterial({map:ballT,roughness:.55,clearcoat:.3,color:'#d4d4d8'}));ball.castShadow=true;scene.add(ball);
  const striker=await player('soccer','#dc2626','#f8fafc',9);scene.add(striker.obj);striker.play('idle');
  camera.position.set(0,1.45,.6);camera.lookAt(0,1.1,-12);
- const LV=await S.intro({id:'gk',sport:'Soccer',title:'Keeper Reflex',how:['You are in goal for twelve shots.','Read the striker, then tap where the ball is going (or swipe there) before it crosses the line. Your gloves go where you touch.','Get there in time and close enough to save it. Shots get faster and curl more, and some strikers fake you with a stutter step.']}),D=lvD(LV);
+ const LV=await S.intro({id:'gk',sport:'Soccer',title:'Keeper Reflex',how:['You are in goal for twelve shots. Tap where the ball is going before it crosses the line: your gloves go where you touch.','Read the run-up: strikers usually open up to the side they shoot, so a run from the left tends to go right. At higher levels they disguise it, and some stutter-step to fake you.','Every save shows your reaction time. Shots get faster and curl more as you go.']}),D=lvD(LV);
  let n=0,saves=0,phase='intro',sh=null,res=null,resT=0,dive=null,streak=0;
  const tick=()=>{hud(`Shot ${Math.min(n+1,12)}/12 · ${saves} saves`);S.bug(`SHOT ${Math.min(n+1,12)} OF 12`,`${saves} SAVE${saves===1?'':'S'}`)};
  const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),0),hv=new THREE.Vector3();
  const onGoal=p=>{ray.setFromCamera(new THREE.Vector2(p.x/p.w*2-1,-(p.y/p.h)*2+1),camera);return ray.ray.intersectPlane(plane,hv)?hv.clone():null};
- const setup=()=>{const lvl=n/11;const dist=rand(11,18),ang=rand(-.5,.5);const sx=Math.sin(ang)*dist,sz=-Math.cos(ang)*dist;
+ const setup=()=>{const lvl=n/11;const dist=rand(10,15),ang=rand(-.45,.45);const sx=Math.sin(ang)*dist,sz=-Math.cos(ang)*dist;
   const tx=rand(-GW/2+.35,GW/2-.35),ty=rand(.2,GH-.3);const mph=lerp(55,78,lvl)+D*10;const T=Math.hypot(tx-sx,ty,sz)/(mph*.44704);
   sh={sx,sz,tx,ty,T,t:-1.1-rand(0,.6),curl:(Math.random()<.4+D*.4?rand(-1,1):0)*(.8+D),fake:Math.random()<.15+D*.35,kicked:false};
-  ball.position.set(sx,BR,sz);striker.obj.position.set(sx-.9*Math.sin(ang+.6),0,sz+2.4);striker.obj.lookAt(sx*0,0,0);striker.play('idle');setPose(striker,{},0,true);
-  dive=null;res=null;phase='run';tick();S.tip(n===0?'Tap where the ball is going':'')};
+  // the tell: strikers usually open their body to the side they're shooting, so the run-up comes from the OTHER side. At low
+  // levels it's an honest tell most of the time; at high levels they disguise it more often (and some fake with a stutter).
+  const honest=Math.random()<.85-D*.35,from=(honest?-1:1)*Math.sign(tx||1);sh.from=from;
+  ball.position.set(sx,BR,sz);striker.obj.position.set(sx+from*1.9,0,sz+2.4);striker.obj.lookAt(sx*0,0,0);striker.play('idle');setPose(striker,{},0,true);
+  dive=null;res=null;phase='run';tick();S.tip(n===0?'Watch the run-up, then tap where the ball is going':n===1&&D<.5?'Run-up from the left? It usually goes right':'')};
  const reach=()=>(.95-D*.2);                     // how close your gloves must be to the ball
  const glovesTo=(x,y,dur)=>{dive={x:clamp(x,-GW/2,GW/2),y:clamp(y,.05,GH),t:0,dur}};
- const act=p=>{if(phase!=='run'||dive||!sh)return;const g=onGoal(p);if(!g)return;const travel=Math.hypot(g.x,(g.y-1.1)*.7);glovesTo(g.x,g.y,clamp(.12+travel*.075,.12,.42));SND.tone(220,.05,.08)};
+ const act=p=>{if(phase!=='run'||dive||!sh)return;const g=onGoal(p);sh.tapAt=sh.t;if(!g)return;const travel=Math.hypot(g.x,(g.y-1.1)*.7);glovesTo(g.x,g.y,clamp(.12+travel*.075,.12,.42));SND.tone(220,.05,.08)};
  S.onDown=act;
  S.onFrame=(dt,t)=>{fans.update(t,dt);striker.update(dt);
   if(window.__bfs3dAuto&&phase==='run'&&sh&&sh.kicked&&!dive&&sh.t>sh.T*.3){act({x:0,y:0,w:1,h:1});dive={x:sh.tx,y:sh.ty,t:0,dur:.25}}   // test hook
   if(phase==='run'&&sh){sh.t+=dt;
-   if(!sh.kicked){const k=clamp((sh.t+1.1)/1.1,0,1);const fakeHold=sh.fake&&k>.6&&sh.t<-.05&&!sh.faked;if(fakeHold){sh.faked=true;sh.t-=.45;setPose(striker,'kickBack',.6)}
-    striker.obj.position.lerp(new THREE.Vector3(sh.sx-.35,0,sh.sz+.45),dt*2.5);if(k>.7)setPose(striker,'kickBack',1);if(sh.t>=0){sh.kicked=true;setPose(striker,'kickThrough',1);striker.stopAnim();SND.kick()}}
+   if(!sh.kicked){const k=clamp((sh.t+1.1)/1.1,0,1);if(sh.t>-1.1&&k<.7)striker.play('run',.15);striker.obj.lookAt(sh.sx,0,sh.sz);const fakeHold=sh.fake&&k>.6&&sh.t<-.05&&!sh.faked;if(fakeHold){sh.faked=true;sh.t-=.45;setPose(striker,'kickBack',.6)}
+    striker.obj.position.lerp(new THREE.Vector3(sh.sx+sh.from*.4,0,sh.sz+.45),dt*2.5);if(k>.7)setPose(striker,'kickBack',1);if(sh.t>=0){sh.kicked=true;setPose(striker,'kickThrough',1);striker.stopAnim();SND.kick()}}
    else{const u=clamp(sh.t/sh.T,0,1);const x=lerp(sh.sx,sh.tx,u)+sh.curl*Math.sin(u*Math.PI)*1.2,y=BR+(sh.ty-BR)*u+Math.sin(u*Math.PI)*.4,z=lerp(sh.sz,0,u);ball.position.set(x,y,z);ball.rotation.x+=dt*25;
     if(u>=1&&!res){resT=t;const gx=dive?dive.x:0,gy=dive?dive.y:1.1,ok=dive&&dive.t>=dive.dur*.85&&Math.hypot(gx-sh.tx,(gy-sh.ty)*.85)<reach();
-     if(ok){res='save';saves++;streak++;SND.thud();SND.cheer(.7);fans.cheer(.5);S.call(Math.abs(sh.tx)>2.6&&sh.ty>1.7?'WORLD-CLASS SAVE!':streak>=3?'A WALL!':'SAVED!','good',streak>=3?`${streak} in a row`:'');S.shake(.05)}
-     else{res='goal';streak=0;SND.groan();S.call('GOAL','bad',!dive?'You didn\'t move':dive.t<dive.dur*.85?'Too late':'Wrong spot');}
+     const rt=sh.tapAt!=null?sh.tapAt:null;
+     if(ok)S.grade(rt!=null&&rt<sh.T*.35?'LIGHTNING REFLEXES':rt!=null&&rt<0?'READ IT EARLY':'GREAT HANDS','perfect',rt!=null?(rt<0?'You moved before the kick':`Reacted in ${Math.round(rt*1000)} ms`):'');
+     else if(dive)S.grade(dive.t<dive.dur*.85?'A SPLIT SECOND LATE':'WRONG SIDE','bad',rt!=null&&rt>=0?`Reacted in ${Math.round(rt*1000)} ms · ${Math.round(sh.T*1000)} ms to react`:'Watch the run-up');
+     if(ok){res='save';saves++;streak++;S.combo(streak,streak>=3?2:1);S.haptic([25,25,50]);SND.thud();SND.cheer(.7);fans.cheer(.5);S.call(Math.abs(sh.tx)>2.6&&sh.ty>1.7?'WORLD-CLASS SAVE!':streak>=3?'A WALL!':'SAVED!','good',streak>=3?`${streak} in a row`:'');S.shake(.05)}
+     else{res='goal';streak=0;S.combo(0);S.haptic(70);SND.groan();S.call('GOAL','bad',!dive?'You didn\'t move':dive.t<dive.dur*.85?'Too late':'Wrong spot');}
      phase='res';tick()}}}
   if(res==='save')ball.position.z=Math.min(ball.position.z+dt*3,1.5);if(res==='goal')ball.position.z=Math.max(ball.position.z-dt*5,-1.6);
   // the gloves: resting in front of you, then reaching to the spot (seen in perspective from the goal line)

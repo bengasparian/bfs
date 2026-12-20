@@ -33,7 +33,7 @@ export async function start(el,done,hud){
  const tick=()=>{hud(`${score} pts · ${swishes} swish${swishes===1?'':'es'}`);S.bug(`FLAPPY DUNK · ${['ROOKIE','PRO','ALL-STAR','MVP','LEGEND'][LV-1]}`,`${score}`)};tick();S.tip('Tap to flap');
  const flap=()=>{if(dead)return;if(phase==='ready')phase='play';vy=FLAP;SND.tone(520,.06,.08,'triangle',760);wings.forEach(w=>w.w.rotation.z=w.s*.9)};
  S.onDown=flap;S.onKey=flap;
- const die=why=>{if(dead)return;dead=true;SND.groan();S.call('GAME OVER','bad',why);S.shake(.08);setTimeout(()=>{const sc=Math.min(100,score*3);S.stop();done(sc,`${score} points from ${hoops.filter(h=>h.userData.done&&h.userData.scored).length} hoops (${swishes} swishes) in Flappy Dunk.`+S.record('fd',LV,sc))},1500)};
+ const die=why=>{if(dead)return;dead=true;S.haptic(120);SND.groan();S.call('GAME OVER','bad',why);S.shake(.08);setTimeout(()=>{const sc=Math.min(100,score*3);S.stop();done(sc,`${score} points from ${hoops.filter(h=>h.userData.done&&h.userData.scored).length} hoops (${swishes} swishes) in Flappy Dunk.`+S.record('fd',LV,sc))},1500)};
  S.onFrame=(dt,t)=>{fans.update(t,dt);ribT.offset.x=(t*.02)%1;
   if(window.__bfs3dAuto&&phase!=='done'){const h=hoops.find(h=>!h.userData.done&&h.position.x>x-RIM);if(h&&(y<h.position.y+.6+ (h.position.x-x)*.25)&&vy<1)flap();else if(phase==='ready')flap()}   // test hook
   if(phase==='play'&&!dead){vy-=G*dt;const py=y;y+=vy*dt;x+=spd*dt;spd+=dt*.02;
@@ -42,7 +42,7 @@ export async function start(el,done,hud){
     // the rim's two edges (seen side on): bounce off them
     for(const ex of [-RIM,RIM]){const ddx=dx-ex,dd=Math.hypot(ddx,dy);if(dd<BR+.03){const nx=ddx/dd,ny=dy/dd;const vn=vy*ny+spd*nx;if(vn<0){vy-=1.6*vn*ny}y=h.position.y+ny*(BR+.035);u.touched=true;SND.rim()}}
     // through the hoop: crossing the rim plane going down, inside the rim
-    if(!u.done&&py>h.position.y&&y<=h.position.y&&hd<RIM-BR*.6){u.done=true;u.scored=true;const sw=!u.touched;score+=sw?2:1;if(sw){swishes++;streak++}else streak=0;
+    if(!u.done&&py>h.position.y&&y<=h.position.y&&hd<RIM-BR*.6){u.done=true;u.scored=true;const sw=!u.touched;score+=sw?2:1;if(sw){swishes++;streak++}else streak=0;S.combo(streak,streak>=3?'🔥':1);S.haptic(sw?[15,20,30]:12);S.pop(sw?'+2':'+1',h.position.clone(),'good');
      SND.swish();if(sw&&streak>=3){SND.cheer(.6);fans.cheer(.6)}S.call(sw?(streak>=3?'ON FIRE!':'SWISH!'):'BUCKET','good',sw?'+2':'+1');tick()}
     if(!u.done&&dx>RIM+BR){u.done=true;die('Missed the hoop')}}
    if(y<BR){y=BR;die('Hit the floor')}if(y>TOP){y=TOP;vy=Math.min(vy,0);die('Hit the rafters')}

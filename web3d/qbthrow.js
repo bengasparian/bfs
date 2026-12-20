@@ -25,7 +25,7 @@ export async function start(el,done,hud){
  const qb=await player('football','#1e3a8a','#facc15',12,'BFS');scene.add(qb.obj);qb.play('idle');
  const R=[],Dd=[];for(let i=0;i<3;i++){const r=await player('football','#1e3a8a','#facc15',[11,81,17][i]);scene.add(r.obj);r.play('run');R.push(r);const d=await player('football','#b91c1c','#f8fafc',[24,21,31][i]);scene.add(d.obj);d.play('run');Dd.push(d)}
  const rush=[];for(let i=0;i<3;i++){const a=await player('football','#b91c1c','#f8fafc',[90,94,97][i]);scene.add(a.obj);a.play('idle');rush.push(a)}
- const LV=await S.intro({id:'qb',sport:'Football',title:'QB Target Throw',how:['Ten dropbacks. Three receivers run a go, a slant and an out, each with a defender on him.','Touch and drag to move the ring to where the ball should land (drag up to go deeper), then let go to throw.','Lead your man into open grass. Near a defender it gets picked off. Hold it too long and you get sacked.']}),D=lvD(LV);
+ const LV=await S.intro({id:'qb',sport:'Football',title:'QB Target Throw',how:['Ten dropbacks. Three receivers run a go, a slant and an out, each with a defender on him.','Touch and drag to move the ring to where the ball should land (drag up to go deeper). It turns green when your man will be there and his defender won\'t; at the lower levels a blue marker shows where he\'ll be. Let go to throw.','Watch the POCKET bar: when it runs out, you get sacked. Throw near a defender and it gets picked off. Hit your man in stride for a DIME.']}),D=lvD(LV);
  let n=0,pts=0,catches=0,picks=0,phase='intro',t0=0,throwB=null,res=null,resT=0,sw=null,longest=0;
  const tick=()=>{hud(`Throw ${Math.min(n+1,10)}/10 · ${pts} pts`);S.bug(`DROPBACK ${Math.min(n+1,10)} OF 10`,`${catches} CATCH${catches===1?'':'ES'}`)};
  const ray=new THREE.Raycaster(),gp=new THREE.Plane(new THREE.Vector3(0,1,0),0),hv=new THREE.Vector3();
@@ -35,15 +35,22 @@ export async function start(el,done,hud){
  const dPos=(i,t)=>{const a=rPos(i,t-(.42-D*.22)),side=i===1?-1:1;return a.add(new THREE.Vector3(side*(.9-D*.4),0,-.6))};
  const setup=()=>{phase='pre';throwB=null;res=null;trN=0;trail.visible=false;mark.visible=false;qb.obj.position.set(0,0,3.2);qb.obj.rotation.y=Math.PI;setPose(qb,{},0,true);qb.play('idle');
   R.forEach((r,i)=>{r.obj.position.copy(rPos(i,0));r.obj.rotation.y=Math.PI});Dd.forEach((d,i)=>{d.obj.position.copy(dPos(i,0));d.obj.rotation.y=0});rush.forEach((a,i)=>{a.obj.position.set((i-1)*1.6,0,-.2);a.obj.rotation.y=0;setPose(a,'keeperReady',.9,true)});
-  ball.position.set(0,1.5,2.95);camera.position.set(0,3.6,9.5);camera.lookAt(0,1,-14);tick();setTimeout(()=>{if(phase==='pre'){phase='live';t0=S.t;SND.whistle();S.tip(n===0?'Drag the ring ahead of a receiver, let go to throw':'')}},700)};
+  ball.position.set(0,1.5,2.95);camera.position.set(0,3.6,9.5);camera.lookAt(0,1,-14);tick();setTimeout(()=>{if(phase==='pre'){phase='live';t0=S.t;SND.whistle();S.tip(n===0?'Drag the ring ahead of a receiver until it turns green, then let go':'')}},700)};
+ const pocket=document.createElement('div');pocket.className='a3pocket';pocket.innerHTML='<i></i><span>POCKET</span>';S.ui.appendChild(pocket);
  setup();
  // controls (built for phones): touch anywhere and drag to move the landing ring (drag up to go deeper, sideways to move it
  // across), calmly; let go to throw there. The ring is green over open grass near a receiver, red near a defender.
- let ringP=new THREE.Vector3(0,.03,-14),ring0=null;
+ let ringP=new THREE.Vector3(0,.03,-14),ring0=null,streak=0;const n1m=x=>(Math.round(x*10)/10).toFixed(1);
  S.onDown=p=>{if(phase!=='live')return;sw=p;ring0=ringP.clone();mark.position.copy(ringP);mark.scale.setScalar(1+Math.abs(ringP.z)/25);mark.visible=true};
  S.onMove=p=>{if(!sw)return;ringP.set(clamp(ring0.x+(p.x-sw.x)/p.w*26,-22,22),.03,clamp(ring0.z-(sw.y-p.y)/p.h*48,-50,-4));mark.position.copy(ringP);mark.scale.setScalar(1+Math.abs(ringP.z)/25);
-  const open=R.some(r=>r.obj.position.distanceTo(ringP)<6)&&!Dd.some(d=>d.obj.position.distanceTo(ringP)<1.4);mark.material.color.set(open?'#4ade80':'#f87171')};
- S.onUp=p=>{if(!sw||phase!=='live'){sw=null;return}sw=null;mark.visible=false;throwTo(ringP.clone(),.85)};
+  // the lead read: where each receiver will be when a ball thrown to the ring would land. Green: he'll be there and his man won't.
+  // At the lower levels a ghost marker shows that spot for the closest receiver, so you learn how far to lead him.
+  const tt=S.t-t0,T=flightT(ringP);let best=null;R.forEach((r,i)=>{const q=rPos(i,tt+T),d=q.distanceTo(ringP);if(!best||d<best.d)best={i,d,q}});
+  const dq=Math.min(...Dd.map((d,i)=>dPos(i,tt+T).distanceTo(ringP)));const ok=best.d<1.3&&dq>1.0;mark.material.color.set(ok?'#4ade80':best.d<3?'#facc15':'#f87171');
+  ghost.visible=D<.5;ghost.position.set(best.q.x,.04,best.q.z)};
+ const ghost=new THREE.Mesh(new THREE.RingGeometry(.35,.45,32),new THREE.MeshBasicMaterial({color:'#93c5fd',transparent:true,opacity:.7,depthTest:false}));ghost.rotation.x=-Math.PI/2;ghost.renderOrder=8;ghost.visible=false;scene.add(ghost);
+ const flightT=g=>{const from=new THREE.Vector3(.25,2.0,3.0),dist=from.distanceTo(new THREE.Vector3(g.x,1.2,g.z));return clamp(dist/lerp(13,27,(.85-.35)/.85),.45,2.6)};
+ S.onUp=p=>{if(!sw||phase!=='live'){sw=null;return}sw=null;mark.visible=false;ghost.visible=false;throwTo(ringP.clone(),.85)};
  const throwTo=(g,pw)=>{const from=new THREE.Vector3(.25,2.0,3.0),dist=from.distanceTo(new THREE.Vector3(g.x,1.2,g.z));const T=clamp(dist/lerp(13,27,(pw-.35)/.85),.45,2.6);
   const to=new THREE.Vector3(g.x,1.2,g.z),v=to.clone().sub(from).divideScalar(T);v.y+=.5*G*T;throwB={p:from.clone(),v,T,t:0,to,thrown:S.t-t0};phase='air';setPose(qb,'pitchThrow',1);qb.stopAnim();SND.kick();S.tip('')};
  S.onFrame=(dt,t)=>{fans.update(t,dt);qb.update(dt);R.forEach(r=>r.update(dt));Dd.forEach(d=>d.update(dt));rush.forEach(a=>a.update(dt));
@@ -52,6 +59,7 @@ export async function start(el,done,hud){
   if(phase==='live'||phase==='air'||phase==='res'){R.forEach((r,i)=>{const a=rPos(i,tt),b=rPos(i,tt+.05);r.obj.position.copy(a);r.obj.rotation.y=Math.atan2(b.x-a.x,b.z-a.z)});
    Dd.forEach((d,i)=>{const a=dPos(i,tt),b=dPos(i,tt+.05);d.obj.position.copy(a);d.obj.rotation.y=Math.atan2(b.x-a.x,b.z-a.z)});
    rush.forEach((a,i)=>{a.obj.position.z=Math.min(2.4,-.2+tt*(.9+D*.5));a.obj.position.x=(i-1)*lerp(1.6,.7,clamp(tt/3,0,1))})}
+  pocket.style.opacity=phase==='live'?1:0;if(phase==='live'){const left=clamp(1-tt/(3.4-D*.9),0,1);pocket.firstChild.style.width=(left*100)+'%';pocket.firstChild.style.background=left>.5?'#4ade80':left>.25?'#facc15':'#f87171'}
   if(phase==='live'){qb.obj.position.z=lerp(3.2,4.6,clamp(tt/.8,0,1));ball.position.set(.25,1.5,qb.obj.position.z-.25);
    if(tt>3.4-D*.9){phase='res';res='sack';resT=t;SND.thud();SND.groan();S.call('SACKED','bad','Get it out quicker');S.shake(.1);setPose(qb,'kneel',1);tick()}}
   if(phase==='air'&&throwB){const b=throwB;b.t+=dt;b.p.copy(b.v.clone().multiplyScalar(b.t).add(new THREE.Vector3(.25,2.0,3.0)));b.p.y-=.5*G*b.t*b.t;ball.position.copy(b.p);ball.lookAt(b.p.clone().add(new THREE.Vector3(b.v.x,b.v.y-G*b.t,b.v.z)));
@@ -59,10 +67,10 @@ export async function start(el,done,hud){
    camera.position.lerp(new THREE.Vector3(b.p.x*.4,4+b.p.y*.3,b.p.z+11),dt*1.5);camera.lookAt(b.p.x*.7,1,b.p.z-6);
    if(b.t>=b.T){phase='res';resT=t;const near=R.map((r,i)=>[i,r.obj.position.distanceTo(new THREE.Vector3(b.to.x,0,b.to.z))]).sort((a,b)=>a[1]-b[1])[0];
     const dd=Math.min(...Dd.map(d=>d.obj.position.distanceTo(new THREE.Vector3(b.to.x,0,b.to.z))));const yards=Math.round(Math.max(0,-b.to.z+1)/YD);
-    if(dd<.95&&dd<near[1]){res='pick';picks++;SND.groan();S.call('INTERCEPTED','bad','Throw away from the defender');tick()}
-    else if(near[1]<1.35){res='catch';catches++;const v=6+Math.min(10,Math.floor(yards/4));pts+=v;longest=Math.max(longest,yards);SND.cheer(.8+Math.min(.6,yards/40));fans.cheer(.6+Math.min(.4,yards/40));setPose(R[near[0]],'celebrate',1);
+    if(dd<.95&&dd<near[1]){res='pick';picks++;streak=0;S.combo(0);S.haptic(90);S.grade('BAD READ','bad','His man was right there');SND.groan();S.call('INTERCEPTED','bad','Throw away from the defender');tick()}
+    else if(near[1]<1.35){res='catch';catches++;streak++;S.combo(streak,streak>=3?2:1);S.haptic([25,25,50]);S.grade(near[1]<.6?'DIME':'ON TARGET',near[1]<.6?'perfect':'good',near[1]<.6?'Hit him in stride':'Catchable ball');const v=6+Math.min(10,Math.floor(yards/4));pts+=v;longest=Math.max(longest,yards);SND.cheer(.8+Math.min(.6,yards/40));fans.cheer(.6+Math.min(.4,yards/40));setPose(R[near[0]],'celebrate',1);
      S.call(yards>=35?'TOUCHDOWN BOMB!':near[1]<.6?'RIGHT IN STRIDE':'CAUGHT!','good',`${yards} yards · +${v}`);if(yards>=35)S.confetti(b.p.clone(),140,['#facc15','#1e3a8a','#ffffff']);tick()}
-    else{res='inc';SND.groan();S.call('INCOMPLETE','bad',b.to.z<rPos(near[0],b.thrown+b.T).z?'Overthrown':'Underthrown');tick()}}}
+    else{res='inc';streak=0;S.combo(0);S.grade(b.to.z<rPos(near[0],b.thrown+b.T).z?'OVERTHROWN':'UNDERTHROWN','bad',`Missed him by ${n1m(near[1])} m`);SND.groan();S.call('INCOMPLETE','bad',b.to.z<rPos(near[0],b.thrown+b.T).z?'Overthrown':'Underthrown');tick()}}}
   if(phase==='res'&&t-resT>2){R.forEach(r=>setPose(r,{},0,true));n++;if(n>=10){finish();return}setup()}};
  const finish=()=>{phase='done';setTimeout(()=>{const sc=Math.min(100,pts);S.stop();done(sc,`${catches} of 10 completed${longest?`, long of ${longest} yards`:''}${picks?`, ${picks} picked off`:''}.`+S.record('qb',LV,sc))},900)};
  return {stop:()=>S.stop()}}

@@ -69,7 +69,7 @@ export async function start(el,done,hud){
   const tgt=inZ?new THREE.Vector3(rand(-.17,.17),rand(.58,1.0),0):new THREE.Vector3((Math.random()<.5?-1:1)*rand(.32,.45),rand(.35,1.25),0);
   const p0=new THREE.Vector3(-.45,1.85,MOUND+1.4),T=p0.distanceTo(tgt)/(mph*.44704),a=new THREE.Vector3(P.brk[0],P.brk[1]-G,0);
   const v0=tgt.clone().sub(p0).sub(a.clone().multiplyScalar(.5*T*T)).divideScalar(T);
-  pitch={type,mph,inZ:Math.abs(tgt.x)<ZONE.w/2+BR&&tgt.y>ZONE.lo-BR&&tgt.y<ZONE.hi+BR,p0,v0,a,T,t:-1.25,tgt,thrown:false};bug();S.tip(n===0?'Tap ON the ball as it reaches the plate':`${P.n} coming`)};
+  pitch={type,mph,inZ:Math.abs(tgt.x)<ZONE.w/2+BR&&tgt.y>ZONE.lo-BR&&tgt.y<ZONE.hi+BR,p0,v0,a,T,t:-1.25,tgt,thrown:false};bug();S.tip(n===0?'Tap ON the ball as it reaches the plate':D<.5?`${P.n} coming`:'')};   // the pitch is called out only at the lower levels: reading it yourself is the skill
  const ballAt=t=>pitch.p0.clone().addScaledVector(pitch.v0,t).addScaledVector(pitch.a,.5*t*t);
  const toScreen=v=>{const p=v.clone().project(camera),r=S.renderer.domElement.getBoundingClientRect();return {x:(p.x+1)/2*r.width,y:(1-p.y)/2*r.height,h:r.height}};
  const SWING=.15;   // seconds from the tap until the bat reaches the plate
@@ -89,9 +89,13 @@ export async function start(el,done,hud){
  const contact=()=>{const pb=ballAt(pitch.T),sc=toScreen(pb);const tap=swing.tap;const e=swing.at-pitch.T;        // e > 0: late
   // forgiving on a phone: your thumb only needs to land near the ball (a big target), and the timing window is a quarter second
   const dy=(tap.y-sc.y)/(sc.h*.1),dx=(tap.x-sc.x)/(sc.h*.16);const reach=Math.hypot(dx,dy*.8);
-  if(Math.abs(e)>.13-D*.04||reach>1.15-D*.25)return false;
+  const ms=Math.round(Math.abs(e)*1000);
+  if(Math.abs(e)>.13-D*.04||reach>1.15-D*.25){S.grade(Math.abs(e)>.13-D*.04?(e<0?'WAY EARLY':'WAY LATE'):reach>1.15-D*.25&&dy<0?'SWUNG OVER IT':'SWUNG UNDER IT','bad',Math.abs(e)>.13-D*.04?`${e<0?'Early':'Late'} by ${ms} ms`:'Tap right on the ball');return false}
   const sq=clamp(1-Math.abs(dy)*.45-Math.pow(Math.abs(e)/.13,1.6)*.4-Math.abs(dx)*.1,0,1);
   const ev=Math.round(clamp(58+56*sq+rand(-2,2),40,118)),la=Math.round(clamp(20+dy*34+rand(-3,3),-25,75)),phi=Math.round(e/.13*44+rand(-3,3));
+  const tq=Math.abs(e)<.025?'PERFECT TIMING':Math.abs(e)<.06?'ON TIME':e<0?'A BIT EARLY':'A BIT LATE';
+  const cq=sq>.85&&la>=18&&la<=38?'BARRELED':la>45?'GOT UNDER IT':la<8?'TOPPED IT':sq>.6?'SOLID CONTACT':'OFF THE END';
+  S.grade(cq==='BARRELED'?'BARRELED!':tq,cq==='BARRELED'||(sq>.85&&Math.abs(e)<.025)?'perfect':sq>.55?'good':'ok',`${cq==='BARRELED'?tq.toLowerCase():cq.toLowerCase()} · ${ev} mph off the bat`);
   hit=fly(ev,la,phi);hit.ft=Math.round(project(ev,la,phi));ball.visible=true;trN=0;SND.crack();S.shake(.05);
   if(sq>.8&&la>18&&la<40)S.slowmo(.35,.5);return true};
  const nextPitch=()=>{n++;bug();if(n>=10){finish();return}phase='wait';waitT=S.t;batter.rate=16;setPose(batter,'batStance',1);batter.play('idle');ball.visible=false;hit=null;swing=null;pitch=null;camHome();trail.visible=false};
@@ -119,7 +123,7 @@ export async function start(el,done,hud){
    if(hit.t>.15){camera.position.lerp(new THREE.Vector3(hit.p.x*.15,lerp(1.72,14,clamp(hit.t,0,1)),lerp(4.1,26,clamp(hit.t,0,1))),dt*2.5);camera.lookAt(hit.p.x*.8,Math.max(2,hit.p.y*.8),Math.min(-10,hit.p.z*.85))}
    if(!res&&(hit.hr||hit.landed||hit.wall&&hit.t>1||hit.t>7)){phase='res';
     const phi=Math.atan2(hit.p.x,-hit.p.z)*180/Math.PI,stat=`${hit.ft} ft · ${hit.ev} mph · ${hit.la}°`;
-    if(hit.hr){hrs++;streak++;const v=Math.min(13,7+Math.max(0,Math.floor((hit.ft-350)/20)))*(gold?2:1);pts+=v;longest=Math.max(longest,hit.ft);SND.cheer(1.3);SND.horn();fans.cheer(1);S.confetti(hit.p.clone(),120);
+    if(hit.hr){hrs++;streak++;S.combo(streak,streak>=3?2:1);S.haptic([30,30,80]);const v=Math.min(13,7+Math.max(0,Math.floor((hit.ft-350)/20)))*(gold?2:1);pts+=v;longest=Math.max(longest,hit.ft);SND.cheer(1.3);SND.horn();fans.cheer(1);S.confetti(hit.p.clone(),120);
      result('hr',hit.ft>=450?'MOONSHOT!':gold?'GOLDEN HOMER!':'GONE!',`${stat} · +${v}`);gold=streak>=3&&!gold;if(gold)setTimeout(()=>S.call('GOLDEN BALL','gold','Next homer counts double'),1300)}
     else{streak=0;gold=false;SND.groan();
      if(Math.abs(hit.phi)>45||Math.abs(phi)>45)result('foul','FOUL BALL',stat);

@@ -30,7 +30,7 @@ export async function start(el,done,hud){
  const bm=new THREE.MeshPhysicalMaterial({map:bt,roughness:.7,clearcoat:.2});const balls=[];for(let i=0;i<4;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(BALL_R,32,22),bm);m.castShadow=true;scene.add(m);balls.push({m,p:new THREE.Vector3(rand(-.6,.6),.95,.2+i*.05),v:new THREE.Vector3(),st:'rack',touched:false,made:false,py:0})}
  const GN=16,gP=new Float32Array(GN*3),guide=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(gP,3)),new THREE.PointsMaterial({color:'#ffffff',size:.04,transparent:true,opacity:.8}));guide.visible=false;guide.frustumCulled=false;scene.add(guide);
  camera.position.set(0,1.75,1.3);camera.lookAt(0,RIM_Y-.3,RIM_Z);
- const LV=await S.intro({id:'ps',sport:'Arcade',title:'Arcade Hoops',how:['45 seconds. Swipe up to shoot: a longer swipe shoots harder, the angle of your swipe aims it.','A short guide shows the start of each shot. Two points a basket.','In the last 15 seconds the rim slides side to side and every basket is worth three.']}),D=lvD(LV);
+ const LV=await S.intro({id:'ps',sport:'Arcade',title:'Arcade Hoops',how:['45 seconds. Swipe up to shoot: a longer swipe shoots harder, the angle of your swipe aims it.','A short guide shows the start of each shot. Two points a basket.','Five in a row and every basket is worth a bonus point. In the last 15 seconds the rim slides side to side and every basket is worth three.']}),D=lvD(LV);
  let left=TIME,score=0,makes=0,shots=0,phase='play',sw=null,rimX=0;drawClock(left,0);
  const tick=()=>{hud(`${Math.ceil(left)}s · ${score} pts`);S.bug(left<=15?'BONUS TIME · 3 PTS':'ARCADE HOOPS',`${makes}/${shots}`)};tick();S.tip('Swipe up to shoot');
  const launchOf=(len,ang)=>{const from=new THREE.Vector3(0,1.25,.55);const tgt=new THREE.Vector3(0,RIM_Y,RIM_Z);/* the power scale comes from the distance; aiming is all yours */const R=Math.hypot(tgt.x-from.x,tgt.z-from.z),H=RIM_Y-from.y,th=58*Math.PI/180;
@@ -41,16 +41,17 @@ export async function start(el,done,hud){
  S.onDown=p=>{if(phase==='play')sw=p};
  S.onMove=p=>{if(!sw)return;const L=launchOf(lenOf(sw,p),angOf(sw,p)),q=L.p.clone(),v=L.v.clone();const n=Math.round(GN*(1-D*.6));for(let k=0;k<GN;k++){for(let s=0;s<3;s++){v.y-=G*.012;q.addScaledVector(v,.012)}gP.set([q.x,q.y,q.z],k*3)}guide.geometry.setDrawRange(0,n);guide.geometry.attributes.position.needsUpdate=true;guide.visible=sw.y-p.y>20};
  S.onUp=p=>{if(!sw)return;const a=sw;sw=null;guide.visible=false;if(a.y-p.y<25||phase!=='play')return;shoot(lenOf(a,p),angOf(a,p))};
+ let run_=0;
  const shoot=(len,ang)=>{const b=balls.find(b=>b.st==='rack');if(!b)return;const L=launchOf(len,ang);b.p.copy(L.p);b.v.copy(L.v);b.st='fly';b.touched=false;b.made=false;b.py=b.p.y;shots++;SND.tone(300,.05,.08);tick()};
  const rimPts=[];for(let i=0;i<28;i++){const a=i/28*Math.PI*2;rimPts.push(new THREE.Vector3(Math.cos(a)*RIM_R,0,Math.sin(a)*RIM_R))}
  const step=(b,h)=>{b.v.y-=G*h;b.p.addScaledVector(b.v,h);const c=new THREE.Vector3(rimX,RIM_Y,RIM_Z);
   for(const r of rimPts){const rp=r.clone().add(c),d=b.p.clone().sub(rp),l=d.length();if(l<BALL_R+.012){const n=d.divideScalar(l||1),vn=b.v.dot(n);if(vn<0){b.v.addScaledVector(n,-1.5*vn);b.v.multiplyScalar(.8)}b.p.copy(rp).addScaledVector(n,BALL_R+.013);if(!b.touched)SND.rim();b.touched=true}}
   if(b.p.z-BALL_R<BOARD_Z&&b.v.z<0&&Math.abs(b.p.x)<.7&&b.p.y>RIM_Y-.1){b.p.z=BOARD_Z+BALL_R;b.v.z*=-.6;b.touched=true;SND.thud()}
   if(Math.abs(b.p.x)>.95-BALL_R){b.p.x=Math.sign(b.p.x)*(.95-BALL_R);b.v.x*=-.6}if(b.p.y>3.9){b.p.y=3.9;b.v.y*=-.4}
-  if(!b.made&&b.py>RIM_Y&&b.p.y<=RIM_Y&&b.v.y<0&&Math.hypot(b.p.x-rimX,b.p.z-RIM_Z)<RIM_R-BALL_R*.5){b.made=true;makes++;const v=left<=15?3:2;score+=v;SND.swish();if(!b.touched){S.call('SWISH','good',`+${v}`)}else S.call(`+${v}`,'good','');if(makes%5===0){fans.cheer(.6);SND.cheer(.5)}drawClock(left,score);tick()}
+  if(!b.made&&b.py>RIM_Y&&b.p.y<=RIM_Y&&b.v.y<0&&Math.hypot(b.p.x-rimX,b.p.z-RIM_Z)<RIM_R-BALL_R*.5){b.made=true;makes++;run_=(run_||0)+1;const v=(left<=15?3:2)+(run_>=5?1:0);score+=v;SND.swish();S.combo(run_,run_>=5?'+1':1);S.haptic(!b.touched?[15,20,30]:12);S.pop('+'+v,new THREE.Vector3(rimX,RIM_Y+.3,RIM_Z),'good');if(!b.touched){S.call('SWISH','good',`+${v}`)}else S.call(`+${v}`,'good','');if(makes%5===0){fans.cheer(.6);SND.cheer(.5)}drawClock(left,score);tick()}
   b.py=b.p.y;
   // back down onto the ramp and roll to you
-  if(b.p.y<.95&&b.p.z<1){b.st='roll';b.p.y=.95}};
+  if(b.p.y<.95&&b.p.z<1){b.st='roll';b.p.y=.95;if(!b.made){run_=0;S.combo(0)}}};
  S.onFrame=(dt,t)=>{fans.update(t,dt);
   if(window.__bfs3dAuto&&phase==='play'&&Math.random()<dt*2)shoot(.5,Math.atan2(rimX,3.15));   // test hook
   if(phase==='play'){left-=dt;if(left<=15)rimX=Math.sin((15-left)*(1.1+D*1.2))*(.35+D*.15);if(left<=0){phase='done';left=0;SND.horn();S.call('TIME!','gold',`${makes} baskets`);setTimeout(()=>{const sc=Math.min(100,Math.round(score*1.6));S.stop();done(sc,`${makes} of ${shots} in Arcade Hoops for ${score} on the machine.`+S.record('ps',LV,sc))},1500)}

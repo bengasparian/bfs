@@ -1048,3 +1048,25 @@ body[data-tab=players] #ticker,body[data-tab=help] #ticker,body[data-tab=draft] 
 .a3pow .zn{position:absolute;top:0;bottom:0}.a3pow .zn.green{background:rgba(74,222,128,.75)}.a3pow .zn.amber{background:rgba(250,204,21,.6)}.a3pow .zn.red{background:rgba(248,113,113,.5)}
 .a3pow .f{position:absolute;top:-5px;width:6px;height:26px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 8px rgba(255,255,255,.9)}
 .a3pow span{display:block;margin-top:6px;text-align:center;font:800 .7rem Inter,system-ui,sans-serif;letter-spacing:.14em;color:#e2e8f0}
+
+/* 3D games: release grades, score pops, streak badge, lives, the hold-to-charge meter */
+.a3grade{position:absolute;left:0;right:0;top:18%;text-align:center;pointer-events:none;opacity:0;transform:translateY(8px) scale(.9)}
+.a3grade.show{animation:a3g 1.4s ease-out forwards}
+@keyframes a3g{0%{opacity:0;transform:translateY(10px) scale(.8)}12%{opacity:1;transform:translateY(0) scale(1.08)}22%{transform:scale(1)}78%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+.a3grade b{display:inline-block;padding:4px 14px;border-radius:10px;font:italic 900 clamp(1.3rem,6vw,2rem)/1.1 "Barlow Condensed",Impact,sans-serif;letter-spacing:.04em;color:#06110a;background:#4ade80;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.a3grade.perfect b{background:linear-gradient(90deg,#4ade80,#a3e635);box-shadow:0 0 24px rgba(74,222,128,.75)}
+.a3grade.good b{background:#a3e635}.a3grade.ok b{background:#facc15}.a3grade.bad b{background:#f87171;color:#1b0505}
+.a3grade small{display:block;margin-top:6px;font:700 .85rem Inter,system-ui,sans-serif;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.85)}
+.a3pop{position:absolute;transform:translate(-50%,-50%);font:italic 900 1.6rem/1 "Barlow Condensed",Impact,sans-serif;color:#facc15;text-shadow:0 3px 0 rgba(0,0,0,.4),0 0 14px rgba(0,0,0,.6);pointer-events:none;animation:a3p 1.2s ease-out forwards}
+.a3pop.good{color:#4ade80}.a3pop.bad{color:#f87171}
+@keyframes a3p{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-220%) scale(1)}}
+.a3combo{position:absolute;right:12px;top:calc(56px + env(safe-area-inset-top));display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:rgba(5,8,20,.72);border:1px solid rgba(250,204,21,.55);opacity:0;transition:opacity .2s;pointer-events:none}
+.a3combo.show{opacity:1}.a3combo.bump{animation:a3b .35s ease-out}
+@keyframes a3b{0%{transform:scale(1)}40%{transform:scale(1.22)}100%{transform:scale(1)}}
+.a3combo b{font:italic 900 1.25rem/1 "Barlow Condensed",Impact,sans-serif;color:#facc15}.a3combo span{font:800 .65rem Inter,system-ui,sans-serif;letter-spacing:.08em;color:#fff}
+.a3lives{position:absolute;left:12px;top:calc(56px + env(safe-area-inset-top));display:flex;gap:4px;pointer-events:none}
+.a3lives i{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.4)}.a3lives i.on{background:#f43f5e;border-color:#fecdd3;box-shadow:0 0 8px rgba(244,63,94,.7)}
+.a3chg .f{transition:none}
+.a3pocket{position:absolute;left:50%;top:calc(58px + env(safe-area-inset-top));width:min(60%,260px);height:10px;transform:translateX(-50%);border-radius:999px;background:rgba(5,8,20,.75);border:1px solid rgba(255,255,255,.3);opacity:0;transition:opacity .2s;pointer-events:none}
+.a3pocket i{display:block;height:100%;border-radius:999px;width:100%}
+.a3pocket span{position:absolute;left:0;right:0;top:12px;text-align:center;font:800 .62rem Inter,system-ui,sans-serif;letter-spacing:.12em;color:#fff;text-shadow:0 1px 4px #000}
