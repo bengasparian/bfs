@@ -104,7 +104,11 @@ def tag(it, idx, now):
                 if lead and len(re.findall(r"[A-Za-z]+", re.sub(r"\b(and|plus)\b", ' ', rest, flags=re.I))) <= 1:
                     if lead in out_: out_[lead] += ids   # "Cardinals rule out Jeremiyah Love, Bam Knight, Kendrick Bourne"
                     continue
-                lead = None; pend += [i for i in ids if i not in pend]; prev = ids; continue
+                # only a bare list of names carries forward to a status in the next clause ("DeVonta Smith, Dontayvion Wicks ruled
+                # out"); a clause that says something else about its player does not ("Jameson Williams to travel on his own to
+                # Minnesota, Lions rule out DeAndre Carter": only Carter is out; Dec 2026)
+                bare = len(re.findall(r"[A-Za-z]+", re.sub(r"\b(and|plus|&)\b", ' ', rest, flags=re.I))) == 0
+                lead = None; pend = (pend + [i for i in ids if i not in pend]) if bare else []; prev = ids; continue
             # a status covers this clause's players and the names listed just before it ("DeVonta Smith, Dontayvion Wicks
             # ruled out"; "Mike Evans, Nick Bosa among several 49ers ruled out"); "questionable" is a status BFS does not tag
             if s_ in out_: out_[s_] += ids + [i for i in pend if i not in ids]
