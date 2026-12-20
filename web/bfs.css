@@ -1132,3 +1132,28 @@ body.bfs2 .top{border-top:env(safe-area-inset-top,0px) solid var(--bg)}
 .bcs .bdist.bobs{stroke:var(--ink,#fff);stroke-width:2}
 .bcs .bovd{fill:var(--acc2,#60a5fa);stroke:var(--bg);stroke-width:1.5}
 .bcs .bovl{fill:none;stroke:var(--acc2,#60a5fa);stroke-width:1.4;opacity:.6}
+
+/* Less crammed: more room between things, secondary details folded away (tap to open), long lists shortened */
+body.bfs2 .bxt td,body.bfs2 .bxt th{padding-top:11px;padding-bottom:11px}
+body.bfs2 .sglist{gap:14px}
+body.bfs2 .bsec{margin:0 0 26px}
+body.bfs2 .panel{padding:18px 18px 16px}
+body.bfs2 .nwside{gap:18px}
+body.bfs2 .bfsovc p,body.bfs2 .artbox p{line-height:1.68}
+body.bfs2 .bfsovc{max-width:min(760px,100%)}
+.bxtools{display:flex;justify-content:flex-end;margin:6px 0 8px}
+.bxmore{font-size:.82rem}
+.bpow:not(.all) .bxx{display:none}
+details.bfold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 2px}
+details.bfold>summary::-webkit-details-marker{display:none}
+details.bfold>summary h3::before{content:'▸';display:inline-block;margin-right:8px;transition:transform .15s;color:var(--mute)}
+details.bfold[open]>summary h3::before{transform:rotate(90deg)}
+details.bfold>summary h3{margin:0}
+details.bfold>summary .lv{color:#ef4444}
+.nwside .panel>h3{cursor:pointer;display:flex;justify-content:space-between;align-items:center;user-select:none}
+.nwside .panel>h3::after{content:'▾';color:var(--mute);font-size:.9em;transition:transform .15s}
+.nwside .panel.shut>h3::after{transform:rotate(-90deg)}
+.nwside .panel.shut>:not(h3){display:none!important}
+.nwside .panel.shut{padding-bottom:12px}
+.nwside .panel.clip>.ntop:nth-of-type(n+7),.nwside .panel.clip>.hrow:nth-of-type(n+7){display:none}
+.bshowall{margin-top:10px;width:100%;font-size:.82rem}

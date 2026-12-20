@@ -19,17 +19,20 @@ const head=(t,sub)=>`<div class="bday"><h2>${t}</h2>${sub?`<span class="bmut">${
 // ---------------------------------------------------------------- Scores: one sport, any day; or every sport today
 function dayNav(day){return `<div class="bdaynav"><button class="ghost" data-d="-1" aria-label="Previous day">‹</button><div class="bdays">${[-2,-1,0,1,2].map(k=>{const d=B.addDays(day,k);return `<button class="${k?'':'on'}" data-d="${k}">${k===0&&d===B.etDay()?'Today':E(B.niceDay(d))}</button>`}).join('')}</div><button class="ghost" data-d="1" aria-label="Next day">›</button>${day!==B.etDay()?'<button class="ghost bdtoday" data-d="0t">Today</button>':''}</div>`}
 function wireDays(){setTimeout(()=>document.querySelectorAll('#hubbody .bdaynav [data-d]').forEach(b=>b.onclick=()=>{const k=b.dataset.d;st.day=k==='0t'?B.etDay():B.addDays(st.day,+k);B.refresh()}),0)}
+// a league you open or close on the scores page stays that way while the scores refresh
+document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.matches&&d.matches('details.bfold[data-lg]'))(st.fold||(st.fold={}))[d.dataset.lg]=d.open},true);
 B.render.scores=async sport=>{
  if(sport==='all'){
   const day=B.etDay(),list=['nfl','nba','nhl','ncaaf','ncaam','mlb','epl','laliga','bund','seriea','ligue1','ucl','mls','wnba','mma'];
   const [boards,datas]=await Promise.all([Promise.all(list.map(s=>B.scoreboard(s,day).catch(()=>[]))),Promise.all(list.map(s=>s==='mma'||!SP[s].team?null:B.data(s)))]);
-  let html=head(`Today · ${E(B.niceDay(day))}`,'Live scores from ESPN · BFS win chances from BFS Power'),anyLive=false,n=0;
+  let html=head(`Today · ${E(B.niceDay(day))}`,'Live scores from ESPN · BFS win chances from BFS Power · tap a league to open or close it'),anyLive=false,n=0,nsec=0;
   list.forEach((s,i)=>{let G=boards[i]||[];if(!G.length)return;const D=datas[i];
    if(SP[s].coll){const top=new Set((D&&D.order||[]).slice(0,s==='ncaam'?40:30));const f=G.filter(g=>g.h&&g.a&&(g.h.rank||g.a.rank||top.has(g.h.id)||top.has(g.a.id)));G=f.length?f:G.slice(0,12)}
    G=G.slice().sort((a,b)=>(a.state==='in'?0:a.state==='pre'?1:2)-(b.state==='in'?0:b.state==='pre'?1:2)||new Date(a.date)-new Date(b.date));
    if(G.some(g=>g.state==='in'))anyLive=true;n+=G.length;
    const more=s==='mma'?'events':'scores';
-   html+=`<section class="bsec"><div class="bsech"><h3><a href="#s/${s}/${more}">${E(SP[s].n)}</a></h3><a class="bmore" href="${s==='nfl'?'#live':`#s/${s}/${more}`}">All ${E(SP[s].s||SP[s].n)} →</a></div><div class="sglist">${G.slice(0,s==='ncaam'?16:24).map(g=>B.gameCard(s,g,D)).join('')}</div></section>`});
+   const lv=G.filter(g=>g.state==='in').length,F=st.fold||(st.fold={}),open=F[s]!=null?F[s]:(lv>0||nsec<2);nsec++;
+   html+=`<details class="bsec bfold" data-lg="${s}"${open?' open':''}><summary class="bsech"><h3>${E(SP[s].n)} <small class="bmut">${G.length} game${G.length>1?'s':''}${lv?` · <b class="lv">${lv} live</b>`:''}</small></h3><a class="bmore" href="${s==='nfl'?'#live':`#s/${s}/${more}`}">All ${E(SP[s].s||SP[s].n)} →</a></summary><div class="sglist">${G.slice(0,s==='ncaam'?16:24).map(g=>B.gameCard(s,g,D)).join('')}</div></details>`});
   if(!n)html+=`<div class="panel">No games on ESPN's schedule today.</div>`;
   if(anyLive)live(()=>B.render.scores('all').then(h=>{if(document.body.dataset.tab==='hub'&&st.view==='scores'&&st.sport==='all')$('hubbody').innerHTML=h}));
   return html}
@@ -95,13 +98,14 @@ B.render.power=async sport=>{
  const confs=[...new Set(D.order.map(t=>D.teams[t].conf).filter(Boolean))].sort();
  const q=(st.pq||'').toLowerCase(),cf=st.pconf||'';
  const rows=D.order.filter(t=>{const m=D.teams[t];return (!q||(m.n||'').toLowerCase().includes(q))&&(!cf||m.conf===cf)}).slice(0,SP[sport].coll&&!q&&!cf?100:400).map(t=>{const m=D.teams[t],ch=m.rk7?m.rk7-m.rk:0;
-  return `<tr><td class="bxr">${m.rk}<i class="bch ${ch>0?'bxup':ch<0?'bxdn':''}">${ch>0?'▲'+ch:ch<0?'▼'+(-ch):''}</i></td><td class="btm"><a href="#team/${sport}/${E(t)}">${tLogo(D,t)}<span><b class="hm2">${E(m.n||m.ab)}</b><b class="sm2">${E(m.s||m.n||m.ab)}</b>${m.conf?`<small>${E(m.conf)}</small>`:''}</span></a></td>${ap?`<td class="hm">${ap[t]||''}</td>`:''}<td>${E(m.rec)}</td><td class="bpw">${sg(m.P)}</td><td class="hm">${sg(m.off)}</td><td class="hm">${sg(m.def)}</td><td class="hm">${sg(m.sos)}</td><td class="hm">${E(m.l10||'')}</td><td class="hm">${E(m.strk||'')}</td><td class="hm">${BFSC.spark(m.hist,m.c)}</td></tr>`}).join('');
+  return `<tr><td class="bxr">${m.rk}<i class="bch ${ch>0?'bxup':ch<0?'bxdn':''}">${ch>0?'▲'+ch:ch<0?'▼'+(-ch):''}</i></td><td class="btm"><a href="#team/${sport}/${E(t)}">${tLogo(D,t)}<span><b class="hm2">${E(m.n||m.ab)}</b><b class="sm2">${E(m.s||m.n||m.ab)}</b>${m.conf?`<small>${E(m.conf)}</small>`:''}</span></a></td>${ap?`<td class="hm">${ap[t]||''}</td>`:''}<td>${E(m.rec)}</td><td class="bpw">${sg(m.P)}</td><td class="hm bxx">${sg(m.off)}</td><td class="hm bxx">${sg(m.def)}</td><td class="hm bxx">${sg(m.sos)}</td><td class="hm">${E(m.l10||'')}</td><td class="hm bxx">${E(m.strk||'')}</td><td class="hm">${BFSC.spark(m.hist,m.c)}</td></tr>`}).join('');
  setTimeout(()=>{const i=$('bpq');if(i){i.value=st.pq||'';i.oninput=()=>{st.pq=i.value;clearTimeout(st.pqt);st.pqt=setTimeout(()=>{B.render.power(sport).then(h=>{$('hubbody').innerHTML=h;const j=$('bpq');j.focus();j.setSelectionRange(j.value.length,j.value.length)})},250)}}
   const s=$('bpc');if(s)s.onchange=()=>{st.pconf=s.value;B.refresh()}},0);
  return `${offNote(D,sport)}${head(`BFS ${E(SP[sport].s||SP[sport].n)} Power Rankings <small class="bmut">${E(D.slabel)}</small>`,`Updated ${E(ago(D.at))}`)}
  ${accBox(sport,D)}
  ${SP[sport].coll?`<div class="bfilt"><input id="bpq" class="find" placeholder="Find a team" autocomplete="off"><select id="bpc"><option value="">All conferences</option>${confs.map(c=>`<option ${c===cf?'selected':''}>${E(c)}</option>`).join('')}</select></div>`:''}
- <div class="btw"><table class="bxt bpow"><thead><tr><th title="Rank, and the change from a week ago">Rk</th><th>Team</th>${ap?'<th class="hm">AP</th>':''}<th>Record</th><th title="${E(unit(sport))} better than an average team on a neutral field">Power</th><th class="hm" title="Scoring vs average, opponents and home edge removed">Off</th><th class="hm" title="Points allowed vs average (+ is better)">Def</th><th class="hm" title="Average BFS Power of opponents so far">SOS</th><th class="hm">L10</th><th class="hm">Strk</th><th class="hm">Season</th></tr></thead><tbody>${rows}</tbody></table></div>
+ <div class="bxtools"><button class="ghost bxmore" type="button" onclick="const t=this.closest('.bxtools').nextElementSibling.querySelector('table');t.classList.toggle('all');this.textContent=t.classList.contains('all')?'Fewer columns ▴':'More columns: offense, defense, schedule, streak ▾'">More columns: offense, defense, schedule, streak ▾</button></div>
+ <div class="btw"><table class="bxt bpow"><thead><tr><th title="Rank, and the change from a week ago">Rk</th><th>Team</th>${ap?'<th class="hm">AP</th>':''}<th>Record</th><th title="${E(unit(sport))} better than an average team on a neutral field">Power</th><th class="hm bxx" title="Scoring vs average, opponents and home edge removed">Off</th><th class="hm bxx" title="Points allowed vs average (+ is better)">Def</th><th class="hm bxx" title="Average BFS Power of opponents so far">SOS</th><th class="hm">L10</th><th class="hm bxx">Strk</th><th class="hm">Season</th></tr></thead><tbody>${rows}</tbody></table></div>
  <p class="bmut bfoot sm2">Tap a team for its offense, defense, schedule and every game with BFS's pre-game odds.</p>`};
 
 // ---------------------------------------------------------------- Team page

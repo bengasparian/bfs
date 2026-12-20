@@ -95,6 +95,15 @@ B.render.news=async(sport,req)=>{
   try{const T=window.BFSSOC&&BFSSOC.trending?await BFSSOC.trending(sport==='all'?'':sport):null;if(T&&T.length&&req===st.req&&$('nside2'))$('nside2').insertAdjacentHTML('beforeend',`<div class="panel"><h3>Trending in Community</h3><ol class="cmtr">${T.map(([t,n])=>`<li><a href="#tag/${E(t)}">#${E(t)}</a><span class="bmut">${n} post${n>1?'s':''}</span></li>`).join('')}</ol><a class="bmore" href="#community">Open Community →</a></div>`)}catch(e){}},0);
  return html};
 
+// side panels fold: tap a panel's title to open or close it (remembered on this device); long lists show the first few
+document.addEventListener('click',e=>{const h=e.target.closest('.nwside .panel>h3');if(!h)return;const p=h.parentElement;p.classList.toggle('shut');
+ try{const k='bfs_fold',m=JSON.parse(localStorage.getItem(k)||'{}');m[h.textContent.trim().slice(0,40)]=p.classList.contains('shut')?1:0;localStorage.setItem(k,JSON.stringify(m))}catch(x){}});
+let foldQ=0;const foldScan=()=>{foldQ=0;let m={};try{m=JSON.parse(localStorage.getItem('bfs_fold')||'{}')}catch(x){}
+ document.querySelectorAll('.nwside .panel').forEach(p=>{const h=p.querySelector(':scope>h3');if(!h)return;
+  if(!p.dataset.fold){p.dataset.fold=1;h.setAttribute('role','button');h.tabIndex=0;if(m[h.textContent.trim().slice(0,40)])p.classList.add('shut')}
+  const rows=p.querySelectorAll(':scope>.ntop,:scope>.hrow');if(rows.length>6&&!p.querySelector(':scope>.bshowall')){p.classList.add('clip');const b=document.createElement('button');b.type='button';b.className='ghost bshowall';b.textContent=`Show all ${rows.length}`;
+   b.onclick=()=>{p.classList.toggle('clip');b.textContent=p.classList.contains('clip')?`Show all ${rows.length}`:'Show fewer'};p.appendChild(b)}})};
+new MutationObserver(()=>{if(!foldQ)foldQ=requestAnimationFrame(foldScan)}).observe(document.documentElement,{childList:true,subtree:true});
 // ---------------------------------------------------------------- a fantasy player (NBA, NHL, MLB) from search
 // ---------------------------------------------------------------- search
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9#@ ]+/g,' ').replace(/\s+/g,' ').trim();

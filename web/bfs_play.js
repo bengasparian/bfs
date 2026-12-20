@@ -9,12 +9,12 @@ const B=BFS,E=esc,st=B.st,$=id=>document.getElementById(id);
 // ------------------------------------------------------------------ the games (max = most points one play can pay;
 // gap = seconds a real play takes at least; both are also in firestore.rules)
 const G={
- ft:{n:'Around the World',sp:'nba',k:'arcade',max:100,gap:25,d:'3D. Ten spots from the free-throw line out to the logo. Pull down into the green band, flick up at the rim. Three in a row and you\'re on fire. Five levels, Rookie to Legend.'},
- pk:{n:'Penalty Shootout',sp:'soccer',k:'arcade',max:100,gap:25,d:'3D. Swipe to the spot you want, swipe fast for pace, curve it to bend it. Every keeper has a style, and some learn where you like to shoot. Five levels.'},
- hr:{n:'Home Run Derby',sp:'mlb',k:'arcade',max:100,gap:25,d:'3D, under the lights. Tap on the ball as it reaches the plate: timing sets the direction, where you tap sets the launch. Real exit velocity, launch angle and distance. Five levels.'},
- fg:{n:'Field Goal',sp:'nfl',k:'arcade',max:100,gap:25,d:'3D. Eight kicks from 25 to 60 yards. Read the wind on the ribbons, swipe at the posts; overswing and you hook it. Doink it and it might still go in. Five levels.'},
- so:{n:'Shootout',sp:'nhl',k:'arcade',max:100,gap:20,d:'3D. Five breakaways. Drag to deke and make the goalie slide, then flick up to shoot before you run out of ice. Go high when he drops. Five levels.'},
- fd:{n:'Flappy Dunk',sp:'nba',k:'arcade',max:100,gap:20,np:1,d:'Tap to bounce the ball and drop it through each hoop from above, like the original. Clip the rim and it bounces; miss a hoop and the run ends. Swishes count double, three in a row and you are on fire.'},
+ ft:{n:'Around the World',sp:'nba',k:'arcade',max:100,gap:25,d:'3D. Ten spots, free-throw line to the logo. Hold to rise, keep your aim on the rim against the drift, release in the green.'},
+ pk:{n:'Penalty Shootout',sp:'soccer',k:'arcade',max:100,gap:25,d:'3D. Five penalties against keepers with their own styles. Read his lean, pick your corner, strike it clean.'},
+ hr:{n:'Home Run Derby',sp:'mlb',k:'arcade',max:100,gap:25,d:'3D. Ten pitches under the lights. Read the pitch, tap where it crosses the plate and time the swing.'},
+ fg:{n:'Field Goal',sp:'nfl',k:'arcade',max:100,gap:25,d:'3D. Eight kicks from 25 to 60 yards. Aim into the wind, swing for power, then tap the accuracy needle.'},
+ so:{n:'Shootout',sp:'nhl',k:'arcade',max:100,gap:20,d:'3D. Five breakaways. Deke to make the goalie bite, settle, then flick a clean shot to the open spot.'},
+ fd:{n:'Flappy Dunk',sp:'nba',k:'arcade',max:100,gap:20,np:1,d:'Tap to bounce the ball through each hoop. Swishes count double; three in a row and you are on fire.'},
  hl:{n:'Higher or Lower',sp:'all',k:'know',max:150,gap:20,d:'Pick a sport. Two real numbers at a time, from this season and from great single seasons back to 2004: higher or lower? 10 a right answer, up to 15 in a row.'},
  gp:{n:'Guess the Player',sp:'all',k:'know',max:100,gap:20,d:'Pick a sport. A player from any season since 2004, and a different mix of clues each time: where he was born, his college, his draft, his size, his awards, the leaderboards he topped. Fewer clues, more points.'},
  tr:{n:'Trivia Blitz',sp:'all',k:'know',max:100,gap:30,d:'Pick a sport. 10 questions from thousands: champions and MVPs back to 1980, World Cups back to 1930, Heisman winners, stat leaders and awards back to 2004, where players went to college, were born and were drafted, and this season\'s numbers. 90 seconds, and no repeats until you\'ve seen them all.'},
