@@ -1085,3 +1085,17 @@ body[data-tab=players] #ticker,body[data-tab=help] #ticker,body[data-tab=draft] 
 }
 /* the site header clears the status bar too (a border, so its own padding is untouched; zero outside the home-screen app) */
 body.bfs2 .top{border-top:env(safe-area-inset-top,0px) solid var(--bg)}
+/* every pop-up on the site, old and new, on phones and in the home-screen app: its close control sits below the status bar and
+   the notch, is a full 44px tap target, stays put while the page scrolls, and is never under anything else */
+.artbox button.artx,.botx,.accx,#mdfsx,#gmback{min-width:44px;min-height:44px;touch-action:manipulation}
+@media (max-width:760px){
+ .artv{padding-top:0!important}
+ .artbox{padding-top:env(safe-area-inset-top,0px)}
+ .artbox button.artx{position:fixed!important;top:calc(10px + env(safe-area-inset-top,0px))!important;right:calc(10px + env(safe-area-inset-right,0px))!important;z-index:130!important;width:44px!important;height:44px!important;border-radius:50%!important;background:rgba(3,6,13,.82)!important;color:#fff!important;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+ .artbg{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+ .gmfs .gmbar,.mdfs .mdfsh{padding-top:calc(6px + env(safe-area-inset-top,0px))!important;position:sticky;top:0;z-index:5;background:var(--bg)}
+ .mdfs{padding-top:calc(10px + env(safe-area-inset-top,0px))!important}
+ .botx{width:44px;height:44px}
+ .accdlg{padding-top:calc(20px + env(safe-area-inset-top,0px))!important}
+ .sheetbox{padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+}
