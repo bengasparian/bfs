@@ -74,10 +74,32 @@ def bio(sp, aid, refs):
     ex = (j.get("experience") or {}).get("years")
     if ex is not None and j.get("active"): o["exp"] = int(ex)
     o["act"] = bool(j.get("active"))
+    if j.get("jersey"): o["jer"] = str(j["jersey"])
     for k in ("bats", "throws"):
         v = (j.get(k) or {}).get("displayValue")
         if v: o[k] = v
     return o
+
+
+def career(sp, aid, refs):
+    """the teams he played for, season by season, from ESPN's statistics log: [[season year, team name], ...]"""
+    j = S.get_json(f"{CORE}{LG[sp]}/athletes/{aid}/statisticslog?lang=en&region=us", timeout=30, tries=2)
+    if not CAREER_LOGGED:
+        CAREER_LOGGED.append(1); print("  statisticslog sample keys:", list(j.keys())[:8], str(j.get("entries", [])[:1])[:300], flush=True)
+    out = []
+    for e in j.get("entries") or []:
+        m = re.search(r"/seasons/(\d{4})", (e.get("season") or {}).get("$ref", ""))
+        if not m: continue
+        y = int(m.group(1))
+        for st in e.get("statistics") or []:
+            tr = (st.get("team") or {}).get("$ref")
+            if tr:
+                nm_ = ref_name(tr, refs)
+                if nm_ and [y, nm_] not in out: out.append([y, nm_])
+    return sorted(out)
+
+
+CAREER_LOGGED = []
 
 
 def update(src):
@@ -106,6 +128,18 @@ def update(src):
         for k, o in ex.map(one, todo[:1500]):
             if o is not None and o.get("n"): P[k] = o; done += 1
     print(f"  people: {done} bios fetched, {sum(1 for k in P if not k.startswith('_'))} kept, {max(0, len(todo) - done)} to go", flush=True)
+    # each person's teams by season (for Guess the Player and the Daily Grid), within its own time budget
+    need = [k for k in P if not k.startswith("_") and "ts" not in P[k]]
+    dl2 = time.time() + float(os.environ.get("BFS_CAREER_SECONDS", "300")); got = 0
+    def two(k):
+        if time.time() > dl2: return k, None
+        sp, aid = k.split(":")
+        try: return k, career(sp, aid, refs)
+        except Exception: return k, None
+    with ThreadPoolExecutor(8) as ex:
+        for k, ts in ex.map(two, need[:1200]):
+            if ts is not None: P[k]["ts"] = ts; got += 1
+    print(f"  people careers: {got} fetched, {sum(1 for k in P if not k.startswith('_') and 'ts' in P[k])} have teams by season", flush=True)
     return P
 
 

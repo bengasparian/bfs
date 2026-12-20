@@ -77,6 +77,9 @@ jobs:
         id: stories
         continue-on-error: true
         run: python -m sports.stories
+      - name: Rosters (current players, once a day)
+        continue-on-error: true
+        run: python -m sports.rosters
       - name: Trivia bank (champions since 1980, season leaders and awards since 2004)
         id: trivia
         continue-on-error: true
