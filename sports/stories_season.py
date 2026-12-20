@@ -160,7 +160,8 @@ def awards(sport, LD, story, NOW):
 
 def season_stories(load, story, NOW, ET):
     """one season story a day for each league in season"""
-    out = []; day = NOW.astimezone(ET).date()
+    NOW = NOW.astimezone(ET)                     # every key and "today" is the US Eastern date, so a late-evening run never makes a second piece
+    out = []; day = NOW.date()
     try: LDS = (load("leaders") or {}).get("sports") or {}
     except Exception: LDS = {}
     for sport in ("nba", "nhl", "nfl", "ncaam", "ncaaf", "mlb", "wnba"):

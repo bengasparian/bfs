@@ -8,7 +8,7 @@ note is the same number the chart draws.
 
 enrich(story, D) is idempotent: blocks it added before (marked "x") are removed and written again.
 """
-import math
+import math, re
 
 SOC = {"epl", "laliga", "bund", "seriea", "ligue1", "mls", "ucl"}
 UNIT = {"nba": "points", "wnba": "points", "ncaam": "points", "nfl": "points", "ncaaf": "points", "nhl": "goals", "mlb": "runs"}
@@ -703,8 +703,22 @@ def talk_bars(c, s, D):
         B = sorted(B, key=lambda b: -b["v"]); live = [b for b in B if b["v"] >= 5]
         return [f"{B[0]['x']} carry the race at {plain(B[0]['v'])}%, " + (f"with {B[1]['x']} next at {plain(B[1]['v'])}%. " if len(B) > 1 else "")
                 + f"Only {len(live)} team{'s have' if len(live) != 1 else ' has'} a 1-in-20 shot or better; everyone else needs the season to go sideways."], {"lead": B[0]["x"]}
-    hi = [b for b in B if b.get("hi")] or B; lo = [b for b in B if not b.get("hi")]
     m = lambda L: sum(b["v"] for b in L) / len(L) if L else None
+    y = str(c.get("y") or "")
+    if "won by" not in y:                        # not a game-margin chart: talk about the bars as they are
+        yl = re.sub(r"\s*\(.*?\)", "", y).strip() or u; f = sg if any(b["v"] < 0 for b in B) else plain
+        hi = [b for b in B if b.get("hi")]; lo = [b for b in B if not b.get("hi")]
+        if len(hi) == 1 and lo:
+            h = hi[0]; mx = max(b["v"] for b in lo); mn = min(b["v"] for b in lo)
+            where = ("the tallest bar on the chart" if h["v"] > mx else "the lowest bar on the chart" if h["v"] < mn else "inside the range of the others")
+            return [f"The highlighted bar ({h['x']}) is {f(h['v'])} {yl}, {where}. The other {len(lo)} average {f(m(lo))}, so the gap is {plain(abs(h['v'] - m(lo)))}."], {"hi": h["x"]}
+        if hi and lo:
+            return [f"The highlighted bars average {f(m(hi))} {yl}; the rest average {f(m(lo))}. That gap is the story."], {"hi": len(hi)}
+        S_ = sorted(B, key=lambda b: -b["v"])
+        if len(S_) < 2: return [], {}
+        return [f"{S_[0]['x']} {'is' if sp in SOC or len(B) < 3 else 'sits'} at the top of the chart ({f(S_[0]['v'])} {yl}) and {S_[-1]['x']} at the bottom ({f(S_[-1]['v'])}). "
+                f"The spread between them is {plain(S_[0]['v'] - S_[-1]['v'])}."], {"top": S_[0]["x"]}
+    hi = [b for b in B if b.get("hi")] or B; lo = [b for b in B if not b.get("hi")]
     cl = CLOSE.get(sp, 1); close = [b for b in hi if abs(b["v"]) <= cl]; cw = sum(1 for b in close if b["v"] > 0)
     out = [f"In the stretch this story is about, the average margin was {sg(m(hi))} {u} a {game(sp)}"
            + (f", against {sg(m(lo))} the rest of the way" if lo else "") + ". "

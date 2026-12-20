@@ -7,7 +7,7 @@ record), upsets, game previews, player form (hot and cold), BFS vs the polls (co
 belt tracker (boxing).
     python -m sports.stories        -> data/stories.json (newest first; older stories kept 45 days)
 """
-import os, sys, json, math, datetime
+import os, sys, re, json, math, datetime
 import numpy as np, pandas as pd
 from . import sources as S
 from .games import T0, ET
@@ -606,6 +606,15 @@ def build():
     # a story keeps its first publish time; its numbers update while its subject is current
     for s in new: s["first"] = first_of.get(s["id"], s["at"]); s.pop("score", None)
     kept = [s for s in old if s["id"] not in ids and s.get("first", s["at"]) >= cut]
+    # older performance pieces: the dek names what was counted ("Only 435 45-point games"), from the story's own rarity line
+    for s in kept:
+        if s["kind"] == "perf" and "like it" in s.get("dek", ""):
+            m = next((re.search(r"only ([\d,]+) (.+?), about one in", b.get("p", "")) for b in s["blocks"] if isinstance(b, dict) and "there have been only" in b.get("p", "")), None)
+            if m: s["dek"] = re.sub(r"Only [\d,]+ (games )?like it", f"Only {m.group(1)} {m.group(2)}", s["dek"])
+    # one season piece per league per (Eastern) day: an earlier one from the same day is replaced, not stacked
+    etd = lambda s: datetime.datetime.fromisoformat(s.get("first", s["at"])).astimezone(ET).date()
+    sday = {(s["sport"], etd(s)) for s in new if s["kind"] == "season"}
+    kept = [s for s in kept if not (s["kind"] == "season" and (s["sport"], etd(s)) in sday)]
     allst = sorted(new + kept, key=lambda s: s["first"], reverse=True)[:400]
     # every story teaches: how to read each chart (worked through with its own numbers), the idea behind it, and the terms it uses
     from .explain import enrich

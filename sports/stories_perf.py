@@ -146,7 +146,7 @@ def bb_write(sport, r, C, H, best, since, story):
          "perf": [f"{name} goes {int(r.fgm)}-for-{int(r.fga)}", f"Perfect: {name} doesn't miss in {int(r.fga)} shots"],
          "5x5": [f"{name}'s five-by-five", f"{name} does a little of everything (5x5)"],
          "gmsc": [f"{name} has the night of the season", f"{name}'s {int(r.pts)}-point, {int(r.reb)}-rebound masterpiece" if r.reb >= r.ast else f"{name}'s {int(r.pts)}-point, {int(r.ast)}-assist masterpiece"]}[k]
-    dek = f"{int(r.pts)} pts, {int(r.reb)} reb, {int(r.ast)} ast vs {opp}. " + ((f"Only {cnt:,} games like it since {since}." if sport != "ncaam" else f"Only {cnt:,} like it in Division I this season.") if cnt > 1 else "Nothing else like it in the data.")
+    dek = f"{int(r.pts)} pts, {int(r.reb)} reb, {int(r.ast)} ast vs {opp}. " + ((f"Only {cnt:,} {what} since {since}." if sport != "ncaam" else f"Only {cnt:,} {what} in Division I this season.") if cnt > 1 else "Nothing else like it in the data.")
     s = story(sid, sport, "perf", pick(sid, *T), dek, blocks, player={"id": str(int(num(r.athlete_id))), "n": name, "hs": f"https://a.espncdn.com/i/headshots/{HS[sport]}/players/full/{int(num(r.athlete_id))}.png"})
     s["score"] = sc; s["day"] = str(pd.Timestamp(r.game_date).date()); return s
 
@@ -207,7 +207,7 @@ def nhl_stories(story, now, recent_days=3):
                                 f"({sea.points.mean():.2f} points a game)."})
         T = {"hat": [f"Hat trick: {name} scores {int(r.goals)}", f"{name} fills the net with {int(r.goals)} goals", f"Hats on the ice for {name}"],
              "pts": [f"{name}'s {int(r.points)}-point night", f"{int(r.points)} points: {name} runs the show"]}[k]
-        st = story(sid, "nhl", "perf", pick(sid, *T), f"{int(r.goals)} G, {int(r.assists)} A. {'Only ' + format(c, ',') + ' games like it since 2011-12.' if c > 1 else 'A first in the data.'}", blocks, **({"player": pl} if pl else {}))
+        st = story(sid, "nhl", "perf", pick(sid, *T), f"{int(r.goals)} G, {int(r.assists)} A. {'Only ' + format(c, ',') + ' ' + what + ' since 2011-12.' if c > 1 else 'A first in the data.'}", blocks, **({"player": pl} if pl else {}))
         st["score"] = sc; st["day"] = str(r.day); out.append(st)
     # goalies: a 45-save win, or a shutout on 35+ shots
     for r in g[(g.day >= cut)].itertuples():
@@ -373,7 +373,7 @@ def nfl_write(r, best, gid, gg, PP, E, NFL_AB, H, story):
         dw = " or ".join(["first", "second", "third", "fourth"][d - 1] for d, _ in perfect)
         T = [f"{name} goes {int(r.completions)}-of-{int(r.attempts)} and never misses on {dw} down", f"{int(r.completions)} of {int(r.attempts)}, and perfect on {dw} down: {name}"]
     sid = f"perf-nfl-{gid}-{r.player_id}"; e = E.get(r.player_id)
-    dek = f"Week {int(r.week)} vs {opp}. " + (f"Only {cnt:,} games like it since 2016." if cnt > 1 else "A first since at least 2016.")
+    dek = f"Week {int(r.week)} vs {opp}. " + (f"Only {cnt:,} {what} since 2016." if cnt > 1 else "A first since at least 2016.")
     s = story(sid, "nfl", "perf", pick(sid, *T), dek, blocks, **({"player": {"id": e, "n": name, "hs": f"https://a.espncdn.com/i/headshots/nfl/players/full/{e}.png"}} if e else {}))
     s["score"] = sc; s["day"] = str(gg.day); return s
 
