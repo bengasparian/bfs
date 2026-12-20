@@ -262,6 +262,12 @@ def build():
     try: leaders(B, src)
     except Exception as e: print(f"  trivia leaders: {e}", file=sys.stderr)
     os.makedirs(OUT, exist_ok=True)
+    # all-time player facts (birthplace, college, draft, awards, the Heisman): Guess the Player, Higher or Lower, more questions
+    try:
+        from . import trivia_people as TP
+        TP.add_questions(B, TP.build(src))
+    except Exception as e:
+        import traceback; traceback.print_exc(); print(f"  trivia people: {e}", file=sys.stderr)
     if src.get("seasons"): json.dump(src, open(SRC, "w"), separators=(",", ":"), ensure_ascii=False)
     out = {"v": 1, "made": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "n": len(B.Q), "q": B.Q}
     json.dump(out, open(os.path.join(OUT, "trivia.json"), "w"), separators=(",", ":"), ensure_ascii=False)

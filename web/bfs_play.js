@@ -15,9 +15,9 @@ const G={
  fg:{n:'Field Goal',sp:'nfl',k:'arcade',max:100,gap:25,d:'3D. Eight kicks from 25 to 60 yards. Read the wind on the ribbons, swipe at the posts; overswing and you hook it. Doink it and it might still go in. Five levels.'},
  so:{n:'Shootout',sp:'nhl',k:'arcade',max:100,gap:20,d:'3D. Five breakaways. Drag to deke and make the goalie slide, then flick up to shoot before you run out of ice. Go high when he drops. Five levels.'},
  fd:{n:'Flappy Dunk',sp:'nba',k:'arcade',max:100,gap:20,np:1,d:'Tap to bounce the ball and drop it through each hoop from above, like the original. Clip the rim and it bounces; miss a hoop and the run ends. Swishes count double, three in a row and you are on fire.'},
- hl:{n:'Higher or Lower',sp:'all',k:'know',max:150,gap:20,d:'Pick a sport. Real BFS numbers two at a time: higher or lower? 10 a right answer, up to 15 in a row.'},
- gp:{n:'Guess the Player',sp:'all',k:'know',max:100,gap:20,d:'Pick a sport. Clues one at a time: position, team, stat line, initials. Fewer clues, more points.'},
- tr:{n:'Trivia Blitz',sp:'all',k:'know',max:100,gap:30,d:'Pick a sport. 10 questions from more than a thousand: champions and MVPs back to 1980, World Cups back to 1930, stat leaders and awards back to 2004, and this season\'s numbers. 90 seconds, and no repeats until you\'ve seen them all.'},
+ hl:{n:'Higher or Lower',sp:'all',k:'know',max:150,gap:20,d:'Pick a sport. Two real numbers at a time, from this season and from great single seasons back to 2004: higher or lower? 10 a right answer, up to 15 in a row.'},
+ gp:{n:'Guess the Player',sp:'all',k:'know',max:100,gap:20,d:'Pick a sport. A player from any season since 2004, and a different mix of clues each time: where he was born, his college, his draft, his size, his awards, the leaderboards he topped. Fewer clues, more points.'},
+ tr:{n:'Trivia Blitz',sp:'all',k:'know',max:100,gap:30,d:'Pick a sport. 10 questions from thousands: champions and MVPs back to 1980, World Cups back to 1930, Heisman winners, stat leaders and awards back to 2004, where players went to college, were born and were drafted, and this season\'s numbers. 90 seconds, and no repeats until you\'ve seen them all.'},
  gr:{n:'Daily Grid',sp:'nba',k:'know',max:200,gap:72000,d:'Nine squares, each a team and a stat. Name a player who fits each one. One puzzle a day.'},
  pick:{n:"Pick'em",sp:'all',k:'predict',srv:1,d:"Pick today's winners. A right pick pays more the less BFS believed in it (up to 40 a game)."},
 };
@@ -389,19 +389,52 @@ function HL(el,done,hud,sp){let streak=0,alive=true;
   const sets=[];LS_.forEach((s,i)=>{const X=L&&L.sports&&L.sports[s];(X&&X.cats||[]).filter(c=>(c.rows||[]).length>=10&&!/kickoff/i.test(c.n||'')).forEach(c=>sets.push({lab:`${LGN[s]} · ${c.n}`,items:c.rows.map((r,k)=>({n:r.n,sub:`${r.tm||''} · ${qord(k+1)} in the ${LGN[s]}`,v:r.v,dv:r.dv,img:null}))}));
    const D=Ds[i];if(D&&D.order&&D.order.length>=10){const T=D.order.map(t=>D.teams[t]);sets.push({lab:`${LGN[s]} · BFS Power`,items:T.map((t,k)=>({n:t.n,sub:`${t.rec||''} · No. ${k+1}`,v:t.P,dv:sgn(t.P),img:t.logo}))});
     const off=T.filter(t=>t.off!=null).sort((a,b)=>b.off-a.off);if(off.length>=10)sets.push({lab:`${LGN[s]} · BFS offense rating`,items:off.map((t,k)=>({n:t.n,sub:`No. ${k+1} offense`,v:t.off,dv:sgn(t.off),img:t.logo}))})}});
-  if(!sets.length){card(el,'<p>Not enough live numbers for this sport right now.</p>');return}
-  const draw=()=>{if(!alive)return;const S=rnd(sets),N=S.items.length,gap=streak<3?5+Math.floor(Math.random()*6):streak<7?2+Math.floor(Math.random()*3):1;
+  // all time: single seasons since 2004 (top-five finishes on ESPN's leaderboards), half of the rounds
+  const PP=await B.data('people').catch(()=>null);const AT=(PP&&PP.hl||[]).filter(x=>LS_.includes(x.sp));
+  if(!sets.length&&!AT.length){card(el,'<p>Not enough live numbers for this sport right now.</p>');return}
+  const draw=()=>{if(!alive)return;const S=AT.length&&(!sets.length||Math.random()<.55)?rnd(AT):rnd(sets),N=S.items.length,gap=streak<3?5+Math.floor(Math.random()*6):streak<7?2+Math.floor(Math.random()*3):1;
    let i=Math.floor(Math.random()*Math.max(1,N-gap)),a=S.items[i],b=S.items[Math.min(N-1,i+gap)];if(Math.random()<.5)[a,b]=[b,a];if(a.v===b.v){setTimeout(draw,0);return}
    const img=o=>o.img?`<img src="${E(o.img)}" alt="" loading="lazy" onerror="this.remove()">`:'';
    hud(`Streak ${streak} · ${Math.min(150,streak*10)} pts`);
-   card(el,`<div class="hlstat">${E(S.lab)}</div><div class="hltier">${streak<3?'Warm-up: far apart':streak<7?'Pro: getting close':'Expert: neighbors in the rankings'}</div><div class="hlrow"><div class="hlc">${img(a)}<b>${E(a.n)}</b><small>${E(a.sub)}</small><span class="hlv">${E(String(a.dv))}</span></div><div class="hlvs">vs</div><div class="hlc">${img(b)}<b>${E(b.n)}</b><small>${E(b.sub.replace(/ · .*$/,''))}</small><span class="hlv">?</span></div></div>
+   card(el,`<div class="hlstat">${E(S.lab)}</div><div class="hltier">${streak<3?'Warm-up: far apart':streak<7?'Pro: getting close':'Expert: neighbors in the rankings'}</div><div class="hlrow"><div class="hlc">${img(a)}<b>${E(a.n)}</b><small>${E(a.sub)}</small><span class="hlv">${E(String(a.dv))}</span></div><div class="hlvs">vs</div><div class="hlc">${img(b)}<b>${E(b.n)}</b><small>${E(/ · /.test(b.sub)?b.sub.replace(/ · .*$/,''):b.sub)}</small><span class="hlv">?</span></div></div>
    <div class="pgbtns"><button class="btn" data-hl="1" type="button">Higher</button><button class="btn" data-hl="-1" type="button">Lower</button></div>`);
    el.querySelectorAll('[data-hl]').forEach(x=>x.onclick=()=>{const up=+x.dataset.hl>0,ok=up?b.v>a.v:b.v<a.v;el.querySelectorAll('.hlv')[1].textContent=String(b.dv);el.querySelectorAll('.hlc small')[1].textContent=b.sub;el.querySelectorAll('[data-hl]').forEach(y=>y.disabled=true);
     el.querySelector('.hlrow').classList.add(ok?'good':'bad');if(ok){streak++;if(streak>=15){setTimeout(()=>done(150,'A perfect 15 in a row.'),800);return}setTimeout(draw,1000)}else setTimeout(()=>done(streak*10,`${streak} in a row.`),1300)})};
   draw()})();return {stop(){alive=false}}}
 
-// ---- Guess the Player: clues from where he ranks among the leaders, the obscure ones first
-function GP(el,done,hud,sp){let alive=true;
+// ---- Guess the Player, all time: players from every season since 2004 (league leaders and award winners), with clues drawn at
+// random from ESPN's records of them: where he was born, his college, his draft, his size, the awards he won and the leaderboards
+// he topped. Each game picks a different mix, hard clues first; no clue just names his position.
+function GP(el,done,hud,sp){let alive=true,fb=null;
+ (async()=>{const PP=await B.data('people').catch(()=>null);const LS_=lsOf(sp);
+  const pool=(PP&&PP.p||[]).filter(p=>LS_.includes(p.sp));
+  if(pool.length<40){fb=GP0(el,done,hud,sp);return}
+  const ht=x=>String(x||'').replace(/'\s*/,"'").replace(/"/,'"');
+  const clueSet=p=>{const lg=LGN[p.sp],H=[],M=[],Ez=[];
+   if(p.born)H.push(`Born in ${p.born}`);if(p.dob)H.push(`Born in ${p.dob.slice(0,4)}`);if(p.ht&&p.wt)H.push(`Listed at ${ht(p.ht)}, ${p.wt}`);
+   if(p.col&&p.sp!=='mlb'&&p.sp!=='nhl')H.push(`Played college ${p.sp==='nfl'?'football':'basketball'} at ${p.col}`);
+   if(p.bats&&p.throws)H.push(`Bats ${p.bats.toLowerCase()}, throws ${p.throws.toLowerCase()}`);
+   const minor=(p.lead||[]).filter(x=>x[3]>1&&!x[5]);if(minor.length){const x=rnd(minor);H.push(`Finished ${qord(x[3])} in the ${lg} in ${x[2]} in ${x[0]} (${x[4]})`)}
+   if(p.dr){M.push(p.dr[2]<=40?`Drafted in ${p.dr[0]}: round ${p.dr[1]}, pick ${p.dr[2]}`:`Drafted in ${p.dr[0]}, in round ${p.dr[1]}`);if(p.dt)M.push(`Drafted by the ${p.dt}`)}
+   if(p.heis)M.push(`Won the Heisman Trophy (${p.heis})`);
+   const yrs=[...new Set((p.lead||[]).map(x=>x[1]))];if(yrs.length>=2)M.push(`Was a top-five ${lg} leader in ${yrs.length} different seasons between ${p.lead[0][0]} and ${p.lead[p.lead.length-1][0]}`);
+   (p.aw||[]).forEach(a=>M.push(`Won the ${a[2]} for the ${a[0]} season`));
+   const led=(p.lead||[]).filter(x=>x[3]===1&&!x[5]);if(led.length){const x=rnd(led);Ez.push(`Led the ${lg} in ${x[2]} in ${x[0]} (${x[4]})`)}
+   if(p.ctry)Ez.push(`Born outside the U.S., in ${p.ctry}`);
+   const pick=(L,k)=>shuffle(L.slice()).slice(0,k);let C=[...pick(H,2),...pick(M,2),...pick(Ez,1)];
+   if(C.length<5)C=C.concat(pick([...H,...M,...Ez].filter(c=>!C.includes(c)),5-C.length));
+   C.push(`Plays (or played) in the ${lg}`);C.push(`Initials: ${p.n.split(' ').map(x=>x[0]).join('. ')}.`);return C};
+  let p,clues,t=0;do{p=rnd(pool);clues=clueSet(p);t++}while(clues.length<6&&t<50);
+  const names=uniq(pool.map(o=>o.n));let shown=1;const pts=()=>Math.max(20,100-(shown-1)*14);
+  const paint=msg=>{if(!alive)return;hud(`Clue ${shown}/${clues.length} · worth ${pts()} pts`);
+   card(el,`<p class="bmut">All-time · ${E(LS_.length>1?'any league':LGN[p.sp])} · players from every season since 2004</p><ol class="gpc">${clues.slice(0,shown).map(c=>`<li>${E(c)}</li>`).join('')}</ol><div class="gpin"><input id="gpq" placeholder="Type a name" autocomplete="off"><div id="gpac" class="gpac"></div></div>${msg?`<p class="bmut">${msg}</p>`:''}<div class="pgbtns"><button class="ghost" id="gpmore" type="button"${shown>=clues.length?' disabled':''}>Next clue (−14)</button><button class="ghost" id="gpgive" type="button">Give up</button></div>`);
+   const q=$('gpq'),ac=$('gpac');q.focus();
+   q.oninput=()=>{const v=q.value.toLowerCase().trim();ac.innerHTML=v.length<2?'':names.filter(x=>x.toLowerCase().includes(v)).slice(0,6).map(x=>`<button type="button" data-n="${E(x)}">${E(x)}</button>`).join('');
+    ac.querySelectorAll('[data-n]').forEach(bn=>bn.onclick=()=>{if(bn.dataset.n===p.n){done(pts(),`${p.n}, in ${shown} clue${shown>1?'s':''}.`)}else{if(shown<clues.length)shown++;paint(`Not ${E(bn.dataset.n)}.`)}})};
+   $('gpmore').onclick=()=>{shown=Math.min(clues.length,shown+1);paint()};$('gpgive').onclick=()=>done(0,`It was ${p.n}.`)};
+  paint()})();return {stop(){alive=false;if(fb)fb.stop()}}}
+// (the this-season version: used until the all-time player records have loaded)
+function GP0(el,done,hud,sp){let alive=true;
  (async()=>{const LS_=lsOf(sp).filter(s=>!['ncaam','ncaaf'].includes(s)||sp==='college');const [L,Ds]=await Promise.all([B.data('leaders'),Promise.all(LS_.map(s=>B.data(s).catch(()=>null)))]);
   const by={};LS_.forEach((s,i)=>{const X=L&&L.sports&&L.sports[s];(X&&X.cats||[]).filter(c=>!/kickoff|personal fouls/i.test(c.n||'')).forEach(c=>(c.rows||[]).forEach((r,k)=>{const key=s+'|'+r.n;const o=by[key]=by[key]||{s,n:r.n,tm:r.tm,pos:r.pos,id:r.id,D:Ds[i],ranks:[]};o.ranks.push({c:c.n,k:k+1,dv:r.dv})}))});
   const C=Object.values(by).filter(o=>o.ranks.length>=2&&o.tm);if(C.length<10){card(el,'<p>Not enough live numbers for this sport right now. Try All sports.</p>');return}
