@@ -12,7 +12,7 @@ export async function start(el,done,hud){
  S.ui.parentNode.insertBefore(cv,S.ui);const c=cv.getContext('2d');
  let W=0,H=0,DPR=1,U=1;const fit=()=>{const r=cv.getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);U=H/VIEW};
  fit();new ResizeObserver(fit).observe(cv);
- const LV=await S.intro({id:'fd',sport:'Arcade',title:'Flappy Dunk',how:['Tap to bounce the ball up, then drop it through each hoop from above.','Clip the rim and it bounces off. Fly past a hoop without scoring, or hit the floor, and the run is over.','A clean swish is worth double; three in a row and you are on fire. Faster, narrower and moving hoops at higher levels.']}),D=lvD(LV);
+ const LV=await S.intro({id:'fd',sport:'Arcade',title:'Flappy Dunk',how:['Tap to bounce the ball up, then drop it through each hoop from above.','Clip the rim and it bounces off. Fly past a hoop without scoring, or hit the floor, and the run is over.','A clean swish is worth double (triple once you are on fire); three in a row and you are on fire. Faster, narrower and moving hoops at higher levels.']}),D=lvD(LV);
  const RIM=.82-D*.2,SPD0=4.1+D*1.1,GAP=6.4-D*.4;          // rim half-width, scroll speed, distance between hoops (units)
  let x=0,y=5,vy=0,score=0,swishes=0,streak=0,phase='ready',dead=false,spd=SPD0,deadT=0,rot=0,flapT=9;
  const hoops=[],parts=[],pops=[];let nextX=7,lastY=5;
@@ -62,20 +62,23 @@ export async function start(el,done,hud){
   c.save();c.translate(bx,by);c.rotate(rot);c.strokeStyle='rgba(20,10,5,.85)';c.lineWidth=Math.max(1.2,r*.09);c.beginPath();c.moveTo(-r,0);c.lineTo(r,0);c.moveTo(0,-r);c.lineTo(0,r);c.stroke();
   c.beginPath();c.arc(-r*1.15,0,r*.75,-.75,.75);c.stroke();c.beginPath();c.arc(r*1.15,0,r*.75,Math.PI-.75,Math.PI+.75);c.stroke();c.restore();
   c.fillStyle='rgba(0,0,0,.25)';c.beginPath();c.ellipse(bx,PY(FLOOR)+U*.06,r*clamp(1.2-(y-FLOOR)*.08,.3,1.1),r*.18,0,0,7);c.fill()};
- S.onFrame=(dt,t)=>{dt=Math.min(dt,.05);flapT+=dt;
-  if(window.__bfs3dAuto&&!dead){const h=hoops.find(h=>!h.done);if(h&&y<h.y+1.1+Math.max(0,(h.x-x))*.25&&vy<1)flap();else if(phase==='ready')flap()}   // test hook
-  if(phase==='play'&&!dead){vy-=G*dt;const py=y;y+=vy*dt;x+=spd*dt;spd+=dt*.03;rot+=dt*spd*1.2;
+ S.state=()=>({x,y,vy,score,swishes,streak,dead,phase,next:hoops.find(h=>!h.done)});   // (read by the test scripts)
+ const phys=(dt,t)=>{vy-=G*dt;const py=y;y+=vy*dt;x+=spd*dt;spd+=dt*.03;rot+=dt*spd*1.2;
    if(y>CEIL){y=CEIL;vy=Math.min(vy,0)}
    for(const h of hoops){if(h.mov)h.y=h.y0+Math.sin(t*1.3+h.ph)*h.mov;h.sw=Math.max(0,h.sw-dt*1.2);
     const dx=x-h.x,dy=y-h.y;
     // the two ends of the rim: the ball bounces off them
     for(const ex of [-RIM,RIM]){const ddx=dx-ex,dd=Math.hypot(ddx,dy);if(dd<BR+.07){const nx=ddx/dd,ny=dy/dd;const vn=vy*ny+spd*nx*.3;if(vn<0)vy-=1.7*vn*ny;y=h.y+ny*(BR+.075);if(!h.touched){SND.rim()}h.touched=true}}
-    if(!h.done&&py>h.y&&y<=h.y&&Math.abs(dx)<RIM-BR*.55){h.done=true;h.scored=true;const sw=!h.touched;h.sw=1;score+=sw?2:1;if(sw){swishes++;streak++}else streak=0;
-     S.combo(streak,streak>=3?'🔥':1);S.haptic(sw?[15,20,30]:12);pops.push({x:h.x,y:h.y+1,t:0,s:sw?'+2':'+1'});burst(h.x,h.y,sw?26:12,sw?['#facc15','#ffffff','#22d3ee']:['#fdba74','#ffffff']);
-     SND.swish();if(sw&&streak>=3)SND.cheer(.5);S.call(sw?(streak>=3?'ON FIRE!':'SWISH!'):'BUCKET','good',sw?'+2':'+1');tick()}
+    if(!h.done&&py>h.y&&y<=h.y&&Math.abs(dx)<RIM-BR*.55){h.done=true;h.scored=true;const sw=!h.touched;h.sw=1;const fire=sw&&streak>=2;score+=sw?(fire?3:2):1;if(sw){swishes++;streak++}else streak=0;
+     S.combo(streak,streak>=3?'🔥':1);S.haptic(sw?[15,20,30]:12);pops.push({x:h.x,y:h.y+1,t:0,s:sw?(fire?'+3':'+2'):'+1'});burst(h.x,h.y,sw?26:12,sw?['#facc15','#ffffff','#22d3ee']:['#fdba74','#ffffff']);
+     SND.swish();if(sw&&streak>=3)SND.cheer(.5);S.call(sw?(streak>=3?'ON FIRE!':'SWISH!'):'BUCKET','good',sw?(fire?'+3 on fire':'+2'):'+1');tick()}
     if(!h.done&&dx>RIM+BR){h.done=true;die('Missed the hoop')}}
    if(y<FLOOR+BR){y=FLOOR+BR;die('Hit the floor')}
-   while(hoops.length&&hoops[0].x<camX()-3){const h=hoops.shift();if(h.scored)gone++}while(nextX<x+W/U+8)addHoop()}
+   while(hoops.length&&hoops[0].x<camX()-3){const h=hoops.shift();if(h.scored)gone++}while(nextX<x+W/U+8)addHoop()};
+ S.onFrame=(dt,t)=>{dt=Math.min(dt,.05);flapT+=dt;
+  if(window.__bfs3dAuto&&!dead){const h=hoops.find(h=>!h.done);if(h&&y<h.y+1.1+Math.max(0,(h.x-x))*.25&&vy<1)flap();else if(phase==='ready')flap()}   // test hook
+  // the physics runs in small fixed steps (at most 12 ms), so a slow frame can't let the ball skip through a rim
+  if(phase==='play'&&!dead){const k=Math.max(1,Math.ceil(dt/.012));for(let i=0;i<k&&!dead;i++)phys(dt/k,t)}
   if(phase==='ready'){y=5+Math.sin(t*3)*.25;rot+=dt*2}
   if(dead){deadT+=dt;vy-=G*dt;y=Math.max(FLOOR+BR,y+vy*dt);if(y<=FLOOR+BR)vy=Math.abs(vy)*.45}
   parts.forEach(p=>{p.l-=dt;p.vy-=8*dt;p.x+=p.vx*dt;p.y+=p.vy*dt});for(let i=parts.length-1;i>=0;i--)if(parts[i].l<=0)parts.splice(i,1);

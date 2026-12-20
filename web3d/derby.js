@@ -94,10 +94,12 @@ export async function start(el,done,hud){
   if(Math.abs(e)>.13-D*.04||reach>1.15-D*.25){S.grade(Math.abs(e)>.13-D*.04?(e<0?'WAY EARLY':'WAY LATE'):reach>1.15-D*.25&&dy<0?'SWUNG OVER IT':'SWUNG UNDER IT','bad',Math.abs(e)>.13-D*.04?`${e<0?'Early':'Late'} by ${ms} ms`:'Tap right on the ball');return false}
   // contact quality: timing matters most, then how square you hit it. Tuned to derby hitters: a well-timed swing is 105-112 mph off
   // the bat, a perfect one up to 117, and the launch angle sits in the home-run window (24-34 degrees) when you tap the middle of the ball
-  const sq=clamp(1-Math.abs(dy)*.3-Math.pow(Math.abs(e)/.13,1.5)*.45-Math.abs(dx)*.08,0,1);
+  // chasing a pitch out of the zone: you can still hit it, but never square (a real hitter's discipline is part of the game)
+  const chase=!pitch.inZ,sq=clamp((1-Math.abs(dy)*.3-Math.pow(Math.abs(e)/.13,1.5)*.45-Math.abs(dx)*.08)*(chase?.72:1),0,1);
   const ev=Math.round(clamp(72+45*Math.pow(sq,.85)+rand(-1.5,1.5),45,118)),la=Math.round(clamp(27+dy*30+rand(-2,2),-25,75)),phi=Math.round(e/.13*44+rand(-3,3));
   const tq=Math.abs(e)<.025?'PERFECT TIMING':Math.abs(e)<.06?'ON TIME':e<0?'A BIT EARLY':'A BIT LATE';
   const cq=sq>.82&&la>=20&&la<=36?'BARRELED':la>45?'GOT UNDER IT':la<8?'TOPPED IT':sq>.6?'SOLID CONTACT':'OFF THE END';
+  if(chase&&cq!=='BARRELED'){S.grade('CHASED A BALL','ok',`Out of the zone · ${ev} mph off the bat. Let those go: a taken ball doesn't use a pitch`)}else
   S.grade(cq==='BARRELED'?'BARRELED!':tq,cq==='BARRELED'||(sq>.85&&Math.abs(e)<.025)?'perfect':sq>.55?'good':'ok',`${cq==='BARRELED'?tq.toLowerCase():cq.toLowerCase()} · ${ev} mph off the bat`);
   hit=fly(ev,la,phi);hit.ft=Math.round(project(ev,la,phi));ball.visible=true;trN=0;SND.crack();S.shake(.05);
   if(sq>.8&&la>18&&la<40)S.slowmo(.35,.5);return true};
