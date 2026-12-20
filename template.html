@@ -76,8 +76,8 @@
 <h3>Starting lineup</h3><div class="bar"><label>QB <input id="s_QB" type="number" min="0" max="3" value="1" style="width:64px"></label><label>RB <input id="s_RB" type="number" min="0" max="4" value="2" style="width:64px"></label><label>WR <input id="s_WR" type="number" min="0" max="4" value="2" style="width:64px"></label><label>TE <input id="s_TE" type="number" min="0" max="3" value="1" style="width:64px"></label><label>Flex <input id="s_FLEX" type="number" min="0" max="4" value="1" style="width:64px"></label><label>Superflex <input id="s_SF" type="number" min="0" max="2" value="0" style="width:64px"></label></div>
 <p class="m">Kickers and team defenses come along with your league: BFS projects them, sets them in your league's spots for them and counts them in the power rankings. They stay out of trade values, trade ideas and waiver targets. <button type="button" class="ghost" id="lg_clear" style="margin-left:6px">Remove league from this browser</button></p></details></section>
 
-<section id="draft" class="pane" hidden><div class="vh"><div><h1>Draft</h1><p>Mock drafts against smart AI teams, the pick-by-pick draft guide and draft tips, built for your league settings, plus the Spin Draft game.</p></div></div>
-<div class="subtabs" data-pane="draft" role="tablist"><button type="button" role="tab" data-sub="mock">Mock draft</button><button type="button" role="tab" data-sub="guide">Draft guide</button><a class="subtab-link" href="#s/play/games">Spin Draft is in BFS Play →</a></div>
+<section id="draft" class="pane" hidden><div class="vh"><div><h1>Draft</h1><p>Mock drafts against smart AI teams, the pick-by-pick draft guide and draft tips, built for your league settings.</p></div></div>
+<div class="subtabs" data-pane="draft" role="tablist"><button type="button" role="tab" data-sub="mock">Mock draft</button><button type="button" role="tab" data-sub="guide">Draft guide</button></div>
 <div id="md_wrap"><div class="panel" id="mdsetup"><h2>Draft settings</h2><div class="mdset">
 <label class="lb">League size<select id="md_teams"><option>8</option><option>10</option><option selected>12</option><option>14</option></select></label>
 <label class="lb">Your pick<select id="md_slot"></select></label>
@@ -2292,7 +2292,7 @@ function railHtml(tab,c){const others=COVER_TABS.filter(x=>x!==tab).map(stgLead)
 // ---------- NEW ON BFS: the features that set the site apart, on the home page's left side (a strip under the cover on
 // narrower screens). Numbers come from the data (prop-line accuracy, this week's top defense), never typed in by hand.
 function featList(){const R_=(D.lines||{}).real,A=R_&&R_.gap,dst=KDL.filter(x=>x.p==='DST'&&x.opp).sort((a,b)=>b.proj-a.proj)[0],pb=+(ls('ff_sdbest_ppr')||0);
- return [{k:'spin',tag:'New',ic:'🎰',t:'Spin Draft',x:`Now in BFS Play for the NFL, NBA, NHL and MLB: spin real teams, draft a lineup and play out a whole season for points.`},
+ return [
   {k:'kd',tag:'New',ic:'🛡️',t:'Kickers & D/ST',x:`Weekly ranks, points after each game and league lineups${dst?`. Top D/ST this week: ${esc(dst.n.replace(' D/ST',''))} (${f1(dst.proj)})`:''}.`},
   {k:'lines',tag:'Updated',ic:'🎯',t:'Prop lines from BFS\'s own numbers',x:A?`About ${A.ty[1]} receiving yards from the sportsbooks' real lines on average; every line with its chance and fair odds.`:'BFS\'s predicted lines, each with its chance and fair odds.'},
   {k:'bot',tag:'Only here',ic:'💬',t:'Ask BFS',x:"Ask anything about any sport in your own words: BFS's own AI (an open model on BFS's server) answers from BFS's numbers and checks every number."},
