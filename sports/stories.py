@@ -569,6 +569,20 @@ def build():
             kinds_now = [x["kind"] for x in new if x["id"] not in first_of]
             b = max(fresh, key=lambda s: s.get("score", 0.3) - 0.15 * kinds_now.count(s["kind"]))
             fresh.remove(b); new.append(b)
+    # deep dives (sports/stories_deep.py): long analysis pieces, at most one of each kind per league a day
+    try:
+        from .stories_deep import bb_deep
+        for sport in ("nba", "ncaam", "wnba"):
+            try: D = json.load(open(os.path.join(OUT, f"{sport}.json")))
+            except Exception: continue
+            if D.get("state") != "in": continue
+            def opt(n):
+                try: return json.load(open(os.path.join(OUT, f"{n}.json")))
+                except Exception: return None
+            try: new += bb_deep(sport, D, story, NOW, S.sdv, old, ADV=opt(f"adv_{sport}"), FAN=opt(f"{sport}_fantasy"))
+            except Exception as e:
+                import traceback; traceback.print_exc(); S.STATS["fail"].append(f"deep {sport}: {e}")
+    except Exception as e: S.STATS["fail"].append(f"deep stories: {e}")
     try:
         from .stories_soccer import soccer_stories
         def load_lg(lg):
@@ -624,7 +638,7 @@ def build():
         if sp not in DS:
             try: DS[sp] = json.load(open(os.path.join(OUT, f"{sp}.json")))
             except Exception: DS[sp] = None
-        enrich(s, DS[sp])
+        if s.get("kind") != "deep": enrich(s, DS[sp])   # deep dives carry their own explainer
     # house style and grammar on every sentence (a/an before numbers, "1 assist", doubled words, stray spaces): sports/prose.py
     from . import prose
     allst = [prose.walk(s, prose.fix) for s in allst]
