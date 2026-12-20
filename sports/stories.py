@@ -591,6 +591,13 @@ def build():
                 new += nhl_deep(D, story, NOW, S.sdv, old, FAN=FN)
         except Exception as e:
             import traceback; traceback.print_exc(); S.STATS["fail"].append(f"deep nhl: {e}")
+        try:
+            D = json.load(open(os.path.join(OUT, "nfl.json")))
+            if D.get("state") == "in":
+                from .stories_deep_nfl import nfl_deep
+                new += nfl_deep(D, story, NOW, S, old)
+        except Exception as e:
+            import traceback; traceback.print_exc(); S.STATS["fail"].append(f"deep nfl: {e}")
     except Exception as e: S.STATS["fail"].append(f"deep stories: {e}")
     try:
         from .stories_soccer import soccer_stories
