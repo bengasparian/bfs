@@ -747,6 +747,16 @@ html[data-bfsth="goat"]{--acc:#facc15;--acc-ink:#1a1402;--acc2:#ff4fd8;--acc3:#f
 .instapp b{font:800 1.05rem var(--cond)}.instapp p{flex:1 1 260px;margin:0;color:var(--mute);font-size:.86rem}
 .insto{line-height:1.8;padding-left:1.2em}
 /* ---- story teaching notes */
+.bnews{list-style:none;margin:8px 0 18px;padding:0 0 0 14px;border-left:2px solid var(--line2)}
+.bnews li{position:relative;margin:0 0 12px;padding:0}
+.bnews li::before{content:"";position:absolute;left:-20px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--acc2);box-shadow:0 0 0 3px var(--bg)}
+.bnm{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font:600 .74rem var(--cond);letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin-bottom:2px}
+.bnm b{color:var(--ink,inherit);font-weight:800}
+.bnk{font-style:normal;padding:1px 6px;border-radius:6px;font-size:.68rem;letter-spacing:.06em}
+.bnk.firm{background:color-mix(in srgb,#22c55e 18%,transparent);color:#22c55e}
+.bnk.rep{background:color-mix(in srgb,#f59e0b 18%,transparent);color:#f59e0b}
+.bnews a,.bnews span{display:block;font-size:1rem;line-height:1.4;font-weight:600;color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);text-underline-offset:3px;overflow-wrap:anywhere}
+.bnews span{text-decoration:none}
 .blearn{margin:10px 0 18px;padding:12px 14px 4px;border-left:4px solid var(--acc2);background:color-mix(in srgb,var(--acc2) 8%,var(--bg2));border-radius:0 12px 12px 0}
 .blearn>b{display:block;font:800 .8rem var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--acc2);margin-bottom:4px}
 .blearn p{font-size:.96rem!important;line-height:1.55!important;margin:0 0 9px}

@@ -630,6 +630,15 @@ def build():
         new += season_stories(load_any, story, NOW, ET)
     except Exception as e:
         import traceback; traceback.print_exc(); S.STATS["fail"].append(f"season stories: {e}")
+    # real-world news explainers (sports/stories_news.py): when reports pile up about a player (a retirement, a trade, an injury)
+    try:
+        from .stories_news import news_stories
+        def load_n(n):
+            try: return json.load(open(os.path.join(OUT, f"{n}.json")))
+            except Exception: return None
+        new += news_stories(load_n, story, NOW, S, old)
+    except Exception as e:
+        import traceback; traceback.print_exc(); S.STATS["fail"].append(f"news stories: {e}")
     seen = set(); new = [s for s in new if not (s["id"] in seen or seen.add(s["id"]))]
     ids = {s["id"] for s in new}
     cut = (NOW - datetime.timedelta(days=KEEP_DAYS)).isoformat()
@@ -648,7 +657,8 @@ def build():
     # a deep dive that would fail the checks (a missing number, too short) is dropped here rather than failing the whole file
     try:
         from .deep_check import deep_problem
-        drop = [s["id"] for s in new + kept if s.get("kind") == "deep" and deep_problem(s)]
+        from .deep_check import news_problem
+        drop = [s["id"] for s in new + kept if (s.get("kind") == "deep" and deep_problem(s)) or (s.get("kind") == "news" and news_problem(s))]
         if drop: print("deep dives dropped:", drop, flush=True)
         new = [s for s in new if s["id"] not in drop]; kept = [s for s in kept if s["id"] not in drop]
     except Exception as e: S.STATS["fail"].append(f"deep check: {e}")
@@ -661,7 +671,7 @@ def build():
         if sp not in DS:
             try: DS[sp] = json.load(open(os.path.join(OUT, f"{sp}.json")))
             except Exception: DS[sp] = None
-        if s.get("kind") != "deep": enrich(s, DS[sp])   # deep dives carry their own explainer
+        if s.get("kind") not in ("deep", "news"): enrich(s, DS[sp])   # deep dives and news explainers carry their own explainer
     # house style and grammar on every sentence (a/an before numbers, "1 assist", doubled words, stray spaces): sports/prose.py
     from . import prose
     allst = [prose.walk(s, prose.fix) for s in allst]

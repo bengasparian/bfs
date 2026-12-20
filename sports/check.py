@@ -132,6 +132,9 @@ def stories(D):
             assert w >= 300, f"deep dive {s['id']} is only {w} words"
             from sports.deep_check import deep_problem
             bad_ = deep_problem(s); assert not bad_, f"deep dive {s['id']}: {bad_}"
+        if s.get("kind") == "news":   # news explainers: every headline credited, timed and linked
+            from sports.deep_check import news_problem
+            bad_ = news_problem(s); assert not bad_, f"news explainer {s['id']}: {bad_}"
 
 
 

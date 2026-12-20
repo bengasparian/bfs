@@ -69,6 +69,10 @@ jobs:
         id: boxing
         continue-on-error: true
         run: python -m sports.boxing
+      - name: News headlines for every league (links only; feeds the news explainers)
+        id: news
+        continue-on-error: true
+        run: python -m sports.news_multi
       - name: Stories
         id: stories
         continue-on-error: true
