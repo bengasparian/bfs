@@ -582,6 +582,15 @@ def build():
             try: new += bb_deep(sport, D, story, NOW, S.sdv, old, ADV=opt(f"adv_{sport}"), FAN=opt(f"{sport}_fantasy"))
             except Exception as e:
                 import traceback; traceback.print_exc(); S.STATS["fail"].append(f"deep {sport}: {e}")
+        try:
+            D = json.load(open(os.path.join(OUT, "nhl.json")))
+            if D.get("state") == "in":
+                from .stories_deep_nhl import nhl_deep
+                try: FN = json.load(open(os.path.join(OUT, "nhl_fantasy.json")))
+                except Exception: FN = None
+                new += nhl_deep(D, story, NOW, S.sdv, old, FAN=FN)
+        except Exception as e:
+            import traceback; traceback.print_exc(); S.STATS["fail"].append(f"deep nhl: {e}")
     except Exception as e: S.STATS["fail"].append(f"deep stories: {e}")
     try:
         from .stories_soccer import soccer_stories
