@@ -37,6 +37,9 @@ LEARN = {
     ("nfl", "injury"): ("How NFL injury designations work", [
         "Each week teams list players as **out** (won't play), **doubtful** (unlikely to play) or **questionable** (uncertain). Practice reports (did not practice, limited, full) during the week are the best early signal.",
         "A player put on **injured reserve** has to miss at least four games. Teams can bring a limited number of players back from it each season."]),
+    ("*", "coach"): ("What usually happens after a coaching change", [
+        "Teams almost always change coaches after a bad run, and bad runs tend to end on their own: some of the bounce a new coach gets is regression to the mean, which studies of midseason firings in several sports have found again and again.",
+        "An interim coach rarely changes the roster, so the best guide to the rest of the season is still how good the players are: the team's point differential and BFS Power say more than the record."]),
     ("nfl", "suspension"): ("How NFL suspensions work", [
         "The league announces a suspension and its length; a suspended player can't practice or play and isn't paid for the games he misses. Players can appeal, which can shorten or delay it."]),
 }
@@ -72,6 +75,20 @@ def clusters(items, now, days=10):
     return by
 
 
+COACH = re.compile(r"\b(fire[sd]?|firing|dismiss\w*|relieved of|part(?:s|ed)? ways|interim (?:head )?coach|hires?|hired|hiring|names? .{0,40}(?:head )?coach|coaching (?:search|change|candidates?|vacancy)|head coach(?:ing)? (?:job|search|opening|vacancy)|on the hot seat|resign\w*)\b", re.I)
+GM = re.compile(r"\b(general manager|\bgm\b|president of (?:basketball|hockey|baseball|football) operations|front office)\b", re.I)
+
+
+def team_clusters(items, now, days=10):
+    """team id -> headlines about a coaching or front-office change at that team (one team per headline)"""
+    cut = (now - datetime.timedelta(days=days)).isoformat()
+    by = {}
+    for it in items:
+        if (it.get("d") or "") < cut or len(it.get("t") or []) != 1 or ROUNDUP.search(it.get("h") or ""): continue
+        if COACH.search(it.get("h") or ""): by.setdefault(it["t"][0], []).append(it)
+    return by
+
+
 def topic_of(heads):
     txt = " | ".join(h["h"] for h in heads)
     for name, rx in TOPICS:   # a retirement or a suspension is the story the moment one outlet reports it; the rest need two mentions
@@ -96,7 +113,7 @@ def nfl_player(pid, S_):
         if len(W):
             s = W.sum(numeric_only=True); out["weeks"] = set(int(w) for w in W.week)
             n = lambda c: int(s.get(c, 0) or 0)
-            if p.get("p") == "QB": out["line"] = f"{n('completions')} of {n('attempts')} passes for {n('passing_yards'):,} yards, {n('passing_tds')} touchdowns and {n('passing_interceptions')} interceptions"
+            if p.get("p") == "QB": out["line"] = f"completed {n('completions')} of {n('attempts')} passes for {n('passing_yards'):,} yards, {n('passing_tds')} touchdowns and {n('passing_interceptions')} interceptions"
             elif p.get("p") == "RB": out["line"] = f"{n('carries')} carries for {n('rushing_yards'):,} yards and {n('rushing_tds')} touchdowns, plus {n('receptions')} catches for {n('receiving_yards'):,} yards"
             else: out["line"] = f"{n('receptions')} catches on {n('targets')} targets for {n('receiving_yards'):,} yards and {n('receiving_tds')} touchdowns"
             out["gp"] = len(W)
@@ -339,6 +356,65 @@ def item(h):
 def poss(n): return n + ("'" if n.endswith("s") else "'s")
 
 
+def ordn(k): return f"{k}{'th' if 10 <= k % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(k % 10, 'th')}"
+
+
+def write_team(sport, t, heads, D, story, NOW):
+    """a coaching or front-office change: the reports in order, what's confirmed, and where the team really stands (BFS's numbers)"""
+    if not D or t not in (D.get("teams") or {}): return None
+    heads = sorted(heads, key=lambda h: h["d"]); tm = D["teams"][t]; T = D["teams"]; n = len(T)
+    srcs = sorted({h["s"] for h in heads}); fired = [h for h in heads if re.search(r"\bfire[sd]?|firing|dismiss|relieved of|part(?:s|ed)? ways", h["h"], re.I)]
+    hired = [h for h in heads if re.search(r"\bhire[sd]?|hiring|names? .{0,40}coach", h["h"], re.I)]
+    spec = [h for h in heads if SPEC.search(h["h"])]; firm = [h for h in heads if FIRM.search(h["h"]) and not SPEC.search(h["h"])]
+    team = f"the {tm['n']}"; Team = "The " + tm["n"]
+    span = day_of(heads[0]["d"]) + ("" if day_of(heads[0]["d"]) == day_of(heads[-1]["d"]) else f" and {day_of(heads[-1]['d'])}")
+    what = "a coaching change" if fired or hired else "their coaching situation"
+    bl = [{"p": f"{Team} have been in the news{' between' if ' and ' in span else ' on'} {span} over {what}: {len(heads)} reports from {len(srcs)} outlets ({', '.join(srcs)}). "
+                "Below is every report in order, linked to the original, then what's confirmed and, from BFS's own numbers, how good this team really is and what the rest of the season looks like."}]
+    bl.append({"h": "The latest"}); bl.append({"news": [item(heads[-1])]})
+    bl.append({"h": "What's been reported"}); bl.append({"news": [item(h) for h in heads[-14:]]})
+    bl.append({"h": "What's confirmed and what isn't"})
+    cnt = lambda k, one, many: ("none" if k == 0 else str(k)) + " " + (one if k == 1 else many)
+    bl.append({"p": f"Of the {len(heads)} headlines above, {cnt(len(firm), 'states', 'state')} something as done and {cnt(len(spec), 'is a report, a question or speculation', 'are reports, questions or speculation')}. "
+                    "A coaching change is official when the team announces it; names in a coaching search are candidates until a hire is announced."})
+    t_, ps = LEARN[("*", "coach")]; bl.append({"learn": {"t": t_, "p": ps, "fold": True}})
+    # where the team stands
+    rk = lambda k, rev=False: 1 + sum(1 for o in T.values() if o.get(k) is not None and tm.get(k) is not None and ((o[k] < tm[k]) if rev else (o[k] > tm[k])))
+    bl.append({"h": f"How good are {team} really?"})
+    unit = {"nfl": "points", "ncaaf": "points", "nba": "points", "ncaam": "points", "nhl": "goals", "mlb": "runs"}.get(sport, "points")
+    txt = f"{Team} are {tm.get('rec')}, {ordn(tm.get('rk', 0))} of {n} in BFS Power"
+    if tm.get("mov") is not None: txt += f", and they've {'outscored opponents by' if tm['mov'] >= 0 else 'been outscored by'} {abs(tm['mov']):.1f} {unit} a game"
+    txt += ". "
+    if tm.get("off") is not None and tm.get("def") is not None:
+        ro, rd = rk("off"), rk("def")
+        txt += f"BFS Power splits into an offense that ranks {ordn(ro)} and a defense that ranks {ordn(rd)}" + (", so the bigger problem is on offense. " if ro > rd + 3 else ", so the bigger problem is on defense. " if rd > ro + 3 else ". ")
+    if tm.get("pyth") is not None and tm.get("gp"):
+        exp = tm["pyth"] * tm["gp"]; dw = tm["w"] + tm.get("t", 0) / 2 - exp
+        txt += (f"Their point differential says a team like this would usually have about {exp:.0f} wins; they have {tm['w']}"
+                + (", so the record is about right." if abs(dw) < 1.5 else f", so they've been {'lucky' if dw > 0 else 'unlucky'} by roughly {abs(dw):.0f} win{'s' if abs(dw) >= 1.5 else ''}, mostly in close games." ))
+    bl.append({"p": txt})
+    H = tm.get("hist") or []
+    if len(H) >= 6:
+        bl.append({"chart": {"type": "line", "title": f"{tm['s']}: BFS Power through the {D.get('slabel', '')} season", "y": f"{unit} vs an average team",
+                             "series": [{"name": tm["s"], "color": "#" + (tm.get("c") or "888888"), "pts": [[h[0], h[1]] for h in H] + [[D["at"][:10], tm["P"]]]}]}})
+    if tm.get("l10"): bl.append({"p": f"Their last ten: {tm['l10']}" + (f", and the current streak is {tm['strk']}." if tm.get("strk") else ".")})
+    nx = [g for g in sorted(D.get("next") or [], key=lambda g: g["t"]) if t in (g["h"], g["a"])][:3]
+    if nx:
+        parts = []
+        for g in nx:
+            home = g["h"] == t; o = g["a"] if home else g["h"]; pw = g.get("p"); pw = (pw if home else 1 - pw) if pw is not None else None
+            parts.append(f"{'vs' if home else 'at'} the {T.get(o, {}).get('s', o)}" + (f" ({round(100 * pw)}%)" if pw is not None else ""))
+        bl.append({"h": "What's next"}); bl.append({"p": "Next up, with BFS's win chances: " + "; ".join(parts) + ". Whoever is coaching, these numbers come from the players on the field; BFS will update the ratings as games are played."})
+    bl.append({"h": "What we don't know yet"})
+    bl.append({"p": "Who will coach the team for the long run, whether more changes follow, and how the players respond. BFS reports what outlets have published and adds its own numbers; it doesn't speculate beyond the reports."})
+    title = (f"{Team} make a coaching change: what we know and what the numbers say" if fired and firm else
+             f"{poss(Team)} coaching situation: everything we know")
+    s = story(f"news-{sport}-team-{t}-coach", sport, "news", title,
+              f"{len(heads)} reports from {len(srcs)} outlets, in order and linked, and how good the team really is by BFS's numbers.", bl, team=t, topic="coach")
+    s["score"] = len(heads) + 2 * len(srcs); s["src"] = [{"s": h["s"], "u": h["u"]} for h in heads]
+    return s
+
+
 def news_stories(load, story, NOW, S_, old):
     """at most two new news explainers per league a day; one already written keeps its id and is updated as new reports arrive"""
     try: A = json.load(open(os.path.join(OUT, "news_archive.json")))
@@ -358,11 +434,15 @@ def news_stories(load, story, NOW, S_, old):
             if len(heads) < 3 or len(srcs) < 2 or not recent: continue
             big = 10 if topic_of(heads) in ("retirement", "trade", "suspension") else 0     # the rarer, bigger stories go first
             cands.append((big + len(recent) * 2 + len(heads) + len(srcs), pid, heads))
+        for t, heads in team_clusters(items, NOW).items():
+            srcs = {h["s"] for h in heads}; recent = [h for h in heads if h["d"] >= (NOW - datetime.timedelta(hours=60)).isoformat()]
+            if len(heads) < 3 or len(srcs) < 2 or not recent: continue
+            cands.append((12 + len(recent) * 2 + len(heads) + len(srcs), "team:" + t, heads))
         cands.sort(key=lambda c: -c[0])
         made_today = sum(1 for s in old if s.get("sport") == sport and s.get("kind") == "news" and age(s) < 1)
         existing = {s["id"] for s in old if s.get("kind") == "news"}
         for sc, pid, heads in cands[:6]:
-            try: s = write(sport, pid, heads, D, story, NOW, S_)
+            try: s = write_team(sport, pid[5:], heads, D, story, NOW) if pid.startswith("team:") else write(sport, pid, heads, D, story, NOW, S_)
             except Exception:
                 import traceback; traceback.print_exc(); s = None
             if not s: continue

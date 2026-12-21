@@ -3,7 +3,8 @@ timeline). Runs in the sports workflow.
 
 Headline links only, as news_update.py does for the NFL: each item keeps the headline, the publisher, the link and the time,
 tagged with the players and teams it names. No story text is stored (the feed's summary is read only to tag players, then dropped).
-The NFL comes from news.json (news_update.py); the other leagues from public RSS feeds (CBS Sports and RotoBaller). Gossip and
+The NFL comes from news.json (news_update.py); the other leagues from ESPN's public news API (its reporters' stories, already
+tagged by ESPN with the players and teams they're about) and public RSS feeds (CBS Sports, Yahoo Sports, RotoBaller). Gossip and
 legal stories (arrests, lawsuits, personal lives) are left out entirely: BFS writes about what happens in sports.
     python -m sports.news_multi
 """
@@ -18,6 +19,23 @@ FEEDS = {
     "ncaam": [("CBS Sports", "https://www.cbssports.com/rss/headlines/college-basketball/")],
     "ncaaf": [("CBS Sports", "https://www.cbssports.com/rss/headlines/college-football/")],
 }
+for _sp, _y in (("nba", "nba"), ("nhl", "nhl"), ("mlb", "mlb"), ("ncaam", "college-basketball"), ("ncaaf", "college-football")):
+    FEEDS[_sp].append(("Yahoo Sports", f"https://sports.yahoo.com/{_y}/rss/"))
+
+
+def espn(sport):
+    """ESPN's own news for a league: headline, link, time, and the athlete and team ids ESPN tagged (the same ids BFS uses)"""
+    d = S.get_json(f"{S.SITE}{S.PATH[sport]}/news?limit=60", timeout=30)
+    out = []
+    for a in d.get("articles") or []:
+        u = (((a.get("links") or {}).get("web") or {}).get("href") or "").strip(); h = (a.get("headline") or "").strip()
+        if not h or not u.startswith("http") or a.get("type") == "Media": continue
+        cats = a.get("categories") or []
+        out.append({"h": h, "u": u, "d": (a.get("published") or "").replace("Z", "+00:00"), "s": "ESPN",
+                    "_p": sorted({str(c["athleteId"]) for c in cats if c.get("type") == "athlete" and c.get("athleteId")})[:4],
+                    "_t": sorted({str(c["teamId"]) for c in cats if c.get("type") == "team" and c.get("teamId")})[:3],
+                    "_x": (a.get("description") or "")[:300]})
+    return out
 KEEP_DAYS = 30
 # not sports: left out of the archive altogether
 OFF_LIMITS = re.compile(r"\b(arrest\w*|charged|charges|indict\w*|lawsuit|sued|suing|police|jail|assault\w*|domestic|dui|girlfriend|boyfriend|wife|divorce|"
@@ -60,11 +78,14 @@ def build():
         for name, url in feeds:
             try: items = NU.rss(name, url, None); got += items; status.append([sport, name, len(items), ""])
             except Exception as e: status.append([sport, name, 0, str(e)[:80]])
+        try: items = espn(sport); got += items; status.append([sport, "ESPN", len(items), ""])
+        except Exception as e: status.append([sport, "ESPN", 0, str(e)[:80]])
         P = names_for(sport); T = teams_for(sport)
         for it in got:
             txt = it["h"] + " " + (it.pop("_x", "") or "")
-            it["p"] = sorted({pid for rx, pid, n, tm in P if rx.search(it["h"])})[:4]
-            it["t"] = sorted({t for rx, t in T if rx.search(it["h"])})[:3]
+            ep, et = it.pop("_p", None), it.pop("_t", None)
+            it["p"] = sorted({pid for rx, pid, n, tm in P if rx.search(it["h"])} | set(ep or []))[:4]
+            it["t"] = sorted({t for rx, t in T if rx.search(it["h"])} | set(et or []))[:3]
             if not it["d"]: it["d"] = now.isoformat(timespec="seconds")
         A[sport] = merge(A.get(sport) or [], got, cut)
     # the NFL archive grows from news.json, which keeps only a week

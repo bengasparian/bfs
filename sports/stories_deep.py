@@ -588,8 +588,11 @@ def diagnosis_story(sport, D, T, P, per, L, t, ADV, FAN, story, NOW, mode):
                          "rows": [{"k": k, "v": fl(v)} for k, v in pts.items()],
                          "note": "The first four rows are the offense, the last four the defense. Positive helps the team and negative hurts it, against an average team."}})
     srt = sorted(pts.items(), key=lambda r: r[1]); tot = sum(pts.values())
-    bl.append({"p": f"Add the eight up and you get {sg(tot)} points per 100 possessions, close to their actual net rating against the league average ({sg(f['net'] - L['net'])}). "
-                    "(The factors are an approximation, but a good one, and they tell you where to look.)"})
+    real = f['net'] - L['net']; gap = abs(tot - real)
+    bl.append({"p": f"Add the eight up and you get {sg(tot)} points per 100 possessions, against an actual net rating of {sg(real)} relative to the league average. "
+                    + ("The two line up closely, so the factors explain nearly all of it." if gap <= 1.5 else
+                       f"The factors don't add up exactly (they miss by {n1(gap)}), because they leave out things like free-throw shooting on and-ones and late-game fouling, but they point the same way and show where to look." if (tot > 0) == (real > 0) else
+                       f"Here the factors miss by {n1(gap)}, which happens when close games or garbage time skew the margin, so read them as a guide to where the team is strong and weak rather than an exact accounting.")})
     lead = srt[:2] if not good else srt[::-1][:2]
     for k, v in lead:
         if (v < -0.8 and not good) or (v > 0.8 and good):
@@ -644,9 +647,9 @@ def diagnosis_story(sport, D, T, P, per, L, t, ADV, FAN, story, NOW, mode):
             ok = rot[rot.onoff.notna() & (rot.off_min >= 100)]
             if len(ok) >= 3:
                 lo, hi = ok.sort_values("onoff").iloc[0], ok.sort_values("onoff").iloc[-1]
-                bl.append({"p": f"The plus-minus adds a layer. {tm.Short} are at their best with **{hi['name']}** on the floor ({sg(hi.on)} per {PER[sport]} minutes, {sg(hi.onoff)} better than when he sits). "
-                                f"The weakest on/off belongs to **{lo['name']}** ({sg(lo.on)} with him on, {sg(lo.onoff)} against when he's off). "
-                                + (f"On/off is noisy, because it depends on who a player shares the floor with, but a gap of {sg(lo.onoff)} over {n1(lo.mpg)} minutes a game is hard to ignore." if lo.onoff <= -6 else
+                bl.append({"p": f"The plus-minus adds a layer. {tm.Short} are at their best with **{hi['name']}** on the floor: they're {sg(hi.on)} per {PER[sport]} minutes with him, {n1(abs(hi.onoff))} points {'better' if hi.onoff >= 0 else 'worse'} than when he sits. "
+                                f"The weakest on/off belongs to **{lo['name']}**: {sg(lo.on)} per {PER[sport]} minutes with him on the floor, {n1(abs(lo.onoff))} points {'worse' if lo.onoff < 0 else 'better'} than when he's off. "
+                                + (f"On/off is noisy, because it depends on who a player shares the floor with, but a gap of {n1(abs(lo.onoff))} points over {n1(lo.mpg)} minutes a game is hard to ignore." if lo.onoff <= -6 else
                                    "Nobody in the rotation is dragging the team down badly, which points away from a single-player problem.")})
                 if lo.onoff <= -6: blame.append(("onoff", lo["name"], -lo.onoff * lo.mpg / PER[sport] / 2))
     # ---- coaching
