@@ -21,7 +21,7 @@ function court(){return canvasTex(2048,2048,(c,w,h)=>{const s=w/18,X=m=>(m+9)*s,
  c.beginPath();c.arc(X(0),Z(12.73),1.83*s,Math.PI,2*Math.PI);c.stroke();
  c.save();c.translate(X(0),Z(12.73));c.fillStyle='rgba(255,79,216,.9)';c.font=`italic 900 ${s*1.4}px "Barlow Condensed",Impact,sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText('BFS',0,-s*.9);c.restore()},{})}
 export async function start(el,done,hud){
- const S=await stage(el,{bg:'#04060d',bloom:.35,exposure:.82,fov:42,hfov:34,envI:.12});const {scene,camera}=S;scene.fog=new THREE.Fog('#04060d',14,40);
+ const S=await stage(el,{bg:'#0b1020',bloom:.35,exposure:.82,fov:42,hfov:34,envI:.12});const {scene,camera}=S;scene.fog=new THREE.Fog('#0b1020',18,46);
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(18,18),new THREE.MeshPhysicalMaterial({map:court(),roughness:.38,clearcoat:.55,clearcoatRoughness:.2}));floor.rotation.x=-Math.PI/2;floor.position.set(0,0,7.4);floor.receiveShadow=true;scene.add(floor);
  const apron=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshStandardMaterial({color:'#0b0f1a',roughness:.9}));apron.rotation.x=-Math.PI/2;apron.position.y=-.01;scene.add(apron);
  scene.add(new THREE.HemisphereLight('#b9c7ff','#2a1a0c',.35));
@@ -29,7 +29,8 @@ export async function start(el,done,hud){
  for(const [x,z] of [[-7,2],[7,2],[-7,11],[7,11]]){const l=new THREE.SpotLight('#eef3ff',35,40,.6,.8,1.6);l.position.set(x,13,z);l.target.position.set(x*.3,0,z*.7);scene.add(l,l.target)}
  // the stands and the crowd around the court, a scoreboard ribbon, lights in the rafters
  const tier=new THREE.MeshStandardMaterial({color:'#0d1322',roughness:.9});const rows=[];
- for(let r=0;r<9;r++){const y=.6+r*.75,z=-3.4-r*.95;const b=new THREE.Mesh(new THREE.BoxGeometry(26,.75,.95),tier);b.position.set(0,y-.37,z);scene.add(b);rows.push({n:70,at:t=>new THREE.Vector3(lerp(-12,12,t),y,z)});
+ for(let r=0;r<15;r++){   // a full lower and upper bowl, so every camera angle sees a crowd, not a black void
+const y=.6+r*.75,z=-3.4-r*.95;const b=new THREE.Mesh(new THREE.BoxGeometry(26,.75,.95),tier);b.position.set(0,y-.37,z);scene.add(b);rows.push({n:70,at:t=>new THREE.Vector3(lerp(-12,12,t),y,z)});
   for(const sx of [-1,1]){const b2=new THREE.Mesh(new THREE.BoxGeometry(.95,.75,22),tier);b2.position.set(sx*(10.5+r*.95),y-.37,7);scene.add(b2);rows.push({n:55,face:-sx*Math.PI/2,at:t=>new THREE.Vector3(sx*(10.5+r*.95),y,lerp(-3,17,t))})}}
  const fans=crowd(scene,rows,{dim:.16});
  const ribT=canvasTex(2048,64,(c,w,h)=>{c.fillStyle='#030712';c.fillRect(0,0,w,h);const g=c.createLinearGradient(0,0,w,0);g.addColorStop(0,'#22d3ee');g.addColorStop(.5,'#ff4fd8');g.addColorStop(1,'#22d3ee');c.fillStyle=g;c.font='italic 900 46px "Barlow Condensed",Impact,sans-serif';c.textBaseline='middle';c.fillText('BFS  ·  AROUND THE WORLD  ·  BFS  ·  AROUND THE WORLD  ·',0,h/2+2)});ribT.wrapS=THREE.RepeatWrapping;ribT.repeat.set(2,1);
@@ -83,7 +84,7 @@ export async function start(el,done,hud){
  const place=()=>{const s=spot();me.obj.position.set(s.x,0,s.z);me.obj.rotation.set(0,Math.atan2(-s.x,-s.z),0);setPose(me,{},0);me.play('idle');
   const back=new THREE.Vector3(s.x,0,s.z).normalize();if(back.lengthSq()<.01)back.set(0,0,1);
   // over his shoulder, as close as the screen allows with him and the whole rim and backboard in view
-  if(!S.frameShot(new THREE.Vector3(s.x,0,s.z),[new THREE.Vector3(0,RIM_H,0),new THREE.Vector3(0,RIM_H+1.15,-.3)],{side:s.x<0?.55:-.55,look:.5,hmin:2.0,hmax:3.6})){camera.position.set(s.x+back.x*3.2+(s.x<0?.9:-.9)*(Math.abs(s.x)>3?1:.4),2.65,s.z+back.z*3.2+.6);camera.lookAt(0,RIM_H-.25,0)}
+  if(!S.frameShot(new THREE.Vector3(s.x,0,s.z),[new THREE.Vector3(0,RIM_H,0),new THREE.Vector3(0,RIM_H+1.15,-.3)],{side:s.x<0?.55:-.55,look:.42,hmin:2.4,hmax:4.4,high:1,box:[-9.4,9.4,-1.2,16.5],angs:[0,.3,-.3,.6,-.6,.9,-.9,1.2,-1.2,1.5,-1.5]})){camera.position.set(clamp(s.x+back.x*3.2+(s.x<0?.9:-.9)*(Math.abs(s.x)>3?1:.4),-9.4,9.4),2.65,clamp(s.z+back.z*3.2+.6,-1.2,16.5));camera.lookAt(0,RIM_H-.25,0)}
   ball.position.set(s.x,1.1,s.z);shot=null;res=null;setZones();tick();drawGuide(0);
   S.tip(n===0?'Hold to rise · slide to aim · let go at the top, in the green':'')};
  const GN=48,gP=new Float32Array(GN*3),guide=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(gP,3)),new THREE.PointsMaterial({color:'#ffffff',size:.05,transparent:true,opacity:.85,depthWrite:false}));guide.visible=false;guide.frustumCulled=false;scene.add(guide);
@@ -137,7 +138,8 @@ export async function start(el,done,hud){
   if(shot){shot.t+=dt;for(let k=0;k<8;k++)step(dt/8);ball.position.copy(shot.p);ball.rotation.x-=dt*12;
    if(onFire()){const f=fireP.find(q=>q.l<=0);if(f){f.l=.5;f.m.position.copy(shot.p);f.m.visible=true}}
    // the camera follows the ball toward the rim
-   camera.lookAt(lerp(0,shot.p.x,.3),lerp(RIM_H-.25,shot.p.y,.25),lerp(0,shot.p.z,.3));
+   // the camera drifts a little with the ball, from the framed shot (so the shooter stays in the picture the whole way)
+   {const L=S._look;if(L)camera.lookAt(lerp(L.x,shot.p.x,.12),lerp(L.y,shot.p.y,.12),lerp(L.z,shot.p.z,.12));else camera.lookAt(lerp(0,shot.p.x,.3),lerp(RIM_H-.25,shot.p.y,.25),lerp(0,shot.p.z,.3))}
    if(!res&&(shot.made&&shot.p.y<1.6||shot.t>3.2||(!shot.made&&shot.p.y<.5&&shot.t>.6))){res=1;resT=t;const s=spot();
     if(shot.made){made_++;streak++;S.combo(streak,streak>=3?2:1);S.haptic([25,30,50]);S.pop('+'+(s.v+(streak>3?2:0)),new THREE.Vector3(0,RIM_H+.4,0),'good');let v=s.v+(streak>3?2:0);pts+=v;SND.cheer(.9);fans.cheer(.8);
      const big=!shot.touched?'SWISH!':shot.touched==='glass'?'OFF THE GLASS':'BUCKET';S.call(big,'good',`+${v}${streak===3?' · ON FIRE!':streak>3?' · on fire bonus':''}`);if(streak===3)S.confetti(new THREE.Vector3(0,RIM_H,0),120,['#ff7a18','#facc15','#ffffff']);

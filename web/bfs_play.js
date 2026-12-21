@@ -258,17 +258,17 @@ let RUN=null,PLAY=0;
 function openGame(g){const def=G[g];if(!def)return;closeGame();const my=++PLAY;
  const o=document.createElement('div');o.id='pgame';o.className='pgame';o.innerHTML=`<div class="pgbar"><b>${E(def.n)}</b><span id="pghud"></span><button type="button" class="bfsx" aria-label="Close game">×</button></div><div class="pgstage" id="pgstage"></div>`;
  document.body.appendChild(o);document.body.classList.add('noscroll');o.querySelector('.bfsx').onclick=closeGame;
- const done=async(score,line)=>{const r0=RUN;RUN=null;if(r0&&r0.stop)setTimeout(()=>r0.stop(),0);
-  if(my!==PLAY)return;result(g,null,score,line);const r=await award(g,score,secs=>{const m=$('pgmsg');if(m&&my===PLAY)m.innerHTML=`<small>Saving your points in ${secs}s (one paid play per ${G[g].gap}s)…</small>`});if(my===PLAY)result(g,r,score,line)};
+  const done=async(score,line,keep)=>{const r0=RUN;RUN=null;if(r0&&r0.stop)setTimeout(()=>r0.stop(),0);
+  if(my!==PLAY)return;result(g,null,score,line,keep);const r=await award(g,score,secs=>{const m=$('pgmsg');if(m&&my===PLAY)m.innerHTML=`<small>Saving your points in ${secs}s (one paid play per ${G[g].gap}s)…</small>`});if(my===PLAY)result(g,r,score,line,keep)};
  const fn=(window.BFSARC||{})[g.toUpperCase()]||GAMES[g];
  RUN=(fn||(()=>({})))($('pgstage'),done,t=>{const h=$('pghud');if(h)h.innerHTML=t})}
 addEventListener('hashchange',()=>{if($('pgame'))closeGame()});      // going anywhere else (or Back) leaves the game
 function closeGame(){if(RUN&&RUN.stop)RUN.stop();RUN=null;const o=$('pgame');if(o)o.remove();if(!$('bfsov')||$('bfsov').hidden)document.body.classList.remove('noscroll')}
-function result(g,r,score,line){const def=G[g],el=$('pgstage');if(!el)return;
+function result(g,r,score,line,keep){const def=G[g],el=$('pgstage');if(!el)return;
  if(r&&$('pgmsg')&&el.querySelector('.pgend')){/* the screen is up: only the points line changes */}
  const msg=!r?'<small>Saving your points…</small>':r.saved?`<b class="pgpts${r.pts?'':' zero'}">+${r.pts} points</b>`:r.why==='signin'?`<b class="pgpts${r.pts?'':' zero'}">${r.pts} points</b><small>Sign in and every play like this one adds to your points.</small>`:r.why==='practice'?`<b class="pgpts">${r.pts}</b><small>Practice mode: the points system is being switched on.</small>`:r.why==='fast'?`<small>Too quick since your last paid play of this game. This one did not count.</small>`:`<small>The points did not save. Check your connection and play again.</small>`;
  el.innerHTML=`<div class="pgend"><div class="pgsc">${Math.round(score)}<small>/ ${def.max}</small></div>${line?`<p>${line}</p>`:''}${r&&r.isBest?'<p class="pgnew">New personal best!</p>':''}<div id="pgmsg">${msg}</div>
- <div class="pgbtns"><button class="btn" type="button" id="pgagain">Play again</button><button class="ghost" type="button" id="pgshare">Share in Community</button><a class="ghost" href="#s/play/lboard">Leaderboards</a></div></div>`;
+ <div class="pgbtns"><button class="btn" type="button" id="pgagain">Play again</button><button class="ghost" type="button" id="pgshare">Share in Community</button><a class="ghost" href="#s/play/lboard">Leaderboards</a></div>${keep?`<div class="pgkeep">${keep}</div>`:''}</div>`;
  $('pgagain').onclick=()=>openGame(g);
  $('pgshare').onclick=()=>{closeGame();location.hash='community';setTimeout(()=>{const t=document.querySelector('#cm_form textarea');if(t){t.value=`I scored ${Math.round(score)} in ${def.n} on BFS Play. Beat that. #bfsplay`;t.focus();t.dispatchEvent(new Event('input',{bubbles:true}))}},900)};
  if(r&&r.isBest)celebrate(cos(W.doc).ce||'confetti')}
@@ -451,15 +451,17 @@ function GPW(el,done,hud,sp){let alive=true;
     <div class="wdwrap">${guesses.length?head():''}${guesses.slice().reverse().map(g=>`<div class="wdg"><div class="wdn">${E(g.n)}${G.mode!=='cur'?` <small>${E(yLab(g.y))} · ${E(g.tn||'')}</small>`:''}</div><div class="wdr">${cmp(g)}</div></div>`).join('')}</div>
     <div class="pgbtns">${over?'':'<button class="ghost" id="wdgive" type="button">Give up</button>'}</div></div>`;
    el.querySelectorAll('[data-wm]').forEach(b=>b.onclick=()=>{if(b.dataset.wm===G.mode)return;LS('bfs_gpw_mode',b.dataset.wm);start(b.dataset.wm)});
-   const g=$('wdgive');if(g)g.onclick=()=>{over=true;paint('');setTimeout(()=>done(0,`It was ${G.ans.n}.`),1600)};
+   const g=$('wdgive');if(g)g.onclick=()=>end(0,`It was ${G.ans.n}.`);
    const q=$('wdq');if(!q)return;q.focus();
    q.oninput=()=>{const v=q.value.toLowerCase().trim();const ac=$('wdac');const used=new Set(guesses.map(x=>x.n+'|'+(x.y||x.tm)));
     ac.innerHTML=v.length<2?'':OPT.filter(o=>o.lab.toLowerCase().includes(v)&&!used.has(o.v.n+'|'+(o.v.y||o.v.tm))).slice(0,8).map((o,i)=>`<button type="button" data-o="${i}" data-k="${E(o.k)}">${E(o.lab)} <small>${E(o.sub)}</small></button>`).join('');
     ac.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const o=OPT.find(x=>x.k===b.dataset.k);if(!o)return;guesses.push(o.v);
      const a=G.ans,ok=o.v.n===a.n&&(G.mode==='cur'||o.v.y===a.y);
-     if(ok){over=true;const pts=Math.max(16,100-12*(guesses.length-1));paint(`Got it in ${guesses.length}.`);setTimeout(()=>done(pts,`${a.n} in ${guesses.length} guess${guesses.length>1?'es':''}.`),1600);return}
+     if(ok){end(Math.max(16,100-12*(guesses.length-1)),`${a.n} in ${guesses.length} guess${guesses.length>1?'es':''}.`);return}
      if(o.v.n===a.n&&G.mode==='all'){paint(`Right player, wrong season.`)}
-     else if(guesses.length>=8){over=true;paint('Out of guesses.');setTimeout(()=>done(0,`It was ${a.n}.`),2200)}else paint()})}};
+     else if(guesses.length>=8)end(0,`Out of guesses. It was ${a.n}.`);else paint()})}};
+  const board=()=>`<div class="pq wdl"><div class="wdhd">Your run: ${guesses.length} guess${guesses.length===1?'':'es'}</div>${reveal()}<div class="wdwrap">${head()}${guesses.map((g,i)=>`<div class="wdg"><div class="wdn"><span class="wdi">${i+1}</span> ${E(g.n)}${G.mode!=='cur'?` <small>${E(yLab(g.y))} · ${E(g.tn||'')}</small>`:''}</div><div class="wdr">${cmp(g)}</div></div>`).join('')}</div></div>`;
+  const end=(pts,line)=>{over=true;paint(line);setTimeout(()=>{if(alive)done(pts,line,board())},900)};
   const start=m=>{G=pick(m);guesses=[];over=false;OPT=opts();paint()};start(mode)})();
  return {stop(){alive=false}}}
 
@@ -488,7 +490,11 @@ function GRD(el,done,hud,sp){let alive=true;
   const share=(cat,p)=>{const F=fits(cat[0],cat[1]);const tot=F.reduce((s,x)=>s+x.f,0)||1;return p.f/tot};
   const lab=c=>c.k.startsWith('t:')?`<img src="${E(T[c.k.slice(2)][4]||'')}" alt="" onerror="this.remove()"><span>${E(T[c.k.slice(2)][1]||T[c.k.slice(2)][0])}</span>`:`<span>${E(c.lab)}</span>`;
   const finish=()=>{const got=Object.values(st.cells);const pts=got.reduce((s,c)=>s+c.pts,0);const bk=got.length?Math.round(100*got.reduce((s,c)=>s+(1-c.sh),0)/9):0;
-   done(Math.min(200,pts),`${got.length}/9 squares · ball knowledge ${bk}% (rarer answers score more).`)};
+   // the finished grid stays on screen: your answers (with how rare each was) and, for squares you missed, the most common answer
+   const keep=`<div class="pq grd2"><div class="wdhd">Your grid</div><div class="grdb"><span></span>${cols.map(c=>`<b class="grh">${lab(c)}</b>`).join('')}${rows.map((a,i)=>`<b class="grh">${lab(a)}</b>${cols.map((b,j)=>{const x=st.cells[i+'_'+j];
+     if(x)return `<div class="grc2 ok"><b>${E(x.n)}</b><small>${Math.max(1,Math.round(100*x.sh))}% · +${x.pts}</small></div>`;
+     const F=fits(a,b).sort((p,q)=>q.f-p.f);return `<div class="grc2 miss"><small>Most common</small><b>${E(F[0]?F[0].n:'–')}</b><small>${F.length} answer${F.length===1?'':'s'}</small></div>`}).join('')}`).join('')}</div></div>`;
+   done(Math.min(200,pts),`${got.length}/9 squares · ball knowledge ${bk}% (rarer answers score more).`,keep)};
   const paint=msg=>{if(!alive)return;const got=Object.values(st.cells),pts=got.reduce((s,c)=>s+c.pts,0);hud(`${LGN[sp]} grid · ${got.length}/9 · ${pts} pts · ${st.left} guesses left`);
    el.innerHTML=`<div class="pq grd2"><p class="bmut">${LGN[sp]} · ${E(B.niceDay(day))} · a new grid every day. Name a player who fits the row and the column. Every player since 2004 who led a leaderboard or won an award counts.</p>
     <div class="grdb"><span></span>${cols.map(c=>`<b class="grh">${lab(c)}</b>`).join('')}${rows.map((a,i)=>`<b class="grh">${lab(a)}</b>${cols.map((b,j)=>{const x=st.cells[i+'_'+j];return `<button type="button" class="grc2${x?' ok':''}${active===i+'_'+j?' on':''}" data-c="${i}_${j}"${x?' disabled':''}>${x?`<b>${E(x.n)}</b><small>${Math.max(1,Math.round(x.sh*100))}% rarity · +${x.pts}</small>`:'?'}</button>`}).join('')}`).join('')}</div>

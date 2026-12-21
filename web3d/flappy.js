@@ -1,18 +1,18 @@
 // Flappy Dunk (2D, like the original): tap to bounce the ball up and drop it through each hoop from above. Clip the rim and it
-// bounces off; miss a hoop, or hit the floor, and the run is over. A clean swish is worth double, three in a row sets the ball on
+// bounces off; miss a hoop, or fall off the bottom, and the run is over. A clean swish is worth double, three in a row sets the ball on
 // fire. Hoops are evenly spaced (about a second and a half apart) and each one is always within reach of the last: never more than
 // a couple of taps higher or a short fall lower. At higher levels the game is faster, the rims are narrower and hoops move.
 // Drawn on a 2D canvas (crisp on every phone); the menus, sounds, streaks and records come from the 3D core like the other games.
 import {stage,lvD,SND,clamp,lerp,rand} from './core.js';
 const VIEW=10;            // the screen is 10 units tall
-const G=24,FLAP=7.6,BR=.34,FLOOR=1.1,CEIL=VIEW-.35;
+const G=24,FLAP=7.6,BR=.34,FLOOR=1.1,CEIL=VIEW-.35;   // FLOOR: only the lowest a hoop sits; there's no floor, the ball can fall off the screen
 export async function start(el,done,hud){
  const S=await stage(el,{bg:'#05060f',bloom:0});S.renderer.domElement.style.display='none';
  const cv=document.createElement('canvas');cv.className='a3c2d';cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block';
  S.ui.parentNode.insertBefore(cv,S.ui);const c=cv.getContext('2d');
  let W=0,H=0,DPR=1,U=1;const fit=()=>{const r=cv.getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);U=H/VIEW};
  fit();new ResizeObserver(fit).observe(cv);
- const LV=await S.intro({id:'fd',sport:'Arcade',title:'Flappy Dunk',how:['Tap to bounce the ball up, then drop it through each hoop from above.','Clip the rim and it bounces off. Fly past a hoop without scoring, or hit the floor, and the run is over.','A clean swish is worth double (triple once you are on fire); three in a row and you are on fire. Faster, narrower and moving hoops at higher levels.']}),D=lvD(LV);
+ const LV=await S.intro({id:'fd',sport:'Arcade',title:'Flappy Dunk',how:['Tap to bounce the ball up, then drop it through each hoop from above.','Clip the rim and it bounces off. Fly past a hoop without scoring, or fall off the bottom, and the run is over.','A clean swish is worth double (triple once you are on fire); three in a row and you are on fire. Faster, narrower and moving hoops at higher levels.']}),D=lvD(LV);
  const RIM=.82-D*.2,SPD0=4.1+D*1.1,GAP=6.4-D*.4;          // rim half-width, scroll speed, distance between hoops (units)
  let x=0,y=5,vy=0,score=0,swishes=0,streak=0,phase='ready',dead=false,spd=SPD0,deadT=0,rot=0,flapT=9;
  const hoops=[],parts=[],pops=[];let nextX=7,lastY=5;
@@ -29,22 +29,20 @@ export async function start(el,done,hud){
  let gone=0;
  // ---- drawing helpers (world units -> pixels; the ball sits a third of the way across the screen)
  const camX=()=>x-W/U*.32,PX=wx=>(wx-camX())*U,PY=wy=>H-wy*U;
- const crowd=[];for(let i=0;i<260;i++)crowd.push({x:rand(0,1),y:rand(0,1),c:`hsl(${rand(0,360)},${rand(20,60)}%,${rand(18,40)}%)`,f:rand(0,1)});
+ const crowd=[];for(let i=0;i<520;i++)crowd.push({x:rand(0,1),y:rand(0,1),c:`hsl(${rand(0,360)},${rand(12,35)}%,${rand(11,22)}%)`,f:rand(0,1)});   // a dim crowd: the ball and hoops stay the brightest things on screen
  const drawBg=t=>{const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0b1430');g.addColorStop(.55,'#131a3a');g.addColorStop(1,'#1c1030');c.fillStyle=g;c.fillRect(0,0,W,H);
   // arena lights
   for(let i=0;i<8;i++){const lx=((i*W/4-camX()*U*.08)%(W*2)+W*2)%(W*2)-W*.5;const lg=c.createRadialGradient(lx,H*.06,0,lx,H*.06,H*.4);lg.addColorStop(0,'rgba(255,248,220,.22)');lg.addColorStop(1,'rgba(255,248,220,0)');c.fillStyle=lg;c.fillRect(lx-H*.4,0,H*.8,H*.5)}
   // the crowd, a slow parallax band with camera flashes
-  const band=H*.34,by=H*.2,off=(camX()*U*.15)%W;
-  for(const p of crowd){const px=((p.x*W*1.5-off)%(W*1.5)+W*1.5)%(W*1.5)-W*.25,py=by+p.y*band;c.fillStyle=p.c;c.beginPath();c.arc(px,py,U*.11,0,7);c.fill();
+  const band=H*.98,by=H*.02,off=(camX()*U*.15)%W;
+  for(const p of crowd){const px=((p.x*W*1.5-off)%(W*1.5)+W*1.5)%(W*1.5)-W*.25,py=by+p.y*band;c.fillStyle=p.c;c.beginPath();c.arc(px,py,U*.095,0,7);c.fill();
    if(Math.sin(t*3+p.f*40)>.995){c.fillStyle='rgba(255,255,255,.9)';c.beginPath();c.arc(px,py,U*.08,0,7);c.fill()}}
   // a scrolling ribbon board
-  const ry=by+band+U*.15,rh=U*.45;const rg=c.createLinearGradient(0,0,W,0);rg.addColorStop(0,'#22d3ee');rg.addColorStop(.5,'#ff4fd8');rg.addColorStop(1,'#22d3ee');c.fillStyle='#030712';c.fillRect(0,ry,W,rh);
+  const ry=H*.13,rh=U*.38;const rg=c.createLinearGradient(0,0,W,0);rg.addColorStop(0,'#22d3ee');rg.addColorStop(.5,'#ff4fd8');rg.addColorStop(1,'#22d3ee');c.fillStyle='#030712';c.fillRect(0,ry,W,rh);
   c.save();c.beginPath();c.rect(0,ry,W,rh);c.clip();c.font=`900 italic ${rh*.75}px "Barlow Condensed",Impact,sans-serif`;c.fillStyle=rg;c.textBaseline='middle';const txt='BFS · FLAPPY DUNK · ';const tw=c.measureText(txt).width;
   for(let k=-1;k<W/tw+2;k++)c.fillText(txt,k*tw-((t*60)%tw),ry+rh/2);c.restore();
-  // the court
-  const fy=PY(FLOOR);const fg=c.createLinearGradient(0,fy,0,H);fg.addColorStop(0,'#c98a4b');fg.addColorStop(1,'#8a5527');c.fillStyle=fg;c.fillRect(0,fy,W,H-fy);
-  c.fillStyle='rgba(0,0,0,.12)';for(let k=0;k<W/(U*.6)+2;k++){const px=k*U*.6-(camX()*U%(U*.6));c.fillRect(px,fy,1.5,H-fy)}
-  c.fillStyle='rgba(29,78,216,.85)';c.fillRect(0,fy+(H-fy)*.45,W,(H-fy)*.55);c.fillStyle='rgba(255,255,255,.85)';c.fillRect(0,fy+(H-fy)*.45,W,2)};
+  // no court: the ball floats over the crowd and can drop out of the bottom of the screen
+  };
  const drawHoop=(h,front)=>{const cx=PX(h.x),cy=PY(h.y),rw=RIM*U,rh=rw*.32;
   if(!front){// the net hangs from the back of the rim
    const sw=h.sw;c.strokeStyle='rgba(241,245,249,.85)';c.lineWidth=Math.max(1,U*.035);const nd=U*1.05,bw=rw*.55;
@@ -62,7 +60,7 @@ export async function start(el,done,hud){
   const g=c.createRadialGradient(bx-r*.35,by-r*.4,r*.1,bx,by,r);g.addColorStop(0,'#fdba74');g.addColorStop(.55,'#ea6a1f');g.addColorStop(1,'#9a3412');c.fillStyle=g;c.beginPath();c.arc(bx,by,r,0,7);c.fill();
   c.save();c.translate(bx,by);c.rotate(rot);c.strokeStyle='rgba(20,10,5,.85)';c.lineWidth=Math.max(1.2,r*.09);c.beginPath();c.moveTo(-r,0);c.lineTo(r,0);c.moveTo(0,-r);c.lineTo(0,r);c.stroke();
   c.beginPath();c.arc(-r*1.15,0,r*.75,-.75,.75);c.stroke();c.beginPath();c.arc(r*1.15,0,r*.75,Math.PI-.75,Math.PI+.75);c.stroke();c.restore();
-  c.fillStyle='rgba(0,0,0,.25)';c.beginPath();c.ellipse(bx,PY(FLOOR)+U*.06,r*clamp(1.2-(y-FLOOR)*.08,.3,1.1),r*.18,0,0,7);c.fill()};
+};
  S.state=()=>({x,y,vy,score,swishes,streak,dead,phase,next:hoops.find(h=>!h.done)});S.place=(X,Y,VY)=>{x=X;y=Y;vy=VY;vxo=0;phase='play'};   // (read by the test scripts)
  const phys=(dt,t)=>{vy-=G*dt;const py=y;y+=vy*dt;x+=(spd+vxo)*dt;vxo*=Math.exp(-dt*1.6);spd+=dt*.03;rot+=dt*(spd+vxo)*1.2;
    if(y>CEIL){y=CEIL;vy=Math.min(vy,0)}
@@ -79,14 +77,14 @@ export async function start(el,done,hud){
      S.combo(streak,streak>=3?'🔥':1);S.haptic(sw?[15,20,30]:12);pops.push({x:h.x,y:h.y+1,t:0,s:sw?(fire?'+3':'+2'):'+1'});burst(h.x,h.y,sw?26:12,sw?['#facc15','#ffffff','#22d3ee']:['#fdba74','#ffffff']);
      SND.swish();if(sw&&streak>=3)SND.cheer(.5);S.call(sw?(streak>=3?'ON FIRE!':'SWISH!'):'BUCKET','good',sw?(fire?'+3 on fire':'+2'):'+1');tick()}
     if(!h.done&&dx>RIM+BR){h.done=true;die('Missed the hoop')}}
-   if(y<FLOOR+BR){y=FLOOR+BR;die('Hit the floor')}
+   if(y<-BR*1.5)die('Fell off the screen')
    while(hoops.length&&hoops[0].x<camX()-3){const h=hoops.shift();if(h.scored)gone++}while(nextX<x+W/U+8)addHoop()};
  S.onFrame=(dt,t)=>{dt=Math.min(dt,.05);flapT+=dt;
   if(window.__bfs3dAuto&&!dead){const h=hoops.find(h=>!h.done);if(h&&y<h.y+1.1+Math.max(0,(h.x-x))*.25&&vy<1)flap();else if(phase==='ready')flap()}   // test hook
   // the physics runs in small fixed steps (at most 12 ms), so a slow frame can't let the ball skip through a rim
   if(phase==='play'&&!dead){const k=Math.max(1,Math.ceil(dt/.012));for(let i=0;i<k&&!dead;i++)phys(dt/k,t)}
   if(phase==='ready'){y=5+Math.sin(t*3)*.25;rot+=dt*2}
-  if(dead){deadT+=dt;vy-=G*dt;y=Math.max(FLOOR+BR,y+vy*dt);if(y<=FLOOR+BR)vy=Math.abs(vy)*.45}
+  if(dead){deadT+=dt;vy-=G*dt;y=Math.max(-3,y+vy*dt)}   // it just drops away
   parts.forEach(p=>{p.l-=dt;p.vy-=8*dt;p.x+=p.vx*dt;p.y+=p.vy*dt});for(let i=parts.length-1;i>=0;i--)if(parts[i].l<=0)parts.splice(i,1);
   // draw: back of each rim and its net, the ball, then the front of each rim over it
   c.setTransform(DPR,0,0,DPR,0,0);drawBg(t);

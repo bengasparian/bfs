@@ -1181,3 +1181,10 @@ details.bfold>summary .lv{color:#ef4444}
 .wdg .wdn{font:800 .95rem var(--cond);margin:2px 2px 4px}.wdg .wdn small{color:var(--mute);font-weight:600}
 .wd{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:4px 2px;border-radius:8px;background:color-mix(in srgb,var(--mute) 20%,transparent);font:700 .82rem var(--cond);line-height:1.1}
 .wd.g{background:#16a34a;color:#fff}.wd.y{background:#ca8a04;color:#fff}
+.pgkeep{margin-top:16px;text-align:left}.pgkeep .pq{margin:0}
+.wdhd{font:800 .8rem var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+.wdi{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:color-mix(in srgb,var(--mute) 25%,transparent);font-size:.7rem;margin-right:4px}
+.grc2.miss{opacity:.6;border-style:dashed}
+.grd2 div.grc2{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.pgkeep .grc2{min-height:74px;font-size:.92rem;padding:6px 4px;line-height:1.1;overflow:hidden}.pgkeep .grc2 small{font-size:.66rem}
+.pgkeep .grh{font-size:.8rem}

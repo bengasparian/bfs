@@ -123,10 +123,13 @@ S.onUp=()=>{if(!sw0)return;sw0=null;
   if(!shot||!shot.launched){if(!kp.dive){const P=kp.plan,tl=P&&P.guess?P.tell*(.32-D*.12):0;      // the tell: weight shifted toward his side
     keeper.obj.position.x=lerp(keeper.obj.position.x,Math.sin(t*1.7)*(P&&P.guess?.12:.25)+tl,Math.min(1,dt*3));keeper.obj.rotation.z=lerp(keeper.obj.rotation.z,-tl*.35,Math.min(1,dt*3));keeper.tdrop=P&&P.guess&&!P.high?.13:0}}   // crouched: he's going low
   if(shot){shot.t+=dt;
-   if(!shot.launched){const k=clamp((shot.t+.42)/.42,0,1);kicker.obj.position.set(lerp(-1.5,-.35,k),0,lerp(SPOT+3,SPOT+.45,k));if(k>.8)setPose(kicker,'kickBack',1);
-    if(shot.t>=0){shot.launched=true;setPose(kicker,'kickThrough',1);kicker.stopAnim();SND.kick();
+   if(!shot.launched){const k=clamp((shot.t+.42)/.42,0,1);kicker.obj.position.set(lerp(-1.5,-.35,k),0,lerp(SPOT+3,SPOT+.45,k));
+    if(k<.72){if(!shot.ran){shot.ran=1;kicker.play('run',.08);kicker.rate=16}}else if(!shot.pl){shot.pl=1;kicker.stopAnim();kicker.rate=22;setPose(kicker,'kickBack',1)}
+    if(shot.t>=0){shot.launched=true;kicker.rate=30;setPose(kicker,'kickStrike',1);SND.kick();
      const g=plan();shot.g=g;if(g)diveTo(g.x,g.y,.55);else shot.react=K.react+(Math.abs(shot.curl)>.4?.06:0)-n*.012}}
-   else{const k=clamp(shot.t/shot.T,0,1.4),u=Math.min(k,1);
+   else{if(!shot.f1&&shot.t>.08){shot.f1=1;kicker.rate=14;setPose(kicker,'kickThrough',1)}
+    if(!shot.f2&&shot.t>.85){shot.f2=1;kicker.rate=8;setPose(kicker,{},0);kicker.play('idle',.4)}   // he lands and stands, facing the goal
+    const k=clamp(shot.t/shot.T,0,1.4),u=Math.min(k,1);
     const x=lerp(0,shot.tx,u)-shot.curl*Math.sin(u*Math.PI)*1.1,z=lerp(SPOT,0,u),y=BR+(shot.ty-BR)*u+Math.sin(u*Math.PI)*(shot.chip?2.6:(.35+shot.T*.4)*(1-u*.3));
     if(k<=1&&res!=='save')ball.position.set(x,y,z);
     // the keeper stands in front of the line: a save happens where the ball meets his body, and it deflects off him there

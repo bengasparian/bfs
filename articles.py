@@ -46,7 +46,10 @@ def load(path, default):
 def page_data():
     """the data embedded in index.html (ff_data.json is not kept in the repository)"""
     if os.path.exists('ff_data.json') and os.environ.get('BFF_USE_FF_DATA'): return json.load(open('ff_data.json'))
-    h = open('index.html', encoding='utf-8').read(); i = h.index('const D={') + 8; j = h.index(';\n', i)   # the main script's data (BFS's own scripts have other 'const D=' lines)
+    h = open('index.html', encoding='utf-8').read()
+    if '<script type="application/json" id="ffdata">' in h:   # the data block (JSON, read with JSON.parse in the page)
+        i = h.index('<script type="application/json" id="ffdata">') + len('<script type="application/json" id="ffdata">'); j = h.index('</script>', i)
+    else: i = h.index('const D={') + 8; j = h.index(';\n', i)   # pages built before December 2026
     return json.loads(h[i:j].replace('<\\/', '</'))
 def f1(x): return f'{x:.1f}'
 def fnum(x): return str(int(x)) if float(x) == int(x) else f1(x)

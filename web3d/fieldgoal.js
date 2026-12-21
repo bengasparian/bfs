@@ -44,7 +44,7 @@ export async function start(el,done,hud){
  const bg=new THREE.SphereGeometry(.09,24,16);bg.scale(1,1,1.6);const ball=new THREE.Mesh(bg,new THREE.MeshStandardMaterial({map:ballT,roughness:.55}));ball.castShadow=true;scene.add(ball);
  const TR=70,trP=new Float32Array(TR*3),trail=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(trP,3)),new THREE.LineBasicMaterial({color:'#fde68a',transparent:true,opacity:.75,blending:THREE.AdditiveBlending}));trail.frustumCulled=false;scene.add(trail);let trN=0;
  // the players: the kicker, the holder and the line in front of them
- const kicker=await player('football','#1e3a8a','#facc15',3,'BFS'),holder=await player('football','#1e3a8a','#facc15',8);scene.add(kicker.obj,holder.obj);kicker.play('idle');holder.play('idle');
+ const kicker=await player('football','#1e3a8a','#facc15',3,'BFS','soccer'),holder=await player('football','#1e3a8a','#facc15',8,'','base');   // kickers and holders are built leaner than linemenscene.add(kicker.obj,holder.obj);kicker.play('idle');holder.play('idle');
  const _kh=new THREE.Vector3(0,1.95,0),_kp=a=>[a.obj.position,a.obj.position.clone().add(_kh)];S.keep=()=>kick&&kick.launched?[]:[].concat(_kp(kicker),_kp(holder)).filter(Boolean);   // keep the players on screen
  const line=[];for(let k=0;k<6;k++){const def=k>=3;const a=await player('football',def?'#b91c1c':'#1e3a8a',def?'#f8fafc':'#facc15',def?[90,94,97][k-3]:[62,55,71][k]);scene.add(a.obj);a.play('idle');line.push({a,def,dx:(k%3-1)*1.4+(def?.7:0)})}
  const LV=await S.intro({id:'fg',sport:'Football',title:'Field Goal Challenge',how:['Eight kicks, from 25 to 60 yards, off the hashes and the middle.','Step 1: drag left or right to set the ring on the posts. Read the ribbons on the uprights and aim into the wind (the dotted line shows the flight at the lower levels). Let go to lock it.','Step 2: hold anywhere to swing. Let go in the green: it starts at just enough leg, and the top of it is a PERFECT kick. Into the red you overswing and hook it.','Step 3: the accuracy needle sweeps. Tap as it crosses the middle line: early hooks it left, late pushes it right. It moves faster on longer kicks and higher levels.']}),D=lvD(LV);
@@ -111,9 +111,12 @@ const accDone=()=>{const e=acc.stop();const g=acc.green;let curl,tx=aimX;
   const ws=Math.min(1,wind.mph/18),wy=Math.atan2(-wind.z,wind.x);flags.forEach(F=>{F.m.rotation.y=wy;const P=F.m.geometry.attributes.position;for(let k=0;k<P.count;k++){const x=F.p0[k*3];P.setY(k,F.p0[k*3+1]-x*(1-ws)*.8);P.setZ(k,Math.sin(t*(6+ws*10)-x*6)*.08*x*(.3+ws))}P.needsUpdate=true});
   const WP=wind3.geometry.attributes.position;for(let k=0;k<WN;k++){let x=WP.getX(k)+wind.x*dt*1.2,z=WP.getZ(k)+wind.z*dt*1.2;if(x>26)x-=52;if(x<-26)x+=52;if(z>62)z-=68;if(z<-6)z+=68;WP.setX(k,x);WP.setZ(k,z)}WP.needsUpdate=true;wind3.material.opacity=.08+ws*.4;
   if(kick){kick.t+=dt;
-   if(!kick.launched){const k=clamp((kick.t+.5)/.5,0,1);kicker.obj.position.set(lerp(spot.x-1.2,spot.x-.35,k),0,lerp(spot.z+2.6,spot.z+.5,k));if(k>.75)setPose(kicker,'kickBack',1);
-    if(kick.t>=0){kick.launched=true;kicker.stopAnim();setPose(kicker,'kickThrough',1);SND.kick();line.forEach(L=>{if(L.def){setPose(L.a,'celebrate',1);L.jump=0}})}}
-   else{for(let s=0;s<6;s++){const h=dt/6,v=kick.v,sp=v.length();
+   if(!kick.launched){const k=clamp((kick.t+.5)/.5,0,1);kicker.obj.position.set(lerp(spot.x-1.2,spot.x-.35,k),0,lerp(spot.z+2.6,spot.z+.5,k));
+    if(k<.7){if(!kick.ran){kick.ran=1;kicker.play('run',.08);kicker.rate=16}}else if(!kick.pl){kick.pl=1;kicker.stopAnim();kicker.rate=22;setPose(kicker,'kickBack',1)}
+    if(kick.t>=0){kick.launched=true;kicker.rate=30;setPose(kicker,'kickStrike',1);SND.kick();line.forEach(L=>{if(L.def){setPose(L.a,'celebrate',1);L.jump=0}})}}
+   else{if(!kick.f1&&kick.t>.08){kick.f1=1;kicker.rate=14;setPose(kicker,'kickThrough',1)}
+    if(!kick.f2&&kick.t>.85){kick.f2=1;kicker.rate=8;setPose(kicker,{},0);kicker.play('idle',.4)}
+    for(let s=0;s<6;s++){const h=dt/6,v=kick.v,sp=v.length();
      // drag, gravity, the wind pushing it, and the hook or fade from the swipe
      v.x+=(-KD*sp*v.x+wind.x*.12+kick.curl*1.4*Math.min(1,kick.t))*h;v.z+=(-KD*sp*v.z+wind.z*.08)*h;v.y+=(-G-KD*sp*v.y)*h;kick.p.addScaledVector(v,h);
      if(!kick.crossed&&kick.p.z<=0){kick.crossed=true;if(!res)judge()}

@@ -169,11 +169,13 @@
 <div class="sheetset" id="sheetset"><h3>Settings</h3></div><div class="sheettog" id="sheettog"><span class="m">Photos and theme</span></div><button class="ghost" type="button" data-closemore style="width:100%;margin-top:10px">Close</button></div></div>
 <button class="totop" id="totop" type="button" aria-label="Back to top"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="trk" cx="20" cy="20" r="17"/><circle class="prg" id="totopring" cx="20" cy="20" r="17"/><path d="M20 27V14M14 19.5l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <script>/*__BFS_JS__*/</script>
+<!-- the page's data as JSON: browsers read JSON.parse several times faster than a 2 MB script literal -->
+<script type="application/json" id="ffdata">__DATA__</script>
 <script>
 // an account sign-in reloads the page once; what it saved is also kept for this tab, because a browser can drop
 // storage writes made right before a reload. Put back here, before anything reads the saved settings.
 try{const pd=sessionStorage.getItem('ff_acc_pending');if(pd){const o=JSON.parse(pd);Object.entries(o.set||{}).forEach(([k,v])=>{if(localStorage.getItem(k)!==v)localStorage.setItem(k,v)});(o.del||[]).forEach(k=>localStorage.removeItem(k));sessionStorage.removeItem('ff_acc_pending')}}catch(e){}
-const D=__DATA__;
+const D=JSON.parse(document.getElementById('ffdata').textContent);
 // the seasons behind the model come from the data job, so this text stays right every year
 const NOSCHED=D.asof.phase==='preseason'&&D.asof.sched===false,MSN=D.model||{},TRS=(MSN.train||[2021,2024]).join('-'),TSTY=MSN.test_season||2025,HYRS=`${(MSN.hist||[2021])[0]}-${D.asof.season}`;
 const g=i=>document.getElementById(i),unr=el=>{if(!el)return;el.classList.remove('unroll');void el.offsetWidth;el.classList.add('unroll')},P=D.players,PI=Object.fromEntries(P.map(p=>[p.id,p])),NW=D.asof.next_week,POS=['QB','RB','WR','TE'];

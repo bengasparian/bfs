@@ -38,7 +38,7 @@ def check_page():
     try:
         if '__CSS__' in h or '__DATA__' in h: raise ValueError('template placeholders were not filled')
         if len(h) > 15_000_000: raise ValueError(f'page is unexpectedly large ({len(h) // 1024} KB)')
-        m = re.search(r'const D=(\{.*?\});\n', h, re.S)
+        m = re.search(r'<script type="application/json" id="ffdata">(\{.*?\})</script>', h, re.S) or re.search(r'const D=(\{.*?\});\n', h, re.S)
         if not m: raise ValueError('embedded data not found')
         D = json.loads(m.group(1))
         n = len(D.get('players') or [])

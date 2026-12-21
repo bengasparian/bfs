@@ -127,15 +127,20 @@ export async function stage(el,opt={}){
    // on a wide screen the player can stand off to one side (rule of thirds) so the camera gets closer
    const sides=cam.aspect>1.1?[o.side||0,(o.side||0)*1.8+.0001,(o.side||0)*2.6+.0001,(o.side||0)*3.4+.0001]:[o.side||0];
    // a wide screen is short: a slightly wider lens there beats standing far away (the player ends up bigger on screen)
-   const fovs=cam.aspect>1.1?[fov0,fov0+8,fov0+16]:[fov0,fov0+6];
+   const fovs=cam.aspect>1.1?[fov0,fov0+8,fov0+16]:[fov0,fov0+6,fov0+12];
+   // o.box [xmin,xmax,zmin,zmax]: where a camera can physically stand (never inside the stands or behind a wall, which shows
+   // black); o.angs: swing the camera around the player (radians) when straight behind him would leave the box
+   const angs=o.angs||[0],B=o.box,d0=dir.clone();S._box=B||null;
+   for(const an of angs){dir.copy(d0).applyAxisAngle(_up,an);side.set(-dir.z,0,dir.x);
    for(const fv of fovs){cam.fov=fv;cam.updateProjectionMatrix();
    for(const sd of sides)for(let d=o.dmin||2.2;d<=(o.dmax||14);d+=.15)for(let hh=(o.hmin||1.5);hh<=(o.hmax||4.2);hh+=.2){
     cam.position.copy(p).addScaledVector(dir,d).addScaledVector(side,sd);cam.position.y=hh;
+    if(B&&(cam.position.x<B[0]||cam.position.x>B[1]||cam.position.z<B[2]||cam.position.z>B[3]))continue;
     const look=p.clone().add(new THREE.Vector3(0,1.1,0)).lerp(tgt,o.look??.55).addScaledVector(side,sd*.35);cam.lookAt(look);cam.updateMatrixWorld();
     const pr=q=>v.copy(q).project(cam);let ok=true;
-    for(const q of [p,head]){pr(q);if(v.z>1||v.y<bot+.03||v.y>top-.03||Math.abs(v.x)>.9)ok=false}
+    for(const q of [p,head]){pr(q);if(v.z>1||v.y<bot+.03||v.y>top-.03||Math.abs(v.x)>.78)ok=false}   // room for his arms and the follow-through
     for(const q of T){pr(q);if(v.z>1||v.y>top-.04||v.y<-.35||Math.abs(v.x)>.94)ok=false}
-    if(ok){const sz=(pr(head).y-pr(p).y);const sc=-sz+(fv-fov0)*.004;if(!best||sc<best.sc)best={sc,pos:cam.position.clone(),look,fv}}}}   // the biggest player that still fits
+    if(ok){const sz=(pr(head).y-pr(p).y);const sc=-sz+(fv-fov0)*.004+Math.abs(an)*.12-(o.high?hh*.012:0);if(!best||sc<best.sc)best={sc,pos:cam.position.clone(),look,fv}}}}}   // the biggest player that still fits, as straight behind him as possible
    if(best){cam.position.copy(best.pos);cam.lookAt(best.look);cam.fov=best.fv;cam.updateProjectionMatrix();S._fov=best.fv}else{cam.fov=fov0;cam.updateProjectionMatrix();S._fov=null}S._look=best?best.look:null;return best},
   confetti(p,n=120,cols=['#ff4fd8','#22d3ee','#facc15','#ffffff']){for(let i=0;i<n&&conf.length<600;i++){const m=new THREE.Mesh(cgeo,new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide}));m.position.copy(p);scene.add(m);
    conf.push({m,v:new THREE.Vector3(rand(-3,3),rand(2,7),rand(-3,3)),r:new THREE.Vector3(rand(-9,9),rand(-9,9),rand(-9,9)),l:rand(1.6,2.6)})}},
@@ -185,7 +190,7 @@ export async function stage(el,opt={}){
   let dolly0=null;
   if(S.keep){try{
    // if even the widest sensible lens can't fit them, the camera also steps back (along its own line of sight) for this frame
-   if(S._dolly>0){dolly0=camera.position.clone();camera.getWorldDirection(_dv);camera.position.addScaledVector(_dv,-S._dolly)}
+   if(S._dolly>0){dolly0=camera.position.clone();camera.getWorldDirection(_dv);camera.position.addScaledVector(_dv,-S._dolly);const B=S._box;if(B){camera.position.x=clamp(camera.position.x,B[0],B[1]);camera.position.z=clamp(camera.position.z,B[2],B[3])}}   // never back into the stands
    camera.updateMatrixWorld();const h=wrap.clientHeight||640,top=1-2*64/h,bot=1-2*(camera.aspect>1.1?Math.min(115,h*.17):Math.min(170,h*.24))/h;let need=0;const v=new THREE.Vector3();
    for(const q of S.keep()){if(!q)continue;v.copy(q).applyMatrix4(camera.matrixWorldInverse);if(v.z>-.2)continue;const ty=v.y/-v.z,tx=Math.abs(v.x/-v.z);
     need=Math.max(need,ty>0?ty/top:-ty/Math.max(.3,bot),tx/(.92*camera.aspect))}
@@ -201,7 +206,9 @@ export async function stage(el,opt={}){
 const _dv=new THREE.Vector3(),_tq=new THREE.Quaternion(),_up=new THREE.Vector3(0,1,0),_ik1=new THREE.Vector3(),_ik2=new THREE.Vector3();
 const bones0=m=>{let h=null;m.traverse(n=>{if(!h&&n.isBone&&/Hips$/.test(n.name))h=n});const v=new THREE.Vector3();if(h)h.getWorldPosition(v);return v};
 const HEMS=[[0,0],[.018,0],[-.018,0],[0,.018],[0,-.018],[.01,.01],[-.01,-.01],[.01,-.01],[-.01,.01]];   // paint samples around each point (metres)
-let GLB=null;const loadGLB=()=>GLB||(GLB=new GLTFLoader().loadAsync(new URL('../assets3d/athlete.glb',import.meta.url).href));
+// each sport's body type (research/body_build2.py): football, basketball, soccer, hockey, baseball, and a base athletic build
+const GLB={};const loadGLB=(b='base')=>GLB[b]||(GLB[b]=new GLTFLoader().loadAsync(new URL(`../assets3d/athlete_${b}.glb`,import.meta.url).href).catch(()=>b==='base'?Promise.reject(new Error('no athlete model')):loadGLB('base')));
+export const BUILD={football:'football',basketball:'basketball',soccer:'soccer',keeper:'soccer',hockey:'hockey',goalie:'hockey',baseball:'baseball'};
 // which bone each bone points at (a segment's direction runs from the bone to this child)
 const CHILD={Hips:'Spine',Spine:'Spine1',Spine1:'Spine2',Spine2:'Neck',Neck:'Head',Head:'HeadTop_End',
  LeftShoulder:'LeftArm',LeftArm:'LeftForeArm',LeftForeArm:'LeftHand',LeftHand:'LeftHandMiddle1',RightShoulder:'RightArm',RightArm:'RightForeArm',RightForeArm:'RightHand',RightHand:'RightHandMiddle1',
@@ -214,7 +221,7 @@ function aimBones(ath){const C=ath.cur;let any=false;for(const n in C)if(C[n].w>
   _q.setFromUnitVectors(cur,want);_q2.copy(_id).slerp(_q,clamp(e.w,0,1));
   b.getWorldQuaternion(_pq);_pq.premultiply(_q2);b.parent.getWorldQuaternion(_q);b.quaternion.copy(_q.invert().multiply(_pq));b.updateMatrixWorld(true)}}
 export async function athlete(kit={}){
- const g=await loadGLB();const model=SkeletonUtils.clone(g.scene);const obj=new THREE.Group();obj.add(model);
+ const g=await loadGLB(kit.build);const model=SkeletonUtils.clone(g.scene);const obj=new THREE.Group();obj.add(model);
  model.traverse(n=>{if(!n.isMesh)return;n.castShadow=true;n.receiveShadow=true;n.frustumCulled=false;const isJ=/joint/i.test(n.name)||/joint/i.test(n.material&&n.material.name||'');
   if(kit.paint){// the uniform is painted onto the body itself, by which bone each part of the skin follows, so it moves and folds with him
    n.geometry=n.geometry.clone();const si=n.geometry.attributes.skinIndex,sw=n.geometry.attributes.skinWeight,sk=n.skeleton,col=new Float32Array(si.count*3),cc=new THREE.Color();
@@ -246,8 +253,12 @@ export async function athlete(kit={}){
     // (the body's athletic proportions are built into the model itself: assets3d/athlete.glb)
     }
    // the twist goes on before the limbs are aimed, so the legs and arms still point where the pose says (feet stay planted)
-   if(Math.abs(ath.twH||0)>.002){_tq.setFromAxisAngle(_up,ath.twH);bones.Hips.quaternion.premultiply(_tq)}
-   if(Math.abs(ath.twC||0)>.002&&bones.Spine1){_tq.setFromAxisAngle(_up,ath.twC);bones.Spine1.quaternion.premultiply(_tq)}
+   // the twist is applied to the bone's own (animated or resting) turn each frame, never on top of last frame's twist: when no
+   // animation clip rewrites the bone, its turn from last frame is put back first, so a kick can't wind him round in circles
+   for(const[bn,tw]of[['Hips',ath.twH||0],['Spine1',ath.twC||0]]){const b=bones[bn];if(!b)continue;const T=ath._tw||(ath._tw={});const r=T[bn];
+    if(r&&b.quaternion.equals(r.out))b.quaternion.copy(r.base);
+    if(Math.abs(tw)<=.002){T[bn]=null;continue}
+    const base=b.quaternion.clone();_tq.setFromAxisAngle(_up,tw);b.quaternion.premultiply(_tq);T[bn]={base,out:b.quaternion.clone()}}
    // hands placed by two-bone IK: a pose can say where each hand goes (hR, hL, in his own frame, metres from his feet) and
    // which way the elbow points (eR, eL); the arms are worked out from that every frame, so two hands can hold one bat
    for(const sd of ['R','L']){const T=ath.pose['h'+sd];const key='_h'+sd;
@@ -272,8 +283,13 @@ export const POSES={
  shootDip:{Spine:[0,1,.18],hR:[-.06,1.0,.3],hL:[.14,1.02,.28],eR:[-.3,-1,0],eL:[.4,-1,0],RightUpLeg:[-.08,-1,.42],RightLeg:[0,-1,-.38],LeftUpLeg:[.08,-1,.42],LeftLeg:[0,-1,-.38],drop:.16},
  shootSet:{Spine:[0,1,.05],hR:[-.08,1.72,.3],hL:[.13,1.69,.24],eR:[-.1,-.45,1],eL:[.9,-.3,.2],RightHand:[0,.45,.9],RightUpLeg:[-.05,-1,.25],RightLeg:[0,-1,-.2],LeftUpLeg:[.05,-1,.25],LeftLeg:[0,-1,-.2],drop:.05},
  shootRelease:{Spine:[0,1,-.02],hR:[-.06,2.02,.52],hL:[.17,1.8,.24],eR:[-.05,-.2,1],eL:[.9,-.2,.2],RightHand:[0,-.55,.85],RightUpLeg:[-.05,-1,.02],RightLeg:[0,-1,0],LeftUpLeg:[.05,-1,.02],LeftLeg:[0,-1,0],drop:-.04},
- kickBack:{twH:-.35,twC:-.15,Spine:[0,1,-.1],RightUpLeg:[-.1,-.8,-.6],RightLeg:[0,-.5,-.9],LeftUpLeg:[.1,-1,.15],LeftLeg:[0,-1,-.1],LeftArm:[1,-.2,.3],RightArm:[-.8,-.4,-.4]},
- kickThrough:{twH:.35,twC:.2,Spine:[0,1,-.15],RightUpLeg:[-.05,-.3,.95],RightLeg:[0,.1,1],LeftUpLeg:[.1,-1,-.1],LeftLeg:[0,-1,-.15],LeftArm:[1,.1,-.3],RightArm:[-.7,-.3,.6]},
+ // a right-footed kick, from slow-motion video of penalties and place kicks: the plant (left foot beside the ball, kicking knee
+ // cocked with the heel up behind him, left arm out wide for balance, a slight lean back), the strike (thigh driving through,
+ // the shin snapping straight down at the ball) and the follow-through (the leg swings on up to about hip height, body leaning
+ // back, arms out). Each one blends into the next, so the kick reads as one motion.
+ kickBack:{twH:-.28,twC:-.12,Spine:[.08,1,-.06],RightUpLeg:[-.06,-.82,-.55],RightLeg:[0,.3,-.95],LeftUpLeg:[.1,-1,.14],LeftLeg:[.02,-1,-.06],LeftArm:[1,.12,.28],LeftForeArm:[.8,.25,.5],RightArm:[-.55,-.7,-.35],RightForeArm:[-.3,-.6,.45],drop:.07},
+ kickStrike:{twH:.05,twC:0,Spine:[.06,1,-.12],RightUpLeg:[-.05,-.82,.55],RightLeg:[0,-.96,.28],LeftUpLeg:[.1,-1,-.04],LeftLeg:[.02,-1,-.1],LeftArm:[1,.08,.05],LeftForeArm:[.85,.3,.4],RightArm:[-.7,-.5,.35],RightForeArm:[-.4,-.4,.8],drop:.06},
+ kickThrough:{twH:.3,twC:.16,Spine:[.05,1,-.24],RightUpLeg:[-.06,-.38,.92],RightLeg:[0,-.15,1],LeftUpLeg:[.1,-1,-.12],LeftLeg:[0,-1,-.12],LeftArm:[.92,.25,-.25],LeftForeArm:[.7,.3,-.3],RightArm:[-.6,-.25,.75],RightForeArm:[-.3,-.1,.95],drop:.04},
  keeperReady:{Spine:[0,1,.35],RightArm:[-.7,-.4,.6],RightForeArm:[-.2,.2,1],LeftArm:[.7,-.4,.6],LeftForeArm:[.2,.2,1],RightUpLeg:[-.3,-1,.6],RightLeg:[0,-1,-.4],LeftUpLeg:[.3,-1,.6],LeftLeg:[0,-1,-.4],drop:.12},
  dive:{RightArm:[-.3,1,.2],RightForeArm:[-.2,1,.1],LeftArm:[.3,1,.2],LeftForeArm:[.2,1,.1],RightUpLeg:[-.1,-1,0],RightLeg:[0,-1,0],LeftUpLeg:[.1,-1,0],LeftLeg:[0,-1,0]},
  celebrate:{RightArm:[-.5,.85,0],RightForeArm:[-.4,.9,0],LeftArm:[.5,.85,0],LeftForeArm:[.4,.9,0]},
@@ -384,9 +400,9 @@ function hair(c2){const style=Math.floor(Math.random()*3);const tex=canvasTex(25
  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:tex,roughness:.95,color:'#ffffff'}));m.rotation.x=.38;m.scale.setScalar(1.14);return m}
 export const SKIN=['#8d5524','#c68642','#e0ac69','#5c3a1e','#f1c27d','#a0673f'];
 // a player in uniform: a skin tone, a built head and face, hair (under a cap or helmet it stays hidden), the sport's uniform and gear
-export function player(sport,col,trim,num,name=''){const sk=SKIN[Math.floor(Math.random()*SKIN.length)];const K=kit(sport,col,trim,String(num),name,sk);
+export function player(sport,col,trim,num,name='',build){const sk=SKIN[Math.floor(Math.random()*SKIN.length)];const K=kit(sport,col,trim,String(num),name,sk);
  const G=[...face(sk),...K.gear];if(!K.hat)G.push({bone:'Head',mesh:hair(HAIR[Math.floor(Math.random()*HAIR.length)]),pos:[0,.09,.02]});
- return athlete({paint:K.paint,head:true,gear:G})}
+ return athlete({paint:K.paint,head:true,gear:G,build:build||BUILD[sport]||'base'})}
 
 // ------------------------------------------------------------------ the crowd: low-poly fans, instanced (one draw call for all of them)
 export function crowd(scene,rows,o={}){const pal=o.pal||['#1d4ed8','#f8fafc','#dc2626','#facc15','#111827','#16a34a','#7c3aed','#f97316'],dim=o.dim??.2;
