@@ -17,12 +17,13 @@ TOPICS = [   # (topic, pattern over the cluster's headlines), first match wins
     ("retirement", re.compile(r"\bretir\w*|walk(?:s|ing)? away|clos\w* (?:a|the) chapter|hang(?:s|ing)? (?:it|them) up|step(?:s|ping)? away from (?:the game|football|basketball|hockey|baseball)", re.I)),
     ("trade", re.compile(r"\btrad(?:e|ed|es|ing)\b|trade (?:request|rumou?rs?|talks?|market|block|deadline)|\bdeal\b.*\bto\b|swap|acquir\w*", re.I)),
     ("suspension", re.compile(r"\bsuspend\w*|suspension|banned|disciplin\w*", re.I)),
+    ("discipline", re.compile(r"\bfined?\b|\bfines\b|stripped|forfeit\w*|guilty|circumvent\w*|investigat\w*|violat\w*|penalt(?:y|ies)|penalized|tamper\w*|sanction\w*", re.I)),
     ("contract", re.compile(r"\bcontract|extension|re-?sign\w*|\bsigns?\b|free agen\w*|holdout|hold out|salary|max deal", re.I)),
     ("injury", re.compile(r"\binjur\w*|surgery|torn|tear|sprain|strain|fracture|concussion|\bir\b|injured reserve|ruled out|out for (?:the )?season|day-to-day|mri|ankle|knee|hamstring", re.I)),
     ("return", re.compile(r"\breturn\w*|activated|back at practice|reports to|cleared", re.I)),
 ]
 SPEC = re.compile(r"\?|\b(could|might|may|reportedly|rumou?r\w*|expected to|likely|unlikely|possible|possibly|chance|suggests?|considering|weighing|appears?|seemingly|cryptic|hint\w*|speculat\w*|what we know|outlook|eyes?|monitor\w*|no telling)\b", re.I)
-FIRM = re.compile(r"\b(announces?|announced|confirms?|confirmed|officially|placed on|signs|signed|traded to|has been traded|acquires|acquired|released|waived|suspended for|ruled out|activated|named)\b", re.I)
+FIRM = re.compile(r"\b(announces?|announced|confirms?|confirmed|officially|placed on|signs|signed|traded to|has been traded|acquires|acquired|released|waived|suspended for|ruled out|activated|named|fined|stripped of|found guilty|guilty of|penalized|forfeits?)\b", re.I)
 
 
 # how the process works, for the reader who doesn't know (checked against the NFL's collective bargaining agreement and league rules)
@@ -40,6 +41,11 @@ LEARN = {
     ("*", "coach"): ("What usually happens after a coaching change", [
         "Teams almost always change coaches after a bad run, and bad runs tend to end on their own: some of the bounce a new coach gets is regression to the mean, which studies of midseason firings in several sports have found again and again.",
         "An interim coach rarely changes the roster, so the best guide to the rest of the season is still how good the players are: the team's point differential and BFS Power say more than the record."]),
+    ("nba", "discipline"): ("How the NBA punishes teams", [
+        "The collective bargaining agreement bars teams from side deals that get around the salary cap, and from tampering with players under contract elsewhere. When the league finds a violation, the commissioner can fine the team, take away draft picks and void contracts.",
+        "The best-known cap case: in 2000 the league voided Joe Smith's secret agreement with the Timberwolves, fined them $3.5 million and took away five first-round picks (two were later given back)."]),
+    ("*", "discipline"): ("How league rulings work", [
+        "A league investigation ends with a ruling from the commissioner's office: fines, lost draft picks, suspensions or voided contracts. It's official when the league announces it; teams can sometimes ask for a review, but rulings are rarely changed."]),
     ("nfl", "suspension"): ("How NFL suspensions work", [
         "The league announces a suspension and its length; a suspended player can't practice or play and isn't paid for the games he misses. Players can appeal, which can shorten or delay it."]),
 }
@@ -163,7 +169,7 @@ def write(sport, pid, heads, D, story, NOW, S_):
     spec = [h for h in heads if SPEC.search(h["h"])]; firm = [h for h in heads if FIRM.search(h["h"]) and not SPEC.search(h["h"])]
     sid = f"news-{sport}-{pid}-{topic}"
     bl = []
-    what = {"retirement": "his future in the game", "trade": "trade talk", "suspension": "a suspension", "contract": "his contract",
+    what = {"retirement": "his future in the game", "trade": "trade talk", "discipline": "a league ruling", "suspension": "a suspension", "contract": "his contract",
             "injury": "his health", "return": "his return", "news": "a run of reports"}[topic]
     span = day_of(heads[0]["d"]) + ("" if day_of(heads[0]["d"]) == day_of(heads[-1]["d"]) else f" and {day_of(heads[-1]['d'])}")
     lg = ("the " + LEAGUE[sport]) if sport in ("nfl", "nba", "nhl") else LEAGUE[sport]
@@ -187,6 +193,8 @@ def write(sport, pid, heads, D, story, NOW, S_):
                  "A report says it has been made official."))
     elif topic == "trade":
         txt += ("A trade is real when the teams announce it; until then it's talk." + (" At least one headline reports a completed deal." if any(re.search(r"\btraded to\b|has been traded|acquire[sd]", h["h"], re.I) for h in heads) else " No headline here reports a completed deal."))
+    elif topic == "discipline":
+        txt += "A league ruling is official when the league announces it" + (", and at least one headline reports one." if firm else "; none of these headlines reports a final ruling yet.")
     elif topic == "injury":
         txt += "Injury timelines in reports are estimates; the official injury report is what decides whether he plays."
     bl.append({"p": txt})
@@ -234,7 +242,7 @@ def write(sport, pid, heads, D, story, NOW, S_):
             bl.append({"p": f"Next up: {'vs' if home else 'at'} the {D['teams'].get(o, {}).get('s', o)}" + (f", where BFS gives them a {round(100 * pw)}% chance." if pw is not None else ".")})
     # fantasy
     mates = [m_ for m_ in who.get("mates") or [] if (m_.get("proj") or m_.get("fp"))]
-    if who.get("fpg") or mates:
+    if (who.get("fpg") or mates) and not (topic == "discipline" and (who.get("own") or 0) < 10):
         bl.append({"h": "The fantasy fallout"})
         if sport == "nfl":
             mates = sorted(mates, key=lambda m_: -(m_.get("proj") or 0))[:3]
@@ -246,6 +254,7 @@ def write(sport, pid, heads, D, story, NOW, S_):
                             + ("Teammates at his position who'd see more work: " + "; ".join(f"{m_['n']} ({m_.get('fp', 0):.1f} {unit_})" for m_ in sorted(mates, key=lambda m_: -(m_.get('fp') or 0))[:3]) + "." if mates else "")})
     bl.append({"h": "What we don't know yet"})
     unk = {"retirement": f"Whether {sur} has formally told the team or the league, whether this is final, and whether he'll play again this season. Players have stepped away and come back before; BFS will update this piece as reports come in.",
+           "discipline": "Whether the team asks for a review, and what the ruling changes for the roster and future drafts. BFS will update this piece as reports come in.",
            "trade": "Which teams are actually talking, what the price would be, and whether a deal happens at all. Most trade talk never becomes a trade.",
            "contract": "The final terms until the deal is signed and announced, and how it fits under the team's cap.",
            "suspension": "Whether there will be an appeal, and the exact games he'll miss.",
@@ -254,7 +263,7 @@ def write(sport, pid, heads, D, story, NOW, S_):
            "news": "How this develops. BFS updates this piece as new reports come in."}[topic]
     bl.append({"p": unk})
     bl.append({"p": "BFS reports what outlets have published and adds its own numbers; it doesn't speculate beyond the reports. Click any headline above to read the original."})
-    title = {"retirement": f"{name} and the retirement question: everything we know", "trade": f"{name} trade talk: everything we know",
+    title = {"retirement": f"{name} and the retirement question: everything we know", "trade": f"{name} trade talk: everything we know", "discipline": f"The {name} ruling: what we know and what it means",
              "suspension": f"{poss(name)} suspension: what we know and what it means", "contract": f"{poss(name)} contract: what we know",
              "injury": f"{poss(name)} injury: what we know and what it means", "return": f"{poss(name)} return: what we know", "news": f"The {name} story: everything we know"}[topic]
     dek = f"{len(heads)} reports from {len(srcs)} outlet{'s' if len(srcs) > 1 else ''}, in order and linked. What's confirmed, what isn't, and what it means for {team} and your fantasy team."
