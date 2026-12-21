@@ -149,7 +149,24 @@ def trivia(D):
         assert 0 <= q["a"] < 4 and q["x"], q["id"]
         assert "None" not in q["q"] + q["x"] + " ".join(q["o"]), q["id"]
 
-CHECKS = {**{s: (lambda D, s=s: team_sport(D, s)) for s in ("nba", "nhl", "mlb", "ncaam", "ncaaf", "nfl", "wnba")},
+def pg(D):
+    """Guess the Player / Daily Grid file: every team known, ages and seasons sane, enough grid players"""
+    T = D["teams"]; assert len(T) >= 20, "too few teams"
+    for k, t in T.items(): assert t[0] and t[2] and t[3], f"team {k}"
+    assert len(D["cur"]) >= 300, f"only {len(D['cur'])} current players"
+    for r in D["cur"]:
+        assert r[0] and r[1] in T, f"cur {r[:2]}"
+        assert r[3] is None or 17 <= r[3] <= 50, f"age {r[:4]}"
+    yr = __import__("datetime").date.today().year
+    for r in D["all"]:
+        assert r[0] and 1960 <= r[1] <= yr + 1 and r[3] in T, f"all {r[:4]}"
+        assert r[5] is None or 17 <= r[5] <= 50, f"age {r[:6]}"
+    assert len(D["grid"]) >= 150, f"only {len(D['grid'])} grid players"
+    for g in D["grid"]:
+        assert g["n"] and g["t"] and all(t in T for t in g["t"]), f"grid {g['n']}"
+        assert len(g["t"]) == len(set(g["t"])), f"grid dup team {g['n']}"
+
+CHECKS = {**{f"pg_{s}": pg for s in ("nfl", "nba", "nhl", "mlb")},**{s: (lambda D, s=s: team_sport(D, s)) for s in ("nba", "nhl", "mlb", "ncaam", "ncaaf", "nfl", "wnba")},
           **{f"{s}_fantasy": (lambda D, s=s: fantasy(D, s)) for s in ("nba", "nhl", "mlb")},
           **{s: (lambda D, s=s: soccer(D, s)) for s in ("epl", "laliga", "bund", "seriea", "ligue1", "mls")},
           **{f"adv_{s}": adv for s in ("nba", "wnba", "nfl", "nhl")},

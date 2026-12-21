@@ -242,12 +242,20 @@ def add_questions(B, people):
         B.add("college", 2 if y >= 2015 else 3, f"Which school did {y} Heisman winner {n} play for?", school, sch, f"{n} won it at {school} in {y}. Source: the Heisman Trust.", y, f"heiss:{y}")
 
 
+def fits(pp):
+    """False when the bio cannot be this player's (ESPN sometimes joins two people with the same name): every season must
+    fall between ages 17 and 50"""
+    if not pp.get("dob") or not pp.get("ts"): return True
+    b0 = int(pp["dob"][:4])
+    return all(17 <= y - b0 <= 50 for y, _ in pp["ts"])
+
+
 def build(src):
     """bios, people and Higher or Lower sets: writes data/people.json and returns the people (for the trivia bank)"""
     P = update(src)
     os.makedirs(OUT, exist_ok=True)
     json.dump(P, open(PSRC, "w"), separators=(",", ":"), ensure_ascii=False)
-    people = facts(src, P)
+    people = [pp for pp in facts(src, P) if fits(pp)]
     out = {"v": 1, "made": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "p": people, "hl": hl_items(src), "heis": HEISMAN}
     json.dump(out, open(os.path.join(OUT, "people.json"), "w"), separators=(",", ":"), ensure_ascii=False)
     print(f"  people.json: {len(people)} people, {len(out['hl'])} Higher-or-Lower sets", flush=True)
@@ -277,8 +285,10 @@ def franchise(sp, name, teams):
     Washington Redskins are Washington). None if the franchise no longer exists under any name we know."""
     if not name: return None
     alias = {"Redskins": "Commanders", "Football Team": "Commanders", "Indians": "Guardians", "SuperSonics": "Thunder", "Bobcats": "Hornets",
-             "Coyotes": "Mammoth", "Thrashers": "Jets", "Devil Rays": "Rays", "Expos": "Nationals", "Athletics": "Athletics", "Hornets": None}
-    nick = name.split()[-1] if not name.endswith(("Football Team", "Red Sox", "White Sox", "Blue Jays", "Maple Leafs", "Red Wings", "Blue Jackets", "Golden Knights", "Trail Blazers", "Devil Rays")) else " ".join(name.split()[-2:])
+             "Coyotes": "Mammoth", "Thrashers": "Jets", "Devil Rays": "Rays", "Expos": "Nationals", "Athletics": "Athletics", "Hornets": None,
+             "Oilers": "Titans" if sp == "nfl" else "Oilers", "Bullets": "Wizards", "Whalers": "Hurricanes", "Nordiques": "Avalanche",
+             "North Stars": "Stars", "Club": "Mammoth", "Anaheim": "Angels" if sp == "mlb" else "Ducks", "Ducks": "Ducks"}
+    nick = name.split()[-1] if not name.endswith(("Football Team", "Red Sox", "White Sox", "Blue Jays", "Maple Leafs", "Red Wings", "Blue Jackets", "Golden Knights", "Trail Blazers", "Devil Rays", "North Stars")) else " ".join(name.split()[-2:])
     for ab, t in teams.items():
         if t["n"] == name: return ab
     if nick in alias and alias[nick]: nick = alias[nick]
@@ -298,7 +308,9 @@ def build_games(src, P, people):
     for sp in ("nfl", "nba", "nhl", "mlb"):
         if sp not in R: continue
         teams = R[sp]["teams"]
-        T = {ab: [t["n"], t.get("s"), t.get("conf"), t.get("div"), t.get("logo")] for ab, t in teams.items()}
+        from .rosters import ALIGN          # today's alignment, even when the rosters file is from yesterday
+        al = ALIGN.get(sp, {})
+        T = {ab: [t["n"], t.get("s"), t.get("conf") or al.get(ab, (None, None))[0], t.get("div") or al.get(ab, (None, None))[1], t.get("logo")] for ab, t in teams.items()}
         # current players: everyone on a roster can be guessed; the answers are the ones people know (fantasy-relevant)
         known = set()
         try:
@@ -313,15 +325,19 @@ def build_games(src, P, people):
             cur.append([p["n"], p["tm"], p["pos"], p.get("age"), p.get("jer"), 1 if p["n"] in known else 0, p.get("id")])
         # all time: every season of every player in the set (team that season, position, age that season), answers are seasons
         # with a top-five finish or an award
-        seasons = []; TN = {}
+        seasons = []; TN = {}; bad = set()
         for pp in people:
             if pp["sp"] != sp or not pp.get("ts"): continue
             pos = POS_LONG.get(pp.get("pos", ""), pp.get("pa") or "")
             notable = {x[1] for x in pp.get("lead", [])} | {x[1] for x in pp.get("aw", [])}
             by = {}
             for y, tn in pp["ts"]: by.setdefault(y, []).append(tn)
+            if pp.get("dob"):
+                b0 = int(pp["dob"][:4])
+                if any(not 17 <= y - b0 <= 50 for y in by): print(f"  pgames {sp}: skipped {pp['n']} (birth year {b0} does not fit seasons {min(by)}-{max(by)})", flush=True); bad.add(pp["n"]); continue
             for y, tns in by.items():
                 tn = tns[-1]; ab = franchise(sp, tn, teams)
+                if not ab: continue
                 age = None
                 if pp.get("dob"):
                     # age on the day the season ended for NBA/NHL (labelled by end year) or on July 1 of the season year (NFL/MLB)
@@ -332,7 +348,7 @@ def build_games(src, P, people):
         # the Daily Grid: what each player has done (teams by franchise, awards, league leads, college, draft, birthplace)
         grid = []
         for pp in people:
-            if pp["sp"] != sp or not pp.get("ts"): continue
+            if pp["sp"] != sp or not pp.get("ts") or pp["n"] in bad: continue
             tabs = sorted({franchise(sp, tn, teams) for _, tn in pp["ts"]} - {None})
             g = {"n": pp["n"], "t": tabs, "f": round(1 + 2 * len(pp.get("aw", [])) + len(pp.get("lead", [])) + len(pp["ts"]) / 4, 1)}
             aw = sorted({a[2] for a in pp.get("aw", []) if BIG_AW.search(a[2]) and not re.search(r"finals|conference|all-star|week|month", a[2], re.I)})
