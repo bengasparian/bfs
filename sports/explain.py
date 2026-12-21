@@ -437,10 +437,6 @@ def c_upset(s, D):
     return P, [["Win chance", "how often a team in this spot wins over many games"], ["Upset", "the team with the lower win chance winning"],
                ["Calibration", "whether chances match reality: 70% picks should win about 70% of the time"]]
 
-
-c_upset_soc = c_upset
-
-
 def c_preview(s, D):
     sp = s["sport"]; u = unit(sp)
     P = [f"BFS's chance for a {game(sp)} comes from three things: each team's BFS Power, the home edge, and a formula fitted on past seasons that turns a Power gap into a probability.",
@@ -894,10 +890,6 @@ def talk_fight(c, s, D):
 TALK = {"scatter": talk_scatter, "dumbbell": talk_dumbbell, "bars": talk_bars, "line": talk_line, "calib": talk_calib, "range": talk_range, "cbar": talk_cbar,
         "odds": talk_odds, "versus": talk_versus, "fight": talk_fight}
 
-# no stock openers or sign-offs: a story starts with its news and ends when the analysis does (canned lines like "pull up a
-# stool" or "no cap" read as filler). Kept as names so older code paths still import them.
-HOOK = {k: [] for k in VKEYS}
-KICK = {k: [] for k in VKEYS}
 
 
 def pick(L, s, salt=0):

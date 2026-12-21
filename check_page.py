@@ -36,7 +36,7 @@ def check_page():
     if not os.path.exists(f): print('no index.html built this run; nothing to check'); return 0
     h = open(f, encoding='utf-8').read()
     try:
-        if '__CSS__' in h or '__DATA__' in h: raise ValueError('template placeholders were not filled')
+        if '__HEADFILES__' in h or '__DATA__' in h or '_JS__' in h: raise ValueError('template placeholders were not filled')
         if len(h) > 15_000_000: raise ValueError(f'page is unexpectedly large ({len(h) // 1024} KB)')
         m = re.search(r'<script type="application/json" id="ffdata">(\{.*?\})</script>', h, re.S) or re.search(r'const D=(\{.*?\});\n', h, re.S)
         if not m: raise ValueError('embedded data not found')
@@ -45,18 +45,12 @@ def check_page():
         if n < 300: raise ValueError(f'only {n} players in the data')
         for k in ('asof', 'sched', 'dvp', 'model'):
             if k not in D: raise ValueError(f'data is missing "{k}"')
-        # every script of the page: the BFS sports pages, the main script, the community (the Spin Draft data is JSON)
-        scripts = []; i = 0
-        while True:
-            a = h.find('<script>', i)
-            if a < 0: break
-            a += 8; e = h.index('</script>', a); scripts.append(h[a:e]); i = e
-        scripts = [x for x in scripts if len(x) > 2000]
+        # every script of the page: the BFS sports pages, the main script, the community
+        files = re.findall(r'<script src="(bfs-[a-z]+\.[0-9a-f]{10}\.js)"></script>', h) + re.findall(r'<link rel="stylesheet" href="(bfs\.[0-9a-f]{10}\.css)">', h)
+        lost = [x for x in files if not os.path.exists(x)]
+        if lost or len(files) != 5: raise ValueError(f'the page needs 4 scripts and 1 style file; it names {files}, missing {lost}')
+        scripts = [open(x, encoding='utf-8').read() for x in files if x.endswith('.js')]
         if len(scripts) < 3: raise ValueError(f'expected the sports, main and community scripts, found {len(scripts)}')
-        g0 = h.find('<script type="application/json" id="sdgame">')
-        if g0 >= 0:
-            G = json.loads(h[g0 + 44:h.index('</script>', g0)].replace('<\\/', '</'))
-            if not G.get('t') or len(G['t']) < 20: raise ValueError('Spin Draft data looks incomplete')
         node = shutil.which('node')
         if node:
             for k, js in enumerate(scripts):

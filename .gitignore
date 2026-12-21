@@ -13,3 +13,5 @@ player_ids.csv
 players.csv
 *.log
 data/*.tmp
+local.html
+_t*.html

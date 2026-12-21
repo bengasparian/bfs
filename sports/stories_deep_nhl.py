@@ -15,7 +15,6 @@ import numpy as np, pandas as pd
 from .teams import NHL_ABBR
 from .stories_deep import (n1, sg, pc, ordn, rec, plural, cap, fl, nice_date, table, pick, rk_txt, poss_, surname, next_games)
 
-BIG = 2   # a two-goal lead
 
 
 def _min(s):

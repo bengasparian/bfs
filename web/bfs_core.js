@@ -56,6 +56,7 @@ const st={sport:'all',view:'news',day:null,timer:null,live:{},D:{},at:{},req:0};
 
 // ------------------------------------------------------------------ data
 async function data(name,maxAge=6e5){
+ if(name==='ucl')return null;      // the Champions League is scores, tables and news only: there is no model file for it
  if(st.D[name]&&Date.now()-st.at[name]<maxAge)return st.D[name];
  try{const r=await fetch(`data/${name}.json`,{cache:'no-cache'});if(!r.ok)throw new Error(r.status);st.D[name]=await r.json();st.at[name]=Date.now()}
  catch(e){console.warn('BFS data',name,e);if(!st.D[name])return null}
@@ -130,7 +131,6 @@ function chip(sport,g,D){
 
 // ------------------------------------------------------------------ the shell: header rows, sport bar, section bar, app bar
 function views(sport){if(sport==='soccer')sport=lastSoc();if(isSoc(sport))return SP[sport].cup?SEC.cup:SEC.soc;return SEC[sport]||SEC.team.filter(v=>!v[3]||(SP[sport]||{}).fant)}
-const FLAB={fantasy:'Rankings'};
 function lastSoc(){const v=lsG('bfs_soc');return SOC.includes(v)?v:'epl'}
 const PANE_SEC={players:'fantasy',live:'scores',news:'news',league:'fleague',draft:'fdraft',learn:'flearn'};
 // the NFL's fantasy sections are panes of the NFL page (and the Start / Sit, Waivers and Trades sections are tabs of its Help pane)

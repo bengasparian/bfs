@@ -8,7 +8,6 @@ const f1=(v,d=1)=>v==null||!isFinite(v)?'–':(+v).toFixed(d),sg=(v,d=1)=>v==nul
 const hs=(s,id)=>`https://a.espncdn.com/i/headshots/${SP[s].hs}/players/full/${id}.png`;
 const face=(src,n)=>`<span class="bface"><img src="${E(src)}" alt="" loading="lazy" onerror="this.remove()"><i>${E((n||'?').split(' ').map(x=>x[0]).slice(0,2).join(''))}</i></span>`;
 const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v));if(window.__accDirty)window.__accDirty(k)}catch(e){return null}};
-const UNIT={nba:'fantasy points',nhl:'fantasy points',mlb:'fantasy points'};
 const GL={nba:{all:'Players'},nhl:{sk:'Skaters',g:'Goalies'},mlb:{bat:'Hitters',pit:'Pitchers'}};
 const T0=Date.UTC(2000,0,1)/864e5,nowT=()=>Date.now()/864e5-T0;
 

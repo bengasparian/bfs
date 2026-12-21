@@ -1,6 +1,6 @@
 # Builds a smooth, human-shaped body for the BFS athlete on the model's own skeleton (same bones, same animations):
 # a signed-distance body made of tapered limbs and an athletic torso, blended smoothly, turned into a mesh (marching cubes),
-# smoothed, and skinned to the bones by distance. Writes assets3d/athlete.glb with the new body in place of the mannequin's.
+# smoothed, and skinned to the bones by distance. Writes one assets3d/athlete_<sport>.glb with the new body in place of the mannequin's.
 import sys,json,struct,numpy as np
 sys.path.insert(0,'.')
 from body_glb import load,acc

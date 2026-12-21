@@ -143,4 +143,6 @@ const ds0=window.dmSend;window.dmSend=async function(f){if(!f.dataset.inline)ret
 async function poll(){if(!me()||!SOC.v2||document.hidden)return;try{await loadNtf();const kb=g('cm_kind');if(kb&&document.body.dataset.tab==='community')kb.innerHTML=feedTabs();const ab=document.querySelector('#appbar [data-k="comm"],#appbar a[href="#community"]');if(ab)ab.classList.toggle('hasnew',NTF.unread>0)}catch(e){}}
 setTimeout(poll,8000);setInterval(poll,120000);
 Object.assign(window.BFSSOC||{},{notifs:loadNtf});
+// the page was opened straight on Community, before this script was in: draw it now
+if(document.body.dataset.tab==='community')renderCommunity();
 })();

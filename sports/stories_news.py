@@ -54,12 +54,6 @@ LEARN = {
 def esc_q(h): return h.replace("“", '"').replace("”", '"').strip()
 
 
-def nice(iso):
-    from .games import ET
-    d = datetime.datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(ET)
-    return f"{d.strftime('%b')} {d.day}, {d.strftime('%-I:%M %p')} ET"
-
-
 def day_of(iso):
     from .games import ET
     d = datetime.datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(ET)
@@ -82,7 +76,6 @@ def clusters(items, now, days=10):
 
 
 COACH = re.compile(r"\b(fire[sd]?|firing|dismiss\w*|relieved of|part(?:s|ed)? ways|interim (?:head )?coach|hires?|hired|hiring|names? .{0,40}(?:head )?coach|coaching (?:search|change|candidates?|vacancy)|head coach(?:ing)? (?:job|search|opening|vacancy)|on the hot seat|resign\w*)\b", re.I)
-GM = re.compile(r"\b(general manager|\bgm\b|president of (?:basketball|hockey|baseball|football) operations|front office)\b", re.I)
 
 
 def team_clusters(items, now, days=10):

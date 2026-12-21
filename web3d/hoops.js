@@ -4,8 +4,6 @@
 // Real dimensions: a 10-foot rim 18 inches across, the free-throw line 15 feet from the backboard, the corner three at 22 feet.
 import {THREE,stage,lvD,player,setPose,crowd,canvasTex,noise,SND,clamp,lerp,ease,rand} from './core.js';
 const G=9.81,RIM_H=3.048,RIM_R=.2286,BALL_R=.12,BOARD_Z=-.38;
-const SPOTS=[{n:'Free throw',x:0,z:4.19,v:6},{n:'Left block',x:-2.0,z:1.3,v:7},{n:'Right block',x:2.0,z:1.3,v:7},{n:'Left elbow',x:-2.44,z:4.19,v:8},{n:'Right elbow',x:2.44,z:4.19,v:9},
- {n:'Left corner three',x:-6.65,z:.85,v:10},{n:'Right corner three',x:6.65,z:.85,v:11},{n:'Left wing three',x:-5.15,z:5.15,v:12},{n:'Top of the key three',x:0,z:7.35,v:12},{n:'From the logo',x:0,z:12.7,v:18}];
 function court(){return canvasTex(2048,2048,(c,w,h)=>{const s=w/18,X=m=>(m+9)*s,Z=m=>(m+1.6)*s;      // x -9..9, z -1.6..16.4 (the rim at 0,0)
  // maple planks
  for(let i=0;i<w;i+=22){const g=180+Math.random()*30;c.fillStyle=`rgb(${g+20},${g-30},${g-95})`;c.fillRect(i,0,22,h);for(let y=Math.random()*-400;y<h;y+=300+Math.random()*300){c.fillStyle='rgba(60,30,10,.25)';c.fillRect(i,y,22,2)}}

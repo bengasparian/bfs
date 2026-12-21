@@ -65,9 +65,6 @@ jobs:
       - name: Kickers and team defenses (points, projections, ranks)
         id: kdst
         run: python ff_kdst.py
-      - name: Spin Draft data (rebuilt only when a season has finished)
-        id: game
-        run: python game_build.py
       - name: Predicted prop lines (from the blended projections)
         id: lines
         run: python ff_lines.py
@@ -101,7 +98,8 @@ jobs:
         run: |
           git config user.name "bfs-data-bot"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          for f in index.html art game.json proj_history.json calls_history.json bet_inputs.json lines.json news.json news_state.json articles.json ext.json; do if [ -e "$f" ] || git ls-files --error-unmatch "$f" >/dev/null 2>&1; then git add -A "$f"; fi; done
+          for f in index.html art proj_history.json calls_history.json bet_inputs.json lines.json news.json news_state.json articles.json ext.json; do if [ -e "$f" ] || git ls-files --error-unmatch "$f" >/dev/null 2>&1; then git add -A "$f"; fi; done
+          git add -A -- builds.json ':(glob)bfs*.js' ':(glob)bfs*.css'     # the page's script and style files (assemble.py)
           if git diff --cached --quiet; then echo "No changes to save"; exit 0; fi
           git commit -m "Data update $(date -u +%F-%H%M)"
           for i in 1 2 3; do
@@ -116,7 +114,6 @@ jobs:
           STEP_EXT: ${{ steps.ext.outcome }}
           STEP_PRODUCE: ${{ steps.produce.outcome }}
           STEP_KDST: ${{ steps.kdst.outcome }}
-          STEP_GAME: ${{ steps.game.outcome }}
           STEP_LINES: ${{ steps.lines.outcome }}
           STEP_CALLS: ${{ steps.calls.outcome }}
           STEP_PAGE: ${{ steps.page.outcome }}

@@ -119,12 +119,6 @@ def rank(per, t, key, high=True):
     return 1 + sum(1 for v in vals if (v > x if high else v < x)), len(vals)
 
 
-def zscore(per, t, key):
-    v = np.array([p[key] for p in per.values() if p.get(key) is not None and not math.isnan(p[key])], dtype=float)
-    sd = v.std() if len(v) > 2 else 0
-    return (per[t][key] - v.mean()) / sd if sd > 0 else 0.0
-
-
 def players(T, P, t, sport, gids=None):
     """per-player season lines for one team (optionally over some of its games): minutes, points, TS%, USG%, on/off"""
     per = PERIOD[sport]

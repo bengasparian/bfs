@@ -250,7 +250,7 @@ export async function athlete(kit={}){
    // the built head replaces the mannequin's (its own head is shrunk away), on a shorter, slimmer neck
    if(ath.head){bones.Neck.scale.set(.8,.62,.8);bones.Head.scale.setScalar(.001);
     // an athlete's build: slimmer hips, fuller shoulders and arms (each bone's own scale, undone on its children so nothing stretches)
-    // (the body's athletic proportions are built into the model itself: assets3d/athlete.glb)
+    // (the body's athletic proportions are built into the model itself: assets3d/athlete_*.glb)
     }
    // the twist goes on before the limbs are aimed, so the legs and arms still point where the pose says (feet stay planted)
    // the twist is applied to the bone's own (animated or resting) turn each frame, never on top of last frame's twist: when no

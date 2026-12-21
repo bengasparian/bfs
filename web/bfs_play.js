@@ -41,7 +41,6 @@ const TIERS=[[50000,'goat','GOAT'],[15000,'legend','Legendary'],[5000,'epic','Ep
 const tierOf=p=>TIERS.find(t=>p>=t[0]);
 const ITEM={};SHOP.forEach(([c,cn,,L])=>L.forEach(([k,p,n])=>{const id=`${c}_${k}_${p}`;ITEM[id]={id,c,k,p,n,cn}}));
 const price=id=>+String(id).split('_').pop();
-const SLOTS={fr:'Frame',ne:'Name effect',tt:'Title',bd:'Badges',th:'Theme',fl:'Post flair',bn:'Banner',ce:'Celebration'};
 
 // ------------------------------------------------------------------ Firestore values (maps and lists too)
 const fv=v=>v===null||v===undefined?{nullValue:null}:Array.isArray(v)?{arrayValue:{values:v.map(fv)}}:typeof v==='object'?{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,fv(x)]))}}:fsV(v);
@@ -418,7 +417,6 @@ function HL(el,done,hud,sp){let streak=0,alive=true;
 // today; a top-five finish or an award for the all-time seasons). Eight guesses.
 const PGD={};const pgData=async sp=>PGD[sp]||(PGD[sp]=await fetch(`data/pg_${sp}.json?v=${Math.floor(Date.now()/36e5)}`).then(r=>r.ok?r.json():null).catch(()=>null));
 const daySeed=(s)=>{let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0}return ()=>((h=Math.imul(h^(h>>>15),2246822507)>>>0)/4294967296)};
-const CTRY={CAN:'Canada',USA:'USA',SWE:'Sweden',FIN:'Finland',RUS:'Russia',CZE:'Czechia',GER:'Germany',SUI:'Switzerland',SVK:'Slovakia',DEN:'Denmark',FRA:'France',AUT:'Austria',LAT:'Latvia',NOR:'Norway',AUS:'Australia',SLO:'Slovenia',BLR:'Belarus',UKR:'Ukraine',DOM:'Dominican Republic',VEN:'Venezuela',CUB:'Cuba',JPN:'Japan',PUR:'Puerto Rico',MEX:'Mexico',KOR:'South Korea',COL:'Colombia',PAN:'Panama',NED:'Netherlands'};
 function GPW(el,done,hud,sp){let alive=true;
  (async()=>{const D=await pgData(sp);if(!alive)return;if(!D||!D.cur||!D.cur.length){card(el,'<p>The player list for this league is still loading. Try again in a few minutes.</p>');return}
   const T=D.teams,PG=D.posg||{},lg=LGN[sp],day=B.etDay();

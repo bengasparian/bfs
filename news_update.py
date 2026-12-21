@@ -165,9 +165,6 @@ def build_news(write=True):
     if write and changed: json.dump(out, open('news.json', 'w'), separators=(',', ':'))
     return out, changed
 
-def fetch_headlines():   # kept for the data job (ff_produce.py)
-    return build_news(write=True)[0]['items']
-
 if __name__ == '__main__':
     try:
         out, changed = build_news()

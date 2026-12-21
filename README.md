@@ -49,6 +49,17 @@ projections, photos, logos), the [sportsdataverse](https://github.com/sportsdata
 releases (every game and box score since 2012, rebuilt daily from ESPN, the NHL and MLB), [nflverse](https://github.com/nflverse/nfldata)
 (NFL games and lines), Wikipedia's lists of current boxing champions (CC BY-SA 4.0) and ESPN's boxing headlines.
 
+## How the page is put together
+`assemble.py` builds the site from its sources (`template.html`, `web/*.js`, `web/*.css`, `app.css`) and the data. It writes
+`index.html` (the page and its data) and five files named after their own contents (`bfs.<hash>.css`,
+`bfs-sports.<hash>.js`, `bfs-brain.<hash>.js`, `bfs-main.<hash>.js`, `bfs-social.<hash>.js`), so a browser downloads a
+script again only when it really changed. The last five builds stay online (`builds.json`) for tabs still open on an older
+page. `check_page.py` checks every build before it goes live. `sw.js` keeps those files, the 3D models and the last page on
+the device, so return visits open fast and the site still opens offline.
+
+To try a change without the data job: `BFS_LOCAL=1 python3 assemble.py` writes `local.html`, the whole page from the
+current sources around the data already in `index.html`.
+
 ## BFS Power: the formula and how it was tested (`sports/`, `research/`)
 1. **The BFS rating** (`sports/ratings.py`): a ridge regression of every game's margin on the two teams and a home edge,
    with blowouts capped (cap·tanh(margin/cap)), recent games weighted more (a half-life in days) and last season carried
@@ -122,10 +133,6 @@ counts).
   **Trade values** (the rest-of-season BFS value chart, tiered, for your league settings), **Start/sit** (cheat sheet)
   and **Favorites**. Every player has a card with projections, usage, game logs, schedule, VORP, news and this week's
   prop lines.
-- **New on BFS:** on wide screens the home page's left side spotlights what the site does that others don't (Spin
-  Draft, kickers and defenses, BFS's prop lines, Ask BFS, linking any league, the graded weekly calls), one card at a
-  time; on narrower screens it is a strip under the top story. The numbers on the cards come from the data, so they
-  stay true as things change.
 - **Kickers and team defenses (`ff_kdst.py`):** Players has **K** and **D/ST** buttons with this week's ranks, the season's
   points, the last three games and the rest-of-season projection; each has its own card (game log, road ahead, how it
   is scored and projected). Leagues keep them (typed or copied rosters: "Bills D/ST", a kicker's name; screenshots).
@@ -143,20 +150,6 @@ counts).
   4.4 points, correlation 0.33 with what happened; the league average missed by 4.5 with 0.08); kickers from the team's
   implied points, his points per game so far and indoor games (3.6 and 0.16 against 3.7 and 0.04: a kicker's week is
   mostly luck, and the page says so).
-- **Spin Draft (`game_build.py`, Draft > Spin Draft game):** spin a slot machine for a random NFL team and season since
-  1999, draft one of that team's real fantasy scorers into an open spot (QB, RB, RB, WR, WR, TE, FLEX), and build the
-  highest-scoring lineup in seven spins, with two re-spins. The end screen shows your total, how close you came to the
-  best lineup your spins allowed, your best score, and a result to copy and share. **Daily challenge** gives everyone the
-  same spins that day under its own rule, in a 12-day rotation: running backs only (seven RB spots), air raid (a QB,
-  four receivers, two tight ends), two quarterbacks, rookie seasons only, one franchise, one division, one conference,
-  one season, the oldest seasons (1999-2004: the game's stats start in 1999), the 2010s, the 2020s, or no re-spins
-  (divisions and conferences are today's). Your first game that day gets the day's spins and counts for the
-  leaderboard; once you have started it, replays are practice with new spins under the same rule (so they never show
-  the same teams in the same order). It shows the rule and when the next one starts (midnight Eastern). PPR, half PPR
-  or standard. Points are each player's regular-season total for that team that
-  season from nflverse's weekly stats, with the franchise named as it was then. Checked: every weekly row of every
-  season re-adds to its points with the stated rules, and famous seasons match their published totals (Cooper Kupp
-  2021: 439.5 PPR; Christian McCaffrey 2023: 391.3). `game.json` is rebuilt only when a season finishes.
 - **Scores** (the tab is still `#live` in links): every game of the week in the middle, the week's **top performers**
   on the left and **leaders by position** on the right (projections before the games). Before kickoff a game shows its
   time, venue and Vegas line; after it, the final score, the box score (passing, rushing, receiving, kicking, team
@@ -555,10 +548,6 @@ server code, no card on file.
   but blocks slurs, sexual talk aimed at a person ("im gonna fuck you", also spelled with symbols or spaces), threats,
   explicit content, hate slogans, phone numbers, email addresses and links to unknown sites. One post every 20 seconds
   at most; three reports hide a post until the site owner reviews it; the author or the site owner deletes.
-- **Spin Draft leaderboard:** members' best score ever and today's daily challenge (the first try counts), by scoring
-  format, in the Spin Draft and the Community tab, under their usernames. A score that could not be saved (signed out,
-  offline, no username yet) waits on the device and is sent at the next sign-in; the game says when a score is saved
-  or why it is waiting.
 - **Sign-up prompt:** after 5 minutes of use without an account, BFS asks the visitor to create one (or sign in); the
   prompt cannot be closed without an account. Search engines, ad crawlers and automated browsers never see it, so
   search listings and ads keep working.

@@ -7,8 +7,8 @@
 <meta property="og:title" content="BFS · Best Friend Sports"><meta property="og:description" content="Live scores, tested power rankings, fantasy rankings and data stories for every major sport."><meta name="theme-color" content="#070b14">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="BFS">
 <!--__ADS__--><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=Inter:wght@400;500;600;700&family=Permanent+Marker&family=Sedgwick+Ave+Display&display=swap" rel="stylesheet">
-<style>__CSS__</style></head><body><div id="wallart" aria-hidden="true"></div><svg id="bffdefs" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><clipPath id="tbclip" clipPathUnits="userSpaceOnUse"><path d="M20 4.2L35 9.6V22C35 30.6 28.2 37 20 39.8C11.8 37 5 30.6 5 22V9.6Z"/></clipPath><filter id="bffspray" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.8" xChannelSelector="R" yChannelSelector="G"/></filter><filter id="bffspray2" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".6" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4.5" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=Inter:wght@400;500;600;700&family=Permanent+Marker&family=Sedgwick+Ave+Display&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+__HEADFILES__</head><body><div id="wallart" aria-hidden="true"></div><svg id="bffdefs" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><clipPath id="tbclip" clipPathUnits="userSpaceOnUse"><path d="M20 4.2L35 9.6V22C35 30.6 28.2 37 20 39.8C11.8 37 5 30.6 5 22V9.6Z"/></clipPath><filter id="bffspray" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.8" xChannelSelector="R" yChannelSelector="G"/></filter><filter id="bffspray2" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".6" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4.5" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="in">
 <a class="logo" href="#" data-home aria-label="BFS home"><span class="bmark"><i aria-hidden="true">BFS</i><i aria-hidden="true">BFS</i><b>BFS</b></span><span class="wm"><small>Best Friend Sports</small></span></a>
@@ -40,7 +40,7 @@
 
 <section id="players" class="pane" hidden>
 <div id="plist"><div class="welcome" id="welcome" hidden><div><b style="font:800 1.2rem var(--cond);text-transform:uppercase;letter-spacing:.05em">New here? Start in three steps</b><ol><li>Pick your scoring above (PPR, half, standard, or custom for TE premium and other rules).</li><li>Use <b>This week</b> for lineups, <b>Trade values</b> for trades, and the Quick hits for news and trends.</li><li>Link your league under <b>My League</b> for your best lineup, trade ideas, and waiver targets.</li></ol></div><button class="ghost" id="welx" type="button">Got it</button></div><div class="vh hvh"><div><div class="h2kick"><span class="wkpill">Week <b id="hwk"></b></span><span class="h2dates" id="hdates"></span><span class="livechip" id="hlivechip" hidden><i></i>Live now</span></div><h1 class="h2title" id="h2title">Win your week.</h1><p class="m hsub">Rankings, trade values, start/sit calls and scores, built for your league.</p></div><div class="pills" id="pview"><button class="on" data-p="rank">This week</button><button data-p="values">Trade values</button><button data-p="cheat">Start/sit<span class="pvx"> cheat sheet</span></button><button data-p="favs"><svg class="ic" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" fill="currentColor"/></svg> Favorites <span id="favn" class="favn"></span></button></div></div>
-<div id="homeextra"><div class="tstories homenew" id="home_new"></div><div class="gstrip" id="gstrip"></div><div class="dash hdash" id="dash"></div></div>
+<div id="homeextra"><div class="gstrip" id="gstrip"></div><div class="dash hdash" id="dash"></div></div>
 <div id="pvals" hidden><div class="panel"><h2>Rest-of-season trade values</h2><p class="m">BFS value (0-100): the starting-lineup points each player should add from now through week 17 over the best player at his position who would not start in your league, from BFS's projections, blended with the FantasyPros experts' rest-of-season ranks. In 1-QB leagues a quarterback is measured against the middle starting quarterback and counts 85%, because anyone can stream one by matchup; running backs count 10% more, because good ones are scarce and injuries hit them most; the 3 best tight ends count 10% more and the rest 5% less, because elite ones are rare. Use it for trades, drops and waiver claims; use <b>This week</b> for lineups.</p><p class="m" id="valnote"></p>
 <div class="bar"><div class="pills" id="vpos"><button class="on" data-p="ALL">All</button><button data-p="QB">QB</button><button data-p="RB">RB</button><button data-p="WR">WR</button><button data-p="TE">TE</button><button data-p="FLEX">Flex</button></div><input id="vsearch" placeholder="Filter by name or team" aria-label="Filter trade values" style="max-width:230px"></div>
 <div class="vhead" aria-hidden="true"><span>#</span><span>Player</span><span>BFS value</span><span>Points · position rank</span></div><div id="vallist"></div><button class="ghost" id="valmore" type="button" style="margin-top:8px">Show more players</button></div></div>
@@ -98,7 +98,7 @@
 <div><b>Wait on a quarterback in 1-QB leagues</b><p>The 12th quarterback scores close to the 5th, and every team starts only one, so running backs and receivers fall off much faster. In superflex, quarterbacks go early.</p></div>
 <div><b>Draft for the lineup you will start</b><p>BFS value counts the points a player adds over the best player at his position who would not start in a league your size, plus 15% over the waiver wire (VORP), so depth gets its due without overrating backups.</p></div>
 <div><b>Set your scoring first</b><p>TE premium, 6-point passing touchdowns and other rules change who to take. Pick <b>Custom</b> under Scoring and every ranking, value and draft pick re-scores.</p></div></div></div>
-<div id="sd_wrap" hidden><div class="panel sdpanel"><h2 class="sdtitle"><span>Spin</span> Draft</h2><p class="m sdrules">Spin the machine for a random NFL team and season (1999 to last season). Draft one of that team's real fantasy scorers into an open spot: QB, RB, RB, WR, WR, TE and a FLEX (RB, WR or TE). Seven spins, seven players, the highest total wins. Points are each player's regular-season total for that team that year. Two re-spins per game; a spin with nobody who fits your open spots is free to redo. Each player can only be drafted once. The daily challenge has its own rule each day (running backs only, two quarterbacks, rookie seasons, one franchise, one division, an era and more); your first game that day gets the day's spins, the same for everyone, and replays are practice with new spins.</p><div id="sd_game"></div><div class="sdlb" id="sd_lbw"><h3>Leaderboard</h3><div id="sd_lb"></div></div><p class="m">Data: nflverse weekly player stats, added up by team and season (a player traded midseason counts for each team with the points he scored there). Standard scoring: 0.04 a passing yard, 4 a passing TD, -2 an interception, 0.1 a rushing or receiving yard, 6 a rushing, receiving or return TD, 2 a two-point conversion, -2 a lost fumble; PPR adds 1 a catch, half PPR 0.5.</p></div></div>
+
 <div id="mdfs" class="mdfs" hidden role="dialog" aria-label="Full-screen draft board"><div class="mdfsh"><b>Draft board</b><span class="sub" id="mdfsinfo"></span><span class="mdfslg"><i class="QB"></i>QB <i class="RB"></i>RB <i class="WR"></i>WR <i class="TE"></i>TE</span><button class="btn" type="button" id="mdfsx">Close</button></div><div id="mdfsg" class="mdfsg"></div></div>
 </section>
 <section id="help" class="pane" hidden><div class="vh"><div><h1>Fantasy Help</h1><p>Your in-season toolkit: weekly calls, trends, matchups, waivers and trades, the trade analyzer and betting lines, all built from our tested data.</p></div></div>
@@ -168,7 +168,7 @@
 <div class="sheettiles"><button type="button" class="sheetacc" id="sheetacc" data-openacc=""><b>Sign in</b><span>Save leagues &amp; favorites</span></button><button type="button" data-more="community"><b>Community</b><span>Posts, mock trades &amp; parlays</span></button><button type="button" data-more="league"><b>My League</b><span>Lineup, trades, matchup</span></button><button type="button" data-more="draft"><b>Draft</b><span>Mock draft &amp; draft guide</span></button><button type="button" data-more="learn"><b>Learn</b><span>Accuracy &amp; sources</span></button></div>
 <div class="sheetset" id="sheetset"><h3>Settings</h3></div><div class="sheettog" id="sheettog"><span class="m">Photos and theme</span></div><button class="ghost" type="button" data-closemore style="width:100%;margin-top:10px">Close</button></div></div>
 <button class="totop" id="totop" type="button" aria-label="Back to top"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="trk" cx="20" cy="20" r="17"/><circle class="prg" id="totopring" cx="20" cy="20" r="17"/><path d="M20 27V14M14 19.5l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-<script>/*__BFS_JS__*/</script>
+<script src="__SPORTS_JS__"></script>
 <!-- the page's data as JSON: browsers read JSON.parse several times faster than a 2 MB script literal -->
 <script type="application/json" id="ffdata">__DATA__</script>
 <script>
@@ -191,8 +191,6 @@ const ESPNH=e=>`https://a.espncdn.com/i/headshots/nfl/players/full/${e}.png`;
 const PHO=Object.assign({},D.photos||{});(D.players||[]).forEach(p=>{if(p&&p.eid&&!PHO[p.id])PHO[p.id]={f:ESPNH(p.eid),c:ESPNH(p.eid),a:'ESPN',s:`https://www.espn.com/nfl/player/_/id/${p.eid}`,l:''}});
 const phPath=f=>/^https:\/\//.test(f)?f:'photos/'+f;const phUrl=p=>p&&PHOTOS&&PHO[p.id]&&PHO[p.id].f?phPath(PHO[p.id].f):null;
 // his photo with the background taken out (photos.py, U2-Net), for the player card; none when the cut-out did not look right
-const cutUrl=p=>p&&PHOTOS&&PHO[p.id]&&PHO[p.id].c?phPath(PHO[p.id].c):null;
-function phCredit(p,cut){const c=p&&PHO[p.id];if(!c||!phUrl(p))return'';if(c.a==='ESPN')return `<span class="phcred">Photo: ${c.s?`<a href="${esc(c.s)}" target="_blank" rel="noopener">ESPN</a>`:'ESPN'}</span>`;return `<span class="phcred">Photo: ${c.s?`<a href="${esc(c.s)}" target="_blank" rel="noopener">${esc(c.a||'Wikimedia Commons')}</a>`:esc(c.a||'')}, ${c.lu?`<a href="${esc(c.lu)}" target="_blank" rel="noopener">${esc(c.l)}</a>`:esc(c.l)}${c.m||cut?' ('+esc([c.m,cut?'background removed':''].filter(Boolean).join(', '))+')':''}</span>`}
 const posTag=p=>'<span class="pos '+p.p+'">'+p.p+'</span>';
 // text color for a colored background: whichever of white or near-black has the higher WCAG contrast
 function relLum(h){h=String(h||'#445').replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const f=i=>{const v=parseInt(h.slice(i,i+2),16)/255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(0)+.7152*f(2)+.0722*f(4)}
@@ -584,7 +582,7 @@ const LIVE=Object.assign({src:'snapshot',games:[],box:{},pbp:{},prev:[]},D.live|
 // live scores during games, from ESPN's public scoreboard, read by the visitor's own browser: every 30 seconds while a game
 // is on (every 10 minutes otherwise), plus each game in progress's box score every 60 seconds for live fantasy points. They
 // show only for games the official data has not finished; the official final score and box score replace them.
-let LIVENOW=null;const EAB=a=>EMAP[a]||a,ESPNSB='https://site.api.espn.com/apis/site/v2/sports/football/nfl/';
+const EAB=a=>EMAP[a]||a,ESPNSB='https://site.api.espn.com/apis/site/v2/sports/football/nfl/';
 function applyLiveNow(){return 0}
 // ESPN's box score in BFS's format (the same fields as the official one: live_update.py box_from_stats)
 function espnBox(sm){const out={v:2,players:[],cats:{},ts:{},dst:{},espn:1},bp=(sm&&sm.boxscore&&sm.boxscore.players)||[];if(!bp.length)return null;
@@ -711,11 +709,19 @@ async function accDo(act,f){if(ACC.busy)return;ACC.busy=true;ACC.err='';ACC.msg=
   else if(act==='sync'){await accSync(false);ACC.msg='Synced.'}
   else if(act==='signout'||act==='delete')PROF.me=null;
   if(act==='signout'){if(ACC.mode==='claude'){accLS('ff_acc_off','1');accLS('ff_acc_cl',null)}else accLS('ff_auth',null);if(f.wipe){ACC_KEYS.forEach(k=>accLS(k,null));ACC.user=null;accReload('Signed out. This device no longer has your saved data.');return}ACC.user=null;ACC.view='main';ACC.msg='Signed out. Your data stays on this device too.'}
-  else if(act==='delete'){if(f.confirm!=='DELETE')throw new Error('CONFIRM');if(MEMBERS()&&ACC.user&&ACC.user.uid){const uid=ACC.user.uid,me=await fsGet('profiles/'+uid).catch(()=>null);const W=[wDel('profiles/'+uid),wDel('scores/'+uid)];if(me&&me.uname)W.push(wDel('usernames/'+me.uname));try{(await fsQuery('',{from:[{collectionId:'posts'}],where:{fieldFilter:{field:{fieldPath:'uid'},op:'EQUAL',value:{stringValue:uid}}},limit:400})).forEach(x=>W.push(wDel('posts/'+x._id)))}catch(e){}
-   for(let k=0;k<150;k++){const d=new Date(Date.now()-k*864e5).toLocaleDateString('en-CA',{timeZone:'America/New_York'});['ppr','half','std'].forEach(f=>W.push(wDel(`daily/${d}_${f}/scores/${uid}`)))}   // (his daily leaderboard scores of the last 150 days)
-   for(let i=0;i<W.length;i+=450)await fsCommit(W.slice(i,i+450)).catch(()=>{})}await ACCB.remove();if(ACC.mode!=='claude')accLS('ff_auth',null);else{accLS('ff_acc_off','1');accLS('ff_acc_cl',null)}ACC.user=null;ACC.view='main';ACC.msg='Your account and its saved data are deleted. This device still has its own copy until you clear it.'}
+  else if(act==='delete'){if(f.confirm!=='DELETE')throw new Error('CONFIRM');if(MEMBERS()&&ACC.user&&ACC.user.uid)await memberWipe(ACC.user.uid);await ACCB.remove();if(ACC.mode!=='claude')accLS('ff_auth',null);else{accLS('ff_acc_off','1');accLS('ff_acc_cl',null)}ACC.user=null;ACC.view='main';ACC.msg='Your account and its saved data are deleted. This device still has its own copy until you clear it.'}
  }catch(e){const m=String(e.message||e);ACC.err=m==='AGREE'?'Please tick the box to agree to the Terms of Use and Privacy Policy.':m==='CONFIRM'?'Type DELETE to confirm.':m.startsWith('UNAME:')?esc(m.slice(6)):ACC.mode==='claude'?'Could not save to your account on this copy (it may be view-only for you).':fbMsg(e)}
  ACC.busy=false;accPaint()}
+// everything a member has stored in the open: profile, username, posts, follows, points, game records, picks and the old daily
+// scores. Sent in groups, so one refused delete never holds up the rest
+async function memberWipe(uid){const me=await fsGet('profiles/'+uid).catch(()=>null),G=[[wDel('scores/'+uid)],[wDel('wallets/'+uid)]];
+ const mine_=async(coll,path,parent='',own=true)=>{try{for(let k=0;k<20;k++){const L=await fsQuery(parent,{from:[{collectionId:coll}],...(own?{where:{fieldFilter:{field:{fieldPath:'uid'},op:'EQUAL',value:{stringValue:uid}}}}:{}),limit:400},!own);if(!L.length)break;await fsCommit(L.map(x=>wDel(path+x._id)));if(L.length<400)break}}catch(e){console.warn('delete '+coll,e)}};
+ await mine_('posts','posts/');await mine_('follows','follows/');await mine_('p',`picks/${uid}/p/`,'picks/'+uid,false);
+ const wk=Math.floor((Date.now()+2592e5)/6048e5),W=[];for(let w=Math.max(2960,wk-400);w<=wk;w++)W.push(wDel(`weeks/${w}/pts/${uid}`));G.push(W);
+ G.push(['ft','pk','hr','fg','so','fd','hl','gp','tr','gr','spin','ps','qb','gk'].map(g=>wDel(`best/${g}/s/${uid}`)));
+ const D_=[];for(let k=0;k<150;k++){const d=new Date(Date.now()-k*864e5).toLocaleDateString('en-CA',{timeZone:'America/New_York'});['ppr','half','std'].forEach(f=>D_.push(wDel(`daily/${d}_${f}/scores/${uid}`)))}G.push(D_);
+ G.push([wDel('profiles/'+uid)].concat(me&&me.uname?[wDel('usernames/'+me.uname)]:[]));
+ for(const w of G)await fsCommit(w).catch(e=>console.warn('delete',e))}
 // --- interface
 const ACCIC='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.8 20c.9-3.9 3.7-6 7.2-6s6.3 2.1 7.2 6"/></svg>';
 const accInit=u=>{const n=(u&&(u.name||u.email))||'';const w=n.replace(/@.*/,'').split(/[\s._-]+/).filter(Boolean);return(w.length>1?w[0][0]+w[1][0]:(w[0]||'?').slice(0,2)).toUpperCase()};
@@ -761,7 +767,7 @@ document.addEventListener('click',e=>{const t=e.target;
  const d=t.closest('[data-accdo]');if(d&&d.closest('#accdlg')){accDo(d.dataset.accdo,{wipe:!!(g('accwipe')||{}).checked})}});
 document.addEventListener('submit',e=>{const f=e.target.closest('#accdlg form[data-acc]');if(!f)return;e.preventDefault();const o=Object.fromEntries(new FormData(f).entries());o.agree=!!f.querySelector('input[name=agree]:checked');accDo(f.dataset.acc,o)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!g('accdlg').hidden)closeAcc()});
-// ---------- MEMBERS: usernames, profile pictures, the content filter, the Spin Draft leaderboard and the Community tab
+// ---------- MEMBERS: usernames, profile pictures, the content filter and the Community tab
 // (Nov 2026). Free Firestore only (no file storage, no server code): profiles/{uid} and usernames/{name} are public, a picture
 // is stored in its profile or post as a small compressed image and shows to others only after the site owner approves it,
 // and firestore.rules repeats the core of the content filter so a modified page cannot get past it.
@@ -808,7 +814,6 @@ const fsErr=e=>{const m=String((e&&e.message)||e);return m==='NET'?FBERR.NET:/PE
 // --- profiles
 const PROF={me:null,cache:new Map()};
 async function profLoad(){if(!MEMBERS()||!ACC.user||!ACC.user.uid)return null;try{PROF.me=await fsGet('profiles/'+ACC.user.uid)}catch(e){PROF.me=null;return null}
- if(PROF.me)setTimeout(()=>lbFlush(false).then(()=>lbRender(true)).catch(()=>{}),0);
  if(PROF.me){ACC.user.name=PROF.me.username;PROF.cache.set(ACC.user.uid,PROF.me)}else if(!ACC.needTerms){ACC.view='username'}accPaint();socialPaint();return PROF.me}
 async function nameFree(n){const u=n.toLowerCase();if(!/^[a-z0-9_]{3,20}$/.test(u))return'Use 3 to 20 letters, numbers or underscores.';const c=modCheck(n,true);if(!c.ok)return c.why;try{const x=await fsGet('usernames/'+u);return x?'That username is taken.':''}catch(e){return fsErr(e)}}
 async function profCreate(username,av){const uid=accSess().uid,uname=username.toLowerCase();
@@ -845,75 +850,16 @@ function wallTick(){if(!MEMBERS()||ISBOT||ACC.user||document.hidden)return;let t
 function openWall(){ACC.wall=true;openAcc('main');const b=g('accbox');if(b)b.classList.add('wall')}
 function wallDone(){if(!ACC.wall)return;ACC.wall=false;const b=g('accbox');if(b)b.classList.remove('wall')}
 if(MEMBERS()&&!ISBOT){setInterval(wallTick,15000);if(+(accLS('ff_used')||0)>=WALL_MS)setTimeout(()=>{if(!ACC.user&&!accSess())openWall()},1500)}
-// --- Spin Draft leaderboard (members only): today's daily challenge (first try counts) and best ever, per scoring
-// the leaderboard. A finished game's score is saved as "pending" first, so a game played before signing in (or before
-// picking a username) still reaches the board once you do (the daily one only that same day); a save that fails says
-// why instead of failing silently (Nov 2026: the board was empty and nothing said why)
-function lbPend(){if(!SD||!SD.done||SD.practice)return;ls('ff_lbpend',JSON.stringify({m:SD.mode,d:SD.day,f:SD.fmt,s:Math.round(sdTotal())}))}
-async function lbSubmit(){lbPend();await lbFlush(true);lbRender(true)}
-async function lbFlush(loud){let pd=null;try{pd=JSON.parse(ls('ff_lbpend')||'null')}catch(e){}if(!pd||!MEMBERS())return;
- if(!ACC.user){if(loud)toast('Sign in to put this score on the leaderboard: it is saved until you do'+(pd.m==='daily'?' (today only)':''),'info');return}
- if(!PROF.me){if(loud)toast('Pick a username to put this score on the leaderboard','info');return}
- if(pd.m==='daily'&&pd.d!==sdDay()){ls('ff_lbpend','');return}   // yesterday's daily: too late for its board
- const tot=pd.s,f=pd.f,uid=ACC.user.uid,me=PROF.me,W=[];
- try{const cur=await fsGet('scores/'+uid);if(!cur||(cur['best_'+f]||0)<tot)W.push(wUp('scores/'+uid,{username:me.username,av:me.av||'',['best_'+f]:tot},{mask:['username','av','best_'+f],now:['at']}));
-  let dl=false;if(pd.m==='daily'){const ex=await fsGet(`daily/${pd.d}_${f}/scores/${uid}`);if(!ex){W.push(wUp(`daily/${pd.d}_${f}/scores/${uid}`,{username:me.username,av:me.av||'',score:tot},{create:true,now:['at']}));dl=true}}
-  if(W.length)await fsCommit(W);ls('ff_lbpend','');
-  toast(dl?'Your score is on today\'s leaderboard':W.length?'New best on the leaderboard':pd.m==='daily'?'Your first game today is already on the leaderboard (replays don\'t count)':'On the leaderboard (not a new best)','ok')}
- catch(e){console.warn('leaderboard',e);toast('The leaderboard did not save your score ('+(/PERMISSION/.test(e.message)?'not allowed: sign out and back in, then try again':/NET/.test(e.message)?'no connection: it is kept and tried again later':esc(e.message))+')','warn')}}
-const LB={tab:'daily',rows:null,at:0,key:''};
-async function lbRender(force){const els=[g('sd_lb'),g('cm_lbout')].filter(Boolean);if(!els.length)return;const f=(SD&&SD.fmt)||ls('ff_sdfmt')||'ppr',day=sdDay(),key=LB.tab+f+day;
- if(!MEMBERS()){els.forEach(el=>el.innerHTML='');return}
- if(force||LB.key!==key||Date.now()-LB.at>60000){LB.key=key;LB.at=Date.now();try{LB.rows=LB.tab==='daily'?await fsQuery(`daily/${day}_${f}`,{from:[{collectionId:'scores'}],orderBy:[{field:{fieldPath:'score'},direction:'DESCENDING'}],limit:20})
-  :await fsQuery('',{from:[{collectionId:'scores'}],orderBy:[{field:{fieldPath:'best_'+f},direction:'DESCENDING'}],limit:20})}catch(e){LB.rows=null}}
- const R=LB.rows,me=ACC.user&&ACC.user.uid,val=x=>LB.tab==='daily'?x.score:x['best_'+f];
- const h=`<div class="lbhd"><div class="pills" role="tablist"><button type="button" class="${LB.tab==='daily'?'on':''}" data-lbtab="daily">Today's challenge</button><button type="button" class="${LB.tab==='best'?'on':''}" data-lbtab="best">Best ever</button></div><span class="sub">${SDFMT[f]||'PPR'}</span></div>
- ${R==null?'<p class="m">The leaderboard could not load. Try again in a minute.</p>':!R.length?`<p class="m">${LB.tab==='daily'?'No scores yet today. Play the daily challenge to be first.':'No scores yet.'}</p>`:`<ol class="lblist">${R.map((x,i)=>`<li class="${x._id===me?'me':''}"><span class="lbn">${i+1}</span>${uAv(Object.assign({uid:x._id},x),26)}<b>${esc(x.username||'member')}</b><span class="lbs">${f1(val(x)||0)}</span></li>`).join('')}</ol>`}
- ${ACC.user?(PROF.me?'':'<p class="m">Pick a username to join the leaderboard.</p>'):`<p class="m"><a href="#" data-openacc="main">Create a free account</a> to put your score on the board.</p>`}`;
- els.forEach(el=>el.innerHTML=h)}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-lbtab]');if(b){LB.tab=b.dataset.lbtab;lbRender(true)}});
 // --- Community: takes, mock trades, parlays and help requests. Everyone reads; members with a username and a verified
 // email post. A post's picture shows once the site owner approves it; three reports hide a post until reviewed.
 const CM={kind:'all',posts:null,at:0,pic:'',draft:{kind:'take',text:''},busy:false,err:'',more:false};
 const CMK={take:'Take',trade:'Mock trade',parlay:'Parlay',help:'Help me'};
-async function cmLoad(more){try{const L=await fsQuery('',Object.assign({from:[{collectionId:'posts'}],orderBy:[{field:{fieldPath:'created'},direction:'DESCENDING'}],limit:30},more&&CM.posts&&CM.posts.length?{startAt:{values:[{timestampValue:CM.posts[CM.posts.length-1].created}],before:false}}:{}));
-  CM.posts=more?(CM.posts||[]).concat(L):L;CM.more=L.length===30;CM.at=Date.now();CM.err=''}catch(e){CM.err=fsErr(e);if(!CM.posts)CM.posts=[]}renderCommunity()}
 function cmRef(x){let r=null;try{r=x.ref?JSON.parse(x.ref):null}catch(e){r=null}if(!r)return'';
  if(r.t==='trade'&&Array.isArray(r.a)&&Array.isArray(r.b)){const A=r.a.map(id=>PI[id]).filter(Boolean),B=r.b.map(id=>PI[id]).filter(Boolean);if(!A.length||!B.length)return'';const va=pkgVal(A.map(p=>p.id)),vb=pkgVal(B.map(p=>p.id)),fr=fairness(va,vb,A.map(p=>p.id),B.map(p=>p.id));
   return `<div class="cmref"><div><span class="sub">Gives</span> ${A.map(bchip).join(' ')} <span class="sub">${f1(va)}</span></div><div><span class="sub">Gets</span> ${B.map(bchip).join(' ')} <span class="sub">${f1(vb)}</span></div><div class="sub">BFS today: <b>${esc(fr.lab)}</b></div></div>`}
  if(r.t==='parlay'&&Array.isArray(r.legs)){const L=r.legs.map(l=>{const p=PI[l.id];if(!p)return null;const x=lineFor(l.id,l.k),po=lineChance(p,l.k,x,l.line);return{p,l,pr:po==null?null:(l.lean==='Over'?po:1-po)}}).filter(Boolean);if(!L.length)return'';const pr=L.every(z=>z.pr!=null)?L.reduce((s,z)=>s*z.pr,1):null;
   return `<div class="cmref">${L.map(z=>`<div>${bchip(z.p)} ${YN.has(z.l.k)?SNAME[z.l.k]:`${z.l.lean.toLowerCase()} ${z.l.line} ${SNAME[z.l.k]}`}${z.pr!=null?` <span class="sub">${Math.round(z.pr*100)}%</span>`:''}</div>`).join('')}${pr!=null?`<div class="sub">BFS: all hit ${(pr*100).toFixed(pr<.1?1:0)}% · fair ${amer(pr)}</div>`:''}<button type="button" class="ghost" data-bslips="${L.map(z=>`${z.l.id}|${z.l.k}|${z.l.line}|${z.l.lean}|bff`).join(';')}">Add to my slip</button></div>`}
  return''}
-function cmPost(x){const me=ACC.user&&ACC.user.uid,own=x.uid===me,hid=(x.rc||0)>=3&&!own&&!isAdmin(),t=x.created?new Date(x.created):null;
- if(hid)return `<article class="cmpost hid"><p class="m">A post hidden after reports, waiting for review.</p></article>`;
- const pic=x.pic&&(x.picOk||own||isAdmin())?`<img class="cmpic" src="${esc(x.pic)}" alt="Picture posted by ${esc(x.username||'a member')}" loading="lazy">${!x.picOk?'<span class="cmpend">Picture waiting for review: only you and the site owner see it</span>':''}`:x.pic?'<p class="m cmpend">Picture waiting for review</p>':'';
- return `<article class="cmpost" data-post="${esc(x._id)}"><header>${uAv(x,34)}<div><b>${esc(x.username||'member')}</b> <span class="cmk ${esc(x.kind)}">${CMK[x.kind]||'Post'}</span><div class="sub">${t?agoTxt(t.toISOString()):''}</div></div>
- <div class="cmact">${own||isAdmin()?`<button type="button" class="ghost" data-cmdel="${esc(x._id)}" aria-label="Delete post">Delete</button>`:ACC.user?`<button type="button" class="ghost" data-cmrep="${esc(x._id)}" aria-label="Report post">Report</button>`:''}${isAdmin()&&x.pic&&!x.picOk?`<button type="button" class="btn" data-cmok="${esc(x._id)}">Approve picture</button>`:''}</div></header>
- <p class="cmtext">${esc(x.text||'').replace(/\n/g,'<br>')}</p>${cmRef(x)}${pic}</article>`}
-function cmComposer(){if(!MEMBERS())return `<p class="m">Community posts work on BFS's own site.</p>`;
- if(!ACC.user)return `<div class="cmjoin"><b>Join the conversation</b><p class="m">Anyone can read. Create a free account to post your takes, mock trades, parlays and lineup questions.</p><button class="btn" type="button" data-openacc="main">Create account</button> <button class="ghost" type="button" data-openacc="signin">Sign in</button></div>`;
- if(!PROF.me)return `<div class="cmjoin"><b>Pick a username to post</b><button class="btn" type="button" data-openacc="username">Pick a username</button></div>`;
- if(ACC.user.ev===false)return `<div class="cmjoin"><b>Verify your email to post</b><p class="m">We sent a link to ${esc(ACC.user.email||'your email')}. Open it, then press Check again.</p><button class="btn" type="button" data-cmev="check">Check again</button> <button class="ghost" type="button" data-cmev="send">Send the link again</button></div>`;
- const d=CM.draft,hasT=MTA.a.length&&MTA.b.length,hasP=SLIP.length>0;
- return `<form class="cmform" id="cm_form"><div class="cmhd">${uAv(Object.assign({uid:ACC.user.uid},PROF.me),34,true)}<select name="kind" aria-label="Kind of post">${Object.entries(CMK).map(([k,v])=>`<option value="${k}"${d.kind===k?' selected':''}>${v}</option>`).join('')}</select></div>
- <textarea name="text" maxlength="1000" rows="3" placeholder="${d.kind==='trade'?'Is this fair? Add the trade in the Trade Analyzer, then attach it.':d.kind==='parlay'?'Your parlay and why. Add legs to your slip on the Betting page, then attach it.':d.kind==='help'?'What do you need help with? A screenshot of your team helps.':'Your take on what is happening in the NFL'}">${esc(d.text)}</textarea>
- <div class="cmtools"><label class="ghost cmfile">Add a picture<input type="file" name="pic" accept="image/*" hidden></label>${d.kind==='trade'&&hasT?'<label class="cmchk"><input type="checkbox" name="att" checked> Attach my Trade Analyzer trade</label>':''}${d.kind==='parlay'&&hasP?`<label class="cmchk"><input type="checkbox" name="att" checked> Attach my slip (${SLIP.length} leg${SLIP.length>1?'s':''})</label>`:''}<span class="sub cmcount">${1000-d.text.length}</span><button class="btn" type="submit"${CM.busy?' disabled':''}>${CM.busy?'Posting&hellip;':'Post'}</button></div>
- ${CM.pic?`<div class="cmprev"><img src="${esc(CM.pic)}" alt="Your picture"><button type="button" class="ghost" data-cmpicx>Remove</button><span class="sub">Shows to others once the site owner approves it.</span></div>`:''}${CM.err?`<p class="accerr" role="alert">${CM.err}</p>`:''}</form>`}
-function renderCommunity(){const el=g('cm_feed');if(!el)return;const nw=g('cm_new');if(nw)nw.innerHTML=cmComposer();
- if(!MEMBERS()){el.innerHTML='<p class="m">The Community tab works on BFS\'s own site.</p>';return}
- if(CM.posts==null){el.innerHTML='<p class="m">Loading posts&hellip;</p>';cmLoad();return}
- const L=CM.posts.filter(x=>CM.kind==='all'||x.kind===CM.kind);el.innerHTML=L.length?L.map(cmPost).join(''):`<p class="m">${CM.err||'No posts here yet. Be the first.'}</p>`;
- const mb=g('cm_more');if(mb)mb.hidden=!CM.more;lbRender()}
-async function cmSubmit(f){if(CM.busy)return;const kind=f.kind.value,text=f.text.value.trim();CM.err='';
- if(!text){CM.err='Write something first.';return renderCommunity()}const c=modCheck(text);if(!c.ok){CM.err=c.why;return renderCommunity()}
- let ref='';const att=f.att&&f.att.checked;if(att&&kind==='trade'&&MTA.a.length&&MTA.b.length)ref=JSON.stringify({t:'trade',a:MTA.a.slice(0,5),b:MTA.b.slice(0,5)});
- if(att&&kind==='parlay'&&SLIP.length)ref=JSON.stringify({t:'parlay',legs:SLIP.slice(0,8).map(s=>({id:s.id,k:s.k,line:s.line,lean:s.lean}))});
- CM.busy=true;renderCommunity();
- try{const uid=ACC.user.uid,me=PROF.me,id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-  await fsCommit([wUp('profiles/'+uid,{},{mask:[],now:['lastPost']}),wUp('posts/'+id,{uid,username:me.username,av:me.av,pic:CM.pic||'',picOk:false,kind,text,ref,rc:0},{create:true,now:['created']})]);
-  const hadPic=!!CM.pic;CM.draft={kind,text:''};CM.pic='';toast(hadPic?'Posted. Your picture shows to others once it is approved.':'Posted','ok');await cmLoad()}
- catch(e){CM.err=/PERMISSION_DENIED/.test(String(e.message))?'BFS turned that post down: wait 20 seconds between posts, verify your email, and keep to the community rules.':fsErr(e)}
- CM.busy=false;renderCommunity()}
 document.addEventListener('submit',e=>{const f=e.target.closest('#cm_form');if(!f)return;e.preventDefault();cmSubmit(f)});
 document.addEventListener('input',e=>{const f=e.target.closest('#cm_form');if(!f)return;if(e.target.name==='text'){CM.draft.text=e.target.value;const c=f.querySelector('.cmcount');if(c)c.textContent=1000-e.target.value.length}});
 document.addEventListener('change',async e=>{const f=e.target.closest('#cm_form');if(f){if(e.target.name==='kind'){CM.draft.kind=e.target.value;CM.draft.text=f.text.value;renderCommunity()}
@@ -945,7 +891,7 @@ function memberHtml(){if(!MEMBERS()||!ACC.user)return'';const me=PROF.me;
  return `<div class="accprof">${uAv(Object.assign({uid:ACC.user.uid},me),64,true)}<div><b>${esc(me.username)}</b>${me.pic&&!me.picOk?'<div class="sub">Your picture shows to others once approved.</div>':''}<div class="avgrid" role="group" aria-label="Pick a picture">${AVP.map(a=>`<button type="button" class="avb${me.av===a.id&&!me.pic?' on':''}" data-avp="${a.id}" aria-label="Picture ${a.id}">${avSvg(a.id,34)}</button>`).join('')}</div>
  <div class="accrow"><label class="ghost cmfile">Upload a picture<input type="file" id="acc_pic" accept="image/*" hidden></label>${me.pic?'<button type="button" class="ghost" data-avpx>Use a BFS design</button>':''}${isAdmin()?'<button type="button" class="btn" data-accv="review">Review</button>':''}</div></div></div>`}
 document.addEventListener('click',async e=>{if(e.target.closest('[data-avpx]')&&PROF.me){try{await profSet({pic:''});ACC.msg='Picture removed.'}catch(x){ACC.err=fsErr(x)}accPaint()}});
-function socialPaint(){try{if(document.body.dataset.tab==='community')renderCommunity();lbRender()}catch(e){console.warn('community',e)}}
+function socialPaint(){try{if(document.body.dataset.tab==='community'&&window.BFSSOC)renderCommunity()}catch(e){console.warn('community',e)}}
 
 // --- the legal pages (plain-language; the site owner can set the governing state and a contact in accounts.json)
 const LAW=esc(ACFG.law||'California'),CONTACT=ACFG.contact?esc(ACFG.contact):'the contact listed on this site’s GitHub page';
@@ -955,7 +901,7 @@ function termsHtml(){return `<p><b>Effective ${TERMS_V}.</b> These terms are an 
 <h3>3. Acceptable use</h3><p>You agree not to: break any law using BFS; try to access other people's accounts or data; probe, scan, attack, overload or disrupt the site or the services it runs on; scrape, copy or resell BFS's projections, rankings or code at scale; reverse engineer or tamper with the site; upload harmful code; impersonate anyone; or use BFS to harass anyone. We may suspend or delete accounts that break these rules.</p>
 <h3>4. What BFS is (and is not)</h3><p>BFS provides fantasy football projections, rankings, trade values, news links and prop-line estimates for information and entertainment. They are estimates made by computer models from public data and can be wrong. Nothing on BFS is financial, betting, legal or professional advice, and nothing guarantees any result in fantasy football, betting or anything else. Decisions you make with BFS are your own. If gambling is a problem for you, call or text 1-800-MY-RESET.</p>
 <h3>5. Other people's content and names</h3><p>BFS is built from openly licensed data (nflverse, CC BY 4.0) and its own models. Player photos are used under the free licenses their authors chose, each credited with its author and license. News headlines link to the publishers' own sites; the stories belong to them. Team and player names are used only to identify them, and BFS's team badges are its own designs, not team logos. BFS is independent and is not affiliated with, endorsed by or sponsored by the NFL, any team, any player, the NFL Players Association, any league platform or any publisher. If you believe something on BFS uses your work without permission, contact us through ${CONTACT} and we will review it promptly.</p>
-<h3>4a. The Community tab, usernames and pictures</h3><p>Members can post in the Community tab and appear on the Spin Draft leaderboard under their username and picture. Everything you post, your username and your picture are public. Post only what you have the right to share. You keep ownership of your posts and pictures, and you give BFS a free, worldwide license to store, show, resize and remove them in running the site. Do not post: slurs or hate, sexual content or sexual talk aimed at anyone, threats, harassment, anyone's personal information, spam or links to unrelated sites, other people's copyrighted material without permission, or anything illegal. Trash talk about teams and games is fine. BFS's filter blocks some of this automatically; pictures show to others only after the site owner approves them; members can report posts, and three reports hide a post until it is reviewed. We may remove any post, username or picture, and suspend or delete accounts, at our discretion. Posts are members' own opinions, not BFS's. To report content that infringes your copyright, contact us through ${CONTACT} with the post, your work and your contact details, and we will remove infringing material promptly.</p>
+<h3>4a. The Community tab, usernames and pictures</h3><p>Members can post in the Community tab and appear on the points leaderboard under their username and picture. Everything you post, your username and your picture are public. Post only what you have the right to share. You keep ownership of your posts and pictures, and you give BFS a free, worldwide license to store, show, resize and remove them in running the site. Do not post: slurs or hate, sexual content or sexual talk aimed at anyone, threats, harassment, anyone's personal information, spam or links to unrelated sites, other people's copyrighted material without permission, or anything illegal. Trash talk about teams and games is fine. BFS's filter blocks some of this automatically; pictures show to others only after the site owner approves them; members can report posts, and three reports hide a post until it is reviewed. We may remove any post, username or picture, and suspend or delete accounts, at our discretion. Posts are members' own opinions, not BFS's. To report content that infringes your copyright, contact us through ${CONTACT} with the post, your work and your contact details, and we will remove infringing material promptly.</p>
 <h3>5a. No ads</h3><p>BFS is a free, non-commercial fan site. It shows no ads, sells nothing and takes no payments or tips.</p><h3>6. Your data</h3><p>Our Privacy Policy explains what an account stores and how to delete it. You keep ownership of what you save (your league links, favorites and settings) and let us store and show it back to you to run the service.</p>
 <h3>7. The service is provided "as is"</h3><p>BFS is a free, ad-supported service provided AS IS and AS AVAILABLE, without warranties of any kind, express or implied, including warranties of accuracy, availability, merchantability, fitness for a particular purpose and non-infringement. We may change, pause or stop any part of BFS, including accounts, at any time.</p>
 <h3>8. Limits on liability</h3><p>To the fullest extent the law allows, BFS and its operator, contributors and providers are not liable for any indirect, incidental, special, consequential or punitive damages, or for lost profits, winnings, data or goodwill, arising from BFS or these terms, even if told such damages were possible. Our total liability for any claim about BFS is limited to the greater of the amount you paid us in the 12 months before the claim (BFS is free, so normally nothing) or US$10. Some places do not allow some of these limits; there they apply only as far as allowed.</p>
@@ -966,12 +912,12 @@ function termsHtml(){return `<p><b>Effective ${TERMS_V}.</b> These terms are an 
 <h3>13. Governing law</h3><p>These terms are governed by the laws of the State of ${LAW}, USA, and applicable US federal law, without regard to conflict-of-law rules. If any part is found unenforceable, the rest still applies. These terms, with the Privacy Policy, are the whole agreement about BFS accounts.</p>`}
 function privacyHtml(){const fb=ACC.mode==='firebase'||ACC.mode==='none';return `<p><b>Effective ${TERMS_V}.</b> BFS keeps as little about you as it can.</p>
 <h3>What an account stores</h3><p>${ACC.mode==='claude'?'On this claude.ai copy: an anonymous account id from your Claude sign-in (your display name is shown to you but not stored)':'Your email address (private), a securely hashed password (handled by Google Firebase Authentication; BFS never sees it), your username and picture (public), whether your email is verified'}, plus what you save in BFS: linked leagues and your team in them, favorite players, scoring format, theme and display settings, the date you accepted these terms and when your data was last saved.</p>
-<h3>What is public</h3><p>${ACC.mode==='claude'?'Nothing on this claude.ai copy.':'Your username, your picture (once approved), your Community posts and pictures, and your Spin Draft leaderboard scores can be seen by anyone. Your email address is never shown. Pictures you upload are shrunk and stored with your profile or post in Google Firebase; the site owner sees them to approve them.'}</p>
+<h3>What is public</h3><p>${ACC.mode==='claude'?'Nothing on this claude.ai copy.':'Your username, your picture (once approved), your Community posts and pictures, and your points and trophies can be seen by anyone. Your email address is never shown. Pictures you upload are shrunk and stored with your profile or post in Google Firebase; the site owner sees them to approve them.'}</p>
 <h3>What it is used for</h3><p>Only to sign you in and give your saved data back to you on any device. BFS does not sell or rent your account information or share it except with the service providers that run accounts (${fb?'Google Firebase':'Anthropic’s claude.ai'}) or when the law requires it.</p>
 <h3>On your device</h3><p>The site saves your settings in your browser's local storage so it works without an account. Signing in also keeps a sign-in token there. BFS itself uses no tracking cookies. Fonts load from Google Fonts, and tools you choose to use (screenshot reading, the on-device version of BFS's AI) load from jsDelivr; those providers may log the requests under their own policies.</p>
 <h3>Advertising</h3><p>BFS shows no ads and uses no advertising or tracking cookies.</p><h3>Ask BFS's AI</h3><p>Ask BFS's AI answers from BFS's own server: an open AI model (GLM-4.7-Flash, MIT license, or another open model if Cloudflare retires it) that BFS runs on Cloudflare Workers AI. When you ask a question, the question, the facts from BFS's data that it needs and your last few messages in Ask BFS are sent there to write the answer; BFS does not store them, and Cloudflare processes them only to answer (see Cloudflare's privacy policy). Don't type personal information into Ask BFS. You can turn the AI off (quick answers only) in Ask BFS's AI settings. You can also run BFS's AI entirely on your device instead: if you download it, your browser fetches the AI model once (the code from jsDelivr, the model files from Hugging Face and GitHub) and keeps it in your browser's storage; after that it answers on your device, and the questions you type in Ask BFS are never sent to BFS or anyone else. You can remove it from your device, or choose quick answers only, in Ask BFS's AI settings.</p>
 <h3>Children</h3><p>Accounts are not for children under 13, and we do not knowingly keep data about them. If you believe a child under 13 has an account, contact us and we will delete it.</p>
-<h3>Your choices</h3><p>You can see your saved data on the site, change it any time, delete any of your posts, and delete your account from the account menu: that deletes its saved data, your profile and picture, your posts and your leaderboard scores. You can also sign out and remove the copy on a device. To ask anything about your data, contact us through ${CONTACT}.</p>
+<h3>Your choices</h3><p>You can see your saved data on the site, change it any time, delete any of your posts, and delete your account from the account menu: that deletes its saved data, your profile and picture, your posts, who you follow, your points, game records and picks. You can also sign out and remove the copy on a device. To ask anything about your data, contact us through ${CONTACT}.</p>
 <h3>Security and changes</h3><p>Sign-in and storage are handled by ${fb?'Google Firebase over encrypted connections, with rules that let each account change only its own data':'claude.ai, where each person’s saved data is private to them'}. No system is perfectly secure. If this policy changes, the version date changes and you will be asked to accept it again.</p>`}
 
 // ---------- BFS ORIGINALS: our own articles, written and updated automatically from the data (articles.py)
@@ -1405,8 +1351,7 @@ async function pollLive(){if(!CAN_LIVE||!/^https?:/.test(location.protocol))retu
 // headlines: the headline, its publisher, the link and the time only (no pictures or story text from other sites)
 const nClean=L=>(L||[]).filter(h=>h&&h.h&&h.u).map(h=>({h:h.h,u:h.u,d:h.d,s:h.s||'News',c:h.c,p:h.p||[],st:h.st}));
 let NEWSH=nClean(D.headlines&&D.headlines.items),NEWSAT=D.headlines&&D.headlines.at,NK='all',NLIM=12;
-async function pollNews(){try{await pollNews0()}finally{try{if(COVER_TABS.includes(CURTAB))renderCover(CURTAB)}catch(e){}}}
-async function pollNews0(){if(!CAN_LIVE)return;try{
+async function pollNews(){if(!CAN_LIVE)return;try{
  if(/^https?:/.test(location.protocol)){try{const r=await fetch('news.json',{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&Array.isArray(j.items)){NEWSH=nClean(j.items);NEWSAT=j.at;D.headlines=Object.assign(D.headlines||{},{items:NEWSH,at:j.at,src:j.src||[],off:!!j.off})}}}catch(e){}}
  if(/^https?:/.test(location.protocol)){try{const r=await fetch('articles.json',{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&Array.isArray(j.items)){ART=j.items.filter(a=>a&&a.id&&a.title);if(ARTOPEN&&!g('artv').hidden){const a=ART.find(x=>x.id===ARTOPEN);if(a)g('artbox').querySelector('.artin')&&(g('artbox').innerHTML=artHtml(a))}}}}catch(e){}}
  }catch(e){console.warn('BFS news update',e)}finally{try{ANIM=false;renderNews();if(!g('players').hidden)renderHome();renderPlayerNews();nbRefresh()}catch(e){console.warn('BFS news render',e)}ANIM=true;setTimeout(pollNews,180000)}}
@@ -1934,102 +1879,6 @@ document.addEventListener('click',e=>{if(!LG)return;const a=e.target.closest('[d
  if(r){const id=r.dataset.edrm,o=own(id);if(!o)return;lgSnap();take(o,id);saveLG(`Dropped <b>${nm(id)}</b> from ${esc(o.name)}`)}});
 document.addEventListener('change',e=>{const s=e.target.closest('[data-edmv]');if(!s||!LG||!s.value)return;const id=s.dataset.edmv,kd=!!KDI[id],o=kd?kdOwner(id):ownerOf(id),nm=esc((PI[id]||KDI[id]||{}).n||id);if(!o)return;lgSnap();if(kd)o.kd=(o.kd||[]).filter(x=>x!==id);else o.players=o.players.filter(x=>x!==id);
  if(s.value==='drop')saveLG(`Dropped <b>${nm}</b> from ${esc(o.name)}`);else{const d=LG.teams.find(t=>String(t.id)===s.value);if(kd)(d.kd=d.kd||[]).push(id);else d.players.push(id);saveLG(`Moved <b>${nm}</b> from ${esc(o.name)} to ${esc(d.name)}`)}});
-// ---------- SPIN DRAFT (game_build.py -> game.json, carried in the page): spin for an NFL team and season since 1999, draft
-// one of its real fantasy scorers into an open lineup spot, and build the highest-scoring lineup. Points are that player's
-// regular-season total for that team that year (nflverse). Daily mode: the same spins for everyone that day, with a theme
-// (sdTheme) that changes daily.
-let SDG=null,SD=null;
-const SDSLOTS=['QB','RB','RB','WR','WR','TE','FLEX'],SDPOS=['QB','RB','WR','TE'],SDFMT={ppr:'PPR',half:'Half PPR',std:'Standard'};
-const SDFULL={ARI:'Arizona Cardinals',ATL:'Atlanta Falcons',BAL:'Baltimore Ravens',BUF:'Buffalo Bills',CAR:'Carolina Panthers',CHI:'Chicago Bears',CIN:'Cincinnati Bengals',CLE:'Cleveland Browns',DAL:'Dallas Cowboys',DEN:'Denver Broncos',DET:'Detroit Lions',GB:'Green Bay Packers',HOU:'Houston Texans',IND:'Indianapolis Colts',JAX:'Jacksonville Jaguars',KC:'Kansas City Chiefs',LA:'Los Angeles Rams',LAC:'Los Angeles Chargers',LV:'Las Vegas Raiders',MIA:'Miami Dolphins',MIN:'Minnesota Vikings',NE:'New England Patriots',NO:'New Orleans Saints',NYG:'New York Giants',NYJ:'New York Jets',PHI:'Philadelphia Eagles',PIT:'Pittsburgh Steelers',SEA:'Seattle Seahawks',SF:'San Francisco 49ers',TB:'Tampa Bay Buccaneers',TEN:'Tennessee Titans',WAS:'Washington Commanders'};
-// the name and code a franchise had that season (nflverse files every season under today's code)
-function sdTeam(t,y){if(t==='LA'&&y<=2015)return['STL','St. Louis Rams'];if(t==='LAC'&&y<=2016)return['SD','San Diego Chargers'];if(t==='LV'&&y<=2019)return['OAK','Oakland Raiders'];
- if(t==='WAS')return['WAS',y<=2019?'Washington':y<=2021?'Washington Football Team':'Washington Commanders'];return[t,SDFULL[t]||t]}
-function sdData(){if(SDG)return SDG;const el=g('sdgame');if(!el)return null;try{SDG=JSON.parse(el.textContent)}catch(e){SDG=null}return SDG}
-const sdPts=(r,f)=>(f==='ppr'?r[2]:f==='std'?r[3]:(r[2]+r[3])/2)/10;
-// a small seeded generator (mulberry32) for the daily spins; the date is the US Eastern date
-function sdRng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
-const sdDay=()=>{try{return new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date())}catch(e){return new Date().toISOString().slice(0,10)}};
-const sdHash=s=>[...s].reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261);
-// the daily challenge has its own rule each day, the same for everyone that day, in a 12-day rotation: rules about the
-// lineup (all running backs, an air-raid passing lineup, two quarterbacks), the seasons (the oldest ones, the 2010s,
-// the 2020s, one season, rookie seasons only), the teams (one division, one conference, one franchise) and no re-spins.
-// Divisions and conferences are today's (the franchises now in the NFC West, Seattle's AFC West years included). The
-// game's stats start in 1999, so the oldest-seasons day is 1999-2004.
-const SDDIV={'AFC East':['BUF','MIA','NE','NYJ'],'AFC North':['BAL','CIN','CLE','PIT'],'AFC South':['HOU','IND','JAX','TEN'],'AFC West':['DEN','KC','LAC','LV'],
- 'NFC East':['DAL','NYG','PHI','WAS'],'NFC North':['CHI','DET','GB','MIN'],'NFC South':['ATL','CAR','NO','TB'],'NFC West':['ARI','LA','SEA','SF']};
-let SDFIRST=null;   // each player's first season in the game (a rookie season when it is after 1999)
-function sdFirst(){if(SDFIRST)return SDFIRST;const G=sdData(),F={};for(let y=G.first;y<=G.last;y++)Object.values(G.t[String(y)]||{}).forEach(R=>R.forEach(r=>{if(!(r[0] in F))F[r[0]]=y}));return SDFIRST=F}
-function sdTheme(day){const G=sdData();if(!G)return null;const [y_,m_,d_]=day.split('-').map(Number),idx=Math.round((Date.UTC(y_,m_-1,d_)-Date.UTC(2026,0,1))/864e5),r=sdRng(sdHash('theme'+day)),pk=a=>a[Math.floor(r()*a.length)];
- const k=((idx%12)+12)%12,cut=Math.min(G.last,2019);
- return [
-  ()=>({k:'era',lab:'Throwback day',desc:`every spin is a season from ${G.first} to 2004, the oldest in the game`,y0:G.first,y1:Math.min(2004,G.last)}),
-  ()=>({k:'rb',lab:'Running backs only',desc:'all seven spots are running backs',slots:['RB','RB','RB','RB','RB','RB','RB']}),
-  ()=>{const dv=pk(Object.keys(SDDIV));return{k:'div',lab:`${dv} day`,desc:`every spin comes from the four franchises now in the ${dv}`,tms:SDDIV[dv]}},
-  ()=>({k:'air',lab:'Air raid day',desc:'a quarterback, four wide receivers and two tight ends: no running backs',slots:['QB','WR','WR','WR','WR','TE','TE']}),
-  ()=>{const t=pk(Object.keys(SDFULL));return{k:'fran',lab:`${SDFULL[t]} day`,desc:`every spin is a ${sdTeam(t,G.last)[1]} season (any name the franchise had that year)`,tms:[t]}},
-  ()=>({k:'rook',lab:'Rookie seasons only',desc:`you can only draft a player in his first season (${G.first+1} on; ${G.first} is left out because the game starts there)`,y0:G.first+1,rook:1}),
-  ()=>({k:'era',lab:'2010s day',desc:`every spin is a season from 2010 to ${cut}`,y0:2010,y1:cut}),
-  ()=>({k:'sf',lab:'Two-quarterback day',desc:'two quarterback spots (superflex), two running backs, two receivers and a tight end',slots:['QB','QB','RB','RB','WR','WR','TE']}),
-  ()=>{const c=pk(['AFC','NFC']);return{k:'conf',lab:`${c} day`,desc:`every spin comes from today's ${c} franchises`,tms:Object.entries(SDDIV).filter(([n])=>n.startsWith(c)).flatMap(([,v])=>v)}},
-  ()=>{const y=G.first+Math.floor(r()*(G.last-G.first+1));return{k:'year',lab:`${y} day`,desc:`every spin is a team from the ${y} season`,y0:y,y1:y}},
-  ()=>({k:'hard',lab:'No re-spins day',desc:'any team and season, but no re-spins: draft from what you get',rr:0}),
-  ()=>({k:'era',lab:'Modern day',desc:`every spin is a season from 2020 to ${G.last}`,y0:Math.min(2020,G.last),y1:G.last})][k]()}
-const sdSlotsOf=th=>(th&&th.slots)||SDSLOTS;
-// can this player be drafted under today's rule? (his position has a spot in the lineup; a rookie season on rookie day)
-const sdAllowed=(c,y)=>{const th=SD&&SD.theme,S=sdSlotsOf(th);if(!S.some(z=>z===c.pos||(z==='FLEX'&&c.pos!=='QB')))return false;return !(th&&th.rook)||sdFirst()[c.ix]===y};
-// time left until the next daily challenge (midnight US Eastern)
-function sdLeft(){try{const f=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date()),h=+f.find(x=>x.type==='hour').value,m=+f.find(x=>x.type==='minute').value,left=24*60-(h*60+m);return`${Math.floor(left/60)}h ${left%60}m`}catch(e){return''}}
-// daily: the first try uses the day's spins (the same for everyone, and the one that counts); once you have started it,
-// a new game is practice with new spins under the same rule (so a replay never shows the same teams in the same order)
-function sdNew(mode,fmt){const G=sdData();if(!G)return;const day=sdDay(),th=mode==='daily'?sdTheme(day):null,prac=mode==='daily'&&ls('ff_sdtry_'+fmt)===day;
- const seed=mode==='daily'&&!prac?sdHash('bff'+day):(Math.random()*4294967296)>>>0;
- SD={mode,fmt,day,theme:th,practice:prac,rng:sdRng(seed),slots:sdSlotsOf(th).map(s=>({s,p:null})),spins:[],cur:null,rerolls:th&&th.rr!=null?th.rr:2,used:new Set(),done:false};ls('ff_sdfmt',fmt);ls('ff_sdmode',mode);sdRender()}
-function sdPick(){const G=SD&&sdData(),th=SD.theme||{},F=th.rook?sdFirst():null,ok=(t,y)=>(!th.tms||th.tms.includes(t))&&(!F||((G.t[String(y)]||{})[t]||[]).some(r=>F[r[0]]===y&&r[2]>0)),ys=[];
- for(let y=Math.max(G.first,th.y0||G.first);y<=Math.min(G.last,th.y1||G.last);y++)if(Object.keys(G.t[String(y)]||{}).some(t=>ok(t,y)))ys.push(y);
- const y=ys[Math.floor(SD.rng()*ys.length)],tms=Object.keys(G.t[String(y)]).filter(t=>ok(t,y)).sort(),t=tms[Math.floor(SD.rng()*tms.length)];return{y,t}}
-const sdOpen=pos=>SD.slots.map((x,i)=>({x,i})).filter(o=>!o.x.p&&(o.x.s===pos||(o.x.s==='FLEX'&&pos!=='QB')));
-function sdList(y,t){const G=sdData();return((G.t[String(y)]||{})[t]||[]).map(r=>({id:G.pid[r[0]],ix:r[0],n:G.names[r[0]],pos:SDPOS[r[1]],pts:sdPts(r,SD.fmt),g:r[4]})).filter(c=>sdAllowed(c,y))}
-function sdFits(c){return !SD.used.has(c.id)&&sdOpen(c.pos).length>0}
-function sdSpin(free){if(!SD||SD.done)return;if(SD.mode==='daily'&&!SD.practice&&!SD.spins.length)ls('ff_sdtry_'+SD.fmt,SD.day);if(SD.cur&&!SD.cur.drafted){if(!free){if(SD.rerolls<=0)return;SD.rerolls--}SD.cur.skipped=true}
- const s=sdPick();SD.cur={...s,list:sdList(s.y,s.t),drafted:false};SD.spins.push(SD.cur);sdRender(true)}
-function sdDraft(id){if(!SD||!SD.cur||SD.cur.drafted)return;const c=SD.cur.list.find(x=>x.id===id);if(!c||!sdFits(c))return;const o=sdOpen(c.pos);const slot=(o.find(z=>z.x.s===c.pos)||o[0]).x;
- slot.p={...c,y:SD.cur.y,t:SD.cur.t};SD.used.add(c.id);SD.cur.drafted=true;SD.cur.pick=c.id;if(SD.slots.every(z=>z.p)){SD.done=true;sdFinish()}sdRender()}
-const sdTotal=()=>SD.slots.reduce((s,z)=>s+(z.p?z.p.pts:0),0);
-// the best lineup the same spins could have made: each drafted spin gives one player to one slot (all 7! orders tried)
-function sdBest(){const S=SD.spins.filter(x=>x.drafted),SL=SD.slots.map(z=>z.s);if(S.length!==SL.length)return null;let best=-1e9;const perm=(a,k)=>{if(k===a.length){let tot=0;const used=new Set();for(let i=0;i<a.length;i++){const sl=SL[a[i]],L=S[i].list.filter(c=>(sl===c.pos||(sl==='FLEX'&&c.pos!=='QB'))&&!used.has(c.id));if(!L.length)return;const c=L.reduce((m,x)=>x.pts>m.pts?x:m);used.add(c.id);tot+=c.pts}if(tot>best)best=tot;return}for(let j=k;j<a.length;j++){[a[k],a[j]]=[a[j],a[k]];perm(a,k+1);[a[k],a[j]]=[a[j],a[k]]}};perm(SL.map((_,i)=>i),0);return best}
-function sdFinish(){const tot=sdTotal(),best=sdBest(),key=`ff_sdbest_${SD.fmt}`,pb=+(ls(key)||0);SD.best=best;SD.pb=pb;
- // BFS Play points: how close the draft came to the best lineup the reels allowed (100 = perfect)
- if(window.BFSPLAY&&best>0)BFSPLAY.award('spin',Math.round(100*Math.min(1,tot/best))).then(r=>{if(r&&r.saved&&r.pts)toast(`+${r.pts} BFS points for this draft`,'good')}).catch(()=>{});if(tot>pb){ls(key,String(Math.round(tot*10)/10));SD.newpb=true}
- if(SD.mode==='daily'&&!SD.practice)ls('ff_sdday_'+SD.fmt,JSON.stringify({d:SD.day,s:Math.round(tot*10)/10}));if(!SD.practice)try{lbSubmit()}catch(e){console.warn('leaderboard',e)}else toast('Practice round finished: it doesn\'t count for the leaderboard (your first game of the day does)','info')}
-function sdShare(){const tot=sdTotal(),pct=SD.best?Math.round(tot/SD.best*100):null;return `BFS Spin Draft${SD.mode==='daily'?` (daily ${SD.day}${SD.theme?`, ${SD.theme.lab}`:''}${SD.practice?', practice':''})`:''}: ${f1(tot)} ${SDFMT[SD.fmt]} points${pct!=null?`, ${pct}% of the best lineup my spins allowed`:''}. ${SD.slots.map(z=>`${z.s} ${z.p.n} ${sdTeam(z.p.t,z.p.y)[0]} ${z.p.y}`).join(' · ')}`}
-function sdReels(y,t,anim){const G=sdData(),ys=[];for(let k=G.first;k<=G.last;k++)ys.push(k);const tms=Object.keys(SDFULL);const tt=t?sdTeam(t,y):null;
- const reel=(vals,fin,cls)=>`<div class="sdreel ${cls}"><div class="sdstrip${anim?' spin':''}">${anim?vals.map(v=>`<span>${esc(String(v))}</span>`).join(''):''}<span class="sdfin">${esc(String(fin))}</span></div></div>`;
- const sh=a=>{const b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b.slice(0,14)};
- return `<div class="sdmachine${anim?' rolling':''}" style="--tc:${t?TC[t]||'#334':'#334'};--tc2:${t?TC2[t]||'#888':'#888'}" aria-live="polite"><div class="sdreels">${reel(sh(ys),y||'????','yr')}${reel(sh(tms),tt?tt[0]:'???','tm')}</div><div class="sdlabel">${tt?`${y} ${esc(tt[1])}`:'Pull the lever'}</div><div class="sdlights" aria-hidden="true">${'<i></i>'.repeat(12)}</div></div>`}
-function sdRender(anim){const el=g('sd_game');if(!el)return;const G=sdData();if(!G){el.innerHTML='<p class="m">The Spin Draft data is not in this copy of the page yet; it arrives with the next data update.</p>';return}
- const fmt=(SD&&SD.fmt)||ls('ff_sdfmt')||'ppr',mode=(SD&&SD.mode)||ls('ff_sdmode')||'classic',dl=(()=>{try{return JSON.parse(ls('ff_sdday_'+fmt)||'null')}catch(e){return null}})();
- const th=mode==='daily'?((SD&&SD.mode==='daily'&&SD.theme)||sdTheme(sdDay())):null,played=dl&&dl.d===sdDay(),prac=SD&&SD.mode==='daily'?SD.practice:ls('ff_sdtry_'+fmt)===sdDay();
- const thm=th?`<div class="sdtheme"><b>Today: ${esc(th.lab)}</b><span>${esc(th.desc.charAt(0).toUpperCase()+th.desc.slice(1))}. ${prac?`Practice round: new spins under today's rule; it doesn't count${played?` (your score today: <b>${f1(dl.s)}</b>)`:''}.`:"Your first game today gets the day's spins, the same for everyone, and counts for the leaderboard; after that, replays are practice with new spins."} New challenge in ${sdLeft()} (midnight Eastern).</span></div>`:'';
- const ctl=`<div class="sdctl"><div class="pills" role="group" aria-label="Scoring">${Object.entries(SDFMT).map(([k,v])=>`<button type="button" data-sdfmt="${k}" class="${k===fmt?'on':''}">${v}</button>`).join('')}</div><div class="pills" role="group" aria-label="Mode"><button type="button" data-sdmode="classic" class="${mode==='classic'?'on':''}">Random spins</button><button type="button" data-sdmode="daily" class="${mode==='daily'?'on':''}">Daily challenge</button></div><button type="button" class="btn" data-sdnew="1">${SD?'New game':'Start a game'}</button></div>`;
- if(!SD){el.innerHTML=ctl+`<div class="sdgrid"><div class="sdmain">${thm}${sdReels(null,null,false)}<div class="lgrow sdgo"><button type="button" class="btn sdlever" data-sdspin="1">Spin</button></div><p class="m">${th?'':`Seasons ${G.first}-${G.last}, all 32 franchises (31 before Houston joined in 2002). `}Your best: <b>${ls('ff_sdbest_'+fmt)?f1(+ls('ff_sdbest_'+fmt)):'none yet'}</b> (${SDFMT[fmt]}).${dl&&dl.d===sdDay()?` Today's daily challenge: <b>${f1(dl.s)}</b>.`:''}</p></div><div class="sdboard">${sdSlotsOf(th).map(z=>`<div class="sdslot"><span class="pos ${z}">${z}</span><span class="sub">open</span></div>`).join('')}<div class="sdtot"><span>Total (${SDFMT[fmt]})</span><b>0.0</b></div></div></div>`;return}
- const c=SD.cur,fitAny=c&&!c.drafted&&c.list.some(sdFits);
- const board=`<div class="sdboard">${SD.slots.map(z=>`<div class="sdslot ${z.p?'full':''}"><span class="pos ${z.s==='FLEX'?'FLEX':z.s}">${z.s}</span>${z.p?`<b>${esc(z.p.n)}</b><span class="sub">${z.p.pos} · ${z.p.y} ${esc(sdTeam(z.p.t,z.p.y)[1])} · ${z.p.g} G</span><b class="sdpts">${f1(z.p.pts)}</b>`:'<span class="sub">open</span>'}</div>`).join('')}<div class="sdtot"><span>Total (${SDFMT[SD.fmt]})</span><b>${f1(sdTotal())}</b></div></div>`;
- let mid='';
- if(SD.done){const tot=sdTotal(),pct=SD.best?Math.round(tot/SD.best*100):null;
-  mid=`<div class="sdend"><div class="sdscore"><b>${f1(tot)}</b><span>${SDFMT[SD.fmt]} points</span></div>${pct!=null?`<p><b>${pct}%</b> of the best lineup your spins allowed (${f1(SD.best)}).${pct>=100?' A perfect draft.':pct>=90?' Sharp drafting.':pct>=75?' Solid.':' Some points left on the table.'}</p>`:''}${SD.newpb?`<p class="sdpb">New personal best!</p>`:SD.pb?`<p class="m">Your best: ${f1(SD.pb)}.</p>`:''}<div class="lgrow"><button type="button" class="btn" data-sdnew="1">Play again</button><button type="button" class="ghost" data-sdcopy="1">Copy my result</button></div></div>`}
- else if(!c||c.drafted)mid=`${sdReels(c?c.y:null,c?c.t:null,false)}<div class="lgrow sdgo"><button type="button" class="btn sdlever" data-sdspin="1">Spin</button><span class="m">${SD.slots.filter(z=>!z.p).length} spot${SD.slots.filter(z=>!z.p).length===1?'':'s'} left · ${SD.rerolls} re-spin${SD.rerolls===1?'':'s'} left</span></div>`;
- else mid=`${sdReels(c.y,c.t,anim&&!RM())}<div class="sdlist" aria-label="${c.y} ${esc(sdTeam(c.t,c.y)[1])} fantasy scorers">${c.list.map(x=>{const f=sdFits(x);return `<button type="button" class="sdpl ${f?'':'no'}" data-sdpick="${esc(x.id)}" ${f?'':'disabled'} title="${f?'Draft him':SD.used.has(x.id)?'Already on your team':'No open spot for a '+x.pos}"><span class="pos ${x.pos}">${x.pos}</span><b>${esc(x.n)}</b><span class="sub">${x.g} G</span><b class="sdpts">${f1(x.pts)}</b></button>`}).join('')}</div>
-  <div class="lgrow">${fitAny?`<button type="button" class="ghost" data-sdspin="1" ${SD.rerolls?'':'disabled'}>Re-spin (${SD.rerolls} left)</button>`:`<button type="button" class="btn" data-sdspin="free">No one fits your open spots: spin again (free)</button>`}<span class="m">Regular-season fantasy points for ${esc(sdTeam(c.t,c.y)[1])} in ${c.y}.</span></div>`;
- if(th&&!SD.done)mid=(SD.spins.length?`<div class="sdtheme sm"><b>Today: ${esc(th.lab)}</b><span>${esc(th.desc)}</span></div>`:thm)+mid;
- el.innerHTML=ctl+`<div class="sdgrid"><div class="sdmain">${mid}</div>${board}</div>`;
- if(anim&&!RM()){const m=el.querySelector('.sdmachine');if(m)setTimeout(()=>m.classList.remove('rolling'),1300)}}
-document.addEventListener('click',e=>{const t=e.target;if(!t.closest||!t.closest('#sd_game'))return;
- const f=t.closest('[data-sdfmt]');if(f){const fm=f.dataset.sdfmt;if(SD&&SD.spins.length&&!SD.done){SD.fmt=fm;SD.spins.forEach(s=>s.list=sdList(s.y,s.t));SD.slots.forEach(z=>{if(z.p){const c=sdList(z.p.y,z.p.t).find(x=>x.id===z.p.id);if(c)z.p.pts=c.pts}});ls('ff_sdfmt',fm);sdRender()}else{ls('ff_sdfmt',fm);if(SD)sdNew(SD.mode,fm);else sdRender()}return}
- const m=t.closest('[data-sdmode]');if(m){ls('ff_sdmode',m.dataset.sdmode);sdNew(m.dataset.sdmode,(SD&&SD.fmt)||ls('ff_sdfmt')||'ppr');return}
- if(t.closest('[data-sdnew]')){sdNew((SD&&SD.mode)||ls('ff_sdmode')||'classic',(SD&&SD.fmt)||ls('ff_sdfmt')||'ppr');return}
- const s=t.closest('[data-sdspin]');if(s){if(!SD)sdNew(ls('ff_sdmode')||'classic',ls('ff_sdfmt')||'ppr');sdSpin(s.dataset.sdspin==='free');return}
- const p=t.closest('[data-sdpick]');if(p){sdDraft(p.dataset.sdpick);return}
- if(t.closest('[data-sdcopy]')){const txt=sdShare();try{navigator.clipboard.writeText(txt).then(()=>toast('Result copied','ok'),()=>toast(esc(txt),'info'))}catch(err){toast(esc(txt),'info')}}});
 // ---------- TRADE VALUES chart (Players > Trade values)
 let VPOS='ALL',VN=60;
 const valueTier=v=>v>=75?'Elite':v>=50?'Premium starters':v>=30?'Starters':v>=15?'Flex and upside':'Depth';
@@ -2164,7 +2013,6 @@ const ICMAP={fire:'top',skull:'fade',moon:'sleeper',mega:'news',band:'injury',ca
 const ic=(n,s=24,cls='')=>`<svg class="ic ${cls}" viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${LIC[ICMAP[n]||n]||''}"/></svg>`;
 function tipify(root){if(!root)return;root.querySelectorAll('.panel>h2+p.m').forEach(p=>{const h=p.previousElementSibling;if(!h.querySelector('.tip'))h.insertAdjacentHTML('beforeend',tip(p.textContent.trim()));p.remove()})}
 // ---------- PLAYER HERO: rendered stadium backdrop tinted in the team's colors, with light beams
-function heroArt(p){return '<div class="phstad" aria-hidden="true"></div><div class="phbeam" aria-hidden="true"></div>'}
 // ---------- SUB-TABS: long pages show one section at a time
 const SUB2={trends:{best:['#tm_best'],bs:['#tm_filt','#tm_chart','#tm_bs'],use:['#tm_filt','#tm_use'],proof:['#tm_proof']},
  matchups:{week:['#tm_mx'],def:['#tm_dvp'],sched:['#tm_sos','#tm_po']}};
@@ -2172,7 +2020,7 @@ const SUB2SEL={trends:'best',matchups:'week'};
 const SUBS={help:{calls:['#hp_calls'],trends:null,matchups:null,tg:['#hp_tg'],mta:['#hp_mta'],bet:['#hp_bet'],tips:['#hp_tips']},
  league:{over:['#lg_pr','#lg_tb'],lu:['#lg_lu','#lg_main>.note'],tr:['#tradep','#lg_main>.note'],mu:['#lg_sim','#lg_main>.note'],ed:['#lgedit'],set:['#lg_setup']},
  learn:{how:['#lrn_acc','#learnbody'],sources:['#lrn_src']},
- draft:{mock:['#md_wrap'],guide:['#hp_draft','#dr_tips'],spin:['#sd_wrap']}};
+ draft:{mock:['#md_wrap'],guide:['#hp_draft','#dr_tips']}};
 const SUBSEL={help:'calls',league:'over',learn:'how',draft:'mock'};
 function subSel(pane,k){const L=SUBS[pane][k];if(L)return L;const s2=SUB2[k];return s2?[...s2[SUB2SEL[k]]||[],'#hp_howto']:[]}
 function applySub(pane){const D_=SUBS[pane];if(!D_)return;const root=g(pane),bar=root&&root.querySelector('.subtabs');if(!root)return;
@@ -2186,54 +2034,15 @@ function applySub(pane){const D_=SUBS[pane];if(!D_)return;const root=g(pane),bar
  root.querySelectorAll('.subtabs.sub2').forEach(bar2=>{const k=bar2.dataset.pane2;bar2.hidden=k!==c;bar2.querySelectorAll('[data-sub2]').forEach(b=>{const a=b.dataset.sub2===SUB2SEL[k];b.classList.toggle('on',a);b.setAttribute('aria-selected',a)})});
  root.querySelectorAll('.subtabs').forEach(b_=>{const o=b_.querySelector('button.on');if(o&&!b_.hidden&&b_.scrollWidth>b_.clientWidth+2)b_.scrollLeft=Math.max(0,o.offsetLeft-(b_.clientWidth-o.offsetWidth)/2)})}
 function subHash(pane){const c=SUBSEL[pane];return pane+'/'+c+(SUB2[c]?'/'+SUB2SEL[c]:'')}
-function afterSub(pane){if(pane==='help'){const c=SUBSEL.help;if(c==='calls')try{renderCalls()}catch(e){console.warn('weekly calls',e)}if(c==='trends'&&SUB2SEL.trends==='bs')try{renderUsageChart()}catch(e){}if(c==='bet'||c==='tg'||c==='mta'||c==='tips')try{renderHelp()}catch(e){}}if(pane==='draft'&&SUBSEL.draft==='guide')try{helpInit();renderDraftGuide()}catch(e){console.warn('draft guide',e)}if(pane==='draft'&&SUBSEL.draft==='spin')try{sdRender()}catch(e){console.warn('spin draft',e)}if(pane==='learn'&&SUBSEL.learn==='sources')try{renderSources()}catch(e){}try{nbSetTab(CURTAB)}catch(e){}}
+function afterSub(pane){if(pane==='help'){const c=SUBSEL.help;if(c==='calls')try{renderCalls()}catch(e){console.warn('weekly calls',e)}if(c==='trends'&&SUB2SEL.trends==='bs')try{renderUsageChart()}catch(e){}if(c==='bet'||c==='tg'||c==='mta'||c==='tips')try{renderHelp()}catch(e){}}if(pane==='draft'&&SUBSEL.draft==='guide')try{helpInit();renderDraftGuide()}catch(e){console.warn('draft guide',e)}if(pane==='learn'&&SUBSEL.learn==='sources')try{renderSources()}catch(e){}try{nbSetTab(CURTAB)}catch(e){}}
 function setSub(pane,k,k2,keepHash){SUBSEL[pane]=k;if(k2&&SUB2[k])SUB2SEL[k]=k2;applySub(pane);afterSub(pane);if(!keepHash&&!ROUTING)setHash(subHash(pane),false)}
 function subOf(pane,id){const D_=SUBS[pane]||{};for(const k of Object.keys(D_)){if(D_[k]&&D_[k].includes('#'+id))return[k];for(const[k2,L]of Object.entries(SUB2[k]||{}))if(L.includes('#'+id))return[k,k2]}return null}
 function renderUsageChart(){const el=g('t_chart');if(!el)return;const fl=P.filter(p=>p.p!=='QB'&&p.g>=3&&p.xfpg!=null&&p.fpg!=null&&p.xfpg>=6),pts=fl.map(p=>({x:p.xfpg,y:p.fpg,n:p.n,s:String(p.n).split(' ').slice(-1)[0],c:p.fpg-p.xfpg>=3?'hot':p.xfpg-p.fpg>=2.5?'due':'',id:p.id}));
  el.innerHTML=scatterSvg(pts,{xl:'Usage: expected pts/game',yl:'Actual pts/game',diag:true,lab:8})+`<div class="hlegend"><span class="hl b">Above the line: scoring more than usage (sell-high zone)</span><span class="hl g">Below the line: due to bounce back (buy-low zone)</span><span class="hl">r = ${pearson(pts.map(p=>p.x),pts.map(p=>p.y)).toFixed(2)}: usage explains most of scoring</span></div>`}
 function renderAccChart(){const el=g('lrn_accc');if(!el||!D.model||!D.model.test)return;const T=D.model.test;el.innerHTML=barSvg(POS.map(q=>({n:q,a:T[q].mae,b:T[q].mae_base})),{yl:'Avg miss (pts per game)'})+`<div class="hlegend"><span class="hl"><i class="sw b"></i>Season averages</span><span class="hl"><i class="sw a"></i>Our model</span><span class="hl">Lower is better. Every ${TSTY} game, never seen in training.</span></div>`}
-// ---------- NEWSROOM LAYOUT: every tab reads like the News tab. A cover story on the tab's own artwork, picture headlines
-// beside it, and a headline rail on wide screens. Stories are real headlines (credited and linked) when the news feeds
-// are available, official NFL reports, and BFS's own data stories, which are always labeled BFS.
-const COVER_TABS=['live','players','league','draft','help','learn'];
-const lastName=n=>String(n).replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/,'').trim().split(/\s+/).slice(-1)[0];
-function stPic(s,big){const p=s.p;let fb;
- if(p)fb=`<div class="nart ${s.k||'news'}" style="--c1:${TC[p.t]||'#334'};--c2:${TC2[p.t]||'#889'};${inkVars(TC[p.t]||'#334')}"><span class="nart-num">${p.num!=null?p.num:p.p}</span><span class="nart-t">${esc(p.t)}</span><span class="nart-n">${esc(lastName(p.n))}</span></div>${phUrl(p)?`<img class="sthead" src="${phUrl(p)}" alt="" loading="lazy" onerror="this.remove()">`:''}`;
- else if(s.art)fb=`<div class="stimg" data-art="${s.art}"></div>`;
- else fb=`<div class="nart ${s.k||'news'}"><span class="nart-ic">${ic(s.icon||'mega',big?56:30)}</span></div>`;
- return `<div class="nimgw">${fb}${s.img&&PHOTOS?`<img src="${esc(s.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</div>`}
+// ---------- THE SCORES COVER: the week's game to watch (or the closest live one, or the best finished one) on a photo from
+// that game when there is one, otherwise on the two teams' colors
 const stAttr=s=>{const o=s.go||{};return o.u?`href="${esc(o.u)}" target="_blank" rel="noopener"`:o.pl?`href="#" data-pl="${o.pl}"`:o.gp?`href="#" data-gp="${esc(String(o.gp))}"`:o.goto?`href="#" data-goto="${o.goto}"`:'href="#"'};
-function sCard(s,size){return `<article class="ncard ${size} scard k-${s.k}"><a class="ncl" ${stAttr(s)}>${stPic(s,size==='lead')}<div class="ncb"><div class="nkr"><span class="nkick ${s.k}">${esc(s.kl)}</span></div><h3 class="nhl">${esc(s.h)}</h3>${size!=='sm'&&size!=='xs'&&s.x?`<p class="ntz">${esc(s.x)}</p>`:''}<span class="nmeta"><b>${esc(s.src||'BFS')}</b>${s.d?` · ${ago(s.d)}`:''}</span></div></a></article>`}
-const BFFS='BFS analysis';
-// real headlines for a tab, newest first, steered toward what the tab is about
-// how well a headline fits a tab (0 = not about it): covers, side stories and headline rails all use it
-const TABKW={help:/\b(start|sit|waiver|pickups?|sleepers?|busts?|rankings?|trade (?:value|target|advice)|buy|sell|dfs|props?|bets?|odds|parlays?)\b/i,
- draft:/\b(rookies?|draft|mock|adp|dynasty|prospects?|combine|camp|breakout|keepers?)\b/i,
- learn:/\b(analytics?|explained|explainer|metrics?|efficiency|epa|target share|snap (?:share|counts?)|route (?:share|participation)|air yards|regression|advanced stats|by the numbers|film (?:study|room|breakdown)|data (?:dive|says))\b/i,
- live:/\b(score|final|wins?|beats?|loses?|recap|takeaways|highlights|touchdowns?|game|comeback|overtime)\b/i,
- league:/\b(waiver|trade|start|sit|injur\w*|out|questionable|ruled|returns?|activated)\b/i};
-function tabScore(h,tab){const R=nRel(h),c=h.c||'news',t=`${h.h} ${h.x||''}`,br=p=>bffRank(p.id)||999;let s=0;
- if(tab==='league'){const me=mine(),M=new Set(me?me.players:[]);if(me&&R.some(p=>M.has(p.id)))s+=3;else if(typeof LG!=='undefined'&&LG&&R.some(p=>rostered().has(p.id)))s+=1;if(['inj','tx'].includes(c))s+=.5;if(TABKW.league.test(t))s+=.5}
- else if(tab==='players'){if(R.some(p=>br(p)<=60))s+=2;else if(R.some(p=>br(p)<=200))s+=1;if(['inj','news','fan'].includes(c))s+=.5}
- else if(tab==='help'){if(['fan','bet'].includes(c))s+=2;if(TABKW.help.test(t))s+=1.5;if(R.length)s+=.3}
- else if(tab==='draft'){const y=(D.asof||{}).season;if(R.some(p=>p.dy===y||(p.dy==null&&p.age&&p.age<=22.5)))s+=2;else if(R.some(p=>p.dy===y-1))s+=1;if(TABKW.draft.test(t))s+=1.5}
- else if(tab==='learn'){if(TABKW.learn.test(t))s+=2;if(c==='fan')s+=.3}
- else if(tab==='live'){const wkT=new Set(gpGames(homeWeek()).flatMap(x=>[x.home,x.away]));if(R.some(p=>wkT.has(p.t)))s+=1;if(TABKW.live.test(t))s+=1;if(c==='bet')s-=1}
- else s=R.length?1:0;
- return s}
-const hAge=h=>(Date.now()-(Date.parse(h.d||0)||0))/36e5;
-function hlFor(tab){if(!NEWSH.length)return[];
- const L=NEWSH.filter(h=>h.h&&h.u).map(h=>({h,sc:tabScore(h,tab)-Math.min(4,hAge(h)/24)})).sort((a,b)=>b.sc-a.sc).map(o=>o.h);
- return L.slice(0,14).map(h=>{const[k,kl]=NKICK(h),R=nRel(h);return{k,kl,h:h.h,x:h.x&&h.x!==h.h?h.x:'',img:h.img,p:R[0]||null,src:h.s||'News',d:h.d,go:{u:h.u}}})}
-// official reports (injury designations, injured reserve, depth charts, roster moves) as stories
-function offStories(n,f){return injNewest(D.news||[]).filter(d=>d.id&&PI[d.id]&&d.key&&(!f||f(d))).slice(0,n).map(d=>{const p=PI[d.id];
- return{k:d.k==='depth'?'news':d.k==='move'?'tx':'inj',kl:{inj:'Injury report',ir:'Injured reserve',depth:'Depth chart',move:'Roster move'}[d.k]||'Update',h:`${p.n}: ${String(d.x||'').replace(/^./,c=>c.toLowerCase())}`,p,src:{inj:'NFL injury report',ir:'NFL rosters',depth:'Team depth chart',move:'NFL rosters'}[d.k]||'NFL',go:{pl:p.id}}})}
-const topProj=(n,f)=>P.filter(p=>p.nw===FW?!out(p):avail(p)).filter(p=>!f||f(p)).sort((a,b)=>pw(b)-pw(a)).slice(0,n);
-function stTopProj(p){return{k:'bff',kl:'Top projection',h:`${p.n} projects ${f1(pw(p))} in week ${FW} ${vsW(p)}`,x:`#${PR[p.id]||'–'} ${p.p} this week. Realistic range ${f1(pw(p)*D.model.range[p.p][0])} to ${f1(pw(p)*D.model.range[p.p][1])}.`,p,src:BFFS,go:{pl:p.id}}}
-function stRiser(){const p=P.filter(p=>p.nw===FW&&!out(p)&&(p.adjt||0)>=1&&(p.tmo||[]).length).sort((a,b)=>b.adjt-a.adjt)[0];if(!p)return null;
- return{k:'fan',kl:'Opportunity',h:`With ${p.tmo.slice(0,2).join(' and ')} out, ${p.n} gains ${sg(p.adjt)}`,x:`He projects ${f1(pw(p))} in week ${FW} ${vsW(p)}.`,p,src:BFFS,go:{pl:p.id}}}
-function stSleeper(){let best=null;POS.forEach(pos=>{const cut=CUT[pos],{L,wr,rr}=weekRanks(pos);L.filter(p=>wr[p.id]<=cut&&rr[p.id]>cut+3&&pw(p)>usual(p)).forEach(p=>{const s=rr[p.id]-wr[p.id];if(!best||s>best.s)best={p,s,wr:wr[p.id],rr:rr[p.id],cut}})});if(!best)return null;const p=best.p;
- return{k:'fan',kl:'Sleeper alert',h:`${p.n} projects as a top-${best.cut} ${p.p} this week`,x:`${f1(pw(p))} projected ${vsW(p)}, above his usual ${f1(usual(p))}. #${best.wr} ${p.p} this week, #${best.rr} for the season.`,p,src:BFFS,go:{pl:p.id}}}
 function stGame(){const w=homeWeek(),G=gpGames(w),live=G.filter(x=>x.state==='in'),pre=G.filter(x=>x.state==='pre'),post=G.filter(x=>x.state==='post');
  const watch=x=>[x.away,x.home].map(tm=>P.filter(p=>p.t===tm&&!out(p)).sort((a,b)=>wkProj(b,w)-wkProj(a,w))[0]).filter(Boolean);
  if(live.length){const x=live.slice().sort((a,b)=>Math.abs(a.hs-a.as)-Math.abs(b.hs-b.as))[0];return{k:'brk',kl:'Live now',gm:[x.away,x.home],gid:x.id,h:`${x.away} ${x.as}, ${x.home} ${x.hs}`,x:`${x.q>4?'Overtime':x.q?'Quarter '+x.q:'In progress'}${x.clock?', '+x.clock:''}${x.dd&&x.poss?`. ${x.poss} ball, ${x.dd}${x.ptxt?' at '+ptxtN(x.ptxt):''}`:''}.${x.last?` Last play: ${String(x.last).replace(/^\(\d+:\d+ - \w+\)\s*/,'').slice(0,120)}`:''} ${live.length>1?live.length+' games are live. ':''}Open the game for the live play-by-play.`,src:'Live scores',go:{gp:x.id}}}
@@ -2241,89 +2050,18 @@ function stGame(){const w=homeWeek(),G=gpGames(w),live=G.filter(x=>x.state==='in
   return{k:'news',kl:'Game of the week',gm:[x.away,x.home],gid:x.id,h:`${x.away} at ${x.home}`,x:`${kickTxt(x.kick)}${pk.sp!=null?` · ${fav(pk.sp,x.home,x.away)}`:''}${pk.ou!=null?` · total ${pk.ou}`:''}.${pH!=null?` ${x.home} wins ${Math.round(pH*100)}% of the time by the Vegas line.`:''}${W.length?` Players to watch: ${W.map(p=>`${p.n} (${f1(wkProj(p,w))})`).join(', ')}.`:''}`,src:'BFS game preview',go:{gp:x.id}}}
  if(post.length){const x=post.slice().sort((a,b)=>(b.hs+b.as)-(a.hs+a.as))[0];return{k:'news',kl:'Final',gm:[x.away,x.home],gid:x.id,h:`${x.away} ${x.as}, ${x.home} ${x.hs}: week ${w}'s highest-scoring game`,x:`${post.length} games are final. Next week's schedule takes over on Wednesday.`,src:'Final scores',go:{gp:x.id}}}
  return null}
-function stCalls(){const C=wcData();if(!C)return null;const W=C.weeks[String(FW)]||C.weeks[FW],A=wcTotals('all').T,gs=wcGraded(A.start),gt=wcGraded(A.sit),hit=L=>L.filter(e=>e.res==='hit').length;
- return{k:'bff',kl:'Weekly calls',h:W?`Week ${FW} calls are in: ${(W.start||[]).length} must starts, ${(W.sit||[]).length} must sits`:`BFS's weekly calls, graded every week`,x:`Season record: must starts ${wcPct(hit(gs),gs.length)} (${hit(gs)} of ${gs.length}), must sits ${wcPct(hit(gt),gt.length)} (${hit(gt)} of ${gt.length}). Every call locks at kickoff and is graded with official stats.`,src:BFFS,go:{goto:'help:calls'}}}
-function stBuy(){const p=P.filter(isBuy).sort((a,b)=>(b.xfpg-b.fpg)-(a.xfpg-a.fpg))[0];if(!p)return null;
- return{k:'fan',kl:'Buy low',h:`${p.n} is scoring ${f1(p.xfpg-p.fpg)} points a game below his usage`,x:`His targets and carries are worth ${f1(p.xfpg)} a game; he is averaging ${f1(p.fpg)}. Gaps like this usually close.`,p,src:BFFS,go:{goto:'help:trends'}}}
-function stProp(){const L=propLines().filter(x=>x.k==='td'&&PI[x.pid]&&!out(PI[x.pid])).sort((a,b)=>b.po-a.po);const x=L[0];if(!x)return null;const p=PI[x.pid];
- return{k:'bet',kl:'Touchdown chance',h:`${p.n}: ${Math.round(x.po*100)}% to score`,x:`BFS's best anytime-TD chance this week (fair odds ${amer(x.po)}). For entertainment, 21+.`,p,src:BFFS,go:{goto:'help:bet'}}}
-function stMatch(){const L=P.filter(p=>p.nw===FW&&!out(p)&&pw(p)>=10).map(p=>({p,gr:grade(p.p,oppW(p))})).filter(x=>x.gr.d&&x.gr.cls==='g2').sort((a,b)=>b.gr.d[2]-a.gr.d[2]);const x=L[0];if(!x)return null;
- return{k:'fan',kl:'Matchup',h:`${x.p.n} gets the best matchup of the week ${vsW(x.p)}`,x:`${oppW(x.p)} allows ${f1(x.gr.d[0])} PPR points a game to ${x.p.p}s, rank ${x.gr.rk} of 32. He projects ${f1(pw(x.p))}.`,p:x.p,src:BFFS,go:{pl:x.p.id}}}
-function stFirstAt(pos,lab){const p=P.filter(p=>p.p===pos&&bffRank(p.id)).sort((a,b)=>bffRank(a.id)-bffRank(b.id))[0];if(!p)return null;
- return{k:'bff',kl:lab,h:`${p.n} is the first ${pos} on the BFS board, #${bffRank(p.id)} overall`,x:`BFS value ${Math.round(tradeVal(p))}; ${f1((tvCache().V[p.id]||{}).ppg)} points a game projected.`,p,src:BFFS,go:{pl:p.id}}}
-// one cover per tab: lead (shown on the tab's artwork) and side stories
-const STG={
- live(){const lead=NOSCHED?{k:'news',kl:'Offseason',h:`The ${D.asof.season} season is on its way`,x:'The schedule usually comes out in May; BFS picks it up automatically.',src:'BFS',go:{goto:'draft'}}:stGame()||{k:'news',kl:'This week',h:`Week ${homeWeek()} in the NFL`,x:'Every game, live scores and box scores.',src:'BFS'};return{lead,side:[]}},
- players(){const sl=stSleeper(),tp=topProj(1)[0];const lead=sl||(tp&&stTopProj(tp));return{lead,side:[tp&&sl?stTopProj(tp):null,stRiser()].filter(Boolean)}},
- league(){const me=mine();if(!me||!LG)return{lead:{k:'bff',kl:'My League',h:'Link your league for lineup, waiver and trade help',x:'From any league site or app: copy the roster pages or take screenshots. BFS then sets your best lineup, finds pickups and builds fair trades.',src:'BFS',go:{goto:'league:set'}},side:waiverPool().slice(0,3).map(x=>({k:'fan',kl:'Waiver target',h:`${x.p.n} is a top ${x.p.p} pickup this week`,x:'',p:x.p,src:BFFS,go:{pl:x.p.id}}))};
-  const tot=t_=>lineup(t_.players,FW).tot,mine_=tot(me),rk=LG.teams.map(tot).sort((a,b)=>b-a).indexOf(mine_)+1,L=lineup(me.players,FW),best=L.st.slice().sort((a,b)=>b.v-a.v)[0];
-  const side=[],R=rostered(),w0=waiverPool().find(x=>!R.has(x.p.id));if(w0)side.push({k:'fan',kl:'Waiver target',h:`Pick up ${w0.p.n}`,x:`${f1(pw(w0.p))} projected in week ${FW}; ${f1(rosTot(w0.p,FW)/Math.max(1,17-FW+1))} a week the rest of the season.`,p:w0.p,src:BFFS,go:{goto:'league:over'}});
-  me.players.map(id=>PI[id]).filter(p=>p&&p.nw===FW&&out(p)&&usual(p)>=8).slice(0,1).forEach(p=>side.push({k:'inj',kl:'Your roster',h:`${p.n} is out this week`,x:'Check your lineup for the best replacement.',p,src:BFFS,go:{goto:'league:lu'}}));
-  const prf=leagueProfiles(),mp=prf.find(x=>x.tm===me),fit=mp&&prf.filter(x=>x!==mp).map(x=>({x,f:fitNote(mp,x)})).find(o=>o.f.length);if(fit)side.push({k:'tx',kl:'Trade idea',h:`${fit.x.tm.name}: ${fit.f[0]}`,x:'Open Trades to build a fair offer.',src:BFFS,icon:'trade',go:{goto:'league:tr'}});
-  return{lead:{k:'bff',kl:'Your team',h:`${me.name} projects ${f1(mine_)} points in week ${FW}`,x:`${rk===1?'The best':'#'+rk+' of '+LG.teams.length}${rk===1?' lineup in your league':' lineups in your league'}.${best?` Top starter: ${PI[best.id].n} (${f1(best.v)}).`:''}`,src:BFFS,go:{goto:'league:lu'}},side}},
- draft(){const T3=P.filter(p=>bffRank(p.id)).sort((a,b)=>bffRank(a.id)-bffRank(b.id)).slice(0,3);return{lead:{k:'bff',kl:'Draft room',h:`Mock draft: ${T3.map(p=>lastName(p.n)).join(', ')} top the BFS board`,x:`Ranked by rest-of-season BFS value from week ${FW}. Draft against AI teams with their own strategies, then see your grade.`,src:BFFS,go:{goto:'draft'}},side:[stFirstAt('TE','Tight ends'),stFirstAt('QB','Quarterbacks')].filter(Boolean)}},
- help(){return{lead:stCalls()||stBuy()||{k:'bff',kl:'Fantasy Help',h:'Trends, matchups, draft and trade tools',src:'BFS',go:{goto:'help:trends'}},side:[stBuy(),stProp(),stMatch()].filter(Boolean)}},
- learn(){return{lead:{k:'bff',kl:'Inside BFS',h:'How BFS\'s own projections stack up, head to head',x:'On the same players in 2023-2025, BFS\'s own model ranked players at 0.556, close to ESPN and the experts (0.565) and Sleeper (0.561). The honest numbers, and why no one can be 10% better.',src:'BFS',go:{goto:'learn:how'}},
-  side:[{k:'bff',kl:'Trade values',h:'How BFS value works, tested at 15 checkpoints from 2023 to 2025',x:'',src:'BFS',art:'players',go:{goto:'learn:how'}},{k:'bet',kl:'Prop lines',h:'Prop lines from BFS\'s own numbers, checked against real sportsbook lines',x:'',src:'BFS',art:'help',go:{goto:'help:bet'}},{k:'news',kl:'Sources',h:'Where every number on BFS comes from',x:'',src:'BFS',art:'learn',go:{goto:'learn:sources'}}]}}};
-// real pictures: each tab's cover leads with a recent real story that has a photo and fits the tab (credited and linked);
-// a story leads one tab only. Where pictures cannot load (claude.ai), covers use the tab's own artwork.
-function photoPick(){if(!PHOTOS)return{};const key=NEWSH.length+'|'+(NEWSH[0]||{}).u+'|'+FW+'|'+((mine()||{}).id||'');if(photoPick.c&&photoPick.c.key===key)return photoPick.c.v;
- const now=Date.now(),cand=NEWSH.filter(h=>h.img&&h.h&&h.u&&now-(Date.parse(h.d||0)||0)<36e5*72).sort((a,b)=>(Date.parse(b.d||0)||0)-(Date.parse(a.d||0)||0));
- const v={},used=new Set();for(const tab of ['league','players','help','draft','learn']){const best=cand.map(h=>({h,sc:tabScore(h,tab)})).filter(o=>!used.has(o.h.u)&&o.sc>=1.5).sort((a,b)=>b.sc-a.sc||hAge(a.h)-hAge(b.h))[0];if(best){used.add(best.h.u);v[tab]=best.h}}
- photoPick.c={key,v};return v}
-function coverOf(tab){let c;try{c=STG[tab]()}catch(e){console.warn('cover',tab,e);return null}if(!c||!c.lead)return null;
- // on Live, a game with its own photo (stadium, recap or story picture) stays the lead
- const gl=tab==='live'&&c.lead.gid!=null&&gamePhoto(gpFind(c.lead.gid)),ph=gl?null:photoPick()[tab];if(ph){const[k,kl]=NKICK(ph),R=nRel(ph);c={lead:{k,kl,h:ph.h,x:ph.x&&ph.x!==ph.h?ph.x:'',img:ph.img,src:ph.s||'News',d:ph.d,go:{u:ph.u},p:R[0]||null,real:true},side:[c.lead,...c.side]}}
- const H=hlFor(tab).filter(h=>!ph||h.go.u!==ph.u),side=c.side.slice(0,3),seen=new Set([c.lead.h,...side.map(s=>s.h)]);
- if(H.length&&tab!=='live'){side.splice(1,0,H[0]);side.length=Math.min(side.length,3)}H.forEach(h=>seen.add(h.h));
- let rail=H.slice(1,9);if(rail.length<4)rail=rail.concat(offStories(8-rail.length,d=>!seen.has(d.x)));
- return{lead:c.lead,side,rail}}
-// a big picture for the cover: the story's real photo; otherwise a player cutout (headshot, or his jersey) or the two teams' logos
 function cvCut(p){const ph=phUrl(p);return `<div class="cvcut ${ph?'ph':''}" style="--c1:${TC[p.t]||'#334'};--c2:${TC2[p.t]||'#889'}" aria-hidden="true">${ph?`<img src="${phUrl(p)}" alt="" onerror="this.parentNode.classList.remove('ph');this.remove()">`:''}<div class="cvjr">${bigJersey(p)}</div></div>`}
 const bigTeam=t=>`<span class="cvtm" style="--c1:${TC[t]||'#334'};--c2:${TC2[t]||'#889'}">${TC[t]?tbadge(t,'cvbg'):''}<b>${esc(t)}</b></span>`;
-function coverHtml(tab,c){const s=c.lead,gp_=s.gm&&s.gid!=null?gamePhoto(gpFind(s.gid)):null,img=s.img||(gp_&&gp_.u),pic=img&&PHOTOS?`<img class="cvphoto" src="${esc(img)}" alt="" referrerpolicy="no-referrer" onload="fitScrim(this)" onerror="this.parentNode.classList.remove('hasph');this.remove()">`:'';
- const fig=pic&&!s.gm?'':s.gm?`<div class="cvteams" aria-hidden="true">${bigTeam(s.gm[0])}<i>${s.k==='brk'||s.kl==='Final'?'vs':'at'}</i>${bigTeam(s.gm[1])}</div>`:s.p?cvCut(s.p):'';
- return `<a class="cvlead ${pic?'hasph':''} ${fig?'hasfig':''}" data-art="${tab}" ${stAttr(s)}>${pic}${fig}<div class="cvtxt"><div class="nkr"><span class="nkick ${s.k}">${esc(s.kl)}</span></div><h2 class="cvh ${s.h.length>70?'xl':s.h.length>44?'lg':''}">${esc(s.h)}</h2>${s.x?`<p class="cvx">${esc(s.x)}</p>`:''}<span class="cvmeta"><b>${esc(s.src||'BFS')}</b>${s.d?' · '+ago(s.d):''}${pic&&s.img?` · Photo: ${esc(s.src||'publisher')}`:''}${s.real?' · Read the story &#8599;':''}</span></div></a><div class="cvside">${c.side.map(x=>sCard(x,'sm')).join('')}</div>`}
-// the other tabs' lead stories for the "Around BFS" rail: kept for 20 seconds while the data and settings are unchanged
-// (building every tab's story on each tab switch was the slowest part of switching)
-const STGM={};function stgLead(x){const k=tvCache().key,now=Date.now(),m=STGM[x];if(m&&m.k===k&&now-m.t<20000)return m.v;let v=null;try{const o=STG[x]();v=o&&o.lead?Object.assign({},o.lead,{art:x,p:null,img:null}):null}catch(e){v=null}STGM[x]={k,t:now,v};return v}
-function railHtml(tab,c){const others=COVER_TABS.filter(x=>x!==tab).map(stgLead).filter(Boolean).slice(0,4);
-
- return `<div class="rlbox"><h3 class="rlh">${NEWSH.length?'Latest headlines':'Latest reports'}</h3>${c.rail.map(x=>sCard(x,'xs')).join('')||'<p class="m">Nothing new right now.</p>'}<button class="dlink" type="button" data-goto="news:all">All news &rarr;</button></div>
-  <div class="rlbox"><h3 class="rlh">Around BFS</h3>${others.map(x=>sCard(x,'xs')).join('')}</div>`}
-// ---------- NEW ON BFS: the features that set the site apart, on the home page's left side (a strip under the cover on
-// narrower screens). Numbers come from the data (prop-line accuracy, this week's top defense), never typed in by hand.
-function featList(){const R_=(D.lines||{}).real,A=R_&&R_.gap,dst=KDL.filter(x=>x.p==='DST'&&x.opp).sort((a,b)=>b.proj-a.proj)[0],pb=+(ls('ff_sdbest_ppr')||0);
- return [
-  {k:'kd',tag:'New',ic:'🛡️',t:'Kickers & D/ST',x:`Weekly ranks, points after each game and league lineups${dst?`. Top D/ST this week: ${esc(dst.n.replace(' D/ST',''))} (${f1(dst.proj)})`:''}.`},
-  {k:'lines',tag:'Updated',ic:'🎯',t:'Prop lines from BFS\'s own numbers',x:A?`About ${A.ty[1]} receiving yards from the sportsbooks' real lines on average; every line with its chance and fair odds.`:'BFS\'s predicted lines, each with its chance and fair odds.'},
-  {k:'bot',tag:'Only here',ic:'💬',t:'Ask BFS',x:"Ask anything about any sport in your own words: BFS's own AI (an open model on BFS's server) answers from BFS's numbers and checks every number."},
-  {k:'link',tag:'Easy',ic:'🔗',t:'Bring in any league',x:'From any site or app: copy the rosters or take screenshots, and BFS reads them in your browser.'},
-  {k:'calls',tag:'Receipts',ic:'🧾',t:'Weekly calls, graded',x:'Every buy-low and sell-high call, kept and scored in public.'},
-  {k:'sim',tag:'Pro',ic:'⚔️',t:'Matchup simulator',x:'Thousands of simulated games against this week\'s opponent.'},
-  {k:'mock',tag:'Pro',ic:'🏈',t:'Mock draft vs AI teams',x:'Draft against teams that draft like real people, with a pick-by-pick guide.'}]}
-const featCard=(f,i)=>`<button type="button" class="feat2" data-feat="${f.k}" style="--i:${i}"><span class="f2tag">${esc(f.tag)}</span><span class="f2ic" aria-hidden="true">${f.ic}</span><b class="f2t">${esc(f.t)}</b><span class="f2x">${f.x}</span></button>`;
-function renderNewFeat(){const L=featList(),r=g('rl_new'),h=g('home_new');
- if(r)r.innerHTML=`<div class="rlbox newbox"><h3 class="rlh tagh">New on BFS</h3><p class="m">What you won't find on other fantasy sites.</p>${L.slice(0,5).map(featCard).join('')}<button class="dlink" type="button" data-feat="more">More of what's here &rarr;</button></div>`;
- if(h)h.innerHTML=`<div class="tshead"><h2 class="tagh">New on BFS</h2><span class="m">What you won't find on other fantasy sites</span></div><div class="featrow">${L.map(featCard).join('')}</div>`}
-let FEATI=0;setInterval(()=>{if(document.hidden||RM())return;const B=[...document.querySelectorAll('#rl_new .feat2, #home_new .feat2')];if(!B.length)return;FEATI=(FEATI+1)%5;B.forEach(b=>b.classList.toggle('spot',+b.style.getPropertyValue('--i')===FEATI))},3800);
-document.addEventListener('click',e=>{const b=e.target.closest('[data-feat]');if(!b)return;const k=b.dataset.feat;
- if(k==='spin')location.hash='s/play/games';else if(k==='kd'){goTo('players');setTimeout(()=>{const x=document.querySelector('#wpos [data-p="DST"]');if(x){x.click();const w=g('wpos');if(w)w.scrollIntoView({behavior:RM()?'auto':'smooth',block:'center'})}},120)}
- else if(k==='lines')goTo('help:bet');else if(k==='bot')botOpen(true);else if(k==='link')goTo('league:set');else if(k==='calls')goTo('help:calls');else if(k==='sim')goTo(LG?'league:mu':'league:set');else if(k==='mock')goTo('draft:mock');else if(k==='more')goTo('learn')});
-function renderCover(tab){if(!COVER_TABS.includes(tab))return;const cv=g('cv_'+tab),rl=g('rl_'+tab);if(!cv)return;const c=coverOf(tab);if(!c){cv.innerHTML='';if(rl)rl.innerHTML='';return}
- cv.innerHTML=coverHtml(tab,c);cv.classList.toggle('solo',!c.side.length);if(rl)rl.innerHTML=tab==='live'?'':railHtml(tab,c);if(tab==='players')try{renderNewFeat()}catch(e){console.warn('new on BFS',e)}}
+function renderCover(){const el=g('cv_live');if(!el)return;let s;
+ try{s=NOSCHED?{k:'news',kl:'Offseason',h:`The ${D.asof.season} season is on its way`,x:'The schedule usually comes out in May; BFS picks it up automatically.',src:'BFS',go:{goto:'draft'}}:stGame()||{k:'news',kl:'This week',h:`Week ${homeWeek()} in the NFL`,x:'Every game, live scores and box scores.',src:'BFS'}}catch(e){console.warn('cover',e);el.innerHTML='';return}
+ const ph=s.gm&&s.gid!=null?gamePhoto(gpFind(s.gid)):null,pic=ph&&ph.u&&PHOTOS?`<img class="cvphoto" src="${esc(ph.u)}" alt="" referrerpolicy="no-referrer" onload="fitScrim(this)" onerror="this.parentNode.classList.remove('hasph');this.remove()">`:'';
+ const fig=s.gm?`<div class="cvteams" aria-hidden="true">${bigTeam(s.gm[0])}<i>${s.k==='brk'||s.kl==='Final'?'vs':'at'}</i>${bigTeam(s.gm[1])}</div>`:'';
+ el.innerHTML=`<a class="cvlead ${pic?'hasph':''} ${fig?'hasfig':''}" data-art="live" ${stAttr(s)}>${pic}${fig}<div class="cvtxt"><div class="nkr"><span class="nkick ${s.k}">${esc(s.kl)}</span></div><h2 class="cvh ${s.h.length>70?'xl':s.h.length>44?'lg':''}">${esc(s.h)}</h2>${s.x?`<p class="cvx">${esc(s.x)}</p>`:''}<span class="cvmeta"><b>${esc(s.src||'BFS')}</b></span></div></a>`}
 const PHONE=matchMedia('(max-width:700px)');
-function placeCovers(){
- // Players' section tabs live in its title bar on wide screens; on phones they move under it so they can stay pinned
- const pv=g('pview'),pvh=pv&&g('plist')&&g('plist').querySelector('.vh');if(pv&&pvh){if(PHONE.matches&&pv.parentNode===pvh)pvh.after(pv);else if(!PHONE.matches&&pv.parentNode!==pvh)pvh.appendChild(pv)}
- COVER_TABS.forEach(tab=>{const cv=g('cv_'+tab);if(!cv)return;const host=cv.parentNode,tabs=host&&[...host.children].find(x=>x.matches('.subtabs[data-pane],#pview'));
- const vh=host&&[...host.children].find(x=>x.classList.contains('vh'));if(PHONE.matches&&tabs){if(cv.previousElementSibling!==tabs)tabs.after(cv)}else if(vh&&cv.previousElementSibling!==vh)vh.after(cv)})}
-if(PHONE.addEventListener)PHONE.addEventListener('change',placeCovers);
-function newsroomInit(){COVER_TABS.forEach(tab=>{const pane=g(tab);if(!pane||pane.querySelector('.pgrid'))return;const grid=document.createElement('div');grid.className='pgrid';const main_=document.createElement('div');main_.className='pmain';
- while(pane.firstChild)main_.appendChild(pane.firstChild);if(tab==='players'){const lr=document.createElement('aside');lr.className='lrail';lr.id='rl_new';lr.setAttribute('aria-label','New on BFS');grid.appendChild(lr)}grid.appendChild(main_);const rail=document.createElement('aside');rail.className='prail';rail.id='rl_'+tab;rail.setAttribute('aria-label','Headlines');grid.appendChild(rail);pane.appendChild(grid);
- const host=tab==='players'?g('plist'):main_,vh=host.querySelector('.vh'),cv=document.createElement('section');cv.className='cover';cv.id='cv_'+tab;cv.setAttribute('aria-label','Top story');
- if(vh)vh.after(cv);else host.prepend(cv)});
- placeCovers()}
+// Players' section tabs live in its title bar on wide screens; on phones they move under it so they can stay pinned
+function placeTabs(){const pv=g('pview'),pvh=pv&&g('plist')&&g('plist').querySelector('.vh');if(pv&&pvh){if(PHONE.matches&&pv.parentNode===pvh)pvh.after(pv);else if(!PHONE.matches&&pv.parentNode!==pvh)pvh.appendChild(pv)}}
+if(PHONE.addEventListener)PHONE.addEventListener('change',placeTabs);
+function coverInit(){const vh=g('live').querySelector('.vh'),cv=document.createElement('section');cv.className='cover solo';cv.id='cv_live';cv.setAttribute('aria-label','Top game');vh.after(cv);placeTabs()}
 document.addEventListener('click',e=>{const a=e.target.closest('a[data-gp]');if(a)e.preventDefault()},true);
 // ---------- HOME DASHBOARD
 let PVIEW='rank';
@@ -3004,7 +2742,7 @@ function botWhy(p){const W=botWeekLine(p),R=[];if(W.bye)return['on bye this week
 // outside AI). An intent model (logistic regression on words, word pairs and letter groups, so typos still work) trained
 // on about 18,000 football questions; a name, team and position recognizer; a football knowledge base found by meaning;
 // and a short memory so follow-ups like "what about him?" work. When a question is unclear it asks instead of guessing.
-const BRAIN=D.brain||null,KBD=D.kb||null;
+const BRAIN=(window.BFSBRAIN||{}).brain||null,KBD=(window.BFSBRAIN||{}).kb||null;
 // ---------- BFS voice: how Ask BFS talks, in Ben's voice (research/brain/voice.py, shipped inside brain.json). The answer
 // itself (verdict, numbers, reasons) always comes from BFS's own functions; this adds a human opener and, on about half
 // of the answers, a follow-up. The same question gets the same opener; the same opener never shows twice in a row.
@@ -3678,10 +3416,8 @@ function renderLearn(){const T=D.model.test,row=p=>{const t=T[p];return `<tr><td
  <details class="fold"><summary>What the data cannot tell you</summary><ul class="key"><li><b>Routes run</b> is not in any free data source. Snap share and target share are the closest public stand-ins.</li><li><b>Kickers and team defenses</b> get a simple tested projection (Vegas and their record so far): their weeks are mostly luck.</li><li><b>Vegas lines</b> are posted about a week ahead, so later weeks use matchup only.</li><li><b>Leagues</b> come in from copied roster pages or screenshots: BFS does not connect to league sites.</li><li>News moves faster than any data feed: check injuries before lineup lock.</li></ul></details>
  <details class="fold"><summary>Data sources and freshness</summary><ul class="key"><li>Play-by-play, weekly stats, snap counts, rosters, depth charts, injuries, and schedules: nflverse.</li><li>Player IDs, bios and draft details: nflverse's player table. Final scores and box scores: nflverse after each game.</li><li>Stats through week ${D.asof.last_week}; depth charts ${esc(D.asof.depth)}; built ${esc(D.asof.built)}.</li></ul></details>`}
 const ADS={};   // BFS shows no ads and takes no tips: a free, non-commercial fan site
-function adsInit(){}   // (no ads)
 // ---------- wiring
 function nextKick(){const now=Date.now(),L=gpGames(homeWeek()).map(x=>Date.parse(x.kick||'')).filter(k=>!isNaN(k)&&k>now);return L.length?Math.min(...L):null}
-function untilTxt(ms){const m=Math.round(ms/6e4);if(m<60)return m+' min';const h=Math.round(m/60);if(h<48)return h+' hr';return Math.round(h/24)+' days'}
 // ---------- HOME GAME CAROUSEL
 // This week's games until 12:00 AM Eastern on the Wednesday after the week's last game, then next week's.
 function etParts(ts){const f=ETF({year:'numeric',month:'numeric',day:'numeric',hour:'numeric',hour12:false,weekday:'short'}).formatToParts(new Date(ts)),o={};f.forEach(x=>o[x.type]=x.value);return{y:+o.year,m:+o.month,d:+o.day,h:+o.hour%24,wd:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(o.weekday)}}
@@ -3691,13 +3427,7 @@ function homeWeek(now=Date.now()){let w=0;for(let k=1;k<=18;k++){const L=weekKic
 function gcWatch(x){return[x.away,x.home].map(tm=>P.filter(p=>p.t===tm&&!out(p)).sort((a,b)=>wkProj(b,x.wk)-wkProj(a,x.wk))[0]).filter(Boolean)}
 function renderHero(){const G=gpGames(homeWeek()),live=G.filter(x=>x.state==='in').length,fin=G.filter(x=>x.state==='post').length,nk=nextKick(),me=mine(),LN=propLines(),w=homeWeek();
  if(g('hwk'))g('hwk').textContent=w;if(g('hdates'))g('hdates').textContent=homeDates(G);if(g('hlivechip'))g('hlivechip').hidden=!live;
- const ttl=g('h2title'),nkT=nk?kickTxt(new Date(nk).toISOString()):'';if(ttl)ttl.textContent=NOSCHED?`Get ready for ${D.asof.season}.`:live?`Week ${w} is live.`:fin===G.length&&G.length?`Week ${w} is in the books.`:nk&&fin>0?(G.length-fin===1?`Week ${w} finale: ${nkT}.`:`Next kickoff: ${nkT}.`):nk&&nk-Date.now()<36e5*24*6?`Week ${w} kicks off ${nkT}.`:`Win week ${w}.`;
- const st=(v,l,cls='')=>`<div class="hs ${cls}"><b>${v}</b><span>${l}</span></div>`;
- const hs=st(G.length?`${G.length}${live?` <i class="lvdot"></i>${live}`:''}`:'–',live?`games · ${live} live now`:`games in week ${w}`)
-  +st(live?'Live':nk?untilTxt(nk-Date.now()):'Final',live?'games in progress':nk?'until the next kickoff':'all games final')
-  +st(LN.length?`${LN.length}`:'–',LN.length?`week ${(D.lines||{}).wk||FW} prop lines and chances`:'prop lines after the next update')
-  +(me?st(f1(lineup(me.players,null,lwVal).tot),`your lineup, week ${lineupWeek()}`,'fpt'):st(P.filter(p=>!out(p)).length,'players projected'));
- if(g('hstats'))g('hstats').innerHTML=hs}
+ const ttl=g('h2title'),nkT=nk?kickTxt(new Date(nk).toISOString()):'';if(ttl)ttl.textContent=NOSCHED?`Get ready for ${D.asof.season}.`:live?`Week ${w} is live.`:fin===G.length&&G.length?`Week ${w} is in the books.`:nk&&fin>0?(G.length-fin===1?`Week ${w} finale: ${nkT}.`:`Next kickoff: ${nkT}.`):nk&&nk-Date.now()<36e5*24*6?`Week ${w} kicks off ${nkT}.`:`Win week ${w}.`;}
 function homeDates(G){const ks=(G||[]).map(x=>Date.parse(x.kick||'')).filter(x=>!isNaN(x));if(!ks.length)return'';const f=d=>ETF({month:'short',day:'numeric'}).format(new Date(d));const a=f(Math.min(...ks)),b=f(Math.max(...ks));return a===b?a:`${a} – ${b}`}
 let moveInd=()=>{};
 const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -3710,11 +3440,11 @@ function renderLazy(id){if(!DIRTY.has(id))return;DIRTY.delete(id);try{LAZYR[id](
 // on a page load that lands somewhere other than the NFL tabs (the hub, another sport, Play...), the NFL lists are drawn
 // once the browser is idle instead of before the first paint, so the page you opened shows up sooner
 let BOOTDEFER=(()=>{const h=location.hash||'';return !h||h==='#'||/^#(s\/(?!nfl)|community|hub)/.test(h)})();
-function renderAll(){computeRanks();setTimeout(()=>{renderHome();try{if(COVER_TABS.includes(CURTAB))renderCover(CURTAB)}catch(e){console.warn('covers',e)}},0);
+function renderAll(){computeRanks();setTimeout(()=>{renderHome();if(CURTAB==='live')renderCover()},0);
  const nflLists=()=>{renderWeek();renderList();renderHero();if(CUR)renderPlayer(CUR)};
  if(BOOTDEFER){BOOTDEFER=false;(window.requestIdleCallback||((f)=>setTimeout(f,300)))(()=>{try{nflLists()}catch(e){console.warn('render',e)}},{timeout:1500})}else nflLists();
  Object.keys(LAZYR).forEach(k=>DIRTY.add(k));const cur=document.body.dataset.tab||CURTAB;if(LAZYR[cur])renderLazy(cur);else try{renderTicker()}catch(e){}}
-function showTab(id){const wasTab=document.body.dataset.tab;if(!ROUTING&&window.BFS&&id!=='hub'&&id!=='community'&&BFS.st.sport!=='nfl'){BFS.st.sport='nfl';document.body.dataset.sport='nfl';BFS.bar()}if(id==='community'&&window.BFS){BFS.st.sport='community';document.body.dataset.sport='community';BFS.bar()}document.body.classList.remove('tray-on');try{renderCover(id)}catch(e){console.warn('cover',e)}document.querySelectorAll('.pane').forEach(s=>s.hidden=s.id!==id);if(id==='players'){g('pdetail').hidden=true;g('plist').hidden=false;setPView(PVIEW)}document.body.dataset.tab=id;renderCompare();if(id==='live'||id==='news')DIRTY.delete(id);else renderLazy(id);if(id==='live')renderLive();if(id==='news')renderNews();if(id==='help')renderHelp();if(id==='community'){renderCommunity();if(CM.posts&&Date.now()-CM.at>60000)cmLoad()}if(SUBS[id]){applySub(id);afterSub(id)}if(id==='learn')try{renderAccChart()}catch(e){}if(id==='draft'&&!MD.on)mdInitSetup();document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===id));document.querySelectorAll('#btabs [data-bt2]').forEach(b=>b.classList.toggle('on',b.dataset.bt2===id||(b.dataset.bt2==='more'&&['community','league','draft','learn'].includes(id))));try{nbSetTab(id)}catch(e){}if(wasTab!==id&&window.scrollY>0)window.scrollTo({top:0,behavior:'instant'});requestAnimationFrame(moveInd);if(!ROUTING)setHash(id,true)}
+function showTab(id){const wasTab=document.body.dataset.tab;if(!ROUTING&&window.BFS&&id!=='hub'&&id!=='community'&&BFS.st.sport!=='nfl'){BFS.st.sport='nfl';document.body.dataset.sport='nfl';BFS.bar()}if(id==='community'&&window.BFS){BFS.st.sport='community';document.body.dataset.sport='community';BFS.bar()}document.body.classList.remove('tray-on');if(id==='live')renderCover();document.querySelectorAll('.pane').forEach(s=>s.hidden=s.id!==id);if(id==='players'){g('pdetail').hidden=true;g('plist').hidden=false;setPView(PVIEW)}document.body.dataset.tab=id;renderCompare();if(id==='live'||id==='news')DIRTY.delete(id);else renderLazy(id);if(id==='live')renderLive();if(id==='news')renderNews();if(id==='help')renderHelp();if(id==='community'&&window.BFSSOC){renderCommunity();if(CM.posts&&Date.now()-CM.at>60000)cmLoad()}if(SUBS[id]){applySub(id);afterSub(id)}if(id==='learn')try{renderAccChart()}catch(e){}if(id==='draft'&&!MD.on)mdInitSetup();document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===id));document.querySelectorAll('#btabs [data-bt2]').forEach(b=>b.classList.toggle('on',b.dataset.bt2===id||(b.dataset.bt2==='more'&&['community','league','draft','learn'].includes(id))));try{nbSetTab(id)}catch(e){}if(wasTab!==id&&window.scrollY>0)window.scrollTo({top:0,behavior:'instant'});requestAnimationFrame(moveInd);if(!ROUTING)setHash(id,true)}
 let ROUTING=false;function setHash(h,push){if(ROUTING)return;try{if(location.hash==='#'+h)return;push?history.pushState(null,'','#'+h):history.replaceState(null,'','#'+h)}catch(e){}}
 function route(){const h=decodeURIComponent((location.hash||'').slice(1));if(window.BFS&&BFS.route(h))return;if(h.startsWith('game/')){ROUTING=true;try{openGame(h.slice(5))}finally{ROUTING=false}return}if(GP)hideGame();
  if(h.startsWith('news/a/')){ROUTING=true;try{if(CURTAB!=='news'){showTab('news');CURTAB='news'}openArticle(h.slice(7))}finally{ROUTING=false}return}
@@ -3842,6 +3572,6 @@ addEventListener('resize',()=>requestAnimationFrame(moveInd));if(document.fonts&
   if(e.key==='?'){toast('<b>Shortcuts</b>: <kbd>/</kbd> search · <kbd>1</kbd>–<kbd>9</kbd> tabs · <kbd>Esc</kbd> close','info')}});
  const f=g('footfresh');if(f)f.innerHTML=`<b>Data</b><br>Stats through week ${D.asof.last_week} · built ${esc(D.asof.built)}<br>${CAN_LIVE?'Scores and news update automatically':'Snapshot copy: live data loads on your own site'}`;})();
 try{setTimeout(pollEspn,600)}catch(e){console.warn('BFS live scores',e)}   // live NFL scores from ESPN (every 30 s while a game is on)
-try{accStart()}catch(e){console.warn('BFS account',e)}try{adsInit()}catch(e){console.warn('BFS ads',e)}fillTeams();renderLearn();tipify(g('help'));newsroomInit();renderAll();mdInitSetup();ROUTING=true;showTab('players');ROUTING=false;favCount();g('botform').onsubmit=e=>{e.preventDefault();botSend(g('botin').value)};try{BFS.bar()}catch(e){}route();addEventListener('popstate',route);requestAnimationFrame(moveInd);pollLive();pollEspn();pollNews();setTimeout(pollBets,4000);
-</script>__SDGAME__<script>/*__BFS_SOCIAL__*/</script>
+try{accStart()}catch(e){console.warn('BFS account',e)}fillTeams();renderLearn();tipify(g('help'));coverInit();renderAll();mdInitSetup();ROUTING=true;showTab('players');ROUTING=false;favCount();g('botform').onsubmit=e=>{e.preventDefault();botSend(g('botin').value)};try{BFS.bar()}catch(e){}route();addEventListener('popstate',route);requestAnimationFrame(moveInd);pollLive();pollEspn();pollNews();setTimeout(pollBets,4000);
+</script><script src="__SOCIAL_JS__"></script>
 </body></html>

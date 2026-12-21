@@ -16,8 +16,11 @@ export async function start(el,done,hud){
  const RIM=.82-D*.2,SPD0=4.1+D*1.1,GAP=6.4-D*.4;          // rim half-width, scroll speed, distance between hoops (units)
  let x=0,y=5,vy=0,score=0,swishes=0,streak=0,phase='ready',dead=false,spd=SPD0,deadT=0,rot=0,flapT=9;
  const hoops=[],parts=[],pops=[];let nextX=7,lastY=5;
- const addHoop=()=>{const lo=Math.max(FLOOR+1.6,lastY-2.0),hi=Math.min(CEIL-1.6,lastY+1.8);const hy=rand(lo,hi);lastY=hy;
-  hoops.push({x:nextX,y0:hy,y:hy,ph:rand(0,6),mov:hoops.length>3&&Math.random()<D*.85?rand(.4,.8+D*.6):0,done:false,touched:false,sw:0});nextX+=GAP*rand(.95,1.08)};
+ // every hoop can be swished: checked by planning perfect runs of 60 hoops at every level (research/flappy_fair.mjs). That is why
+ // the speed tops out, and why the climb to or from a moving hoop is smaller
+ const VMAX=5.8;let mv0=0;
+ const addHoop=()=>{const mov=hoops.length>3&&Math.random()<D*.85?rand(.4,.8+D*.4):0,lo=Math.max(FLOOR+1.6,lastY-2),hi=Math.max(lo+.2,Math.min(CEIL-1.6,lastY+(mov||mv0?.7:1.7)));const hy=rand(lo,hi);lastY=hy;mv0=mov;
+  hoops.push({x:nextX,y0:hy,y:hy,ph:rand(0,6),mov,done:false,touched:false,sw:0});nextX+=GAP*rand(.95,1.08)};
  for(let i=0;i<6;i++)addHoop();
  const tick=()=>{hud(`${score} pts · ${swishes} swish${swishes===1?'':'es'}`);S.bug(`FLAPPY DUNK · ${['ROOKIE','PRO','ALL-STAR','MVP','LEGEND'][LV-1]}`,`${score}`)};tick();S.tip('Tap to flap');
  let vxo=0;   // the ball's own sideways speed on top of the scroll (from bouncing off a rim); it fades back to 0
@@ -26,7 +29,7 @@ export async function start(el,done,hud){
  const burst=(px,py,n,cols,sp=5)=>{for(let i=0;i<n;i++){const a=rand(0,Math.PI*2),v=rand(1,sp);parts.push({x:px,y:py,vx:Math.cos(a)*v,vy:Math.sin(a)*v+2,l:rand(.5,1),c:cols[i%cols.length],r:rand(.05,.12)})}};
  const die=why=>{if(dead)return;dead=true;deadT=0;S.haptic(120);SND.groan();S.call('GAME OVER','bad',why);
   setTimeout(()=>{const sc=Math.min(100,score*3);S.stop();done(S.pay(LV,sc),`${score} points from ${hoops.filter(h=>h.scored).length+gone} hoops (${swishes} swishes) in Flappy Dunk.`+S.record('fd',LV,sc))},1500)};
- let gone=0;
+ let gone=0,T=0;
  // ---- drawing helpers (world units -> pixels; the ball sits a third of the way across the screen)
  const camX=()=>x-W/U*.32,PX=wx=>(wx-camX())*U,PY=wy=>H-wy*U;
  const crowd=[];for(let i=0;i<520;i++)crowd.push({x:rand(0,1),y:rand(0,1),c:`hsl(${rand(0,360)},${rand(12,35)}%,${rand(11,22)}%)`,f:rand(0,1)});   // a dim crowd: the ball and hoops stay the brightest things on screen
@@ -61,8 +64,8 @@ export async function start(el,done,hud){
   c.save();c.translate(bx,by);c.rotate(rot);c.strokeStyle='rgba(20,10,5,.85)';c.lineWidth=Math.max(1.2,r*.09);c.beginPath();c.moveTo(-r,0);c.lineTo(r,0);c.moveTo(0,-r);c.lineTo(0,r);c.stroke();
   c.beginPath();c.arc(-r*1.15,0,r*.75,-.75,.75);c.stroke();c.beginPath();c.arc(r*1.15,0,r*.75,Math.PI-.75,Math.PI+.75);c.stroke();c.restore();
 };
- S.state=()=>({x,y,vy,score,swishes,streak,dead,phase,next:hoops.find(h=>!h.done)});S.place=(X,Y,VY)=>{x=X;y=Y;vy=VY;vxo=0;phase='play'};   // (read by the test scripts)
- const phys=(dt,t)=>{vy-=G*dt;const py=y;y+=vy*dt;x+=(spd+vxo)*dt;vxo*=Math.exp(-dt*1.6);spd+=dt*.03;rot+=dt*(spd+vxo)*1.2;
+ S.state=()=>({x,y,vy,spd,vxo,T,RIM,score,swishes,streak,dead,phase,hoops:hoops.filter(h=>!h.done).slice(0,3)});S.place=(X,Y,VY)=>{x=X;y=Y;vy=VY;vxo=0;phase='play'};   // (read by the test scripts)
+ const phys=(dt,t)=>{vy-=G*dt;const py=y;y+=vy*dt;x+=(spd+vxo)*dt;vxo*=Math.exp(-dt*1.6);spd=Math.min(VMAX,spd+dt*.03);rot+=dt*(spd+vxo)*1.2;
    if(y>CEIL){y=CEIL;vy=Math.min(vy,0)}
    for(const h of hoops){if(h.mov)h.y=h.y0+Math.sin(t*1.3+h.ph)*h.mov;h.sw=Math.max(0,h.sw-dt*1.2);
     const dx=x-h.x,dy=y-h.y;
@@ -79,8 +82,7 @@ export async function start(el,done,hud){
     if(!h.done&&dx>RIM+BR){h.done=true;die('Missed the hoop')}}
    if(y<-BR*1.5)die('Fell off the screen')
    while(hoops.length&&hoops[0].x<camX()-3){const h=hoops.shift();if(h.scored)gone++}while(nextX<x+W/U+8)addHoop()};
- S.onFrame=(dt,t)=>{dt=Math.min(dt,.05);flapT+=dt;
-  if(window.__bfs3dAuto&&!dead){const h=hoops.find(h=>!h.done);if(h&&y<h.y+1.1+Math.max(0,(h.x-x))*.25&&vy<1)flap();else if(phase==='ready')flap()}   // test hook
+ S.onFrame=(dt,t)=>{dt=Math.min(dt,.05);flapT+=dt;T=t;
   // the physics runs in small fixed steps (at most 12 ms), so a slow frame can't let the ball skip through a rim
   if(phase==='play'&&!dead){const k=Math.max(1,Math.ceil(dt/.012));for(let i=0;i<k&&!dead;i++)phys(dt/k,t)}
   if(phase==='ready'){y=5+Math.sin(t*3)*.25;rot+=dt*2}

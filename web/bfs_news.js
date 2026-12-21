@@ -12,7 +12,6 @@ const CHI={line:'<path d="M3 17l5-6 4 3 6-8 3 2"/>',bars:'<path d="M5 20V10M10 2
  dumbbell:'<path d="M5 8h10M8 16h11"/><circle cx="5" cy="8" r="2"/><circle cx="15" cy="8" r="2"/><circle cx="8" cy="16" r="2"/><circle cx="19" cy="16" r="2"/>',range:'<path d="M5 7h12M8 12h11M4 17h9"/>',calib:'<path d="M4 20L20 4"/><circle cx="8" cy="15" r="1.6"/><circle cx="15" cy="9" r="1.6"/>',
  cbar:'<path d="M12 3v18M12 7h7M12 12H6M12 17h5"/>',pctl:'<path d="M4 7h14M4 12h9M4 17h12"/>',odds:'<rect x="3" y="9" width="18" height="6" rx="2"/>',versus:'<path d="M12 4v16M5 8h6M13 8h4M7 13h4M13 13h7"/>',fight:'<path d="M12 4v16M6 8h6M12 13h6"/>',odds2:'<path d="M4 7h14M4 12h9M4 17h12"/>',table:'<path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14"/>'};
 function chIcon(s){const c=(s.blocks||[]).find(b=>b.chart);const t=c?c.chart.type:(s.blocks||[]).some(b=>b.table)?'table':null;return t?`<svg class="nchi" viewBox="0 0 24 24" aria-hidden="true">${CHI[t]||CHI.line}</svg>`:''}
-async function teamOf(s){if(!s.team&&!(s.teams||[]).length)return null;const D=SP[s.sport]&&SP[s.sport].team?await B.data(s.sport):null;const t=D&&D.teams[s.team||s.teams[0]];return t||null}
 function visual(s,D){const t=D&&D.teams&&D.teams[s.team||(s.teams||[])[0]];if(s.player)return `<span class="nvis pl"><img src="${E(s.player.hs)}" alt="" loading="lazy" onerror="this.remove()"></span>`;
  if(t)return `<span class="nvis" style="--tc:${BFSC.vis(t.c,t.c2)}">${t.logo?`<img src="${E(t.logo)}" alt="" loading="lazy" onerror="this.remove()">`:''}</span>`;
  return `<span class="nvis sp"><svg viewBox="0 0 24 24" aria-hidden="true">${B.ICON[s.sport]||B.ICON.all}</svg></span>`}
@@ -28,6 +27,7 @@ function lead(s,D){const t=D&&D.teams&&D.teams[s.team||(s.teams||[])[0]];const c
 function second(s,D){const t=D&&D.teams&&D.teams[s.team||(s.teams||[])[0]];return `<a class="nsec" href="#story/${E(s.id)}" style="--tc:${t?BFSC.vis(t.c,t.c2):'var(--acc)'}">${visual(s,D)}<span class="nk2"><b>${E(SPS(s.sport))}</b> · ${E(KIND()[s.kind]||'Analysis')}</span><b class="nh">${E(s.title)}</b><span class="nd">${E(s.dek||'')}</span><small>${chIcon(s)}${E(ago(s.first||s.at))}</small></a>`}
 
 // ---------------------------------------------------------------- the scores strip
+const STRIP={};
 async function strip(sports){
  const day=B.etDay();const L=await Promise.all(sports.map(async s=>{let G=await B.scoreboard(s,day).catch(()=>[]);
   if(!G.length&&s!=='mma'){const t=await B.scoreboard(s,B.addDays(day,1)).catch(()=>[]);G=t.slice(0,8)}
@@ -55,7 +55,9 @@ const NAVS=()=>B.ORDER.filter(k=>k!=='all').map(k=>k==='soccer'?[B.lastSoc(),'So
 B.render.news=async(sport,req)=>{
  const HP=sport==='all'?homePrefs():HP0;
  const sports=sport==='all'?(HP.sports&&HP.sports.length?ALLS.filter(x=>HP.sports.includes(x)||(x==='ucl'&&HP.sports.includes('soccer'))||(B.isSoc(x)&&HP.sports.includes('soccer'))):ALLS):[sport];
- const [S,Ds,strp]=await Promise.all([B.data('stories'),Promise.all(sports.map(s=>SP[s]&&SP[s].team?B.data(s):null)),strip(sports.filter(s=>s!=='boxing'))]);
+ const [S,Ds]=await Promise.all([B.data('stories'),Promise.all(sports.map(s=>SP[s]&&SP[s].team?B.data(s):null))]);
+ // the scores come from ESPN one league at a time: the page doesn't wait for them. The last strip (or an empty one the same height) holds the place
+ const sk=sports.join(),strp=STRIP[sk]!=null?STRIP[sk]:'<div class="nstrip wait" id="nstrip" aria-hidden="true"></div>';
  const DM={};sports.forEach((s,i)=>DM[s]=Ds[i]);
  let L=(S&&S.stories||[]).filter(s=>sports.includes(s.sport)&&(sport!=='all'||HP.kinds[kindGroup(s.kind)]!==0));
  // what leads: the newest important story (fresh power rankings, upsets, previews and streaks ahead of evergreen pieces)
@@ -82,7 +84,8 @@ B.render.news=async(sport,req)=>{
  const latest=HP.latest||!HP.top?`<h3 class="nfh">Latest from BFS</h3><div class="nlist">${(HP.top?shown:L.slice(0,n0).map(s=>({h:storyRow(s,DM[s.sport])}))).map(x=>x.h).join('')||'<div class="panel">No stories yet. BFS writes them as games are played.</div>'}</div>${feed.length>n0?'<button class="ghost nwmore" type="button" onclick="BFS.st.nmore=(BFS.st.nmore||30)+30;BFS.refresh()">More stories</button>':''}`:'';
  const html=`${fav}${HP.scores?strp:''}${filt}<div class="nwrap2${HP.heads||HP.side?'':' noside'}"><div class="nmain">${top}
   ${latest}</div>${HP.heads||HP.side?side:''}</div>`;
- // after the page is in: headlines and the side panels (they load from ESPN and the data files)
+ // after the page is in: scores, headlines and the side panels (they load from ESPN and the data files)
+ if(HP.scores)strip(sports.filter(s=>s!=='boxing')).catch(()=>'').then(h=>{STRIP[sk]=h;const el=$('nstrip');if(req!==st.req||!el||h===el.outerHTML)return;const x=(el.querySelector('.nstrc')||el).scrollLeft,x2=el.scrollLeft;el.outerHTML=h;const n=$('nstrip');if(n&&x2)n.scrollLeft=x2;else if(n&&x&&n.querySelector('.nstrc'))n.querySelector('.nstrc').scrollLeft=x});
  setTimeout(async()=>{if(req!==st.req)return;
   const H=(await Promise.all(sports.filter(s=>sport!=='all'||(s!=='ncaam'&&(!B.isSoc(s)||s==='epl'))).map(s=>B.headlines(s,sport==='all'?3:12).catch(()=>[])))).flat().sort((a,b)=>new Date(b.at)-new Date(a.at)).slice(0,sport==='all'?14:12);
   const el=$('nheads');if(el&&!HP.heads){el.remove();return}if(el&&req===st.req)el.innerHTML=`<h3>Around the ${sport==='all'?'leagues':E(SPS(sport))}</h3>${H.length?H.map(hlRow).join(''):'<p class="bmut">No headlines right now.</p>'}<small class="bmut nsrc">Headlines link to ESPN.</small>`},0);
@@ -108,7 +111,7 @@ new MutationObserver(()=>{if(!foldQ)foldQ=requestAnimationFrame(foldScan)}).obse
 // ---------------------------------------------------------------- search
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9#@ ]+/g,' ').replace(/\s+/g,' ').trim();
 const PAGES=[['Scores today','#s/all/scores','scores live games today results schedule'],['Power rankings','#s/all/power','power rankings best teams'],['Community','#community','community posts social feed people'],['Messages','#dm','messages dm direct inbox'],
- ['NFL fantasy rankings','#players','fantasy football rankings start sit projections'],['NFL trade values','#players/values','trade values trade chart dynasty'],['My league','#league','my league lineup waivers matchup roster'],['Mock draft','#draft','mock draft draft board spin draft'],
+ ['NFL fantasy rankings','#players','fantasy football rankings start sit projections'],['NFL trade values','#players/values','trade values trade chart dynasty'],['My league','#league','my league lineup waivers matchup roster'],['Mock draft','#draft','mock draft draft board'],
  ['Fantasy help: trade analyzer','#help','trade analyzer waivers trends matchups betting props parlays'],['How BFS works','#learn','learn how it works accuracy sources'],['NFL standings','#s/nfl/standings','nfl standings'],['NBA standings','#s/nba/standings','nba standings'],['NHL standings','#s/nhl/standings','nhl standings'],['MLB standings','#s/mlb/standings','mlb standings'],
  ['NBA fantasy','#s/nba/fantasy','nba fantasy basketball rankings categories'],['NHL fantasy','#s/nhl/fantasy','nhl fantasy hockey rankings'],['MLB fantasy','#s/mlb/fantasy','mlb fantasy baseball rankings'],['UFC fights and picks','#s/mma/events','ufc mma fights picks card'],['UFC rankings','#s/mma/rankings','ufc rankings pound for pound p4p'],['Boxing champions','#s/boxing/champs','boxing champions belts undisputed'],
  ['College football top 25','#s/ncaaf/power','college football cfb top 25 rankings poll'],["Men's college basketball top 25",'#s/ncaam/power','college basketball cbb march madness top 25 rankings']];
