@@ -1,5 +1,5 @@
 /* BFS charts: small SVG charts for stories and pages (line, bars, scatter, dumbbell, odds, versus, fight, range, calibration,
-   correlation bars, percentiles, spark). Charts are drawn narrower on phones so their text stays readable.
+   correlation bars, percentiles, spark, waterfall, box plots, heatmaps). Charts are drawn narrower on phones so their text stays readable.
    Every chart is drawn from numbers computed by the data job; nothing here changes a number, it only draws it. */
 const BFSC=(()=>{
 let W=640,SM=false;const F='var(--cond, system-ui)';
@@ -22,16 +22,16 @@ function line(c){
  const x0=Math.min(...xs),x1=Math.max(...xs),yl=Math.min(...ys,0),yh=Math.max(...ys,0),pad=(yh-yl)*.08||1;const y0=yl-pad,y1=yh+pad;
  const X=v=>L+(W-L-R)*(x1===x0?.5:(v-x0)/(x1-x0)),Y=v=>T+(H-T-B)*(1-(v-y0)/(y1-y0));
  let o=svgOpen(H,c.title);
- for(const t of ticks(y0,y1))o+=`<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" class="${t===0?'bz':'bg'}"/><text x="${L-6}" y="${Y(t)+4}" class="bl" text-anchor="end">${t>0?'+':''}${+t.toFixed(2)}</text>`;
+ for(const t of ticks(y0,y1))o+=`<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" class="${t===0?'bz':'bg'}"/><text x="${L-6}" y="${Y(t)+4}" class="bl" text-anchor="end">${t>0&&!c.plain?'+':''}${+t.toFixed(2)}</text>`;
  const dts=[...new Set(xs)].sort((a,b)=>a-b),every=Math.ceil(dts.length/6);
- dts.forEach((d,i)=>{if(i%every&&i!==dts.length-1)return;const dt=new Date(d);o+=`<text x="${X(d)}" y="${H-10}" class="bl" text-anchor="middle">${dt.toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'})}</text>`});
+ dts.forEach((d,i)=>{if((i%every&&i!==dts.length-1)||(i!==dts.length-1&&X(dts[dts.length-1])-X(d)<44))return;const dt=new Date(d);o+=`<text x="${X(d)}" y="${H-10}" class="bl" text-anchor="middle">${dt.toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'})}</text>`});
  const ends=[];
  S.forEach(s=>{const col=vis(s.color);const d=s.pts.map((p,i)=>`${i?'L':'M'}${X(+new Date(p[0])).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
   o+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><title>${esc(s.name)}</title></path>`;
   const lp=s.pts[s.pts.length-1];o+=`<circle cx="${X(+new Date(lp[0]))}" cy="${Y(lp[1])}" r="3.6" fill="${col}"/>`;ends.push({y:Y(lp[1]),n:s.name,v:lp[1],c:col})});
  if(c.mark){const mx=X(+new Date(c.mark.x));o+=`<line x1="${mx}" x2="${mx}" y1="${T}" y2="${H-B}" class="bmk"/><text x="${mx+4}" y="${T+10}" class="bl">${esc(c.mark.label||'')}</text>`}
  ends.sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<14)ends[i].y=ends[i-1].y+14;
- ends.forEach(e=>o+=`<text x="${W-R+8}" y="${e.y+4}" class="bv" fill="${e.c}">${esc(SM&&e.n.length>9?e.n.slice(0,8)+'…':e.n)} ${sgn(e.v)}</text>`);
+ ends.forEach(e=>o+=`<text x="${W-R+8}" y="${e.y+4}" class="bv" fill="${e.c}">${esc(SM&&e.n.length>9?e.n.slice(0,8)+'…':e.n)} ${c.plain?fmt(e.v,c.d??1):sgn(e.v)}</text>`);
  if(c.y)o+=`<text x="12" y="${T+(H-T-B)/2}" class="bl" transform="rotate(-90 12 ${T+(H-T-B)/2})" text-anchor="middle">${esc(c.y)}</text>`;
  return wrap(c.title,o+'</svg>',c.note)}
 
@@ -41,7 +41,8 @@ function bars(c){
  for(const t of ticks(y0,y1,4))o+=`<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" class="${t===0?'bz':'bg'}"/><text x="${L-5}" y="${Y(t)+4}" class="bl" text-anchor="end">${t>0?'+':''}${+t.toFixed(1)}</text>`;
  D.forEach((d,i)=>{const x=L+i*bw+bw*.12,w=Math.max(bw*.76,1.5),y=Y(Math.max(d.v,0)),h=Math.max(Math.abs(Y(d.v)-Y(0)),1);
   o+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" class="${d.v>=0?'bp':'bn'}${d.hi?' bh':''}"><title>${esc((d.x||'')+': '+sgn(d.v,0)+(d.tip?' ('+d.tip+')':''))}</title></rect>`});
- const every=Math.ceil(D.length/8);D.forEach((d,i)=>{if(i%every&&i!==D.length-1)return;o+=`<text x="${L+i*bw+bw/2}" y="${H-12}" class="bl" text-anchor="middle">${esc(d.x)}</text>`});
+ const every=Math.ceil(D.length/8);D.forEach((d,i)=>{if((i%every&&i!==D.length-1)||(i!==D.length-1&&D.length-1-i<every*.6))return;   // the last label never collides with the one before it
+ o+=`<text x="${L+i*bw+bw/2}" y="${H-12}" class="bl" text-anchor="middle">${esc(d.x)}</text>`});
  if(c.y)o+=`<text x="10" y="${T+(H-T-B)/2}" class="bl" transform="rotate(-90 10 ${T+(H-T-B)/2})" text-anchor="middle">${esc(c.y)}</text>`;
  return wrap(c.title,o+'</svg>',c.note)}
 
@@ -169,7 +170,50 @@ function dist(c){
  const lab=c.lab||[];if(lab[0])o+=`<rect x="${L}" y="8" width="12" height="10" rx="2" class="bdist"/><text x="${L+17}" y="17" class="bl">${esc(lab[0])}</text>`;
  if(lab[1])o+=`<circle cx="${L+(SM?190:260)+6}" cy="13" r="4.2" class="bovd"/><text x="${L+(SM?190:260)+15}" y="17" class="bl">${esc(lab[1])}</text>`;
  return wrap(c.title,o+'</svg>',c.note)}
-function draw(c){SM=(window.innerWidth||800)<600;W=SM?400:640;try{return ({line,bars,scatter,dumbbell,odds,odds2:hbar,hbar,versus,fight,range,calib,cbar,pctl,dist})[c.type](c)||''}catch(e){console.warn('BFS chart',c&&c.type,e);return ''}}
+
+function waterfall(c){ // how pieces add up to a total: each bar starts where the last ended; the total is drawn from zero
+ const D=c.rows||[];if(!D.length)return '';const sm=SM,H=Math.max(200,46+D.length*30+34)+(c.actual!=null?16:0),L=sm?118:170,R=sm?50:64,T=12,B=26+(c.actual!=null?16:0);
+ let run=0;const seg=D.map(d=>{const a=run;run+=d.v;return {k:d.k,a,b:run,v:d.v,tip:d.tip}});const tot=c.total!=null?c.total:run;
+ const vals=seg.flatMap(x=>[x.a,x.b]).concat([0,tot]);const lo=Math.min(...vals),hi=Math.max(...vals),pad=(hi-lo)*.06||1,x0=lo-pad,x1=hi+pad;
+ const X=v=>L+(W-L-R)*(v-x0)/(x1-x0),rowH=(H-T-B)/(D.length+1);let o=svgOpen(H,c.title);
+ for(const t of ticks(x0,x1,5))o+=`<line y1="${T}" y2="${H-B+(c.actual!=null?-16:0)}" x1="${X(t)}" x2="${X(t)}" class="${t===0?'bz':'bg'}"/><text x="${X(t)}" y="${H-8}" class="bl" text-anchor="middle">${t>0?'+':''}${+t.toFixed(1)}</text>`;
+ const lab=s=>esc(sm&&s.length>16?s.slice(0,15)+'…':s);
+ seg.forEach((x,i)=>{const y=T+i*rowH+rowH*.18,h=rowH*.64,xa=X(Math.min(x.a,x.b)),w=Math.max(Math.abs(X(x.b)-X(x.a)),1.5);
+  o+=`<text x="${L-8}" y="${y+h/2+4}" class="bl" text-anchor="end">${lab(x.k)}</text><rect x="${xa}" y="${y}" width="${w}" height="${h}" rx="2" class="${x.v>=0?'bp':'bn'}"><title>${esc(x.k+': '+sgn(x.v)+(x.tip?' ('+x.tip+')':''))}</title></rect>`;
+  o+=`<text x="${Math.max(X(x.a),X(x.b))+5}" y="${y+h/2+4}" class="bv" text-anchor="start">${sgn(x.v)}</text>`;   // always to the right of the bar, clear of the row label
+  if(i<seg.length-1)o+=`<line x1="${X(x.b)}" x2="${X(x.b)}" y1="${y+h}" y2="${y+rowH}" class="bmk"/>`});
+ const yT=T+D.length*rowH+rowH*.14,hT=rowH*.72;
+ o+=`<text x="${L-8}" y="${yT+hT/2+4}" class="bl bvb" text-anchor="end">${esc(c.totalLabel||'Total')}</text><rect x="${X(Math.min(0,tot))}" y="${yT}" width="${Math.max(Math.abs(X(tot)-X(0)),1.5)}" height="${hT}" rx="2" class="bh ${tot>=0?'bp':'bn'}"/><text x="${Math.max(X(tot),X(0))+5}" y="${yT+hT/2+4}" class="bv bvb" text-anchor="start">${sgn(tot)}</text>`;
+ if(c.actual!=null){const xa=X(c.actual);o+=`<line x1="${xa}" x2="${xa}" y1="${yT-4}" y2="${yT+hT+4}" class="bref"/><text x="${xa}" y="${yT+hT+16}" class="bl" text-anchor="middle">${esc(c.actualLabel||'Actual')} ${sgn(c.actual)}</text>`}
+ return wrap(c.title,o+'</svg>',c.note)}
+
+function box(c){ // the spread of a set of numbers: whiskers 10th-90th percentile, box 25th-75th, line at the median, dots for each value
+ const D=(c.rows||[]).filter(r=>r.vals&&r.vals.length);if(!D.length)return '';const sm=SM,L=sm?96:140,R=16,T=12,B=28,rh=sm?44:48,H=T+B+D.length*rh;
+ const q=(a,p)=>{const s=[...a].sort((x,y)=>x-y),i=(s.length-1)*p,f=Math.floor(i);return s[f]+(s[Math.min(f+1,s.length-1)]-s[f])*(i-f)};
+ const all=D.flatMap(r=>r.vals).concat(c.zero?[0]:[]);const lo=Math.min(...all),hi=Math.max(...all),pad=(hi-lo)*.05||1,x0=lo-pad,x1=hi+pad,X=v=>L+(W-L-R)*(v-x0)/(x1-x0);
+ let o=svgOpen(H,c.title);for(const t of ticks(x0,x1,6))o+=`<line y1="${T}" y2="${H-B}" x1="${X(t)}" x2="${X(t)}" class="${t===0?'bz':'bg'}"/><text x="${X(t)}" y="${H-8}" class="bl" text-anchor="middle">${c.sign&&t>0?'+':''}${+t.toFixed(1)}</text>`;
+ D.forEach((r,i)=>{const y=T+i*rh+rh/2,v=r.vals,p10=q(v,.1),p25=q(v,.25),p50=q(v,.5),p75=q(v,.75),p90=q(v,.9),col=r.color?vis(r.color):null;
+  o+=`<text x="${L-8}" y="${y+4}" class="bl" text-anchor="end">${esc(sm&&r.k.length>13?r.k.slice(0,12)+'…':r.k)}</text>`;
+  o+=`<line x1="${X(p10)}" x2="${X(p90)}" y1="${y}" y2="${y}" class="bwk"/><line x1="${X(p10)}" x2="${X(p10)}" y1="${y-6}" y2="${y+6}" class="bwk"/><line x1="${X(p90)}" x2="${X(p90)}" y1="${y-6}" y2="${y+6}" class="bwk"/>`;
+  o+=`<rect x="${X(p25)}" y="${y-12}" width="${Math.max(X(p75)-X(p25),2)}" height="24" rx="3" class="bbx${r.hi?' bh':''}"${col?` style="fill:${col};fill-opacity:.28;stroke:${col}"`:''}><title>${esc(`${r.k}: middle half ${fmt(p25)} to ${fmt(p75)}, median ${fmt(p50)}, ${v.length} games`)}</title></rect>`;
+  o+=`<line x1="${X(p50)}" x2="${X(p50)}" y1="${y-12}" y2="${y+12}" class="bmd"/>`;
+  v.forEach((x,j)=>{o+=`<circle cx="${X(x).toFixed(1)}" cy="${(y+((j*37)%11-5)*.9).toFixed(1)}" r="2.2" class="bdt"/>`});
+  if(r.mark!=null)o+=`<path d="M${X(r.mark)},${y-15}l-5,-7h10z" class="bmkr"><title>${esc((r.markLabel||'')+' '+fmt(r.mark))}</title></path>`});
+ return wrap(c.title,o+'</svg>',c.note)}
+
+function heat(c){ // a grid of values (rows x columns), coloured from bad to good; each cell shows its number
+ const R_=c.rows||[],C_=c.cols||[],V=c.v||[];if(!R_.length||!C_.length)return '';const sm=SM,L=sm?70:110,T=26,B=8,cw=(W-L-6)/C_.length,ch=sm?24:26,H=T+B+R_.length*ch;
+ const flat=V.flat().filter(x=>x!=null),lo=c.lo!=null?c.lo:Math.min(...flat),hi=c.hi!=null?c.hi:Math.max(...flat),mid=c.mid!=null?c.mid:(lo+hi)/2;
+ const colr=v=>{if(v==null)return 'transparent';const t=v>=mid?Math.min(1,(v-mid)/((hi-mid)||1)):-Math.min(1,(mid-v)/((mid-lo)||1));const g=c.inv?-t:t;
+  return g>=0?`rgba(34,197,94,${(.12+.68*g).toFixed(2)})`:`rgba(239,68,68,${(.12+.68*-g).toFixed(2)})`};
+ let o=svgOpen(H,c.title);const ev=Math.ceil(C_.length/(sm?6:10));
+ C_.forEach((k,j)=>{if(j%ev&&j!==C_.length-1)return;o+=`<text x="${L+j*cw+cw/2}" y="${T-8}" class="bl" text-anchor="middle">${esc(k)}</text>`});
+ R_.forEach((r,i)=>{const y=T+i*ch;o+=`<text x="${L-6}" y="${y+ch/2+4}" class="bl" text-anchor="end">${esc(r)}</text>`;
+  C_.forEach((k,j)=>{const v=(V[i]||[])[j];o+=`<rect x="${L+j*cw+1}" y="${y+1}" width="${cw-2}" height="${ch-2}" rx="3" fill="${colr(v)}"><title>${esc(`${r}, ${k}: ${v==null?'–':(c.sign?sgn(v,c.d??1):fmt(v,c.d??1))}`)}</title></rect>`;
+   if(v!=null&&cw>=(sm?26:30))o+=`<text x="${L+j*cw+cw/2}" y="${y+ch/2+4}" class="bl bhv" text-anchor="middle">${c.sign?sgn(v,c.d??0):fmt(v,c.d??0)}</text>`})});
+ return wrap(c.title,o+'</svg>',c.note)}
+
+function draw(c){SM=(window.innerWidth||800)<600;W=SM?400:640;try{return ({waterfall,box,heat,line,bars,scatter,dumbbell,odds,odds2:hbar,hbar,versus,fight,range,calib,cbar,pctl,dist})[c.type](c)||''}catch(e){console.warn('BFS chart',c&&c.type,e);return ''}}
 return {draw,spark,vis,fmt,sgn,esc};
 })();
 

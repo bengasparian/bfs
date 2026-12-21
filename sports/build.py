@@ -375,6 +375,17 @@ def build(sport):
             "hist": hist[t]}.items() if v is not None}
     order = sorted(ranked, key=lambda x: -P[x])
     res = PARAMS[sport].get("test", {})
+    # a game both teams played that the league leaves out of the standings (the NBA Cup final): flagged 2, so records,
+    # streaks and win counts in stories match the official standings while ratings still learn from the game
+    xs = {t: 0 for t in TT}
+    for g in games:
+        if g[7] == 0:
+            for t in (g[2], g[3]):
+                if t in xs: xs[t] += 1
+    xs = {t: xs[t] - TT[t]["gp"] for t in TT}
+    for g in reversed(games):
+        if g[7] == 0 and g[8] and xs.get(g[2], 0) > 0 and xs.get(g[3], 0) > 0:
+            g[7] = 2; xs[g[2]] -= 1; xs[g[3]] -= 1
     out = {"sport": sport, "label": LABEL[sport], "unit": UNIT[sport], "season": season, "slabel": season_label(sport, season), "state": "in" if in_season else "off",
            "at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes"), "asof": r1(asof, 3),
            "model": {"s": M.s, "c": list(M.c), "d": M.d, "hfa": r1(hfaP, 3),

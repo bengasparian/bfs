@@ -584,11 +584,13 @@ def diagnosis_story(sport, D, T, P, per, L, t, ADV, FAN, story, NOW, mode):
     # ---- four factors
     pts = B.points(f, L)
     bl.append({"h": "Where the points come from (and where they go)"})
-    bl.append({"chart": {"type": "cbar", "title": f"{tm.place}: the four factors on both ends, points per 100 possessions vs the league", "d": 1,
-                         "rows": [{"k": k, "v": fl(v)} for k, v in pts.items()],
-                         "note": "The first four rows are the offense, the last four the defense. Positive helps the team and negative hurts it, against an average team."}})
     srt = sorted(pts.items(), key=lambda r: r[1]); tot = sum(pts.values())
     real = f['net'] - L['net']; gap = abs(tot - real)
+    bl.append({"chart": {"type": "waterfall", "title": f"{tm.place}: how the four factors on both ends add up, points per 100 possessions vs the league",
+                         "rows": [{"k": k, "v": fl(v)} for k, v in pts.items()], "total": fl(tot), "totalLabel": "The eight together",
+                         "actual": fl(real), "actualLabel": "Actual net",
+                         "note": "Each bar starts where the one above it ended. The first four are the offense, the last four the defense; positive helps the team, against an average team. "
+                                 "The dashed line is their real net rating against the league average."}})
     bl.append({"p": f"Add the eight up and you get {sg(tot)} points per 100 possessions, against an actual net rating of {sg(real)} relative to the league average. "
                     + ("The two line up closely, so the factors explain nearly all of it." if gap <= 1.5 else
                        f"The factors don't add up exactly (they miss by {n1(gap)}), because they leave out things like free-throw shooting on and-ones and late-game fouling, but they point the same way and show where to look." if (tot > 0) == (real > 0) else

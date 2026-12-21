@@ -133,11 +133,29 @@ def bb_write(sport, r, C, H, best, since, story):
         blocks.append({"chart": {"type": "bars", "title": f"{name}: points, game by game", "y": "points",
                                  "bars": [{"x": nice_date(g.game_date).split(" ")[0][:3] + " " + str(pd.Timestamp(g.game_date).day), "v": float(g.pts), "hi": g.game_id == r.game_id} for g in last.itertuples()],
                                  "note": "The highlighted bar is this game."}})
+    # where the night sits: his own games this season and every 20-minute game in the data, by Game Score
+    q = H[H.mp >= 20]
+    if len(q) >= 500 and "gmsc" in q:
+        beat = float((q.gmsc < r.gmsc).mean())
+        rows_ = []
+        if len(prior) >= 5: rows_.append({"k": "His season", "vals": [round(float(v), 1) for v in prior.gmsc.tail(60)], "mark": round(float(r.gmsc), 1), "markLabel": "This game", "hi": True})
+        smp = q.gmsc.sample(min(400, len(q)), random_state=int(num(r.athlete_id)) % 9973)
+        rows_.append({"k": "Every 20-min game", "vals": [round(float(v), 1) for v in smp], "mark": round(float(r.gmsc), 1), "markLabel": "This game"})
+        blocks.append({"chart": {"type": "box", "title": f"{name}'s Game Score of {r.gmsc:.1f} against his season and the league", "rows": rows_,
+                                 "note": f"The triangle is this game. The bottom row is a random sample of 400 of the {len(q):,} games of 20+ minutes since {since}; this one beat {100 * beat:.1f}% of them."}})
+        # true shooting: points per shooting possession, this game vs his season
+        tsa = r.fga + 0.44 * r.fta
+        if tsa >= 8 and len(prior) >= 5:
+            ts_g = r.pts / (2 * tsa); pa = prior.fga.sum() + 0.44 * prior.fta.sum(); ts_s = prior.pts.sum() / (2 * pa) if pa else None
+            if ts_s:
+                blocks.append({"p": f"Efficiency: a true shooting percentage of **{100 * ts_g:.1f}%** on {tsa:.1f} shooting possessions, against {100 * ts_s:.1f}% for his season. "
+                                    + ("He scored a lot because he shot it unusually well." if ts_g - ts_s >= .08 else "He got there on volume more than hot shooting." if ts_g - ts_s <= .02 else "Both: more shots and better ones.")})
     blocks.append({"learn": {"t": "What Game Score is", "p": [
         "Game Score (John Hollinger's) rolls a box score into one number: points + 0.4 × field goals made − 0.7 × field-goal attempts − 0.4 × missed free throws "
         "+ 0.7 × offensive rebounds + 0.3 × defensive rebounds + steals + 0.7 × assists + 0.7 × blocks − 0.4 × fouls − turnovers.",
         f"For this game: {int(r.pts)} + 0.4 × {int(r.fgm)} − 0.7 × {int(r.fga)} − 0.4 × {int(r.fta - r.ftm)} + 0.7 × {int(r.orb)} + 0.3 × {int(r.drb)} + {int(r.stl)} + 0.7 × {int(r.ast)} "
-        f"+ 0.7 × {int(r.blk)} − 0.4 × {int(r.pf)} − {int(r.tov)} = {r.gmsc:.1f}. About 10 is an average starter's night; 40 happens a handful of times a season."]}})
+        f"+ 0.7 × {int(r.blk)} − 0.4 × {int(r.pf)} − {int(r.tov)} = {r.gmsc:.1f}. About 10 is an average starter's night; 40 happens a handful of times a season.",
+        "True shooting percentage is points ÷ (2 × (field-goal attempts + 0.44 × free-throw attempts)): the 0.44 turns free throws into possessions, since some come in pairs, some in threes and some after a made basket."]}})
     sid = f"perf-{sport}-{r.game_id}-{int(num(r.athlete_id))}"
     T = {"pts": [f"{name} drops {int(r.pts)}", f"{int(r.pts)} points: {name} catches fire", f"{name} goes for {int(r.pts)}"],
          "td": [f"{name}'s {int(r.pts)}-{int(r.reb)}-{int(r.ast)} triple-double", f"{name} fills every column: {int(r.pts)}, {int(r.reb)} and {int(r.ast)}"],

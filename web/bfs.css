@@ -1188,3 +1188,11 @@ details.bfold>summary .lv{color:#ef4444}
 .grd2 div.grc2{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .pgkeep .grc2{min-height:74px;font-size:.92rem;padding:6px 4px;line-height:1.1;overflow:hidden}.pgkeep .grc2 small{font-size:.66rem}
 .pgkeep .grh{font-size:.8rem}
+/* waterfall, box plot, heatmap */
+.bcs .bwk{stroke:var(--mute);stroke-width:1.4}
+.bcs .bbx{fill:color-mix(in srgb,var(--acc) 22%,transparent);stroke:var(--acc);stroke-width:1.4}.bcs .bbx.bh{fill:color-mix(in srgb,var(--acc) 45%,transparent)}
+.bcs .bmd{stroke:var(--ink,#fff);stroke-width:2.4}
+.bcs .bdt{fill:var(--ink,#fff);opacity:.35}
+.bcs .bmkr{fill:var(--acc)}
+.bcs .bvb{font-weight:800}
+.bcs .bhv{font-size:10.5px;font-weight:700;fill:var(--ink,#fff)}

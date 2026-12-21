@@ -80,7 +80,7 @@ def team_games(D, t):
     """this season's finished games for one team, oldest first: (t, opp, home?, my score, their score, margin, my pre-game win chance)"""
     out = []
     for gid, tt, h, a, hs, as_, p, post, neu in D["games"]:
-        if t not in (h, a) or hs is None or as_ is None: continue
+        if t not in (h, a) or hs is None or as_ is None or post == 2: continue   # 2: left out of the standings (NBA Cup final)
         mine = h == t
         ms, ts = (hs, as_) if mine else (as_, hs)
         out.append({"id": gid, "t": tt, "opp": a if mine else h, "home": mine and not neu, "ms": ms, "ts": ts, "m": ms - ts,
@@ -160,6 +160,21 @@ def power_story(sport, D):
     if all(len(s["pts"]) >= 2 for s in series):
         blocks.append({"chart": {"type": "line", "title": f"BFS Power through the {D['slabel']} season", "y": f"{u} vs average", "series": series,
                                  "note": "Each point is the team's BFS Power on that date, using only the games played by then."}})
+    # heatmap: the top teams' Power week by week (green above average, red below), so a climb or a slide is visible at a glance
+    dates = sorted({d for t in top for d, _ in T[t].get("hist", [])})[-8:]
+    if len(dates) >= 4:
+        hv = {t: dict(T[t].get("hist", [])) for t in top}
+        blocks.append({"chart": {"type": "heat", "title": f"The top {len(top)}, week by week (BFS Power)", "sign": True, "d": 1, "mid": 0,
+                                 "rows": [nm(D, t) for t in top], "cols": [datetime.date.fromisoformat(d).strftime("%b %-d") for d in dates],
+                                 "v": [[(round(float(hv[t][d]), 1) if d in hv[t] else None) for d in dates] for t in top],
+                                 "note": f"{u.capitalize()} better (green) or worse (red) than an average team on each date."}})
+    # quadrant: every team's offense and defense
+    pts_ = [{"x": round(float(T[t]["off"]), 2), "y": round(float(T[t]["def"]), 2), "label": nm(D, t), "hi": t in top[:5]}
+            for t in order if T[t].get("off") is not None and T[t].get("def") is not None]
+    if len(pts_) >= 8 and sport not in ("ncaam", "ncaaf"):
+        blocks.append({"chart": {"type": "scatter", "title": "Offense vs defense: every team", "x": f"offense ({u} vs average)", "y": f"defense ({u} vs average)",
+                                 "pts": pts_, "quad": ["Good at both ends", "Defense first", "Struggling at both", "Offense first"], "xs": "offense", "ys": "defense",
+                                 "note": "Top right is good at both ends. Both parts are BFS Power's split; positive is better on each axis."}})
     rows = []
     for t in top:
         m = T[t]; ch = (m["rk7"] - m["rk"]) if m.get("rk7") else None
@@ -224,6 +239,24 @@ def streak_story(sport, D, BX, t, hot):
     blocks.append({"chart": {"type": "bars", "title": f"{nm(D, t)}: margin in every game this season", "y": f"{u} (won by +, lost by −)",
                              "bars": [{"x": day(g["t"]).strftime("%b %-d"), "v": g["m"], "hi": i >= len(G) - k, "tip": f"{'vs' if g['home'] else 'at'} {nm(D, g['opp'])} {int(g['ms'])}-{int(g['ts'])}"} for i, g in enumerate(G)],
                              "note": f"Highlighted: the {k}-game {'streak' if hot else 'skid'}."}})
+    # the spread of their games before and during the run (a run of narrow wins looks very different from a run of blowouts)
+    if len(before) >= 4 and k >= 3:
+        blocks.append({"chart": {"type": "box", "title": f"{nm(D, t)}: game margins before and during the {'streak' if hot else 'skid'}", "sign": True, "zero": True,
+                                 "rows": [{"k": f"Before ({len(before)})", "vals": [round(float(g["m"]), 1) for g in before]},
+                                          {"k": f"During ({k})", "vals": [round(float(g["m"]), 1) for g in run], "hi": True}],
+                                 "note": f"Each dot is one game ({u}, won by + and lost by −). The box holds the middle half of the games, the line inside it is the median, the whiskers reach the 10th and 90th percentile."}})
+    # wins against what BFS expected, game by game: the gap is the season's luck (or the team outplaying its rating)
+    gp = [g for g in G if g["p"] is not None]
+    if len(gp) >= 8:
+        cw = ce = 0.0; act = []; expd = []
+        for g in gp:
+            cw += 1.0 if g["m"] > 0 else 0.5 if g["m"] == 0 else 0.0; ce += g["p"]
+            d_ = day(g["t"]).strftime("%Y-%m-%d"); act.append([d_, round(cw, 2)]); expd.append([d_, round(ce, 2)])
+        blocks.append({"chart": {"type": "line", "title": f"{nm(D, t)}: wins vs the wins BFS expected, game by game", "y": "wins this season", "plain": True, "d": 1,
+                                 "series": [{"name": "Actual", "color": "#" + (m.get("c") or "22c55e"), "pts": act}, {"name": "Expected", "color": "#9aa4b2", "pts": expd}],
+                                 "note": "Expected adds up BFS's pregame win chance for each game (a 70% favorite adds 0.7). When the actual line pulls away, the team is winning more (or less) than its play before each game suggested."}})
+        blocks.append({"p": f"Over the season they have **{cw:g}** win{'' if cw == 1 else 's'} where BFS's pregame numbers added up to **{ce:.1f}**, "
+                            + (f"so they're about where they should be." if abs(cw - ce) < 1.5 else f"so they're running {abs(cw - ce):.1f} wins {'ahead of' if cw > ce else 'behind'} expectations.")})
     verdict = None
     if BX is not None and sport in ("nba", "ncaam", "wnba"):
         mine = BX[BX.team == str(t)]
