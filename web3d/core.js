@@ -60,7 +60,7 @@ export async function stage(el,opt={}){
  const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(renderer),.04).texture;
  const camera=new THREE.PerspectiveCamera(opt.fov||50,1,.05,600);const S0={fov:opt.fov||50,hfov:opt.hfov||0};  // hfov: the narrowest side-to-side view, so portrait phones still see the target
  const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
- const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),opt.bloom??.4,.45,1.0);   // only real highlights bloom (lamps, glints), not lit skin or shirts
+ const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),opt.bloom??.3,.4,2.4);   // only real highlights bloom (lamps, glints, sun on chrome), never lit skin, white shorts or shoes
  composer.addPass(bloom);composer.addPass(new OutputPass());
  const ui=document.createElement('div');ui.className='a3ui';ui.innerHTML=`<div class="a3bug"><b></b><span></span></div><div class="a3call"><b></b><small></small></div><div class="a3tip"></div><button class="a3snd" type="button" aria-label="Sound">${MUTE?'🔇':'🔊'}</button>`;wrap.appendChild(ui);
  const low=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
@@ -200,6 +200,7 @@ export async function stage(el,opt={}){
 // ------------------------------------------------------------------ athletes
 const _dv=new THREE.Vector3(),_tq=new THREE.Quaternion(),_up=new THREE.Vector3(0,1,0),_ik1=new THREE.Vector3(),_ik2=new THREE.Vector3();
 const bones0=m=>{let h=null;m.traverse(n=>{if(!h&&n.isBone&&/Hips$/.test(n.name))h=n});const v=new THREE.Vector3();if(h)h.getWorldPosition(v);return v};
+const HEMS=[[0,0],[.018,0],[-.018,0],[0,.018],[0,-.018],[.01,.01],[-.01,-.01],[.01,-.01],[-.01,.01]];   // paint samples around each point (metres)
 let GLB=null;const loadGLB=()=>GLB||(GLB=new GLTFLoader().loadAsync(new URL('../assets3d/athlete.glb',import.meta.url).href));
 // which bone each bone points at (a segment's direction runs from the bone to this child)
 const CHILD={Hips:'Spine',Spine:'Spine1',Spine1:'Spine2',Spine2:'Neck',Neck:'Head',Head:'HeadTop_End',
@@ -220,9 +221,11 @@ export async function athlete(kit={}){
    model.updateMatrixWorld(true);const hipY=bones0(model).y,pos=n.geometry.attributes.position,wv=new THREE.Vector3();
    for(let i=0;i<si.count;i++){let best=0,bw=-1;for(let k=0;k<4;k++){const w=sw.getComponent(i,k);if(w>bw){bw=w;best=si.getComponent(i,k)}}
     wv.fromBufferAttribute(pos,i);   // the body's own (bind-pose, metres) position, the same frame as the bones' rest positions
-    cc.set(kit.paint(sk.bones[best].name.replace(/^mixamorig:?/,''),isJ,wv.y-hipY,Math.abs(wv.x),wv.y));col[i*3]=cc.r;col[i*3+1]=cc.g;col[i*3+2]=cc.b}
+    const bn=sk.bones[best].name.replace(/^mixamorig:?/,''),ax=Math.abs(wv.x);let r=0,gg=0,bb=0;
+    for(const[dy,dx]of HEMS){cc.set(kit.paint(bn,isJ,wv.y-hipY+dy,Math.max(0,ax+dx),wv.y+dy));r+=cc.r;gg+=cc.g;bb+=cc.b}
+    col[i*3]=r/HEMS.length;col[i*3+1]=gg/HEMS.length;col[i*3+2]=bb/HEMS.length}
    n.geometry.setAttribute('color',new THREE.BufferAttribute(col,3));
-   n.material=new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.66,metalness:0,sheen:.45,sheenRoughness:.6,sheenColor:new THREE.Color('#fff1e6'),clearcoat:.03})}
+   n.material=new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.74,metalness:0,sheen:.14,sheenRoughness:.75,sheenColor:new THREE.Color('#ffffff'),specularIntensity:.55})}
   else if(kit.skin){const col=new THREE.Color(kit.skin);if(isJ)col.multiplyScalar(.9);n.material=new THREE.MeshPhysicalMaterial({color:col,roughness:.6,sheen:.55,sheenRoughness:.55,sheenColor:new THREE.Color('#ffc2a8'),clearcoat:.06})}
   else n.material=new THREE.MeshPhysicalMaterial({color:new THREE.Color(isJ?(kit.joints||'#1f2937'):(kit.body||'#1d4ed8')),roughness:isJ?.45:.32,metalness:isJ?.35:.05,clearcoat:isJ?.2:.6,clearcoatRoughness:.25})});
  const bones={};model.traverse(n=>{if(n.isBone)bones[n.name.replace(/^mixamorig:?/,'')]=n});
@@ -358,20 +361,22 @@ function headGeo(){const g=new THREE.SphereGeometry(1,72,54),p=g.attributes.posi
  g.computeVertexNormals();return g}
 let HG=null;
 export function face(skin){const G=[],sk=new THREE.Color(skin),add=(mesh,pos,rot)=>G.push({bone:'Head',mesh,pos,rot});
- const skinM=new THREE.MeshPhysicalMaterial({color:sk,roughness:.55,sheen:.6,sheenRoughness:.5,sheenColor:new THREE.Color('#ffb59c'),clearcoat:.05});
+ const skinM=new THREE.MeshPhysicalMaterial({color:sk,roughness:.58,sheen:.35,sheenRoughness:.6,sheenColor:new THREE.Color('#ffb59c'),specularIntensity:.5});
  const head=new THREE.Group();head.add(new THREE.Mesh(HG||(HG=headGeo()),skinM));
- const lipM=new THREE.MeshPhysicalMaterial({color:sk.clone().lerp(new THREE.Color('#8a3b32'),.45),roughness:.4,clearcoat:.3});
- const white=new THREE.MeshPhysicalMaterial({color:'#f3f4f6',roughness:.15,clearcoat:1});const irisC=['#3b2414','#20140c','#4b6b3b','#2f5f8a','#5a3a1e'][Math.floor(Math.random()*5)];
+ const lipM=new THREE.MeshPhysicalMaterial({color:sk.clone().lerp(new THREE.Color('#7a3a33'),.3),roughness:.45,clearcoat:.15});
+ const white=new THREE.MeshPhysicalMaterial({color:'#d9d2c8',roughness:.25,clearcoat:.6});const hsl={};sk.getHSL(hsl);
+ const irisC=hsl.l<.45?['#2a1a10','#20140c','#3b2414'][Math.floor(Math.random()*3)]:['#3b2414','#20140c','#4b5b3b','#3d5f80','#5a3a1e'][Math.floor(Math.random()*5)];
  for(const sx of [-1,1]){const e=new THREE.Group();const ball=new THREE.Mesh(new THREE.SphereGeometry(.0118,16,12),white);e.add(ball);
-  const ir=new THREE.Mesh(new THREE.CircleGeometry(.0058,20),new THREE.MeshStandardMaterial({color:irisC,roughness:.3}));ir.position.z=.0117;e.add(ir);
-  const pu=new THREE.Mesh(new THREE.CircleGeometry(.0026,16),new THREE.MeshBasicMaterial({color:'#050505'}));pu.position.z=.0119;e.add(pu);e.position.set(sx*.032,.02,.078);head.add(e);
+  const ir=new THREE.Mesh(new THREE.CircleGeometry(.0062,20),new THREE.MeshStandardMaterial({color:irisC,roughness:.3}));ir.position.z=.0117;e.add(ir);
+  const pu=new THREE.Mesh(new THREE.CircleGeometry(.0026,16),new THREE.MeshBasicMaterial({color:'#050505'}));pu.position.z=.0119;e.add(pu);e.position.set(sx*.032,.02,.076);e.scale.setScalar(.9);head.add(e);
   const lid=new THREE.Mesh(new THREE.SphereGeometry(.0128,16,8,0,Math.PI*2,0,Math.PI*.42),skinM);lid.position.copy(e.position);lid.rotation.x=-.25;head.add(lid);
   const brow=new THREE.Mesh(new THREE.CapsuleGeometry(.0028,.022,4,8),new THREE.MeshStandardMaterial({color:'#17110c',roughness:.9}));brow.rotation.z=Math.PI/2+sx*.12;brow.position.set(sx*.034,.036,.088);head.add(brow);
   const ear=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),skinM);ear.scale.set(.008,.026,.017);ear.position.set(sx*.077,.005,-.004);ear.rotation.y=sx*.35;head.add(ear)}
  const nose=new THREE.Mesh(new THREE.CapsuleGeometry(.0095,.03,6,12),skinM);nose.position.set(0,.0,.094);nose.rotation.x=-.42;head.add(nose);
  for(const sx of [-1,1]){const w=new THREE.Mesh(new THREE.SphereGeometry(.0085,12,8),skinM);w.position.set(sx*.0105,-.012,.091);head.add(w)}
- const up=new THREE.Mesh(new THREE.CapsuleGeometry(.0042,.024,4,10),lipM);up.rotation.z=Math.PI/2;up.position.set(0,-.032,.084);head.add(up);
- const lo=new THREE.Mesh(new THREE.CapsuleGeometry(.005,.02,4,10),lipM);lo.rotation.z=Math.PI/2;lo.position.set(0,-.041,.082);head.add(lo);
+ const lipG=new THREE.SphereGeometry(1,20,12),up=new THREE.Mesh(lipG,lipM);up.scale.set(.021,.0042,.008);up.position.set(0,-.0335,.085);head.add(up);   // lips: soft ellipsoids, not tubes
+ const lo=new THREE.Mesh(lipG,lipM);lo.scale.set(.019,.0052,.0085);lo.position.set(0,-.0405,.0835);head.add(lo);
+ const ml=new THREE.Mesh(new THREE.BoxGeometry(.036,.0012,.002),new THREE.MeshStandardMaterial({color:sk.clone().multiplyScalar(.35),roughness:.8}));ml.position.set(0,-.037,.0905);head.add(ml);
  head.scale.setScalar(1.14);add(head,[0,.075,.03]);return G}
 function hair(c2){const style=Math.floor(Math.random()*3);const tex=canvasTex(256,128,(c,w,h)=>{c.fillStyle=c2;c.fillRect(0,0,w,h);for(let i=0;i<2500;i++){c.strokeStyle=`rgba(${Math.random()<.5?'0,0,0':'255,255,255'},${Math.random()*.12})`;c.beginPath();const x=Math.random()*w,y=Math.random()*h;c.moveTo(x,y);c.lineTo(x+rand(-3,3),y+rand(3,9));c.stroke()}});
  const g=new THREE.SphereGeometry(1,48,24,0,Math.PI*2,0,Math.PI*(style===2?.58:.52));const p=g.attributes.position,v=new THREE.Vector3();
