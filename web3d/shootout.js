@@ -83,7 +83,8 @@ export async function start(el,done,hud){
   else if(lat>3.2)S.grade('OFF BALANCE','ok','Shooting mid-cut: settle the puck first');else S.grade('SNIPE','perfect','Crisp release');
   shoot(f.x,f.y,Math.min(f.pw,1.5),lat)};
  const shoot=(tx,ty,pw,lat=0)=>{if(shot)return;const from=new THREE.Vector3(run.x-.35,.03,run.z-.6);const spd=lerp(17,38,clamp((pw-.4)/.6,0,1));const wob=Math.max(0,pw-1.2)*1.4+Math.max(0,lat-3.2)*.07*(1+D);
-  const to=new THREE.Vector3(tx+rand(-wob,wob),Math.max(.03,ty+rand(-wob,wob)*.6),0);const T=from.distanceTo(to)/spd;
+  // a bad shot misses the way bad shots do, not by dice: over-cooked rises, shooting mid-cut drags the puck the way you're moving
+  const drift=Math.sign(run.tx-run.x)||1;const to=new THREE.Vector3(tx+(lat>3.2?drift*Math.max(0,lat-3.2)*.07*(1+D):0),Math.max(.03,ty+Math.max(0,pw-1.2)*1.4*.6),0);const T=from.distanceTo(to)/spd;
   shot={from,to,T,t:0,react:GK.rt+(Math.abs(gvx)>2.5?.08:0)-n*.01};phase='shot';me.stopAnim();me.tdrop=.06;setPose(me,'stickShoot',1);SND.crack();S.tip('')};
  // where the goalie covers: a body that drops into the butterfly, pads across the ice, a glove high on his left (our right), a blocker on the other side
  const covers=(x,y)=>{const dx=x-gx,d=gDown;

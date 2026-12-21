@@ -251,4 +251,103 @@ def build(src):
     out = {"v": 1, "made": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "p": people, "hl": hl_items(src), "heis": HEISMAN}
     json.dump(out, open(os.path.join(OUT, "people.json"), "w"), separators=(",", ":"), ensure_ascii=False)
     print(f"  people.json: {len(people)} people, {len(out['hl'])} Higher-or-Lower sets", flush=True)
+    try: build_games(src, P, people)
+    except Exception as e:
+        import traceback; traceback.print_exc(); print(f"  pgames: {e}", flush=True)
     return people
+
+
+# ================================================================================================ the player games' data
+# data/pgames.json: everything Guess the Player (current / all-time / daily-year) and the Daily Grid need, per league.
+POSG = {"nfl": {"QB": "QB", "RB": "RB", "FB": "RB", "WR": "WR", "TE": "TE", "OT": "OL", "G": "OL", "C": "OL", "OL": "OL", "DE": "DL", "DT": "DL", "LB": "LB",
+                "CB": "DB", "S": "DB", "DB": "DB", "PK": "K", "P": "K", "LS": "K"},
+        "nba": {"PG": "G", "SG": "G", "G": "G", "SF": "F", "PF": "F", "F": "F", "C": "C"},
+        "nhl": {"C": "F", "LW": "F", "RW": "F", "F": "F", "D": "D", "G": "G"},
+        "mlb": {"SP": "P", "RP": "P", "P": "P", "C": "C", "1B": "IF", "2B": "IF", "3B": "IF", "SS": "IF", "IF": "IF", "LF": "OF", "CF": "OF", "RF": "OF", "OF": "OF", "DH": "DH"}}
+POS_LONG = {"Quarterback": "QB", "Running Back": "RB", "Wide Receiver": "WR", "Tight End": "TE", "Linebacker": "LB", "Cornerback": "CB", "Safety": "S",
+            "Defensive End": "DE", "Defensive Tackle": "DT", "Place Kicker": "PK", "Punter": "P", "Guard": "G", "Center": "C", "Forward": "F",
+            "Point Guard": "PG", "Shooting Guard": "SG", "Small Forward": "SF", "Power Forward": "PF", "Left Wing": "LW", "Right Wing": "RW",
+            "Defenseman": "D", "Goalie": "G", "Starting Pitcher": "SP", "Relief Pitcher": "RP", "Pitcher": "P", "Catcher": "C", "First Baseman": "1B",
+            "Second Baseman": "2B", "Third Baseman": "3B", "Shortstop": "SS", "Left Fielder": "LF", "Center Fielder": "CF", "Right Fielder": "RF",
+            "Outfielder": "OF", "Designated Hitter": "DH", "Offensive Tackle": "OT", "Fullback": "FB", "Defensive Back": "DB", "Long Snapper": "LS"}
+
+
+def franchise(sp, name, teams):
+    """a team name from any season -> today's team abbreviation (by nickname, so the Oakland Raiders are the Raiders and the
+    Washington Redskins are Washington). None if the franchise no longer exists under any name we know."""
+    if not name: return None
+    alias = {"Redskins": "Commanders", "Football Team": "Commanders", "Indians": "Guardians", "SuperSonics": "Thunder", "Bobcats": "Hornets",
+             "Coyotes": "Mammoth", "Thrashers": "Jets", "Devil Rays": "Rays", "Expos": "Nationals", "Athletics": "Athletics", "Hornets": None}
+    nick = name.split()[-1] if not name.endswith(("Football Team", "Red Sox", "White Sox", "Blue Jays", "Maple Leafs", "Red Wings", "Blue Jackets", "Golden Knights", "Trail Blazers", "Devil Rays")) else " ".join(name.split()[-2:])
+    for ab, t in teams.items():
+        if t["n"] == name: return ab
+    if nick in alias and alias[nick]: nick = alias[nick]
+    if sp == "nba" and name == "New Orleans Hornets": nick = "Pelicans"
+    if sp == "nba" and name == "Charlotte Hornets": nick = "Hornets"
+    if sp == "nhl" and "Coyotes" in name: nick = "Mammoth"
+    for ab, t in teams.items():
+        if t["n"].endswith(nick) or t.get("s") == nick: return ab
+    return None
+
+
+def build_games(src, P, people):
+    try: R = json.load(open(os.path.join(OUT, "rosters.json")))["sports"]
+    except Exception: return
+    from .trivia import season_label
+    out = {"v": 1, "made": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    for sp in ("nfl", "nba", "nhl", "mlb"):
+        if sp not in R: continue
+        teams = R[sp]["teams"]
+        T = {ab: [t["n"], t.get("s"), t.get("conf"), t.get("div"), t.get("logo")] for ab, t in teams.items()}
+        # current players: everyone on a roster can be guessed; the answers are the ones people know (fantasy-relevant)
+        known = set()
+        try:
+            if sp == "nfl":
+                B = json.load(open("bet_inputs.json")); known = {p["n"] for p in B["players"] if (p.get("proj") or 0) >= 6 or (p.get("fpg") or 0) >= 7}
+            else:
+                F = json.load(open(os.path.join(OUT, f"{sp}_fantasy.json"))); known = {p["n"] for p in F["players"] if (p.get("rk_c") or 9999) <= 260 or (p.get("own") or 0) >= 30}
+        except Exception: pass
+        cur = []
+        for p in R[sp]["players"]:
+            if not p.get("pos") or p["tm"] not in T: continue
+            cur.append([p["n"], p["tm"], p["pos"], p.get("age"), p.get("jer"), 1 if p["n"] in known else 0, p.get("id")])
+        # all time: every season of every player in the set (team that season, position, age that season), answers are seasons
+        # with a top-five finish or an award
+        seasons = []; TN = {}
+        for pp in people:
+            if pp["sp"] != sp or not pp.get("ts"): continue
+            pos = POS_LONG.get(pp.get("pos", ""), pp.get("pa") or "")
+            notable = {x[1] for x in pp.get("lead", [])} | {x[1] for x in pp.get("aw", [])}
+            by = {}
+            for y, tn in pp["ts"]: by.setdefault(y, []).append(tn)
+            for y, tns in by.items():
+                tn = tns[-1]; ab = franchise(sp, tn, teams)
+                age = None
+                if pp.get("dob"):
+                    # age on the day the season ended for NBA/NHL (labelled by end year) or on July 1 of the season year (NFL/MLB)
+                    by_, bm, bd = map(int, pp["dob"].split("-")); ref = (y, 2, 1) if sp in ("nba", "nhl") else (y, 9, 1)
+                    age = ref[0] - by_ - (1 if (ref[1], ref[2]) < (bm, bd) else 0)
+                if tn not in TN: TN[tn] = len(TN)
+                seasons.append([pp["n"], y, TN[tn], ab, pos, age, 1 if y in notable else 0, 1 if len(tns) > 1 else 0])
+        # the Daily Grid: what each player has done (teams by franchise, awards, league leads, college, draft, birthplace)
+        grid = []
+        for pp in people:
+            if pp["sp"] != sp or not pp.get("ts"): continue
+            tabs = sorted({franchise(sp, tn, teams) for _, tn in pp["ts"]} - {None})
+            g = {"n": pp["n"], "t": tabs, "f": round(1 + 2 * len(pp.get("aw", [])) + len(pp.get("lead", [])) + len(pp["ts"]) / 4, 1)}
+            aw = sorted({a[2] for a in pp.get("aw", []) if BIG_AW.search(a[2]) and not re.search(r"finals|conference|all-star|week|month", a[2], re.I)})
+            if aw: g["aw"] = aw
+            led = sorted({x[2] for x in pp.get("lead", []) if x[3] == 1 and not x[5]})
+            if led: g["led"] = led
+            t5 = sorted({x[2] for x in pp.get("lead", [])})
+            if t5: g["t5"] = t5
+            if pp.get("col") and sp in ("nfl", "nba"): g["col"] = pp["col"]
+            if pp.get("dr"): g["dr"] = pp["dr"]
+            if pp.get("ctry"): g["ctry"] = pp["ctry"]
+            if pp.get("heis"): g["heis"] = pp["heis"]
+            if pp.get("pos"): g["pos"] = POSG.get(sp, {}).get(POS_LONG.get(pp["pos"], pp.get("pa") or ""), "")
+            grid.append(g)
+        one = {"v": 1, "made": out["made"], "sp": sp, "teams": T, "posg": POSG.get(sp, {}), "tn": list(TN), "cur": cur, "all": seasons, "grid": grid,
+               "lab": {y: season_label(sp, y) for y in sorted({x[1] for x in seasons})}}
+        json.dump(one, open(os.path.join(OUT, f"pg_{sp}.json"), "w"), separators=(",", ":"), ensure_ascii=False)
+        print(f"  pgames {sp}: {len(cur)} current ({sum(1 for c in cur if c[5])} answers), {len(seasons)} seasons, {len(grid)} grid players", flush=True)

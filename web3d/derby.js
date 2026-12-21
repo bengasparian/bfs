@@ -74,7 +74,7 @@ export async function start(el,done,hud){
  const ballAt=t=>pitch.p0.clone().addScaledVector(pitch.v0,t).addScaledVector(pitch.a,.5*t*t);
  const toScreen=v=>{const p=v.clone().project(camera),r=S.renderer.domElement.getBoundingClientRect();return {x:(p.x+1)/2*r.width,y:(1-p.y)/2*r.height,h:r.height}};
  const SWING=.15;   // seconds from the tap until the bat reaches the plate
- const doSwing=p=>{if(phase!=='pitch'||swing||!pitch)return;swing={t:0,at:pitch.t+SWING,tap:p};batter.rate=30;setPose(batter,'batSwing',1);SND.swish()};
+ const doSwing=p=>{if(phase!=='pitch'||swing||!pitch)return;swing={t:0,at:pitch.t+SWING,tap:p};batter.rate=42;setPose(batter,'batLaunch',1);SND.swish()};
  S.onDown=p=>doSwing(p);S.onKey=()=>{const sc=toScreen(new THREE.Vector3(0,(ZONE.lo+ZONE.hi)/2,0));doSwing({x:sc.x,y:sc.y,h:sc.h})};
  const fly=(ev,la,phi)=>{const v=ev*.44704,a=phi*Math.PI/180,l=la*Math.PI/180;return {p:new THREE.Vector3(.1,.9,-.2),v:new THREE.Vector3(Math.sin(a)*Math.cos(l)*v,Math.sin(l)*v,-Math.cos(a)*Math.cos(l)*v),t:0,ev,la,phi,landed:false,hr:false,wall:false}};
  const accel=(v,h)=>{const s=v.length(),hz=Math.hypot(v.x,v.z)||1;
@@ -96,7 +96,7 @@ export async function start(el,done,hud){
   // the bat, a perfect one up to 117, and the launch angle sits in the home-run window (24-34 degrees) when you tap the middle of the ball
   // chasing a pitch out of the zone: you can still hit it, but never square (a real hitter's discipline is part of the game)
   const chase=!pitch.inZ,sq=clamp((1-Math.abs(dy)*.3-Math.pow(Math.abs(e)/.13,1.5)*.45-Math.abs(dx)*.08)*(chase?.72:1),0,1);
-  const ev=Math.round(clamp(72+45*Math.pow(sq,.85)+rand(-1.5,1.5),45,118)),la=Math.round(clamp(27+dy*30+rand(-2,2),-25,75)),phi=Math.round(e/.13*44+rand(-3,3));
+  const ev=Math.round(clamp(72+45*Math.pow(sq,.85),45,118)),la=Math.round(clamp(27+dy*30,-25,75)),phi=Math.round(e/.13*44);   // no dice: the same swing gives the same ball
   const tq=Math.abs(e)<.025?'PERFECT TIMING':Math.abs(e)<.06?'ON TIME':e<0?'A BIT EARLY':'A BIT LATE';
   const cq=sq>.82&&la>=20&&la<=36?'BARRELED':la>45?'GOT UNDER IT':la<8?'TOPPED IT':sq>.6?'SOLID CONTACT':'OFF THE END';
   if(chase&&cq!=='BARRELED'){S.grade('CHASED A BALL','ok',`Out of the zone · ${ev} mph off the bat. Let those go: a taken ball doesn't use a pitch`)}else
@@ -108,13 +108,14 @@ export async function start(el,done,hud){
   if(phase==='wait'&&t-waitT>.9){phase='pitch';newPitch();setPose(pitcher,'pitchSet',.9)}
   // the bat follows the hands; in the swing it sweeps from over his shoulder, through the zone, and around
   const hL=new THREE.Vector3(),hR=new THREE.Vector3();batter.bones.LeftHand.getWorldPosition(hL);batter.bones.RightHand.getWorldPosition(hR);bat.position.copy(hL).lerp(hR,.5);
-  const s=swing?clamp(swing.t/(SWING*2),0,1):0;const th=lerp(.15,Math.PI*1.25,ease(s)),el=s<.5?lerp(1.05,-.05,s*2):lerp(-.05,.6,(s-.5)*2);
-  bat.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(Math.sin(th)*Math.cos(el),Math.sin(el),Math.cos(th)*Math.cos(el)));
-  if(swing)swing.t+=dt;
+  // the bat points where the swing's keyframes say (from the knob toward the barrel), carried by both hands
+  if(batter.batDir){const q=new THREE.Quaternion();batter.obj.getWorldQuaternion(q);bat.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),batter.batDir.clone().applyQuaternion(q));bat.position.copy(hL).lerp(hR,.35)}
+  if(swing){swing.t+=dt;   // the swing, phase by phase: hips launch, hands through the zone, then the finish
+   if(swing.t>.07&&!swing.s2){swing.s2=1;setPose(batter,'batSwing',1)}if(swing.t>.2&&!swing.s3){swing.s3=1;batter.rate=11;setPose(batter,'batFollow',1)}}
   if(phase==='pitch'&&pitch){pitch.t+=dt;
    if(pitch.t<-.55)setPose(pitcher,'pitchSet',.9);else if(pitch.t<-.05)setPose(pitcher,'pitchCock',ease(clamp((pitch.t+.55)/.4,0,1)));else setPose(pitcher,'pitchThrow',1);
    if(window.__bfs3dAuto&&!swing&&pitch.t>=pitch.T-SWING-dt*.5){const sc=toScreen(ballAt(pitch.T));doSwing({x:sc.x,y:sc.y,h:sc.h})}   // test hook
-   if(pitch.t>=0){if(!pitch.thrown){pitch.thrown=true;ball.visible=true;SND.tone(160,.06,.15)}
+   if(pitch.t>=0){if(!pitch.thrown){pitch.thrown=true;ball.visible=true;SND.tone(160,.06,.15);if(!swing){batter.rate=7;setPose(batter,'batLoad',1)}}   // he loads and strides as the pitch comes
     if(!hit){ball.position.copy(ballAt(Math.min(pitch.t,pitch.T+.25)));ball.rotation.x+=dt*40}
     if(swing&&!swing.done&&pitch.t>=swing.at){swing.done=true;contact()}
     if(!hit&&pitch.t>pitch.T+.3&&!res){

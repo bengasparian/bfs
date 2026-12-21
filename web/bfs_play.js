@@ -16,9 +16,9 @@ const G={
  so:{n:'Shootout',sp:'nhl',k:'arcade',max:100,gap:20,d:'3D. Five breakaways. Deke to make the goalie bite, settle, then flick a clean shot to the open spot.'},
  fd:{n:'Flappy Dunk',sp:'nba',k:'arcade',max:100,gap:20,np:1,d:'Tap to bounce the ball through each hoop. Swishes count double; three in a row and you are on fire.'},
  hl:{n:'Higher or Lower',sp:'all',k:'know',max:150,gap:20,d:'Pick a sport. Two real numbers at a time, from this season and from great single seasons back to 2004: higher or lower? 10 a right answer, up to 15 in a row.'},
- gp:{n:'Guess the Player',sp:'all',k:'know',max:100,gap:20,d:'Pick a sport. A player from any season since 2004, and a different mix of clues each time: where he was born, his college, his draft, his size, his awards, the leaderboards he topped. Fewer clues, more points.'},
+ gp:{n:'Guess the Player',sp:'all',k:'know',max:100,gap:20,d:'Like Weddle: guess a player, and each guess shows how close you are (team, conference, division, position, age, number). Current players, all-time player-seasons, or the daily puzzle. Eight guesses.'},
  tr:{n:'Trivia Blitz',sp:'all',k:'know',max:100,gap:30,d:'Pick a sport. 10 questions from thousands: champions and MVPs back to 1980, World Cups back to 1930, Heisman winners, stat leaders and awards back to 2004, where players went to college, were born and were drafted, and this season\'s numbers. 90 seconds, and no repeats until you\'ve seen them all.'},
- gr:{n:'Daily Grid',sp:'nba',k:'know',max:200,gap:72000,d:'Nine squares, each a team and a stat. Name a player who fits each one. One puzzle a day.'},
+ gr:{n:'Daily Grid',sp:'all',k:'know',max:200,gap:72000,d:'Pick a league: a new 3x3 grid every day of teams, awards, league leads, colleges and draft spots. Rarer right answers score more.'},
  pick:{n:"Pick'em",sp:'all',k:'predict',srv:1,d:"Pick today's winners. A right pick pays more the less BFS believed in it (up to 40 a game)."},
 };
 const KINDS=[['arcade','Arcade','Timing and aim. Pure skill, a minute a game.'],['know','Know your stuff','Built from BFS\'s real, current numbers.'],['predict','Predict','Picks on real games, scored when they finish.']];
@@ -280,18 +280,26 @@ function celebrate(kind){const c=document.createElement('div');c.className='celx
 // the sports a knowledge game can use: teams come from each sport's data, players from the fantasy data (NFL: the NFL tools)
 const KSP=[['all','All sports'],['nfl','NFL'],['nba','NBA'],['nhl','NHL'],['mlb','MLB'],['soccer','Soccer'],['wnba','WNBA'],['college','College']];
 const PLAYS=['nfl','nba','nhl','mlb'];
-const tsOf=sp=>sp==='all'?B.TEAMS:sp==='soccer'?B.SOC.filter(x=>x!=='ucl'):sp==='college'?['ncaaf','ncaam']:[sp];
-async function pool(sp='all'){const T=tsOf(sp),PS=sp==='all'?PLAYS:PLAYS.includes(sp)?[sp]:[];
+const tsOf1=sp=>sp==='all'?B.TEAMS:sp==='soccer'?B.SOC.filter(x=>x!=='ucl'):sp==='college'?['ncaaf','ncaam']:[sp];
+const tsOf=sp=>[...new Set(String(sp).split(',').flatMap(tsOf1))];
+async function pool(sp='all'){const T=tsOf(sp),SS=String(sp).split(','),PS=SS.includes('all')?PLAYS:PLAYS.filter(k=>SS.includes(k));
  const [Ds,Fs]=await Promise.all([Promise.all(T.map(s=>B.data(s))),Promise.all(PS.filter(s=>s!=='nfl').map(s=>B.data(s+'_fantasy')))]);
  const teams=[];T.forEach((s,i)=>{const D=Ds[i];if(!D||!D.order)return;const coll=B.SP[s].coll;D.order.slice(0,coll?40:99).forEach(t=>{const m=D.teams[t];if(m&&m.n)teams.push({s,id:t,n:m.n,logo:m.logo,m,D})})});
  const players=[];PS.filter(s=>s!=='nfl').forEach((s,i)=>{const F=Fs[i];if(!F)return;F.players.slice(0,200).forEach(p=>players.push(Object.assign({s},p)))});
  if(PS.includes('nfl')&&typeof P!=='undefined')P.filter(p=>p.fpg!=null&&p.g>=3&&['QB','RB','WR','TE'].includes(p.p)).sort((a,b)=>b.fpg-a.fpg).slice(0,200).forEach(p=>players.push({s:'nfl',id:p.id,n:p.n,tm:p.t,pos:p.p,fp:p.fpg,season:{GP:p.g}}));
  return {teams,players,Ds,T,sp}}
 // before a knowledge game: which sport (remembered)
-function withSport(fn,needPlayers){return (el,done,hud)=>{let inner=null;const L=KSP.filter(([k])=>!needPlayers||k==='all'||PLAYS.includes(k));const cur=LS('bfs_ksp')||'all';
- hud('Pick a sport');el.innerHTML=`<div class="pq"><h3 class="spt">Pick a sport</h3><div class="kspk">${L.map(([k,n])=>`<button type="button" class="${k===cur?'btn':'ghost'}" data-ks="${k}">${k==='all'||k==='college'?'':`<svg viewBox="0 0 24 24" aria-hidden="true">${B.ICON[k]||''}</svg>`}${E(n)}</button>`).join('')}</div></div>`;
- el.querySelectorAll('[data-ks]').forEach(b=>b.onclick=()=>{LS('bfs_ksp',b.dataset.ks);inner=fn(el,done,hud,b.dataset.ks)});
- return {stop(){if(inner&&inner.stop)inner.stop()}}}}
+// the sport picker for the knowledge games: one sport, several (tap to add or remove) or all of them
+function withSport(fn,needPlayers){return (el,done,hud)=>{let inner=null;const L=KSP.filter(([k])=>!needPlayers||k==='all'||PLAYS.includes(k));
+ let sel=new Set(String(LS('bfs_ksp')||'all').split(',').filter(k=>L.some(([x])=>x===k)));if(!sel.size)sel.add('all');
+ const paint=()=>{hud('Pick your sports');el.innerHTML=`<div class="pq"><h3 class="spt">Pick your sports</h3><p class="bmut">One, a few, or all of them: tap to add or remove.</p><div class="kspk">${L.map(([k,n])=>`<button type="button" class="${sel.has(k)?'btn':'ghost'}" aria-pressed="${sel.has(k)}" data-ks="${k}">${k==='all'||k==='college'?'':`<svg viewBox="0 0 24 24" aria-hidden="true">${B.ICON[k]||''}</svg>`}${E(n)}</button>`).join('')}</div><div class="pgbtns"><button type="button" class="btn kspgo">Play${sel.has('all')?' · all sports':` · ${[...sel].map(k=>(KSP.find(x=>x[0]===k)||[,k])[1]).join(', ')}`}</button></div></div>`;
+  el.querySelectorAll('[data-ks]').forEach(b=>b.onclick=()=>{const k=b.dataset.ks;if(k==='all'){sel=new Set(['all'])}else{sel.delete('all');sel.has(k)?sel.delete(k):sel.add(k);if(!sel.size)sel.add('all')}paint()});
+  el.querySelector('.kspgo').onclick=()=>{const sp=[...sel].join(',');LS('bfs_ksp',sp);inner=fn(el,done,hud,sp)}};
+ paint();return {stop(){if(inner&&inner.stop)inner.stop()}}}}
+// one league at a time (the player games: Guess the Player and the Daily Grid)
+function oneLeague(fn,title){return (el,done,hud)=>{let inner=null;const cur=LS('bfs_pg_sp')||'nfl';hud('Pick a league');
+ el.innerHTML=`<div class="pq"><h3 class="spt">${E(title||'Pick a league')}</h3><div class="kspk">${PLAYS.map(k=>`<button type="button" class="${k===cur?'btn':'ghost'}" data-ks="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${B.ICON[k]||''}</svg>${E(LGN[k])}</button>`).join('')}</div></div>`;
+ el.querySelectorAll('[data-ks]').forEach(b=>b.onclick=()=>{LS('bfs_pg_sp',b.dataset.ks);inner=fn(el,done,hud,b.dataset.ks)});return {stop(){if(inner&&inner.stop)inner.stop()}}}}
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 function card(el,html){el.innerHTML=`<div class="pq">${html}</div>`}
@@ -302,7 +310,8 @@ function card(el,html){el.innerHTML=`<div class="pq">${html}</div>`}
 // ---- the knowledge-game question bank: real, current numbers from BFS (leaders, award races, team ratings, advanced stats) and
 // the history in Moments, in many question types, with easy, medium and hard versions (closer choices, deeper players)
 const LGN={nfl:'NFL',nba:'NBA',nhl:'NHL',mlb:'MLB',wnba:'WNBA',ncaaf:'college football',ncaam:'college basketball',epl:'Premier League',laliga:'La Liga',bund:'Bundesliga',seriea:'Serie A',ligue1:'Ligue 1',mls:'MLS'};
-const lsOf=sp=>sp==='all'?['nfl','nba','nhl','mlb','wnba','ncaaf','ncaam','epl','laliga','bund','seriea','ligue1','mls']:sp==='soccer'?['epl','laliga','bund','seriea','ligue1','mls']:sp==='college'?['ncaaf','ncaam']:[sp];
+const lsOf1=sp=>sp==='all'?['nfl','nba','nhl','mlb','wnba','ncaaf','ncaam','epl','laliga','bund','seriea','ligue1','mls']:sp==='soccer'?['epl','laliga','bund','seriea','ligue1','mls']:sp==='college'?['ncaaf','ncaam']:[sp];
+const lsOf=sp=>[...new Set(String(sp).split(',').flatMap(lsOf1))];   // several sports: 'nfl,nba'
 const catName=c=>String(c.n||'').replace(/^Average /,'').replace(/^3 points field goal percentage$/,'3-point percentage').replace(/Free Throws Percentage/,'free-throw percentage').toLowerCase();
 const low=c=>/goals against|earned run|walks plus hits|personal fouls/i.test(c.n||'');     // categories where lower leads
 const pick3=(L,a,n=3)=>shuffle(L.filter(x=>x!==a)).slice(0,n);
@@ -344,8 +353,8 @@ async function qbank(sp){const LS_=lsOf(sp);const [L,Ds,ADV]=await Promise.all([
   if(s==='nfl'){ask('epa_db','EPA per dropback (QBs)',p=>p.pos==='QB',v=>v.toFixed(2));ask('wopr','WOPR (receiver opportunity)',p=>p.pos==='WR'||p.pos==='TE',v=>v.toFixed(2));ask('havoc','BFS havoc plays',p=>['DL','LB','DB'].includes(p.pos),v=>String(v))}
   if(s==='nhl'){ask('p60','points per 60 minutes',p=>p.pos==='F',v=>v.toFixed(2));ask('gsaa','goals saved above average (goalies)',p=>p.pos==='G',v=>v.toFixed(1))}});
  // history: the Moments, by year
- if(sp==='all'||['nfl','nba','nhl','mlb','soccer','wnba','college','mma','boxing'].includes(sp)){const SPOF={'🏈':['nfl','college'],'🏀':['nba','wnba','college'],'🏒':['nhl'],'⚾':['mlb'],'⚽':['soccer'],'🥊':['mma','boxing']};
-  TY='hist';MOMENTS.forEach(m=>{const y=+(String(m[4]).match(/(\d{4})$/)||[])[1];if(!y||(sp!=='all'&&!(SPOF[m[3]]||[]).includes(sp)))return;
+ const SPL=String(sp).split(',');if(SPL.includes('all')||SPL.some(x=>['nfl','nba','nhl','mlb','soccer','wnba','college','mma','boxing'].includes(x))){const SPOF={'🏈':['nfl','college'],'🏀':['nba','wnba','college'],'🏒':['nhl'],'⚾':['mlb'],'⚽':['soccer'],'🥊':['mma','boxing']};
+  TY='hist';MOMENTS.forEach(m=>{const y=+(String(m[4]).match(/(\d{4})$/)||[])[1];if(!y||(!SPL.includes('all')&&!(SPOF[m[3]]||[]).some(x=>SPL.includes(x))))return;
    const o=uniq([y,...shuffle([y-8,y-5,y-3,y-2,y-1,y+1,y+2,y+3,y+5,y+8]).slice(0,3)]).map(String);add(m[1]>=5000?3:2,`${m[2]}: what year? ${m[5]}`,String(y),o,`${m[2]}: ${m[4]}`,'hist')})}
  return Q}
 // ten questions: 3 warm-ups, 4 pros, 3 experts, never more than two of one kind and never the same question twice
@@ -354,7 +363,7 @@ async function qbank(sp){const LS_=lsOf(sp);const [L,Ds,ADV]=await Promise.all([
 const SEENK='bfs_trseen';
 const qhash=s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return (h>>>0).toString(36)};
 function histMix(Q,H,sp){let seen;try{seen=new Set(JSON.parse(localStorage.getItem(SEENK)||'[]'))}catch(e){seen=new Set()}
- const want=sp==='all'?null:sp;const hist=(H&&H.q||[]).filter(q=>!want||q.sp===want).map(q=>({id:'h'+q.id,q:q.q,o:q.o,a:q.o[q.a],ex:q.x,d:q.d,ty:'h'+q.t}));
+ const want=String(sp).split(',').includes('all')?null:new Set(String(sp).split(','));const hist=(H&&H.q||[]).filter(q=>!want||want.has(q.sp)).map(q=>({id:'h'+q.id,q:q.q,o:q.o,a:q.o[q.a],ex:q.x,d:q.d,ty:'h'+q.t}));
  const cur=Q.map(q=>Object.assign({id:'c'+qhash(q.q)},q));
  const pool=hist.concat(cur);let fresh=pool.filter(q=>!seen.has(q.id));
  if(fresh.length<10){pool.forEach(q=>seen.delete(q.id));fresh=pool}               // seen them all: start the cycle again
@@ -402,76 +411,96 @@ function HL(el,done,hud,sp){let streak=0,alive=true;
     el.querySelector('.hlrow').classList.add(ok?'good':'bad');if(ok){streak++;if(streak>=15){setTimeout(()=>done(150,'A perfect 15 in a row.'),800);return}setTimeout(draw,1000)}else setTimeout(()=>done(streak*10,`${streak} in a row.`),1300)})};
   draw()})();return {stop(){alive=false}}}
 
-// ---- Guess the Player, all time: players from every season since 2004 (league leaders and award winners), with clues drawn at
-// random from ESPN's records of them: where he was born, his college, his draft, his size, the awards he won and the leaderboards
-// he topped. Each game picks a different mix, hard clues first; no clue just names his position.
-function GP(el,done,hud,sp){let alive=true,fb=null;
- (async()=>{const PP=await B.data('people').catch(()=>null);const LS_=lsOf(sp);
-  const pool=(PP&&PP.p||[]).filter(p=>LS_.includes(p.sp));
-  if(pool.length<40){fb=GP0(el,done,hud,sp);return}
-  const ht=x=>String(x||'').replace(/'\s*/,"'").replace(/"/,'"');
-  const clueSet=p=>{const lg=LGN[p.sp],H=[],M=[],Ez=[];
-   if(p.born)H.push(`Born in ${p.born}`);if(p.dob)H.push(`Born in ${p.dob.slice(0,4)}`);if(p.ht&&p.wt)H.push(`Listed at ${ht(p.ht)}, ${p.wt}`);
-   if(p.col&&p.sp!=='mlb'&&p.sp!=='nhl')H.push(`Played college ${p.sp==='nfl'?'football':'basketball'} at ${p.col}`);
-   if(p.bats&&p.throws)H.push(`Bats ${p.bats.toLowerCase()}, throws ${p.throws.toLowerCase()}`);
-   const minor=(p.lead||[]).filter(x=>x[3]>1&&!x[5]);if(minor.length){const x=rnd(minor);H.push(`Finished ${qord(x[3])} in the ${lg} in ${x[2]} in ${x[0]} (${x[4]})`)}
-   if(p.dr){M.push(p.dr[2]<=40?`Drafted in ${p.dr[0]}: round ${p.dr[1]}, pick ${p.dr[2]}`:`Drafted in ${p.dr[0]}, in round ${p.dr[1]}`);if(p.dt)M.push(`Drafted by the ${p.dt}`)}
-   if(p.heis)M.push(`Won the Heisman Trophy (${p.heis})`);
-   const yrs=[...new Set((p.lead||[]).map(x=>x[1]))];if(yrs.length>=2)M.push(`Was a top-five ${lg} leader in ${yrs.length} different seasons between ${p.lead[0][0]} and ${p.lead[p.lead.length-1][0]}`);
-   (p.aw||[]).forEach(a=>M.push(`Won the ${a[2]} for the ${a[0]} season`));
-   const led=(p.lead||[]).filter(x=>x[3]===1&&!x[5]);if(led.length){const x=rnd(led);Ez.push(`Led the ${lg} in ${x[2]} in ${x[0]} (${x[4]})`)}
-   if(p.ctry)Ez.push(`Born outside the U.S., in ${p.ctry}`);
-   const pick=(L,k)=>shuffle(L.slice()).slice(0,k);let C=[...pick(H,2),...pick(M,2),...pick(Ez,1)];
-   if(C.length<5)C=C.concat(pick([...H,...M,...Ez].filter(c=>!C.includes(c)),5-C.length));
-   C.push(`Plays (or played) in the ${lg}`);C.push(`Initials: ${p.n.split(' ').map(x=>x[0]).join('. ')}.`);return C};
-  let p,clues,t=0;do{p=rnd(pool);clues=clueSet(p);t++}while(clues.length<6&&t<50);
-  const names=uniq(pool.map(o=>o.n));let shown=1;const pts=()=>Math.max(20,100-(shown-1)*14);
-  const paint=msg=>{if(!alive)return;hud(`Clue ${shown}/${clues.length} · worth ${pts()} pts`);
-   card(el,`<p class="bmut">All-time · ${E(LS_.length>1?'any league':LGN[p.sp])} · players from every season since 2004</p><ol class="gpc">${clues.slice(0,shown).map(c=>`<li>${E(c)}</li>`).join('')}</ol><div class="gpin"><input id="gpq" placeholder="Type a name" autocomplete="off"><div id="gpac" class="gpac"></div></div>${msg?`<p class="bmut">${msg}</p>`:''}<div class="pgbtns"><button class="ghost" id="gpmore" type="button"${shown>=clues.length?' disabled':''}>Next clue (−14)</button><button class="ghost" id="gpgive" type="button">Give up</button></div>`);
-   const q=$('gpq'),ac=$('gpac');q.focus();
-   q.oninput=()=>{const v=q.value.toLowerCase().trim();ac.innerHTML=v.length<2?'':names.filter(x=>x.toLowerCase().includes(v)).slice(0,6).map(x=>`<button type="button" data-n="${E(x)}">${E(x)}</button>`).join('');
-    ac.querySelectorAll('[data-n]').forEach(bn=>bn.onclick=()=>{if(bn.dataset.n===p.n){done(pts(),`${p.n}, in ${shown} clue${shown>1?'s':''}.`)}else{if(shown<clues.length)shown++;paint(`Not ${E(bn.dataset.n)}.`)}})};
-   $('gpmore').onclick=()=>{shown=Math.min(clues.length,shown+1);paint()};$('gpgive').onclick=()=>done(0,`It was ${p.n}.`)};
-  paint()})();return {stop(){alive=false;if(fb)fb.stop()}}}
-// (the this-season version: used until the all-time player records have loaded)
-function GP0(el,done,hud,sp){let alive=true;
- (async()=>{const LS_=lsOf(sp).filter(s=>!['ncaam','ncaaf'].includes(s)||sp==='college');const [L,Ds]=await Promise.all([B.data('leaders'),Promise.all(LS_.map(s=>B.data(s).catch(()=>null)))]);
-  const by={};LS_.forEach((s,i)=>{const X=L&&L.sports&&L.sports[s];(X&&X.cats||[]).filter(c=>!/kickoff|personal fouls/i.test(c.n||'')).forEach(c=>(c.rows||[]).forEach((r,k)=>{const key=s+'|'+r.n;const o=by[key]=by[key]||{s,n:r.n,tm:r.tm,pos:r.pos,id:r.id,D:Ds[i],ranks:[]};o.ranks.push({c:c.n,k:k+1,dv:r.dv})}))});
-  const C=Object.values(by).filter(o=>o.ranks.length>=2&&o.tm);if(C.length<10){card(el,'<p>Not enough live numbers for this sport right now. Try All sports.</p>');return}
-  const p=rnd(C),lg=LGN[p.s],team=p.D&&Object.values(p.D.teams||{}).find(t=>t.ab===p.tm),R=p.ranks.slice().sort((a,b)=>b.k-a.k);
-  const clues=[`Ranks ${qord(R[0].k)} in the ${lg} in ${R[0].c.toLowerCase()} (${R[0].dv})`,`Ranks ${qord(R[1].k)} in ${R[1].c.toLowerCase()} (${R[1].dv})`,
-   ...(R[2]?[`Ranks ${qord(R[2].k)} in ${R[2].c.toLowerCase()} (${R[2].dv})`]:[]),p.pos?`Position: ${p.pos}`:`Plays in the ${lg}`,team&&team.conf?`His team plays in the ${team.conf}`:`League: ${lg}`,`Team: ${team?team.n:p.tm}`,`Initials: ${p.n.split(' ').map(x=>x[0]).join('. ')}.`];
-  const names=uniq(Object.values(by).map(o=>o.n));let shown=1;const pts=()=>Math.max(20,100-(shown-1)*15);
-  const paint=msg=>{if(!alive)return;hud(`Clue ${shown}/${clues.length} · worth ${pts()} pts`);
-   card(el,`<ol class="gpc">${clues.slice(0,shown).map(c=>`<li>${E(c)}</li>`).join('')}</ol><div class="gpin"><input id="gpq" placeholder="Type a name" autocomplete="off"><div id="gpac" class="gpac"></div></div>${msg?`<p class="bmut">${msg}</p>`:''}<div class="pgbtns"><button class="ghost" id="gpmore" type="button"${shown>=clues.length?' disabled':''}>Next clue (−15)</button><button class="ghost" id="gpgive" type="button">Give up</button></div>`);
-   const q=$('gpq'),ac=$('gpac');q.focus();
-   q.oninput=()=>{const v=q.value.toLowerCase().trim();ac.innerHTML=v.length<2?'':names.filter(x=>x.toLowerCase().includes(v)).slice(0,6).map(x=>`<button type="button" data-n="${E(x)}">${E(x)}</button>`).join('');
-    ac.querySelectorAll('[data-n]').forEach(bn=>bn.onclick=()=>{if(bn.dataset.n===p.n){done(pts(),`${p.n}, in ${shown} clue${shown>1?'s':''}.`)}else{if(shown<clues.length)shown++;paint(`Not ${E(bn.dataset.n)}.`)}})};
-   $('gpmore').onclick=()=>{shown=Math.min(clues.length,shown+1);paint()};$('gpgive').onclick=()=>done(0,`It was ${p.n} (${team?team.n:p.tm}).`)};
-  paint()})();return {stop(){alive=false}}}
+// ---- Guess the Player, Weddle-style: guess a player, and every guess shows how close you are (team, conference, division,
+// position, age, number, season), green for a match, yellow for close, arrows for higher or lower. Three modes:
+// Current players (this season's rosters), All-time (any player-season since 2004: the season counts, green if exact, yellow
+// within 2), and Daily (one season, the same puzzle for everyone today). Answers are players people know (fantasy-relevant
+// today; a top-five finish or an award for the all-time seasons). Eight guesses.
+const PGD={};const pgData=async sp=>PGD[sp]||(PGD[sp]=await fetch(`data/pg_${sp}.json?v=${Math.floor(Date.now()/36e5)}`).then(r=>r.ok?r.json():null).catch(()=>null));
+const daySeed=(s)=>{let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0}return ()=>((h=Math.imul(h^(h>>>15),2246822507)>>>0)/4294967296)};
+const CTRY={CAN:'Canada',USA:'USA',SWE:'Sweden',FIN:'Finland',RUS:'Russia',CZE:'Czechia',GER:'Germany',SUI:'Switzerland',SVK:'Slovakia',DEN:'Denmark',FRA:'France',AUT:'Austria',LAT:'Latvia',NOR:'Norway',AUS:'Australia',SLO:'Slovenia',BLR:'Belarus',UKR:'Ukraine',DOM:'Dominican Republic',VEN:'Venezuela',CUB:'Cuba',JPN:'Japan',PUR:'Puerto Rico',MEX:'Mexico',KOR:'South Korea',COL:'Colombia',PAN:'Panama',NED:'Netherlands'};
+function GPW(el,done,hud,sp){let alive=true;
+ (async()=>{const D=await pgData(sp);if(!alive)return;if(!D||!D.cur||!D.cur.length){card(el,'<p>The player list for this league is still loading. Try again in a few minutes.</p>');return}
+  const T=D.teams,PG=D.posg||{},lg=LGN[sp],day=B.etDay();
+  const years=Object.keys(D.lab).map(Number).sort((a,b)=>a-b),yLab=y=>D.lab[y]||String(y);
+  const pick=mode=>{
+   if(mode==='cur'){const A=D.cur.filter(r=>r[5]);const r=rnd(A);return {mode,ans:{n:r[0],tm:r[1],pos:r[2],age:r[3],jer:r[4],id:r[6]}}}
+   if(mode==='all'){const A=D.all.filter(r=>r[6]&&r[3]);const r=rnd(A);return {mode,ans:row(r)}}
+   const R=daySeed(day+'|'+sp);const yr=years.filter(y=>D.all.some(r=>r[1]===y&&r[6]&&r[3]));const Y=yr[Math.floor(R()*yr.length)];const A=D.all.filter(r=>r[1]===Y&&r[6]&&r[3]);
+   return {mode,Y,ans:row(A[Math.floor(R()*A.length)])}};
+  const row=r=>({n:r[0],y:r[1],tn:D.tn[r[2]],tm:r[3],pos:r[4],age:r[5],two:r[7]});
+  let G=null,guesses=[],over=false,mode=LS('bfs_gpw_mode')||'cur';
+  const opts=()=>G.mode==='cur'?D.cur.map(r=>({k:r[0]+'|'+r[1],lab:r[0],sub:`${T[r[1]]?T[r[1]][1]||r[1]:r[1]} · ${r[2]}`,v:{n:r[0],tm:r[1],pos:r[2],age:r[3],jer:r[4],id:r[6]}}))
+   :(G.mode==='all'?D.all:D.all.filter(r=>r[1]===G.Y)).filter(r=>r[3]).map(r=>({k:r[0]+'|'+r[1],lab:r[0],sub:`${yLab(r[1])} · ${D.tn[r[2]]}`,v:row(r)}));
+  let OPT=[];
+  const cell=(cls,txt,tip)=>`<span class="wd ${cls}"${tip?` title="${E(tip)}"`:''}>${txt}</span>`;
+  const num=(g,a,near)=>g==null||a==null?cell('','–'):g===a?cell('g',g):cell(Math.abs(g-a)<=near?'y':'',`${g} ${a>g?'↑':'↓'}`);
+  const cmp=g=>{const a=G.ans,tg=T[g.tm]||[],ta=T[a.tm]||[];const c=[];
+   c.push(g.tm===a.tm?cell('g',E(g.tm||'–'),tg[0]):cell(tg[3]&&tg[3]===ta[3]?'y':'',E(g.tm||'–'),(tg[0]||'')+(tg[3]&&tg[3]===ta[3]?' (same division)':'')));
+   c.push(cell(tg[2]&&tg[2]===ta[2]?'g':'',E(tg[2]||'–')));c.push(cell(tg[3]&&tg[3]===ta[3]?'g':'',E((tg[3]||'–').replace(/^(AFC|NFC|AL|NL) /,''))));
+   c.push(g.pos===a.pos?cell('g',E(g.pos)):cell(PG[g.pos]&&PG[g.pos]===PG[a.pos]?'y':'',E(g.pos||'–'),PG[g.pos]&&PG[g.pos]===PG[a.pos]?'Same position group':''));
+   if(G.mode==='all')c.push(g.y===a.y?cell('g',E(yLab(g.y))):cell(Math.abs(g.y-a.y)<=2?'y':'',`${E(yLab(g.y))} ${a.y>g.y?'↑':'↓'}`));
+   c.push(num(g.age,a.age,2));if(G.mode==='cur')c.push(num(g.jer!=null?+g.jer:null,a.jer!=null?+a.jer:null,2));return c.join('')};
+  const head=()=>`<div class="wdh"><span>Team</span><span>${sp==='mlb'?'League':'Conf'}</span><span>Div</span><span>Pos</span>${G.mode==='all'?'<span>Season</span>':''}<span>Age</span>${G.mode==='cur'?'<span>#</span>':''}</div>`;
+  const reveal=()=>{const a=G.ans;return `<div class="wdans">${G.mode==='cur'&&a.id?`<img src="https://a.espncdn.com/i/headshots/${sp}/players/full/${E(a.id)}.png" alt="" onerror="this.remove()">`:''}<div><b>${E(a.n)}</b><small>${E(G.mode==='cur'?(T[a.tm]||[a.tm])[0]:`${yLab(a.y)} ${a.tn}`)} · ${E(a.pos||'')}${a.age?` · age ${a.age}`:''}${a.jer?` · #${E(a.jer)}`:''}</small></div></div>`};
+  const paint=msg=>{if(!alive)return;const left=8-guesses.length;hud(`${lg} · ${G.mode==='cur'?'Current players':G.mode==='all'?'All-time':`Daily · ${yLab(G.Y)}`} · ${left} guess${left===1?'':'es'} left`);
+   el.innerHTML=`<div class="pq wdl"><div class="wdmodes">${[['cur','Current players'],['all','All-time'],['day','Daily']].map(([k,n])=>`<button type="button" class="${G.mode===k?'btn':'ghost'}" data-wm="${k}">${n}</button>`).join('')}</div>
+    <p class="bmut">${G.mode==='cur'?`Any player on a ${lg} roster right now.`:G.mode==='all'?`A ${lg} player-season (the answer is a season since 2004 with a top-five finish or an award): guess the player and the season. Season is green if exact, yellow within 2.`:`Today's puzzle, the same for everyone: a player from the ${yLab(G.Y)} ${lg} season.`} Green: match. Yellow: close (same division, same position group, within 2). Arrows: the answer is higher or lower.</p>
+    ${over?reveal():`<div class="gpin"><input id="wdq" placeholder="Guess a player (${8-guesses.length} left)" autocomplete="off"><div id="wdac" class="gpac"></div></div>`}
+    ${msg?`<p class="bmut">${msg}</p>`:''}
+    <div class="wdwrap">${guesses.length?head():''}${guesses.slice().reverse().map(g=>`<div class="wdg"><div class="wdn">${E(g.n)}${G.mode!=='cur'?` <small>${E(yLab(g.y))} · ${E(g.tn||'')}</small>`:''}</div><div class="wdr">${cmp(g)}</div></div>`).join('')}</div>
+    <div class="pgbtns">${over?'':'<button class="ghost" id="wdgive" type="button">Give up</button>'}</div></div>`;
+   el.querySelectorAll('[data-wm]').forEach(b=>b.onclick=()=>{if(b.dataset.wm===G.mode)return;LS('bfs_gpw_mode',b.dataset.wm);start(b.dataset.wm)});
+   const g=$('wdgive');if(g)g.onclick=()=>{over=true;paint('');setTimeout(()=>done(0,`It was ${G.ans.n}.`),1600)};
+   const q=$('wdq');if(!q)return;q.focus();
+   q.oninput=()=>{const v=q.value.toLowerCase().trim();const ac=$('wdac');const used=new Set(guesses.map(x=>x.n+'|'+(x.y||x.tm)));
+    ac.innerHTML=v.length<2?'':OPT.filter(o=>o.lab.toLowerCase().includes(v)&&!used.has(o.v.n+'|'+(o.v.y||o.v.tm))).slice(0,8).map((o,i)=>`<button type="button" data-o="${i}" data-k="${E(o.k)}">${E(o.lab)} <small>${E(o.sub)}</small></button>`).join('');
+    ac.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const o=OPT.find(x=>x.k===b.dataset.k);if(!o)return;guesses.push(o.v);
+     const a=G.ans,ok=o.v.n===a.n&&(G.mode==='cur'||o.v.y===a.y);
+     if(ok){over=true;const pts=Math.max(16,100-12*(guesses.length-1));paint(`Got it in ${guesses.length}.`);setTimeout(()=>done(pts,`${a.n} in ${guesses.length} guess${guesses.length>1?'es':''}.`),1600);return}
+     if(o.v.n===a.n&&G.mode==='all'){paint(`Right player, wrong season.`)}
+     else if(guesses.length>=8){over=true;paint('Out of guesses.');setTimeout(()=>done(0,`It was ${a.n}.`),2200)}else paint()})}};
+  const start=m=>{G=pick(m);guesses=[];over=false;OPT=opts();paint()};start(mode)})();
+ return {stop(){alive=false}}}
 
-// ---- Daily Grid (NBA): rows are teams, columns are stat lines; one puzzle a day, the same for everyone
-function GR(el,done,hud){let alive=true;
- (async()=>{const F=await B.data('nba_fantasy');const L=(F&&F.players||[]).filter(p=>p.tm&&p.n);if(L.length<60){card(el,'<p>NBA player data is not loaded right now.</p>');return}
-  const day=B.etDay(),seed=[...day].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);let s=seed;const R=()=>(s=(s*1664525+1013904223)>>>0)/4294967296;
-  const v=(p,k)=>{const x=(p.season||{})[k];return x!=null?+x:null};
-  const C=[['PTS',15,'15+ points'],['REB',7,'7+ rebounds'],['AST',5,'5+ assists'],['3PM',2,'2+ threes'],['STL',1.2,'1.2+ steals'],['BLK',1,'1+ block'],['PTS',22,'22+ points']].filter(([k])=>L.some(p=>v(p,k)!=null));
-  const fits=(p,t,c)=>p.tm===t&&v(p,c[0])!=null&&v(p,c[0])>=c[1];
-  let rows,cols,k=0;
-  do{const tms=[...new Set(L.map(p=>p.tm))];rows=[];while(rows.length<3){const t=tms[Math.floor(R()*tms.length)];if(!rows.includes(t))rows.push(t)}cols=[];while(cols.length<3){const c=C[Math.floor(R()*C.length)];if(!cols.includes(c))cols.push(c)}k++}
-  while(k<200&&!rows.every(t=>cols.every(c=>L.some(p=>fits(p,t,c)))));
-  if(!rows.every(t=>cols.every(c=>L.some(p=>fits(p,t,c))))){card(el,'<p>Today\'s grid could not be built. Try again tomorrow.</p>');return}
-  const used=new Set(),cell={};let left=9,active=null;
-  const paint=()=>{if(!alive)return;const got=Object.keys(cell).length;hud(`${got}/9 · ${got*20+(got===9?20:0)} pts`);
-   card(el,`<div class="grd"><span></span>${cols.map(c=>`<b>${E(c[2])}</b>`).join('')}${rows.map((t,i)=>`<b>${E(t)}</b>${cols.map((c,j)=>{const x=cell[i+'_'+j];return `<button type="button" class="grc${x?' ok':''}" data-c="${i}_${j}"${x?' disabled':''}>${x?E(x):'?'}</button>`}).join('')}`).join('')}</div>
-   ${active?`<div class="gpin"><input id="grq" placeholder="Player for ${E(rows[+active.split('_')[0]])} with ${E(cols[+active.split('_')[1]][2])}" autocomplete="off"><div id="grac" class="gpac"></div></div>`:'<p class="bmut">Tap a square. Each player can be used once. Season averages from BFS\'s NBA fantasy data.</p>'}
-   <div class="pgbtns"><button class="ghost" id="grdone" type="button">Finish</button></div><p class="bmut">Guesses left: ${left}</p>`);
-   el.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{active=b.dataset.c;paint()});$('grdone').onclick=fin;
-   const q=$('grq');if(q){q.focus();q.oninput=()=>{const t=q.value.toLowerCase().trim();$('grac').innerHTML=t.length<2?'':L.filter(p=>p.n.toLowerCase().includes(t)).slice(0,6).map(p=>`<button type="button" data-p="${E(p.id)}">${E(p.n)} <small>${E(p.tm)}</small></button>`).join('');
-    $('grac').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const p=L.find(x=>String(x.id)===b.dataset.p),[i,j]=active.split('_').map(Number);left--;
-     if(p&&!used.has(p.id)&&fits(p,rows[i],cols[j])){cell[active]=p.n;used.add(p.id);toast(`${E(p.n)} fits.`,'good')}else toast(p&&used.has(p.id)?'Already used.':'Not a fit.','bad');
-     active=null;if(left<=0||Object.keys(cell).length===9)fin();else paint()})}}};
-  const fin=()=>{if(!alive)return;alive=false;const got=Object.keys(cell).length;done(got*20+(got===9?20:0),`${got} of 9 squares.`)};
+// ---- Daily Grid: a 3x3 board per league, different every day. Each square is a row category and a column category (teams,
+// awards, league leads, colleges, the draft...); name a player who fits both. Nine guesses, each player once. Rarer correct
+// answers score more: the rarity is BFS's estimate of how many people would think of that player (from how decorated and
+// how long-serving each player who fits is), shown as a ball-knowledge percentage.
+function GRD(el,done,hud,sp){let alive=true;
+ (async()=>{const D=await pgData(sp);if(!alive)return;if(!D||!D.grid||D.grid.length<80){card(el,'<p>The Daily Grid for this league is still loading. Try again in a few minutes.</p>');return}
+  const P=D.grid,T=D.teams,day=B.etDay(),R=daySeed('grid|'+day+'|'+sp);const r=()=>R();const pk=a=>a[Math.floor(r()*a.length)];
+  const cnt={};const bump=(k,lab,fn)=>{(cnt[k]=cnt[k]||{k,lab,fn,n:0}).n++};
+  P.forEach(p=>{p.t.forEach(t=>T[t]&&bump('t:'+t,T[t][0],x=>x.t.includes(t)));(p.aw||[]).forEach(a=>bump('aw:'+a,a.replace(/^(AP |NBA |NHL |MLB )/,''),x=>(x.aw||[]).includes(a)));
+   (p.led||[]).forEach(a=>bump('led:'+a,`Led the ${LGN[sp]} in ${a}`,x=>(x.led||[]).includes(a)));(p.t5||[]).forEach(a=>bump('t5:'+a,`Top 5 in ${a} in a season`,x=>(x.t5||[]).includes(a)));
+   if(p.col)bump('col:'+p.col,`Played college at ${p.col}`,x=>x.col===p.col);if(p.dr&&p.dr[1]===1)bump('r1','First-round pick',x=>x.dr&&x.dr[1]===1);
+   if(p.dr&&p.dr[2]<=10&&p.dr[1]===1)bump('top10','Top-10 draft pick',x=>x.dr&&x.dr[1]===1&&x.dr[2]<=10);if(p.dr&&p.dr[1]>=3)bump('late','Drafted in round 3 or later',x=>x.dr&&x.dr[1]>=3);
+   if(p.ctry&&p.ctry!=='USA')bump('intl','Born outside the USA',x=>x.ctry&&x.ctry!=='USA');if(p.heis)bump('heis','Won the Heisman',x=>!!x.heis)});
+  const C=Object.values(cnt);const teams=C.filter(c=>c.k[0]==='t'&&c.k[1]===':'&&c.n>=12),feats=C.filter(c=>c.k[0]!=='t'||c.k[1]!==':').filter(c=>c.n>=6);
+  const fits=(a,b)=>P.filter(p=>a.fn(p)&&b.fn(p));
+  let rows,cols,tries=0;
+  do{tries++;const tt=[...teams].sort(()=>r()-.5);const ff=[...feats].sort(()=>r()-.5);const nf=r()<.5?1:2;
+   rows=tt.slice(0,3);cols=tt.slice(3,3+(3-nf)).concat(ff.slice(0,nf));cols.sort(()=>r()-.5)}
+  while(tries<600&&!rows.every(a=>cols.every(b=>fits(a,b).length>=2)));
+  if(!rows.every(a=>cols.every(b=>fits(a,b).length>=1))){card(el,'<p>Today\'s grid could not be built for this league. Try another league.</p>');return}
+  const key='bfs_grd_'+sp+'_'+day;let S0;try{S0=JSON.parse(localStorage.getItem(key)||'null')}catch(e){}
+  const st=S0||{cells:{},left:9,used:[]};let active=null;const save=()=>{try{localStorage.setItem(key,JSON.stringify(st))}catch(e){}};
+  const share=(cat,p)=>{const F=fits(cat[0],cat[1]);const tot=F.reduce((s,x)=>s+x.f,0)||1;return p.f/tot};
+  const lab=c=>c.k.startsWith('t:')?`<img src="${E(T[c.k.slice(2)][4]||'')}" alt="" onerror="this.remove()"><span>${E(T[c.k.slice(2)][1]||T[c.k.slice(2)][0])}</span>`:`<span>${E(c.lab)}</span>`;
+  const finish=()=>{const got=Object.values(st.cells);const pts=got.reduce((s,c)=>s+c.pts,0);const bk=got.length?Math.round(100*got.reduce((s,c)=>s+(1-c.sh),0)/9):0;
+   done(Math.min(200,pts),`${got.length}/9 squares · ball knowledge ${bk}% (rarer answers score more).`)};
+  const paint=msg=>{if(!alive)return;const got=Object.values(st.cells),pts=got.reduce((s,c)=>s+c.pts,0);hud(`${LGN[sp]} grid · ${got.length}/9 · ${pts} pts · ${st.left} guesses left`);
+   el.innerHTML=`<div class="pq grd2"><p class="bmut">${LGN[sp]} · ${E(B.niceDay(day))} · a new grid every day. Name a player who fits the row and the column. Every player since 2004 who led a leaderboard or won an award counts.</p>
+    <div class="grdb"><span></span>${cols.map(c=>`<b class="grh">${lab(c)}</b>`).join('')}${rows.map((a,i)=>`<b class="grh">${lab(a)}</b>${cols.map((b,j)=>{const x=st.cells[i+'_'+j];return `<button type="button" class="grc2${x?' ok':''}${active===i+'_'+j?' on':''}" data-c="${i}_${j}"${x?' disabled':''}>${x?`<b>${E(x.n)}</b><small>${Math.max(1,Math.round(x.sh*100))}% rarity · +${x.pts}</small>`:'?'}</button>`}).join('')}`).join('')}</div>
+    ${active?`<div class="gpin"><input id="grq2" placeholder="${E(rows[+active[0]].lab)} + ${E(cols[+active[2]].lab)}" autocomplete="off"><div id="grac2" class="gpac"></div></div>`:`<p class="bmut">Tap a square.</p>`}
+    ${msg?`<p class="bmut">${msg}</p>`:''}<div class="pgbtns"><button class="ghost" id="grfin" type="button">${st.left<=0||got.length===9?'See score':'Finish'}</button></div></div>`;
+   el.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{active=b.dataset.c;paint()});$('grfin').onclick=finish;
+   const q=$('grq2');if(q){q.focus();q.oninput=()=>{const v=q.value.toLowerCase().trim();$('grac2').innerHTML=v.length<2?'':P.filter(p=>p.n.toLowerCase().includes(v)).slice(0,8).map(p=>`<button type="button" data-p="${E(p.n)}">${E(p.n)}</button>`).join('');
+    $('grac2').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const p=P.find(x=>x.n===b.dataset.p),[i,j]=active.split('_').map(Number);st.left--;
+     if(st.used.includes(p.n)){paint('Already used.');save();return}
+     if(rows[i].fn(p)&&cols[j].fn(p)){const sh=share([rows[i],cols[j]],p);const pts=10+Math.round(12*(1-sh));st.cells[active]={n:p.n,sh,pts};st.used.push(p.n);active=null;save();
+      if(Object.keys(st.cells).length===9||st.left<=0){paint(`${p.n} fits.`);setTimeout(finish,900)}else paint(`${p.n} fits: ${Math.max(1,Math.round(sh*100))}% rarity, +${pts}.`)}
+     else{active=null;save();if(st.left<=0){paint(`${p.n} doesn't fit. Out of guesses.`);setTimeout(finish,900)}else paint(`${p.n} doesn't fit that square.`)}})}}};
   paint()})();return {stop(){alive=false}}}
 
 // ---- Pick'em: today's games across sports, saved on this device and in your account; scored after the games
@@ -492,7 +521,7 @@ function PICK(el,done,hud){let alive=true;
 async function savePicks(day,mine,games,odds){if(!signedIn()||!(await rulesLive()))return;const W2=[];
  for(const [k,w] of Object.entries(mine)){const x=games.find(y=>y.s+':'+y.g.id===k);if(!x)continue;const o=odds(x);W2.push(upd(`picks/${uid()}/p/${k.replace(':','_')}`,{s:x.s,g:String(x.g.id),w,p:o?(w==='h'?o.h:w==='a'?o.a:o.d):null,day},null,['at']))}
  if(W2.length)await fsCommit(W2)}
-const GAMES={hl:withSport(HL),gp:withSport(GP),tr:withSport(TR),gr:GR,pick:PICK};
+const GAMES={hl:withSport(HL),gp:oneLeague(GPW,'Guess the Player: pick a league'),tr:withSport(TR),gr:oneLeague(GRD,'Daily Grid: pick a league'),pick:PICK};
 
 // ------------------------------------------------------------------ the header points badge and sign-in refresh
 function badge(){const acc=$('accbtn');if(!acc||$('ptsbadge'))return;const a=document.createElement('a');a.id='ptsbadge';a.className='ptsb';a.href='#s/play/games';a.hidden=true;a.title='Your BFS points';acc.before(a)}

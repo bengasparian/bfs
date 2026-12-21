@@ -60,20 +60,30 @@ export async function start(el,done,hud){
  // the shooter
  const me=await player('basketball','#1d4ed8','#facc15',30,'BFS');scene.add(me.obj);me.play('idle');
  const _kh=new THREE.Vector3(0,1.95,0),_kp=a=>[a.obj.position,a.obj.position.clone().add(_kh)];S.keep=()=>[].concat(_kp(me)).filter(Boolean);   // keep the players on screen
- const LV=await S.intro({id:'ft',sport:'Basketball',title:'Around the World',how:['Ten spots from the free-throw line out to the logo, worth more the further out you go.','Shot meter, 2K style: press and hold to rise into your jumper, slide left or right to aim (the dotted line shows the shot), and let go at the top, in the green.','Your aim drifts as you rise (more from deep): slide against it to keep the dotted line green on the rim.','Dead center is an EXCELLENT release. The green shrinks from deep and at higher levels. Three makes in a row and you are ON FIRE: a bigger green, a steadier aim and a bonus.']}),D=lvD(LV);
+ const LV=await S.intro({id:'ft',sport:'Basketball',title:'Around the World',how:['Ten spots, a new set every game, from the free-throw line to way downtown: worth more the further out you go, and one MONEY SPOT is worth double.','Shot meter, 2K style: press and hold to rise into your jumper, slide left or right to aim (the dotted line shows the shot), and let go at the top, in the green.','Your aim drifts as you rise (more from deep): slide against it to keep the dotted line green on the rim.','Dead center is an EXCELLENT release. The green shrinks from deep and at higher levels. Three makes in a row and you are ON FIRE: a bigger green, a steadier aim and a bonus.']}),D=lvD(LV);
  // the shot meter, 2K style: press and hold to rise into your jumper (the meter fills), slide left or right while you hold to
  // aim (the dotted line shows the shot), and let go at the top, in the green. The green is narrower from further out and at
  // higher levels; dead center is an EXCELLENT release that goes exactly down the dotted line. Early comes up short, late long.
  let n=0,pts=0,made_=0,streak=0,phase='aim',shot=null,res=null,resT=0,drag=null;
  const onFire=()=>streak>=3;
- const spot=()=>SPOTS[Math.min(n,9)],dist=()=>Math.hypot(spot().x,spot().z);
+ // a different set of ten spots every game (free throw first, a deep one last), each worth more the further out it is, and one
+ // MONEY SPOT worth double: so no two games play the same
+ const side=a=>Math.abs(a)<.18?'':a<0?'Left ':'Right ';
+ const ring=(r,lo,hi,nm)=>{const a=(Math.random()<.5?-1:1)*rand(lo,hi);const corner=r>6.6&&Math.abs(a)>1.15;const R=corner?6.65:r;let x=R*Math.sin(a),z=Math.max(.55,R*Math.cos(a));
+  const lab=corner?'corner three':nm+(Math.abs(a)>1.0?' baseline':Math.abs(a)>.45?' wing':' top');return {n:(side(a)+lab).replace(/^./,c=>c.toUpperCase()),x,z}};
+ const RUN=[{n:'Free throw',x:0,z:4.19},ring(1.9,.3,1.2,'short'),ring(2.6,.2,1.3,'short'),ring(4.6,.1,1.3,'mid-range'),ring(5.2,.2,1.3,'mid-range'),
+  ring(7.3,0,1.4,'three'),ring(7.3,0,1.4,'three'),ring(7.3,.3,1.45,'three'),ring(rand(8.6,9.6),0,.7,'deep three'),Math.random()<.5?{n:'From the logo',x:0,z:12.7}:ring(rand(10.5,11.5),0,.45,'way downtown')];
+ RUN.forEach(q=>{const d=Math.hypot(q.x,q.z);q.v=Math.round(5+d*.95)});
+ {const m=3+Math.floor(Math.random()*6);RUN[m].v*=2;RUN[m].money=true;RUN[m].n='Money spot: '+RUN[m].n.toLowerCase()}
+ const spot=()=>RUN[Math.min(n,9)],dist=()=>Math.hypot(spot().x,spot().z);
  const GC=.9;                                                                     // where the green sits on the meter (the top of the jump)
- const zoneW=()=>{const d=dist();return clamp(.085-d*.0035,.035,.08)*(1-D*.45)*(onFire()?1.45:1)};   // half-width of the green
+ const zoneW=()=>{const d=dist();return clamp(.078-d*.0034,.028,.072)*(1-D*.5)*(onFire()?1.35:1)};   // half-width of the green: smaller from deep and at higher levels
  const chg=S.charge({fill:.62,label:'RELEASE'});const setZones=()=>{const w=zoneW();chg.zones([[GC-w,GC+w,'green'],[GC-w-.06,GC-w,'amber'],[GC+w,GC+w+.06,'amber'],[1.06,1.15,'red']])};
  const tick=()=>{hud(`Spot ${Math.min(n+1,10)}/10 · ${pts} pts`);S.bug(`${spot().n.toUpperCase()} · ${spot().v} PTS`,`${made_} MADE${onFire()?' · 🔥 ON FIRE':''}`)};
  const place=()=>{const s=spot();me.obj.position.set(s.x,0,s.z);me.obj.rotation.set(0,Math.atan2(-s.x,-s.z),0);setPose(me,{},0);me.play('idle');
   const back=new THREE.Vector3(s.x,0,s.z).normalize();if(back.lengthSq()<.01)back.set(0,0,1);
-  camera.position.set(s.x+back.x*3.2+(s.x<0?.9:-.9)*(Math.abs(s.x)>3?1:.4),2.65,s.z+back.z*3.2+.6);camera.lookAt(0,RIM_H-.25,0);
+  // over his shoulder, as close as the screen allows with him and the whole rim and backboard in view
+  if(!S.frameShot(new THREE.Vector3(s.x,0,s.z),[new THREE.Vector3(0,RIM_H,0),new THREE.Vector3(0,RIM_H+1.15,-.3)],{side:s.x<0?.55:-.55,look:.5,hmin:2.0,hmax:3.6})){camera.position.set(s.x+back.x*3.2+(s.x<0?.9:-.9)*(Math.abs(s.x)>3?1:.4),2.65,s.z+back.z*3.2+.6);camera.lookAt(0,RIM_H-.25,0)}
   ball.position.set(s.x,1.1,s.z);shot=null;res=null;setZones();tick();drawGuide(0);
   S.tip(n===0?'Hold to rise · slide to aim · let go at the top, in the green':'')};
  const GN=48,gP=new Float32Array(GN*3),guide=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(gP,3)),new THREE.PointsMaterial({color:'#ffffff',size:.05,transparent:true,opacity:.85,depthWrite:false}));guide.visible=false;guide.frustumCulled=false;scene.add(guide);
@@ -82,11 +92,11 @@ export async function start(el,done,hud){
  // levels. Slide against it to keep the dotted line on the rim: what counts is where it points when you let go.
  const swayAmp=()=>(.006+dist()*.0016)*(1+D*1.4)*(onFire()?.6:1),swayHz=()=>.55+D*.35;
  const sway=d=>{const u=S.t-d.t0;return swayAmp()*(Math.sin(u*swayHz()*Math.PI*2+d.ph)+.45*Math.sin(u*swayHz()*4.1+d.ph*2))*Math.min(1,u*4)};
- const AIMTOL=()=>.010+.006*(1-D);                                                // how far off line still drops (radians)
+ const AIMTOL=()=>Math.min(.010+.006*(1-D),.12/Math.max(4,dist()));               // how far off line still drops (radians): never more than the rim allows from this spot
  const drawGuide=yaw=>{const L=launchOf(0,yaw);const q=L.p.clone(),v=L.v.clone();const show=Math.round(GN*(1-D*.55));let n_=0;
   for(let k=0;k<GN;k++){for(let s=0;s<3;s++){v.y-=G*.012;q.addScaledVector(v,.012)}if(k<show&&q.y>0){gP.set([q.x,q.y,q.z],k*3);n_=k+1}}guide.geometry.setDrawRange(0,n_);guide.geometry.attributes.position.needsUpdate=true;guide.visible=true;
   guide.material.color.set(Math.abs(yaw)<AIMTOL()?'#4ade80':'#ffffff')};   // green: lined up on the rim
- S.onDown=p=>{if(phase!=='aim')return;drag={x0:p.x,yaw:0,t0:S.t,ph:rand(0,6.28)};chg.start();setPose(me,'shootSet',1);SND.tone&&SND.tone(220,.04,.04)};
+ S.onDown=p=>{if(phase!=='aim')return;drag={x0:p.x,yaw:0,t0:S.t,ph:rand(0,6.28)};chg.start();me.rate=18;setPose(me,'shootDip',1);SND.tone&&SND.tone(220,.04,.04)};
  S.onMove=(p,path)=>{if(!drag)return;drag.yaw=yawOf(p,drag)};
  S.onUp=(p,path)=>{if(!drag)return;const d=drag;drag=null;const v=chg.stop();guide.visible=false;const aimErr=d.yaw+sway(d);
   if(S.t-d.t0<.1){setPose(me,{},0);S.tip('Hold to rise into the shot, then let go at the top');return}
@@ -99,8 +109,9 @@ export async function start(el,done,hud){
   const offLine=Math.abs(aimErr)>AIMTOL();if(offLine&&tier==='perfect'){tier='good'}
   S.grade(offLine&&(tier==='perfect'||tier==='good')?(aimErr<0?'GOOD RELEASE, PULLED LEFT':'GOOD RELEASE, PUSHED RIGHT'):txt,offLine&&tier==='good'?'ok':tier,sub||(offLine?'Slide against the drift to stay on line':`Release ${Math.round(clamp(100-Math.abs(err)/.25*100,0,100))}%`));
   // inside the green the shot follows the guide (a whisker off unless EXCELLENT); outside it comes up short or long
-  const e=tier==='perfect'?0:tier==='good'?err*.12+rand(-.004,.004):err*.55;
-  shoot(e,aimErr,tier)};
+  // a green release on line is a make, every time: no hidden luck. Outside the green the miss follows the error exactly
+  const e=tier==='perfect'?0:tier==='good'?err*.05:err*.55;
+  shoot(e,offLine?aimErr:aimErr*.5,tier)};
  // the launch: e is the release error (0 = the arc that drops through the middle of the rim)
  const launchOf=(e,yaw)=>{const s=spot();
   const from=new THREE.Vector3(s.x,2.35,s.z).add(new THREE.Vector3(-s.x,0,-s.z).normalize().multiplyScalar(.25));
@@ -121,7 +132,7 @@ export async function start(el,done,hud){
   if(!b.made&&prevAbove&&below&&b.v.y<0&&hd<RIM_R-BALL_R*.55+(onFire()?.035:0)){b.made=true;swish=1}
   b.prevY=b.p.y};
  S.onFrame=(dt,t)=>{me.update(dt);if(!shot&&me.bones.LeftHand){const hl=new THREE.Vector3(),hr=new THREE.Vector3();me.bones.LeftHand.getWorldPosition(hl);me.bones.RightHand.getWorldPosition(hr);const want=hl.lerp(hr,.5);const fw=new THREE.Vector3(-spot().x,0,-spot().z).normalize().multiplyScalar(.1);ball.position.lerp(want.add(fw),1-Math.exp(-dt*20))}   // the ball sits in his hands, never inside him
- if(drag)drawGuide(drag.yaw+sway(drag));me.obj.position.y=drag?Math.sin(clamp(chg.value/1.1,0,1)*Math.PI*.5)*.42:shot&&shot.t<.35?Math.max(0,.42-shot.t*1.6):0;fans.update(t,dt);ribT.offset.x=(t*.04)%1;swish=Math.max(0,swish-dt*1.5);drawNet(t);
+ if(drag){drawGuide(drag.yaw+sway(drag));if(!drag.up&&S.t-drag.t0>.16){drag.up=1;me.rate=14;setPose(me,'shootSet',1)}}   // dip, then rise into the set pointme.obj.position.y=drag?Math.sin(clamp(chg.value/1.1,0,1)*Math.PI*.5)*.42:shot&&shot.t<.35?Math.max(0,.42-shot.t*1.6):0;fans.update(t,dt);ribT.offset.x=(t*.04)%1;swish=Math.max(0,swish-dt*1.5);drawNet(t);
   if(window.__bfs3dAuto&&phase==='aim'&&!shot)shoot(0,0,'perfect');   // test hook
   if(shot){shot.t+=dt;for(let k=0;k<8;k++)step(dt/8);ball.position.copy(shot.p);ball.rotation.x-=dt*12;
    if(onFire()){const f=fireP.find(q=>q.l<=0);if(f){f.l=.5;f.m.position.copy(shot.p);f.m.visible=true}}

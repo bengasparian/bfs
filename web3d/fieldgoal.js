@@ -57,7 +57,7 @@ export async function start(el,done,hud){
   kicker.obj.position.set(spot.x-1.2,0,spot.z+2.6);kicker.obj.rotation.y=Math.atan2(1.2,-2.6);kicker.play('idle');setPose(kicker,{},0);
   line.forEach(L=>{L.a.obj.position.set(spot.x+L.dx,0,spot.z-(L.def?7.9:6.6));L.a.obj.rotation.y=L.def?0:Math.PI;setPose(L.a,'keeperReady',.9);L.a.play('idle');L.jump=null});
   ball.position.set(spot.x,.28,spot.z);ball.rotation.set(-1.25,0,0);trN=0;trail.visible=false;
-  camera.position.set(spot.x*.6+.3,2.2,spot.z+7.5);camera.lookAt(spot.x*.15,4.2,0);tick();S.tip(i===0?'Drag left or right to aim into the wind · let go to lock it':windTxt(wind))};
+  if(!S.frameShot(new THREE.Vector3(spot.x-1.2,0,spot.z+2.6),[new THREE.Vector3(-HALF,BAR+3.5,0),new THREE.Vector3(HALF,BAR+3.5,0),new THREE.Vector3(spot.x,0,spot.z)],{side:.4,look:.45,hmin:1.8,hmax:3.4,dmin:2})){camera.position.set(spot.x*.6+.3,2.2,spot.z+7.5);camera.lookAt(spot.x*.15,4.2,0)}tick();S.tip(i===0?'Drag left or right to aim into the wind · let go to lock it':windTxt(wind))};
  setup();S.call(`${DIST[0]} YARDS`,'gold','Eight kicks. Make them all.');setTimeout(()=>{phase='aim'},900);
  const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),0),hit=new THREE.Vector3();
  const toGoal=p=>{ray.setFromCamera(new THREE.Vector2(p.x/p.w*2-1,-(p.y/p.h)*2+1),camera);return ray.ray.intersectPlane(plane,hit)?hit.clone():null};

@@ -22,7 +22,7 @@ ALIGN = {
          **{t: ("West", "Pacific") for t in ("GS", "LAC", "LAL", "PHX", "SAC")}, **{t: ("West", "Southwest") for t in ("DAL", "HOU", "MEM", "NO", "SA")}},
  "nhl": {**{t: ("East", "Atlantic") for t in ("BOS", "BUF", "DET", "FLA", "MTL", "OTT", "TB", "TOR")},
          **{t: ("East", "Metropolitan") for t in ("CAR", "CBJ", "NJ", "NYI", "NYR", "PHI", "PIT", "WSH")},
-         **{t: ("West", "Central") for t in ("CHI", "COL", "DAL", "MIN", "NSH", "STL", "UTA", "WPG")},
+         **{t: ("West", "Central") for t in ("CHI", "COL", "DAL", "MIN", "NSH", "STL", "UTA", "UTAH", "WPG")},
          **{t: ("West", "Pacific") for t in ("ANA", "CGY", "EDM", "LA", "SJ", "SEA", "VAN", "VGK")}},
  "mlb": {**{t: ("AL", "AL East") for t in ("BAL", "BOS", "NYY", "TB", "TOR")}, **{t: ("AL", "AL Central") for t in ("CHW", "CLE", "DET", "KC", "MIN")},
          **{t: ("AL", "AL West") for t in ("ATH", "HOU", "LAA", "SEA", "TEX")}, **{t: ("NL", "NL East") for t in ("ATL", "MIA", "NYM", "PHI", "WSH")},

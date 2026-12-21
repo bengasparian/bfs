@@ -20,6 +20,7 @@ export async function start(el,done,hud){
   hoops.push({x:nextX,y0:hy,y:hy,ph:rand(0,6),mov:hoops.length>3&&Math.random()<D*.85?rand(.4,.8+D*.6):0,done:false,touched:false,sw:0});nextX+=GAP*rand(.95,1.08)};
  for(let i=0;i<6;i++)addHoop();
  const tick=()=>{hud(`${score} pts · ${swishes} swish${swishes===1?'':'es'}`);S.bug(`FLAPPY DUNK · ${['ROOKIE','PRO','ALL-STAR','MVP','LEGEND'][LV-1]}`,`${score}`)};tick();S.tip('Tap to flap');
+ let vxo=0;   // the ball's own sideways speed on top of the scroll (from bouncing off a rim); it fades back to 0
  const flap=()=>{if(dead)return;if(phase==='ready'){phase='play';S.tip('')}vy=FLAP;flapT=0;SND.tone(520,.05,.07,'triangle',760)};
  cv.addEventListener('pointerdown',e=>{e.preventDefault();flap()});S.onKey=flap;
  const burst=(px,py,n,cols,sp=5)=>{for(let i=0;i<n;i++){const a=rand(0,Math.PI*2),v=rand(1,sp);parts.push({x:px,y:py,vx:Math.cos(a)*v,vy:Math.sin(a)*v+2,l:rand(.5,1),c:cols[i%cols.length],r:rand(.05,.12)})}};
@@ -62,13 +63,18 @@ export async function start(el,done,hud){
   c.save();c.translate(bx,by);c.rotate(rot);c.strokeStyle='rgba(20,10,5,.85)';c.lineWidth=Math.max(1.2,r*.09);c.beginPath();c.moveTo(-r,0);c.lineTo(r,0);c.moveTo(0,-r);c.lineTo(0,r);c.stroke();
   c.beginPath();c.arc(-r*1.15,0,r*.75,-.75,.75);c.stroke();c.beginPath();c.arc(r*1.15,0,r*.75,Math.PI-.75,Math.PI+.75);c.stroke();c.restore();
   c.fillStyle='rgba(0,0,0,.25)';c.beginPath();c.ellipse(bx,PY(FLOOR)+U*.06,r*clamp(1.2-(y-FLOOR)*.08,.3,1.1),r*.18,0,0,7);c.fill()};
- S.state=()=>({x,y,vy,score,swishes,streak,dead,phase,next:hoops.find(h=>!h.done)});   // (read by the test scripts)
- const phys=(dt,t)=>{vy-=G*dt;const py=y;y+=vy*dt;x+=spd*dt;spd+=dt*.03;rot+=dt*spd*1.2;
+ S.state=()=>({x,y,vy,score,swishes,streak,dead,phase,next:hoops.find(h=>!h.done)});S.place=(X,Y,VY)=>{x=X;y=Y;vy=VY;vxo=0;phase='play'};   // (read by the test scripts)
+ const phys=(dt,t)=>{vy-=G*dt;const py=y;y+=vy*dt;x+=(spd+vxo)*dt;vxo*=Math.exp(-dt*1.6);spd+=dt*.03;rot+=dt*(spd+vxo)*1.2;
    if(y>CEIL){y=CEIL;vy=Math.min(vy,0)}
    for(const h of hoops){if(h.mov)h.y=h.y0+Math.sin(t*1.3+h.ph)*h.mov;h.sw=Math.max(0,h.sw-dt*1.2);
     const dx=x-h.x,dy=y-h.y;
     // the two ends of the rim: the ball bounces off them
-    for(const ex of [-RIM,RIM]){const ddx=dx-ex,dd=Math.hypot(ddx,dy);if(dd<BR+.07){const nx=ddx/dd,ny=dy/dd;const vn=vy*ny+spd*nx*.3;if(vn<0)vy-=1.7*vn*ny;y=h.y+ny*(BR+.075);if(!h.touched){SND.rim()}h.touched=true}}
+    // the two ends of the rim are solid: the ball bounces off them like a real ball off a real rim (the whole velocity is reflected,
+    // with some energy lost), so a ball that catches the back rim kicks back over the hoop and can drop in, and one that clips the
+    // front rim can pop up and fall through. Nothing random: the same touch gives the same bounce.
+    for(const ex of [-RIM,RIM]){const ddx=x-(h.x+ex),ddy=y-h.y,dd=Math.hypot(ddx,ddy),R0=BR+.07;if(dd<R0&&dd>1e-6){const nx=ddx/dd,ny=ddy/dd,vx=spd+vxo,vn=vx*nx+vy*ny;
+      if(vn<0){const e=.58,tx=-ny,ty=nx,vt=vx*tx+vy*ty;const nvx=(-e*vn)*nx+.92*vt*tx,nvy=(-e*vn)*ny+.92*vt*ty;vxo=nvx-spd;vy=nvy;if(!h.touched||Math.abs(vn)>1.2)SND.rim()}
+      x=h.x+ex+nx*R0;y=h.y+ny*R0;h.touched=true}}
     if(!h.done&&py>h.y&&y<=h.y&&Math.abs(dx)<RIM-BR*.55){h.done=true;h.scored=true;const sw=!h.touched;h.sw=1;const fire=sw&&streak>=2;score+=sw?(fire?3:2):1;if(sw){swishes++;streak++}else streak=0;
      S.combo(streak,streak>=3?'🔥':1);S.haptic(sw?[15,20,30]:12);pops.push({x:h.x,y:h.y+1,t:0,s:sw?(fire?'+3':'+2'):'+1'});burst(h.x,h.y,sw?26:12,sw?['#facc15','#ffffff','#22d3ee']:['#fdba74','#ffffff']);
      SND.swish();if(sw&&streak>=3)SND.cheer(.5);S.call(sw?(streak>=3?'ON FIRE!':'SWISH!'):'BUCKET','good',sw?(fire?'+3 on fire':'+2'):'+1');tick()}
