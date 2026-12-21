@@ -44,6 +44,8 @@ LEAGUES = {
 OF_FIRST = 2011                     # first season (by the year it ends) read from openfootball
 MLS_FIRST = 2023                    # MLS history from ESPN (Elo and last season's carry-over)
 SIMS = 10000
+RATE_SD = 0.28      # goals: how far a side's true strength tends to sit from its BFS Power (research/bt_ranges.py: with it, 80%
+                    # ranges for final points held 80% of teams on 2012-2025 seasons; with fixed ratings they held 72%)
 PRM = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "params.json")))["soccer"]
 
 
@@ -534,10 +536,12 @@ def simulate(lg, ranked, rec, stn, rest, p3, P, hfa_g, cs):
     pts0 = np.array([float(stn.get(t, {}).get("pts")) if stn.get(t, {}).get("pts") is not None else 3 * rec[t]["w"] + rec[t]["d"] for t in ranked])
     gd0 = np.array([rec[t]["gf"] - rec[t]["ga"] for t in ranked], float)
     H = np.array([ix[h] for _, h, a in rest]); A = np.array([ix[a] for _, h, a in rest])
-    Pr = np.array([p3(h, a) for _, h, a in rest])
+    sc = PRM["bfs"]["scale"]; c_ = PRM["coef"][2]
+    z0 = np.array([sc * (P.get(h, 0.0) - P.get(a, 0.0) + hfa_g) for _, h, a in rest])
     rng = np.random.default_rng(20261214)
-    u = rng.random((SIMS, len(rest)))
-    hw = u < Pr[:, 0]; dr = (u >= Pr[:, 0]) & (u < Pr[:, 0] + Pr[:, 1])
+    e = rng.normal(0, RATE_SD * sc, (SIMS, n))               # each simulated season, every side is a bit better or worse than its rating
+    z = z0 + e[:, H] - e[:, A]; ph = 1 / (1 + np.exp(c_ - z)); pa = 1 / (1 + np.exp(c_ + z))
+    u = rng.random((SIMS, len(rest))); hw = u < ph; dr = ~hw & (u < 1 - pa)
     pts = np.tile(pts0, (SIMS, 1))
     for k in range(len(rest)):
         pts[:, H[k]] += np.where(hw[:, k], 3, np.where(dr[:, k], 1, 0))
@@ -545,7 +549,7 @@ def simulate(lg, ranked, rec, stn, rest, p3, P, hfa_g, cs):
     mu = np.zeros(n); cnt = np.zeros(n)
     for (_, h, a) in rest:
         e = P[h] - P[a] + hfa_g; mu[ix[h]] += e; mu[ix[a]] -= e; cnt[ix[h]] += 1; cnt[ix[a]] += 1
-    gdf = gd0 + mu + rng.normal(0, 1, (SIMS, n)) * np.sqrt(np.maximum(cnt, 0)) * 1.6
+    gdf = gd0 + mu + e / sc * cnt + rng.normal(0, 1, (SIMS, n)) * np.sqrt(np.maximum(cnt, 0)) * 1.6
     key = pts * 1000 + gdf                                   # points first, then goal difference
     out = {t: {"xpts": r1(float(pts[:, ix[t]].mean()), 1)} for t in ranked}
     if L["eu"]:

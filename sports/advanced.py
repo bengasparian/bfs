@@ -102,7 +102,8 @@ def nfl_table(W):
     g["db"] = g.attempts + g.sacks_suffered
     g["epa_db"] = g.passing_epa / g.db.where(g.db > 0); g["cpoe"] = g.cpoe_w / g.cpoe_n.where(g.cpoe_n > 0)
     g["adot"] = g.passing_air_yards / g.attempts.where(g.attempts > 0)
-    g["anya"] = (g.passing_yards + 20 * g.passing_tds - 45 * g.passing_interceptions - g.sack_yards_lost) / g.db.where(g.db > 0)
+    # adjusted net yards per attempt; nflverse stores sack yards as negatives, so their size is what comes off
+    g["anya"] = (g.passing_yards + 20 * g.passing_tds - 45 * g.passing_interceptions - g.sack_yards_lost.abs()) / g.db.where(g.db > 0)
     g["sack_rate"] = 100 * g.sacks_suffered / g.db.where(g.db > 0)
     g["epa_car"] = g.rushing_epa / g.carries.where(g.carries > 0); g["ypc"] = g.rushing_yards / g.carries.where(g.carries > 0)
     g["epa_tgt"] = g.receiving_epa / g.targets.where(g.targets > 0); g["rec_adot"] = g.receiving_air_yards / g.targets.where(g.targets > 0)
@@ -180,16 +181,15 @@ def nhl_tables(y):
     if s.empty: return None
     mins = lambda t: pd.to_numeric(t.astype(str).str.split(":").str[0], errors="coerce") + pd.to_numeric(t.astype(str).str.split(":").str[1], errors="coerce") / 60
     s["t"] = mins(s.toi); g["t"] = mins(g.toi)
-    s["fo"] = pd.to_numeric(s.faceoff_winning_pctg, errors="coerce")
     tg = s.groupby("team_abbrev").game_id.nunique().max()
     sk = s.groupby("player_id").agg(n=("player_name", "last"), tm=("team_abbrev", "last"), pos=("position", "last"), gp=("game_id", "nunique"), t=("t", "sum"),
                                    g=("goals", "sum"), a=("assists", "sum"), pts=("points", "sum"), sog=("shots_on_goal", "sum"), hits=("hits", "sum"), blk=("blocked_shots", "sum"),
-                                   tk=("takeaways", "sum"), gv=("giveaways", "sum"), ppg=("power_play_goals", "sum"), pm=("plus_minus", "sum"), fo=("fo", "mean"))
+                                   tk=("takeaways", "sum"), gv=("giveaways", "sum"), ppg=("power_play_goals", "sum"), pm=("plus_minus", "sum"))
     sk["grp"] = np.where(sk.pos == "D", "D", "F")
     h = sk.t / 60
     sk["p60"] = sk.pts / h; sk["g60"] = sk.g / h; sk["s60"] = sk.sog / h; sk["shp"] = 100 * sk.g / sk.sog.where(sk.sog > 0)
     sk["hit60"] = sk.hits / h; sk["blk60"] = sk.blk / h; sk["tkgv"] = sk.tk - sk.gv; sk["toi"] = sk.t / sk.gp
-    sk["fo"] = sk.fo.where(sk.grp == "F") * (100 if sk.fo.max() <= 1 else 1)
+    sk["fo"] = np.nan        # filled from ESPN's faceoff totals in nhl(): the box scores give only a game rate, with no count
     sk["qual"] = (sk.gp >= .4 * tg) & (sk.toi >= 10)
     sk["por82"] = np.nan
     for k in ("F", "D"):
@@ -228,6 +228,10 @@ def nhl():
     y = nhl_season(); T = nhl_tables(y)
     if T is None: return None, {}
     sk, go = T; look = nhl_ids(); ids = {}; players = {}
+    FO = {str(p["id"]): p["fo"] for p in (load("nhl_fantasy") or {}).get("players") or [] if p.get("fo")}
+    for pid, row in sk.iterrows():
+        w_, l_ = FO.get(str(look(row.n, row.tm)), (0, 0))
+        if w_ + l_ >= 4 * row.gp: sk.loc[pid, "fo"] = 100 * w_ / (w_ + l_)
     for X, specs in ((sk, SK_SPECS), (go, G_SPECS)):
         for pid, row in X.iterrows():
             e = look(row.n, row.tm)

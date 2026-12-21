@@ -98,7 +98,7 @@ function bfsOdds(sport,g,D){
  if(!D||!g.h||!g.a||isSoc(sport))return null;const n=(D.next||[]).find(x=>String(x.id)===String(g.id));if(n&&n.p!=null)return n.p;
  if(sport==='nfl'){const n2=(D.next||[]).find(x=>x.h===g.h.id&&x.a===g.a.id&&Math.abs(new Date(g.date)/864e5-(x.t+10957))<3);if(n2&&n2.p!=null)return n2.p}
  const T=D.teams||{},h=T[g.h.id],a=T[g.a.id],M=D.model;if(!h||!a||!M)return null;
- const z=M.s*(h.P-a.P+(g.neutral?0:M.hfa))+M.d;return 1/(1+Math.exp(-z))}
+ const z=M.s*(h.P-a.P+(g.neutral?0:M.hfa));return 1/(1+Math.exp(-z))}
 const pctS=p=>Math.round(p*100)+'%';
 // soccer: BFS's home win / draw / away win chances (the data job's numbers, else from Power with the tested formula)
 function bfsOdds3(sport,g,D){

@@ -1,6 +1,8 @@
 """The BFS power model, exactly as tested in research/bt_power.py:
 
-  win chance P(home) = 1 / (1 + exp(-(a*X + b*Xe/25 + c . situation + d)))
+  win chance P(home) = 1 / (1 + exp(-(a*X + b*Xe/25 + c . situation + d*home)))
+    home = 1 when the home team really is at home, 0 at a neutral site: there the two teams are treated the same, so
+           swapping which one is listed first gives exactly the opposite chance (research/bt_neutral.py)
     X  = BFS ridge rating gap (sports/ratings.py) + its home edge (zero at neutral sites)
     Xe = Elo gap (FiveThirtyEight-style, margin-of-victory multiplier, preseason reversion) + Elo's home edge
     situation = rest: back-to-backs and days of rest (NBA, NHL, MLB, college hoops); rest-day difference (football)
@@ -10,7 +12,8 @@
   team on a neutral field: Power = (a*R + b*(Elo - 1500)/25 + k*A) / s, centred on this season's teams, where s is the slope
   of the ridge rating alone (so a point of Power is worth what a point of rating is) and A is a third rating where tests
   showed it helps (NHL: shots on goal; NFL: the betting market's closing spreads; k = 0 elsewhere). Then
-  P(home) = 1 / (1 + exp(-(s * (Power_home - Power_away + home edge) + c . situation + d))), the same number.
+  P(home) = 1 / (1 + exp(-(s * (Power_home - Power_away + home edge) + c . situation))), the same number: the home edge is
+  the ratings' own home edges plus d/s, and it is zero at a neutral site.
 """
 import os, json, math
 import numpy as np
@@ -95,8 +98,8 @@ class Model:
         return {t: (self.a * R.get(t, 0.0) + self.b * (E.get(t, 1500.0) - 1500.0) / 25.0 + self.k * A.get(t, 0.0)) / self.s for t in teams}
 
     def home_edge(self, hfa_ridge, hfa_aux=0.0):
-        """the home edge on the Power scale"""
-        return (self.a * hfa_ridge + self.b * self.e["home"] / 25.0 + self.k * hfa_aux) / self.s
+        """the whole home edge on the Power scale (points a neutral site takes away)"""
+        return (self.a * hfa_ridge + self.b * self.e["home"] / 25.0 + self.k * hfa_aux + self.d) / self.s
 
     def aux_ratings(self, ga, teams, asof, season):
         """the third rating as of `asof` (ratings, its home edge); nothing when the sport has none or there is no data"""
@@ -104,19 +107,19 @@ class Model:
         return fit(ga, teams, asof, self.aux, season=season)
 
     def prob(self, P_h, P_a, hfa_power, neutral, rest_h, rest_a):
-        z = self.s * (P_h - P_a + (0.0 if neutral else hfa_power)) + float(np.dot(self.c, situ_row(self.sport, rest_h, rest_a))) + self.d
+        z = self.s * (P_h - P_a + (0.0 if neutral else hfa_power)) + float(np.dot(self.c, situ_row(self.sport, rest_h, rest_a)))
         return 1.0 / (1.0 + math.exp(-z))
 
-    def prob_raw(self, X, Xe, rest_h, rest_a, Xa=0.0):
+    def prob_raw(self, X, Xe, rest_h, rest_a, Xa=0.0, neutral=False):
         """from the separate gaps, each with its own home edge (walk-forward checks)"""
-        z = self.a * X + self.b * Xe / 25.0 + self.k * Xa + float(np.dot(self.c, situ_row(self.sport, rest_h, rest_a))) + self.d
+        z = self.a * X + self.b * Xe / 25.0 + self.k * Xa + float(np.dot(self.c, situ_row(self.sport, rest_h, rest_a))) + (0.0 if neutral else self.d)
         return 1.0 / (1.0 + math.exp(-z))
 
-    def prob_line(self, X, Xe, rest_h, rest_a, spread):
+    def prob_line(self, X, Xe, rest_h, rest_a, spread, neutral=False):
         """NFL, a game with a betting line: BFS's ratings plus the line (spread > 0 = home favored by that many points).
         Tested on 2019-2025: log loss 0.610 against 0.636 for the ratings alone and 0.608 for the line alone."""
         L = self.line
-        z = L[0] * X + L[1] * Xe / 25.0 + float(np.dot(L[2:3], situ_row(self.sport, rest_h, rest_a))) + L[3] * spread + L[4]
+        z = L[0] * X + L[1] * Xe / 25.0 + float(np.dot(L[2:3], situ_row(self.sport, rest_h, rest_a))) + L[3] * spread + (0.0 if neutral else L[4])
         return 1.0 / (1.0 + math.exp(-z))
 
     def ratings(self, g, teams, asof, season):

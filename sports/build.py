@@ -138,12 +138,13 @@ def aux_games(sport, g_done, season):
     return None
 
 
-# ---- NBA: who is out. research/nba_avail_bt.py found that each point of missing Game Score (a regular who sits) moves the
-# win chance by a fixed amount on the logit scale; with it, 2021-2025 log loss fell from 0.6275 to 0.6176 against Elo alone.
+# ---- NBA: who is out. Each point of missing Game Score (a regular who sits) moves the win chance by a fixed amount on the logit
+# scale. The weight is fit on top of BFS's current model (params.json, nba.avail_k; research/bt_avail2.py: on 2021-22 to
+# 2025-26 games log loss falls from 0.6179 to 0.6078, and picks right rise from 65.9% to 66.8%).
 def nba_missing(cur):
     """team id -> (missing Game Score, names) for regulars ESPN lists as out (out, injured reserve or suspended)"""
     try:
-        K = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "research", "results_nba_avail.json")))["elo_avail"]["p"][2]
+        K = PARAMS["nba"]["avail_k"]
         F = json.load(open(os.path.join(os.environ.get("BFS_OUT", "data"), "nba_fantasy.json")))
     except Exception:
         return None, {}
@@ -274,7 +275,8 @@ def build(sport):
             xa = Ad.get(gw.home[i], 0.0) - Ad.get(gw.away[i], 0.0) + (0 if gw.neutral[i] else ha)
             sp = gw.spread[i] if M.line and "spread" in gw else float("nan")
             # an NFL game with a betting line: the line plus BFS's ratings (what BFS showed before that game)
-            pre[i] = M.prob_line(x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], sp) if sp == sp else M.prob_raw(x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], xa)
+            neu = bool(gw.neutral[i])
+            pre[i] = M.prob_line(x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], sp, neu) if sp == sp else M.prob_raw(x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], xa, neu)
     games = []; acc = {"all": [0, 0, 0.0, 0.0], "d7": [0, 0, 0.0, 0.0], "d30": [0, 0, 0.0, 0.0]}
     rset = set(ranked)
     for i in idx:
@@ -311,7 +313,7 @@ def build(sport):
                     neu = u.get("neutral", False)
                     X = R.get(h, 0.0) - R.get(a, 0.0) + (0 if neu else hfa)
                     XE = E.get(h, 1500.0) - E.get(a, 1500.0) + (0 if neu else PARAMS[sport]["elo"]["home"])
-                    p = M.prob_line(X, XE, rh, ra, float(sp))
+                    p = M.prob_line(X, XE, rh, ra, float(sp), neu)
                 else:
                     p = M.prob(P_all[h], P_all[a], hfaP, u.get("neutral", False), rh, ra)
             mh, ma = MISS.get(str(h), [0.0, []]), MISS.get(str(a), [0.0, []])
@@ -375,7 +377,7 @@ def build(sport):
             "hist": hist[t]}.items() if v is not None}
     order = sorted(ranked, key=lambda x: -P[x])
     res = PARAMS[sport].get("test", {})
-    # a game both teams played that the league leaves out of the standings (the NBA Cup final): flagged 2, so records,
+    # a game both teams played that the league leaves out of the standings (the NBA Cup final, the WNBA Commissioner's Cup final): flagged 2, so records,
     # streaks and win counts in stories match the official standings while ratings still learn from the game
     xs = {t: 0 for t in TT}
     for g in games:
@@ -384,11 +386,11 @@ def build(sport):
                 if t in xs: xs[t] += 1
     xs = {t: xs[t] - TT[t]["gp"] for t in TT}
     for g in reversed(games):
-        if g[7] == 0 and g[8] and xs.get(g[2], 0) > 0 and xs.get(g[3], 0) > 0:
+        if g[7] == 0 and (g[8] or sport == "wnba") and xs.get(g[2], 0) > 0 and xs.get(g[3], 0) > 0:
             g[7] = 2; xs[g[2]] -= 1; xs[g[3]] -= 1
     out = {"sport": sport, "label": LABEL[sport], "unit": UNIT[sport], "season": season, "slabel": season_label(sport, season), "state": "in" if in_season else "off",
            "at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes"), "asof": r1(asof, 3),
-           "model": {"s": M.s, "c": list(M.c), "d": M.d, "hfa": r1(hfaP, 3),
+           "model": {"s": M.s, "c": list(M.c), "hfa": r1(hfaP, 3),
                      "situ": "nfl" if sport in ("nfl", "ncaaf") else "b2b", "test": res, "w": {"a": M.a, "b": M.b, "k": M.k}, "aux": M.aux_kind,
                      "rp": {k: M.p[k] for k in ("cap", "win_w", "half", "carry", "lam")}, "elo": {k: PARAMS[sport]["elo"][k] for k in ("K", "home", "revert")},
                      **({"auxp": {k: M.aux[k] for k in ("half", "carry", "lam")}} if M.aux else {}),

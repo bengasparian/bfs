@@ -292,7 +292,7 @@ function SPIN(el,done,hud){let alive=true,S=null;
   const Ps=Object.values(D.teams).map(t=>t.P).filter(x=>x!=null),mP=Ps.reduce((a,b)=>a+b,0)/Ps.length,sdP=Math.sqrt(Ps.reduce((a,b)=>a+(b-mP)**2,0)/Ps.length);
   const me=mP+clamp(z,-3,3)*sdP,opp=Object.values(D.teams).filter(t=>t.P!=null);
   let w=0,l=0,i=0;const log=[];const games=cfg.games;
-  const win=(o,home)=>1/(1+Math.exp(-(M.s*(me-o.P+(home?M.hfa:-M.hfa))+(M.d||0)*(home?1:-1))));
+  const win=(o,home)=>1/(1+Math.exp(-(M.s*(me-o.P+(home?M.hfa:-M.hfa)))));
   el.innerHTML=`<div class="pq"><h3 class="spt">Your ${E(cfg.n)} season</h3><p class="bmut">Lineup strength ${z>=0?'+':''}${z.toFixed(2)} standard deviations against an ordinary starting lineup: BFS Power ${me>=mP?'+':''}${(me-mP).toFixed(cfg.n==='NBA'||cfg.n==='NFL'?1:2)} against the league average.</p>
    <div class="spsim"><b id="sprec">0-0</b><div class="spbar"><i id="spfill"></i></div><small id="splast" class="bmut"></small></div><div id="spend"></div></div>`;
   const step=()=>{if(!alive)return;for(let k=0;k<Math.max(1,Math.round(games/40))&&i<games;k++,i++){const o=opp[Math.floor(Math.random()*opp.length)],home=i%2===0,p=win(o,home),r=Math.random()<p;r?w++:l++;log.push([o,r])}

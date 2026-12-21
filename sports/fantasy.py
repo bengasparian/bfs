@@ -31,6 +31,7 @@ NBA_CATS = [  # 9-cat (ESPN's default leaves out TO: the page offers both)
     {"k": "FG%", "made": 13, "att": 14}, {"k": "FT%", "made": 15, "att": 16}, {"k": "TO", "s": 11, "rev": True}]
 
 NHL_SK = {13: "G", 14: "A", 15: "+/-", 16: "PTS", 17: "PIM", 18: "PPG", 29: "SOG", 31: "HIT", 32: "BLK", 38: "PPP", 39: "SHP", 27: "ATOI"}
+NHL_FO = (23, 24)      # faceoffs won and lost (ESPN's totals)
 NHL_G = {1: "W", 2: "L", 3: "SA", 4: "GA", 6: "SV", 7: "SO", 9: "OTL", 10: "GAA", 11: "SV%"}
 NHL_POS = {1: "C", 2: "LW", 3: "RW", 4: "D", 5: "G"}
 NHL_SLOT = {0: "C", 1: "LW", 2: "RW", 4: "D", 5: "G"}
@@ -100,8 +101,10 @@ def team_games(sport):
     """games each team has left this regular season (from data/{sport}.json)"""
     try:
         D = json.load(open(os.path.join(OUT, f"{sport}.json")))
-        n = {"nba": 82, "nhl": 82, "mlb": 162}[sport]
-        return {t: {"gp": v.get("gp", 0), "left": int(max(n - v.get("gp", 0), 0)), "ab": v.get("ab")} for t, v in D["teams"].items()}, D.get("state")
+        n = {"nba": 82, "nhl": 84 if D.get("season", 0) >= 2027 else 82, "mlb": 162}[sport]      # the NHL plays 84 from 2026-27
+        left = {}
+        for _, h, a, *_x in D.get("rest") or []: left[h] = left.get(h, 0) + 1; left[a] = left.get(a, 0) + 1    # the real schedule, when BFS has it
+        return {t: {"gp": v.get("gp", 0), "left": left.get(t, 0) if left else int(max(n - v.get("gp", 0), 0)), "ab": v.get("ab")} for t, v in D["teams"].items()}, D.get("state")
     except Exception:
         return {}, None
 
@@ -151,7 +154,7 @@ def build_inseason(sport, season, players, settings, tg):
                          "pos": posmap.get(pl.get("defaultPositionId"), "?"), "el": sorted({slotmap[s] for s in pl.get("eligibleSlots", []) if s in slotmap}, key=list(slotmap.values()).index),
                          "inj": None if pl.get("injuryStatus") in (None, "ACTIVE", "NORMAL") else pl.get("injuryStatus"),
                          "own": r2((pl.get("ownership") or {}).get("percentOwned"), 1), "adp": r2((pl.get("ownership") or {}).get("averageDraftPosition"), 1),
-                         "gp": int(gp), "grp": gname, "rate": rate, "fp": fp, "fp_s": points_of(srate, pts_items) if gp else None,
+                         "gp": int(gp), **({"fo": [int(cur.get(NHL_FO[0], 0)), int(cur.get(NHL_FO[1], 0))]} if sport == "nhl" and cur.get(NHL_FO[0], 0) + cur.get(NHL_FO[1], 0) > 0 else {}), "grp": gname, "rate": rate, "fp": fp, "fp_s": points_of(srate, pts_items) if gp else None,
                          "fp_l15": points_of({sid: (l15.get(sid, 0.0) / gl if sid not in AVG else l15.get(sid, 0.0)) for sid in ids}, pts_items) if gl >= 2 else None,
                          "fp_e": points_of({sid: proj.get(sid, 0.0) / gpj for sid in ids}, pts_items) if gpj >= 1 else None,
                          "ros": fp * tm.get("left", 0) * min(avail, 1.0) if tm else None, "left": tm.get("left"),

@@ -496,7 +496,7 @@ def c_sim(s, D):
          "Monte Carlo simulation, after the casino.",
          "From those seasons come the numbers in this story: the middle final total (half of the seasons better, half worse), the 80% range (where the middle 8 of every 10 seasons "
          "landed) and how often each team finished first. A 30% chance to finish first means the team did it in about 3,000 of the 10,000 seasons.",
-         "What it cannot see: the simulation keeps every team as good as BFS rates it today. Injuries, trades and teams resting players are not in it, so treat the ranges as "
+         "In every simulated season each team is also made a little better or worse than its rating, because no rating is exactly right. What it can't see is a specific injury or trade, so treat the ranges as "
          "'if nothing changes'."]
     return P, [["Simulation", "playing out the remaining games thousands of times with the win chances"], ["80% range", "where the middle 80% of simulated seasons ended"],
                ["Middle projection", "the median: half the simulations finished above it, half below"]]

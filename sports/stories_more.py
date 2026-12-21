@@ -86,8 +86,13 @@ def phase(sport, D):
     return float(min(1.0, gp / SEASON_GAMES[sport]))
 
 
+# how far a team's true strength for the rest of a season tends to sit from its BFS Power today, in points (goals, runs):
+# chosen so that the 80% ranges really hold 80% of teams (research/bt_ranges.py; with fixed ratings they held 65-72%)
+RATE_SD = {"nba": 2.1, "wnba": 3.5, "nhl": 0.28, "mlb": 0.26, "nfl": 3.5, "ncaaf": 5.0, "ncaam": 3.0}
+
+
 def winp(M, Ph, Pa, neutral):
-    z = M["s"] * (Ph - Pa + (0 if neutral else M["hfa"])) + M["d"]
+    z = M["s"] * (Ph - Pa + (0 if neutral else M["hfa"]))
     return 1 / (1 + math.exp(-z))
 
 
@@ -111,12 +116,13 @@ def sim_story(sport, D, story, now):
     if len(rest) < 20 or ph < 0.12 or ph > 0.97: return None
     idx = {t: i for i, t in enumerate(order)}; n = len(order)
     G = [(h, a, neu) for _, h, a, neu in rest if h in idx and a in idx]
-    p = np.array([winp(M, T[h]["P"], T[a]["P"], neu) for h, a, neu in G])
+    z0 = np.array([M["s"] * (T[h]["P"] - T[a]["P"] + (0 if neu else M["hfa"])) for h, a, neu in G]); sd = RATE_SD[sport] * M["s"]
     hi = np.array([idx[h] for h, _, _ in G]); ai = np.array([idx[a] for _, a, _ in G])
     base = np.array([T[t]["w"] + 0.5 * T[t].get("t", 0) for t in order], float)
     N = 10000; rng = np.random.default_rng(12345); W = np.zeros((N, n))
     for c0 in range(0, N, 2000):
-        U = rng.random((min(2000, N - c0), len(G))) < p          # True = home team wins
+        m_ = min(2000, N - c0); e = rng.normal(0, sd, (m_, n))     # each simulated season, every team is a bit better or worse than its rating
+        U = rng.random((m_, len(G))) < 1 / (1 + np.exp(-(z0 + e[:, hi] - e[:, ai])))          # True = home team wins
         Wc = np.zeros((U.shape[0], n))
         np.add.at(Wc.T, hi, U.T); np.add.at(Wc.T, ai, (~U).T)
         W[c0:c0 + U.shape[0]] = Wc
@@ -159,8 +165,8 @@ def sim_story(sport, D, story, now):
                             + pick(sid + "dn", "The record has been kinder than the play.", "Some of those wins were closer than the standings let on.", "Expect the record to drift toward the ratings.")})
     tbl = [[i + 1, nm(D, order[j], False), T[order[j]]["rec"], f"{q50[j]:.0f}", f"{q10[j]:.0f}-{q90[j]:.0f}", pct(best[j], 1)] for i, j in enumerate(top)]
     blocks.append({"table": {"cols": ["#", "Team", "Now", "Proj. wins", "80% range", "Best record"], "rows": tbl, "teams": [order[j] for j in top], "tcol": 1, "hm": [4]}})
-    blocks.append({"p": "Fine print: the simulation assumes every team stays as good as BFS rates it today, so it will not see injuries, trades or tanking coming; "
-                        "the ranges are wider in real life. It is rerun every week."})
+    blocks.append({"p": "Fine print: in each simulated season every team is made a little better or worse than its rating, because no rating is exactly right. "
+                        f"Checked on past seasons, 80% ranges built this way held the real win total about 80% of the time. The simulation can't see a specific injury or trade coming, and it's rerun every week."})
     title = pick(sid + "t", f"{cap(lab)} projection: {nm(D, order[fav])} are the team to catch", f"10,000 seasons later: who finishes on top in {THE(sport, D)}",
                  f"BFS simulates the rest of the {lab} season: {nm(D, order[fav])} lead the way")
     s = story(sid, sport, "sim", title, f"Every remaining game played out 10,000 times: projected wins and the best-record race.", blocks, teams=[order[j] for j in top[:6]], team=order[fav])

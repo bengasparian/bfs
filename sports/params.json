@@ -85,7 +85,8 @@
      "rank_acc": 0.6817
     }
    }
-  }
+  },
+  "avail_k": 0.0163
  },
  "nhl": {
   "bfs": {
@@ -270,11 +271,11 @@
    "mov": true
   },
   "coef": [
-   0.17779,
-   0.0,
-   0.35506,
-   -0.05754,
-   -0.13016
+   0.17586,
+   0.00093,
+   0.42005,
+   -0.05527,
+   -0.23816
   ],
   "pyth": 8.11,
   "test": {
@@ -309,14 +310,15 @@
      "rank_acc": 0.5168
     },
     "BFS Power (final)": {
-     "logloss": 0.5115,
-     "brier": 0.172,
-     "picked": 0.738,
+     "logloss": 0.5104,
+     "brier": 0.1716,
+     "picked": 0.7377,
      "games": 31039,
      "rank_acc": 0.4817
     }
    }
-  }
+  },
+  "fit": "2019-2026, no home term at neutral sites (research/bt_neutral.py)"
  },
  "ncaaf": {
   "bfs": {
@@ -334,10 +336,10 @@
    "mov": true
   },
   "coef": [
-   0.10242,
-   0.00285,
-   -0.14879,
-   -0.08366
+   0.10997,
+   0.00138,
+   -0.01717,
+   -0.08271
   ],
   "pyth": 2.22,
   "test": {
@@ -377,14 +379,15 @@
      "bfs_same": 0.7888
     },
     "BFS Power (final)": {
-     "logloss": 0.4807,
-     "brier": 0.1598,
-     "picked": 0.7593,
+     "logloss": 0.4802,
+     "brier": 0.1597,
+     "picked": 0.7599,
      "games": 15024,
      "rank_acc": 0.4703
     }
    }
-  }
+  },
+  "fit": "2018-2025, no home term at neutral sites (research/bt_neutral.py)"
  },
  "nfl": {
   "bfs": {

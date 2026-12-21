@@ -113,8 +113,8 @@ def race_story(lg, D, story, NOW, ET):
         rows = [[T[t].get("pos") or "–", nm(D, t), T[t]["pts"], round(T[t]["xpts"]), pc(T[t].get("p1")), pc(T[t].get("ptop")), pc(T[t].get("prel"))] for t in byx]
         blocks.append({"table": {"cols": ["Now", "Team", "Pts", "Proj.", "Title", f"Top {R.get('top', 4)}", "Down"], "rows": rows, "teams": byx, "tcol": 1}})
     blocks.append({"p": "How it works: each simulated match is decided at random with BFS's chances (so a 60% favorite wins 6 times in 10, not every time), "
-                        "points are added up, and teams level on points are split by goal difference. Ratings stay fixed within a simulated season, which "
-                        "slightly understates how far a team can rise or fall; injuries and transfers are not in it."})
+                        "points are added up, and teams level on points are split by goal difference. In every simulated season each side is also made a little better or worse "
+                        "than its rating, because no rating is exactly right; checked on past seasons, that makes the ranges honest. A specific injury or transfer isn't in it."})
     return story(sid, lg, "sim", title, f"{left} matches left, 10,000 seasons played out.", blocks, team=fav, teams=contenders[:5])
 
 
