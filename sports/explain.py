@@ -72,6 +72,18 @@ def how_line(c, s, D):
     S = [x for x in c.get("series") or [] if x.get("pts")]
     if not S: return []
     u = unit(s["sport"]); first = S[0]; d0, v0 = first["pts"][0]; d1, v1 = first["pts"][-1]
+    if c.get("plain") and len(S) >= 2:     # running totals: actual wins against the wins BFS expected
+        a, e = S[0]["pts"][-1][1], S[1]["pts"][-1][1]
+        return ["Left to right is the season, game by game; up and down is a running total of wins. The "
+                f"{S[0]['name'].lower()} line adds one for every win; the {S[1]['name'].lower()} line adds BFS's pregame win chance for each {game(s['sport'])} "
+                "(a 70% favorite adds 0.7, a 30% underdog adds 0.3), so it climbs steadily.",
+                f"Worked example: the lines end at {plain(a)} and {plain(e)}. The gap between them, {plain(abs(a - e))} wins, is how far "
+                f"{'ahead of' if a > e else 'behind'} the pregame numbers they are. Lines that stay together mean the team is winning about as often as it should; "
+                "a gap that keeps growing means close games or luck keep going one way (or the team is better or worse than its rating)."]
+    if "Power" not in (c.get("title") or "") and "average" not in (c.get("y") or ""):
+        return [f"Left to right is the calendar; up and down is {c.get('y') or 'the value'}. Each line is one {'series' if len(S) > 1 else 'measure'}"
+                + (f" ({', '.join(x['name'] for x in S[:4])})" if len(S) > 1 else "") + ", and the label at its right end gives its latest value.",
+                f"Worked example: {first['name']} starts at {plain(v0)} and ends at {plain(v1)}."]
     out = [f"Each line is one team, in its own color (the key names them). Left to right is the calendar; up and down is BFS Power, in {u} better (+) or worse (−) "
            f"than an average {lg(s['sport'], D)} team. The 0 line is exactly average: a team on it would be expected to play an average team to a tie on a neutral field.",
            f"Worked example: the {first['name']} line starts at {sg(v0)} and ends at {sg(v1)}. Today BFS expects them to {'lose to' if v1 < 0 else 'beat'} an average team by about "
@@ -96,6 +108,18 @@ def how_bars(c, s, D):
                 f"Worked example: {top['x']} at {plain(top['v'])}% finished first in about {round(top['v'] * 100):,} of the 10,000 seasons. The bars of all teams add up to 100%, "
                 "because exactly one team wins each simulated season."]
     u = unit(s["sport"]); w = max(B, key=lambda b: b["v"]); l = min(B, key=lambda b: b["v"])
+    yl = str(c.get("y") or "")
+    if "won by" not in yl and not (s["kind"] in ("streak", "skid", "turn", "season") and "margin" in (c.get("title") or "").lower()):
+        hi = [b for b in B if b.get("hi")]
+        what = (c.get("title") or "").split(": ", 1)[-1].replace(", game by game", "").replace(", every game", "")
+        out = [f"Each bar is one {game(s['sport'])}, oldest on the left. Its height is {what or yl or 'the number in the title'}" + (f" ({yl})" if yl and yl not in what else "") + "."
+               + (" Bars above the zero line are better than average and bars below are worse." if l["v"] < 0 < w["v"] else ""),
+               (f"Worked example: the highlighted bar, {hi[0]['x']}, is also the tallest, at {plain(hi[0]['v'])}" if hi and hi[0] is w else
+                f"Worked example: the highlighted bar is {hi[0]['x']}, at {plain(hi[0]['v'])}; the tallest is {w['x']} at {plain(w['v'])}"
+                if hi else f"Worked example: the tallest bar is {w['x']} at {plain(w['v'])} and the shortest {l['x']} at {plain(l['v'])}")
+               + ". Hover or tap a bar for the details."]
+        if c.get("note"): out.append(c["note"])
+        return out
     out = [f"Each bar is one {game(s['sport'])}, in date order from left to right. A bar above the middle line is a win, and its height is how many {u} they won by; "
            f"a bar below the line is a loss, and its depth is how many {u} they lost by. Tall bars are blowouts; short bars are close {game(s['sport'])}s. "
            + ("The highlighted bars are the stretch this story is about." if any(b.get("hi") for b in B) else "")]
@@ -146,8 +170,9 @@ def how_cbar(c, s, D):
                 f"than average and should add wins; a bar to the left means harder games that should cost wins.",
                 f"Worked example: {r['k']} {sg(r['v'])}. If they keep playing exactly as well as BFS rates them now, the opponents left on their schedule are worth about "
                 f"{plain(abs(r['v']))} {'more' if r['v'] > 0 else 'fewer'} {u} than the same number of games against average teams would be."]
-    return ["Each bar starts at the center line (zero) and grows right for a positive number or left for a negative one. Longer bars are bigger effects.",
-            f"Worked example: {r['k']} is {sg(r['v'], 2)}."]
+    return ["Each bar starts at the center line (zero) and grows right for a positive number or left for a negative one. Longer bars are bigger effects."
+            + (f" Here the bars are {c['title'].split(': ', 1)[-1]}." if c.get("title") else ""),
+            f"Worked example: {r['k']} is {sg(r['v'], c.get('d', 2) if isinstance(c.get('d'), int) else 2)}, the biggest bar on the chart." + (f" {c['note']}" if c.get("note") else "")]
 
 
 def how_scatter(c, s, D):
@@ -166,7 +191,14 @@ def how_scatter(c, s, D):
                 f"Worked example: {the}{r['label']} outscore opponents by {sg(r['x'])} a {game(s['sport'])}. The line says that margin usually comes with a {pc(exp)} winning percentage; "
                 f"they are at {pc(r['y'])}. That gap ({sg(100 * (r['y'] - exp), 0)} percentage points) is the part of their record the margin does not explain: close-{game(s['sport'])} results, mostly. "
                 "Dots above the line have won more than their margin suggests; dots below have won fewer."]
-    if s["kind"] == "quad":
+    if c.get("fit") and c.get("ref"):
+        a, b = c["fit"]
+        return [f"Each dot is one team: left to right is {c.get('x', 'the first half')}, down to up is {c.get('y', 'the second half')}. The dashed line is 'no change': "
+                "a team on it played exactly as well in both halves. The solid line is the fitted regression: where teams actually ended up, on average.",
+                f"The solid line is flatter than the dashed one (slope {plain(b, 2)}): teams far from average in the first half drifted back toward average in the second. "
+                f"That's regression to the mean. A slope of 1 would mean no drift at all; 0 would mean the first half told us nothing. The shaded band is where about two-thirds of teams landed.",
+                f"r = {plain(c.get('r', 0), 2)}: square it ({plain((c.get('r') or 0) ** 2, 2)}) for the share of the second-half differences the first half explains."]
+    if s["kind"] == "quad" or isinstance(c.get("quad"), list):
         r = R[0]
         return [f"Each dot is one team. Left to right is offense: {u} scored per {game(s['sport'])} compared with an average team (right = scores more). Down to up is defense: "
                 f"{u} kept off the board compared with an average team (up = allows fewer). The cross in the middle is the league average on both.",
@@ -273,7 +305,53 @@ def how_pctl(c, s, D):
             "cover a weakness with another player."]
 
 
-HOW = {"line": how_line, "bars": how_bars, "dumbbell": how_dumbbell, "cbar": how_cbar, "scatter": how_scatter, "calib": how_calib, "range": how_range,
+def how_waterfall(c, s, D):
+    R = c.get("rows") or []
+    if not R: return []
+    big = max(R, key=lambda r: abs(r["v"]))
+    return ["Read it top to bottom. Each bar starts where the one above it ended: a green bar to the right adds to the total, a red bar to the left takes away. "
+            f"The last, bold bar ({c.get('totalLabel', 'Total')}) is everything added up, drawn from zero."
+            + (f" The dashed line marks the {c.get('actualLabel', 'actual').lower()} number, so you can see how close the parts come to the real thing." if c.get("actual") is not None else ""),
+            f"Worked example: {big['k']} is the biggest piece at {sg(big['v'])}. Together the pieces come to {sg(c.get('total') if c.get('total') is not None else sum(r['v'] for r in R))}"
+            + (f", against an actual {sg(c['actual'])}." if c.get("actual") is not None else ".")]
+
+
+def how_box(c, s, D):
+    R = [r for r in c.get("rows") or [] if r.get("vals")]
+    if not R: return []
+    r = R[0]; v = sorted(r["vals"]); med = v[len(v) // 2]
+    out = ["Each row is a set of games. Every dot is one game. The box holds the middle half of them (from the 25th to the 75th percentile), the line inside the box is the median "
+           "(half the games above, half below), and the whiskers reach the 10th and 90th percentile. A wide box means games swing a lot; a narrow one means they're consistent.",
+           f"Worked example: {r['k']} has {len(v)} games with a median of {plain(med)}."]
+    if any(x.get("mark") is not None for x in R):
+        m = next(x for x in R if x.get("mark") is not None)
+        out.append(f"The triangle marks {m.get('markLabel', 'this game').lower()} ({plain(m['mark'])}). The further right of the box it sits, the rarer the night.")
+    elif len(R) >= 2:
+        out.append(f"Compare the rows: if the {R[1]['k'].split(' (')[0].lower()} box sits clearly to one side of the {R[0]['k'].split(' (')[0].lower()} box, the stretch really was different, not just a few odd games.")
+    return out
+
+
+def how_heat(c, s, D):
+    rows, cols, V = c.get("rows") or [], c.get("cols") or [], c.get("v") or []
+    if not rows or not cols: return []
+    i = 0; j = len(cols) - 1; v = (V[0] or [None])[-1] if V else None
+    return [f"Each row is one team and each column one date; each square is the team's number on that date. Green is better than average and red worse, and the stronger "
+            "the color, the further from average. Read across a row to see a team rise or fall; read down a column to compare teams on one date.",
+            f"Worked example: {rows[i]} on {cols[j]}: {sg(v) if v is not None else '–'}."]
+
+
+def how_dist(c, s, D):
+    R = c.get("bars") or c.get("rows") or []
+    if not R: return []
+    lab = c.get("lab") or ["Model", "Actual"]
+    out = [f"Left to right is {c.get('x', 'the outcome')}; the height of each bar is how likely that outcome is under the model ({lab[0]}). All the bars add up to 100%."]
+    if c.get("ov"): out.append(f"The dots are the second set of chances ({lab[1]}). Where dots and bars match, the two agree.")
+    if any(r.get("obs") for r in R):
+        o = next(r for r in R if r.get("obs")); out.append(f"The outlined bar is what actually happened ({o['k']}). Highlighted bars are that result or anything more extreme: add them up and you get how surprising it is.")
+    return out
+
+
+HOW = {"waterfall": how_waterfall, "box": how_box, "heat": how_heat, "dist": how_dist, "line": how_line, "bars": how_bars, "dumbbell": how_dumbbell, "cbar": how_cbar, "scatter": how_scatter, "calib": how_calib, "range": how_range,
        "odds": how_odds, "odds2": how_hbar, "hbar": how_hbar, "versus": how_versus, "fight": how_fight, "pctl": how_pctl}
 
 
@@ -545,8 +623,9 @@ CONCEPT = {"power": c_power, "home": c_home, "luck": c_luck, "upset": c_upset, "
            "recap": c_mma, "belts": c_belts, "race": c_sim}
 
 
-def enrich(s, D=None):
-    """add the teaching notes to one story (in place) and return it"""
+def enrich(s, D=None, charts_only=False):
+    """add the teaching notes to one story (in place) and return it. charts_only: just the 'How to read this chart' notes
+    (for stories that already teach their own concept)"""
     try:
         base = [b for b in s.get("blocks") or [] if not b.get("x")]
         out = []
@@ -561,11 +640,11 @@ def enrich(s, D=None):
                     if p: out.append({"learn": {"t": "How to read this table", "p": p}, "x": 1})
             except Exception:
                 pass
-        fn = CONCEPT.get(s.get("kind"))
-        if s.get("sport") in SOC and s.get("kind") in ("power", "race", "sim", "preview", "upset"):
+        fn = None if charts_only else CONCEPT.get(s.get("kind"))
+        if not charts_only and s.get("sport") in SOC and s.get("kind") in ("power", "race", "sim", "preview", "upset"):
             fn = {"power": c_soc_power, "race": c_soc_sim, "sim": c_soc_sim, "preview": c_preview, "upset": c_upset}[s["kind"]]
-        if s.get("sport") == "mma": fn = c_mma
-        if s.get("sport") == "boxing": fn = c_belts
+        if not charts_only and s.get("sport") == "mma": fn = c_mma
+        if not charts_only and s.get("sport") == "boxing": fn = c_belts
         if fn:
             P, T = fn(s, D)
             out.append({"h": "The idea behind it", "x": 1})
@@ -582,13 +661,13 @@ def enrich(s, D=None):
 # story always reads the same. They are BFS's house voices, labeled as such, not invented reporters.
 VOICES = {
     "bar":    {"n": "Bar Talk", "d": "the friend who knows every number, explained over a drink",
-               "jump": "What the chart is saying", "idea": "The short version", "how": "New to this chart? A quick tour"},
+               "jump": "What the chart is saying", "idea": "The short version", "how": "How to read this chart"},
     "film":   {"n": "The Film Room", "d": "sharp, confident takes, every one backed by a number",
-               "jump": "What the chart tells us", "idea": "The concept, straight", "how": "How to read it"},
+               "jump": "What the chart tells us", "idea": "The concept, straight", "how": "How to read this chart"},
     "street": {"n": "Quick Hits", "d": "short, direct and to the point",
-               "jump": "What stands out", "idea": "Why it works", "how": "How to read it"},
+               "jump": "What stands out", "idea": "Why it works", "how": "How to read this chart"},
     "class":  {"n": "Class Is In", "d": "the teacher who loves sports and wants you to get it",
-               "jump": "Let's look closer", "idea": "The lesson", "how": "Reading the chart, step by step"},
+               "jump": "Let's look closer", "idea": "The lesson", "how": "How to read this chart"},
 }
 VKEYS = ["bar", "film", "street", "class"]
 
@@ -830,11 +909,16 @@ def pick(L, s, salt=0):
 _enrich0 = enrich
 
 
-def enrich(s, D=None):
+def enrich(s, D=None, charts_only=False):
     """the teaching notes, in one of four BFS voices: a way in, what each chart is really saying (worked from its own
-    numbers), the how-to-read box (folded away for people who know), the idea behind it, the key terms, and a way out"""
+    numbers), the how-to-read box (folded away for people who know), the idea behind it, the key terms, and a way out.
+    charts_only: only the folded 'How to read this chart' box under every chart (stories that write their own analysis)"""
     try:
-        _enrich0(s, D)
+        _enrich0(s, D, charts_only)
+        if charts_only:
+            for b in s["blocks"]:
+                if b.get("x") and b.get("learn"): b["learn"]["fold"] = True
+            return s
         v = voice_of(s); V = VOICES[v]; s["voice"] = {"k": v, "n": V["n"], "d": V["d"]}
         out = []; first = True
         for b in s["blocks"]:

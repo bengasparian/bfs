@@ -273,6 +273,26 @@ B.KIND=KIND;
 B.showStory=async id=>{B.ov('<div class="bload">Loading…</div>','story');const S=await B.data('stories');const s=(S&&S.stories||[]).find(x=>x.id===id);
  if(!s){B.ov('<div class="panel">That story is no longer available.</div>','story');return}
  const D=SP[s.sport]&&SP[s.sport].team?await B.data(s.sport):null;
+ // every chart in an article gets a folded 'How to read this chart' box: the data job writes one worked from the chart's own
+ // numbers; a chart without one (an older story) gets this general version for its type
+ const GUIDE={line:['Left to right is the calendar; up and down is the value named on the axis. Each line is one team or series, and the label at its right end gives its latest value.'],
+  bars:['Each bar is one game or one item, in order from left to right. Its height is the number named in the title; bars below the zero line are negative. Hover or tap a bar for details.'],
+  scatter:['Each dot is one team or player, placed by two numbers: the one named under the chart (left to right) and the one on the side (down to up). Dots far from the crowd are the unusual ones.'],
+  dumbbell:['Each row compares two numbers for the same thing, drawn as two dots joined by a line; the key shows which dot is which. The longer the line, the bigger the change.'],
+  cbar:['Each bar starts at the center line (zero) and grows right for a positive number or left for a negative one. Longer bars are bigger effects.'],
+  versus:['Each row is one measure, one side on the left and the other on the right. The longer bar is the better number in that row.'],
+  odds:['The bar is split into parts that add up to 100%, one for each result. The wider a part, the likelier that result.'],
+  odds2:['Each bar is one measure; longer bars are bigger numbers.'],hbar:['Each bar is one measure; longer bars are bigger numbers.'],
+  range:['Each row is one team: the bar is the range of likely results and the dot the middle one.'],
+  calib:['Each dot is a group of games with similar predicted chances. Left to right is the chance BFS gave; down to up is how often it happened. Dots on the diagonal mean the chances were right.'],
+  pctl:['Each bar is a percentile: the share of players this one beats in that category. 50 is the middle; 90 beats 90 out of 100.'],
+  fight:['Each row is one bout. The bar shows the chance for the first-named fighter, measured from the 50% line in the middle.'],
+  dist:['Left to right are the possible outcomes; each bar is how likely that outcome is under the model, and the bars add up to 100%. Dots, where shown, are a second set of chances to compare.'],
+  waterfall:['Read top to bottom: each bar starts where the one above it ended. Green bars to the right add, red bars to the left subtract, and the bold bar at the bottom is the total.'],
+  box:['Every dot is one game. The box holds the middle half of the games, the line inside it is the median, and the whiskers reach the 10th and 90th percentile. A triangle marks the game the story is about.'],
+  heat:['Each row is one team and each column a date. Green is better than average and red worse; the stronger the color, the further from average.']};
+ const withGuides=B=>{const out=[];B.forEach((b,i)=>{out.push(b);if(!b.chart)return;let has=false;for(const n of B.slice(i+1)){if(n.chart||n.table)break;if(n.learn&&/read/i.test(n.learn.t||'')){has=true;break}}
+  if(!has&&GUIDE[b.chart.type])out.push({learn:{t:'How to read this chart',p:GUIDE[b.chart.type].concat(b.chart.note?[]:[]),fold:true}})});return out};
  const blk=b=>{if(b.h)return b.lvl===4?`<h4 class="btalk">${E(b.h)}</h4>`:`<h3>${E(b.h)}</h3>`;
   if(b.learn)return b.learn.fold?`<details class="blearn"><summary>${E(b.learn.t)}</summary>${(b.learn.p||[]).map(x=>`<p>${md(x)}</p>`).join('')}</details>`:`<aside class="blearn"><b>${E(b.learn.t)}</b>${(b.learn.p||[]).map(x=>`<p>${md(x)}</p>`).join('')}</aside>`;
   if(b.hook)return `<p class="bhook">${md(b.p)}</p>`;if(b.kick)return `<p class="bkick">${md(b.p)}</p>`;
@@ -286,7 +306,7 @@ B.showStory=async id=>{B.ov('<div class="bload">Loading…</div>','story');const
  B.ov(`<article class="bart"><div class="bsp">${E((SP[s.sport]||{}).n||s.sport)} · ${E(KIND[s.kind]||'Analysis')}</div><h1>${E(s.title)}</h1>${s.dek?`<p class="bdek">${E(s.dek)}</p>`:''}
  <div class="bby"><span class="bbyl">BFS</span><span><b>${s.voice?E(s.voice.n):'BFS Data Desk'}</b>${s.voice?`<small class="bvoice">a BFS voice: ${E(s.voice.d)}</small>`:''}<small class="bmut">${E(new Date(s.first||s.at).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'}))} · ${Math.max(1,Math.round(words/220))} min read${s.at!==(s.first||s.at)?` · updated ${E(ago(s.at))}`:''}</small></span></div>
  ${s.player?`<div class="bph">${face(s.player.hs,s.player.n)}<b>${E(s.player.n)}</b></div>`:tm?`<a class="bph" href="#team/${s.sport}/${E(s.team)}">${tLogo(D,s.team)}<b>${E(tm.n)}</b><small class="bmut">BFS Power ${sg(tm.P)} · ${ord(tm.rk)}</small></a>`:''}
- ${(s.blocks||[]).map(blk).join('')}<p class="bmut bfoot">${s.kind==='news'?'Headlines are quoted exactly as each outlet published them and link to the original. Every number was computed by BFS from the game data.':'Every number here was computed by BFS from the game data and checked against it before publishing. Charts are drawn from the same numbers.'}</p></article>`,'story')};
+ ${withGuides(s.blocks||[]).map(blk).join('')}<p class="bmut bfoot">${s.kind==='news'?'Headlines are quoted exactly as each outlet published them and link to the original. Every number was computed by BFS from the game data.':'Every number here was computed by BFS from the game data and checked against it before publishing. Charts are drawn from the same numbers.'}</p></article>`,'story')};
 
 // ---------------------------------------------------------------- UFC
 const fhs=id=>`https://a.espncdn.com/i/headshots/mma/players/full/${id}.png`;

@@ -718,7 +718,8 @@ def build():
         if sp not in DS:
             try: DS[sp] = json.load(open(os.path.join(OUT, f"{sp}.json")))
             except Exception: DS[sp] = None
-        if s.get("kind") not in ("deep", "news", "close", "poisson", "regress"): enrich(s, DS[sp])   # these carry their own explainer
+        # every chart gets its folded 'How to read this chart' box; stories that carry their own analysis get only that
+        enrich(s, DS[sp], charts_only=s.get("kind") in ("deep", "news", "close", "poisson", "regress"))
     # house style and grammar on every sentence (a/an before numbers, "1 assist", doubled words, stray spaces): sports/prose.py
     from . import prose
     allst = [prose.walk(s, prose.fix) for s in allst]
