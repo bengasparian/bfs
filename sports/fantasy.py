@@ -101,7 +101,7 @@ def team_games(sport):
     try:
         D = json.load(open(os.path.join(OUT, f"{sport}.json")))
         n = {"nba": 82, "nhl": 82, "mlb": 162}[sport]
-        return {t: {"gp": v.get("gp", 0), "left": int(max(n - (v.get("w", 0) + v.get("l", 0) + v.get("t", 0) + (v.get("otl") or 0)), 0)), "ab": v.get("ab")} for t, v in D["teams"].items()}, D.get("state")
+        return {t: {"gp": v.get("gp", 0), "left": int(max(n - v.get("gp", 0), 0)), "ab": v.get("ab")} for t, v in D["teams"].items()}, D.get("state")
     except Exception:
         return {}, None
 

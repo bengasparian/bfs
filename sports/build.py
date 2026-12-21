@@ -356,13 +356,22 @@ def build(sport):
         if rc["gp"] and rc["pf"] is not None and rc["pf"] + rc["pa"] > 0:
             pyth = rc["pf"] ** pyx / (rc["pf"] ** pyx + rc["pa"] ** pyx)
         s_ = st.get(t, {})
+        # the league's own standings record wins when the schedule feed disagrees (a suspended game listed twice, an exhibition)
+        w_, l_, t_, gp_ = rc["w"], rc["l"], rc["t"], rc["gp"]
+        try:
+            parts = [int(v) for v in (s_.get("rec") or "").split("-")]
+            if len(parts) >= 2:
+                if sport == "nhl": w_, l_, t_ = parts[0], parts[1] + (parts[2] if len(parts) > 2 else 0), 0
+                else: w_, l_, t_ = parts[0], parts[1], parts[2] if len(parts) > 2 else 0
+                gp_ = w_ + l_ + t_
+        except ValueError: pass
         TT[t] = {k: v for k, v in {
             "ab": m.get("ab"), "n": m.get("n"), "s": m.get("s"), "c": m.get("c"), "c2": m.get("c2"), "logo": m.get("logo"), "conf": m.get("conf"),
             "P": r1(P[t], 2), "rk": rk[t], "rk7": rk7[t] if rk7 else None, "R": r1(R.get(t), 2), "E": r1(E.get(t, 1500), 0),
-            "off": r1(off.get(t), 2), "def": r1(de.get(t), 2), "w": rc["w"], "l": rc["l"], "t": rc["t"], "gp": rc["gp"],
+            "off": r1(off.get(t), 2), "def": r1(de.get(t), 2), "w": w_, "l": l_, "t": t_, "gp": gp_,
             "rec": s_.get("rec") or rc["rec"], "otl": s_.get("otl"), "l10": rc["l10"], "strk": rc["strk"],
             "pf": r1(rc["pf"], 2), "pa": r1(rc["pa"], 2), "mov": r1(rc["pf"] - rc["pa"], 2) if rc["gp"] else None,
-            "pyth": r1(pyth, 3), "luck": r1(rc["w"] + rc["t"] / 2 - pyth * rc["gp"], 1) if pyth is not None else None, "sos": r1(sos, 2),
+            "pyth": r1(pyth, 3), "luck": r1(w_ + t_ / 2 - pyth * gp_, 1) if pyth is not None else None, "sos": r1(sos, 2),
             "hist": hist[t]}.items() if v is not None}
     order = sorted(ranked, key=lambda x: -P[x])
     res = PARAMS[sport].get("test", {})
