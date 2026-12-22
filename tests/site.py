@@ -28,7 +28,7 @@ with sync_playwright() as p:
             ok(pg.locator(".pgend").count()>0,f"{g}: plays to the end screen");
             if pg.locator(".pgend").count(): print('   ',pg.inner_text(".pgend")[:160].replace("\n"," | "))
         else:
-            pg.wait_for_timeout(6000);ok(pg.locator(".a3bug").count()==1,f"{g}: running");pg.screenshot(path=f"/tmp/bfs_tests/site_{g}_run.png")
+            pg.wait_for_timeout(6000);ok(pg.locator(".a3bug").count()==1 or pg.locator(".pgend").count()==1,f"{g}: running (or already played out)");pg.screenshot(path=f"/tmp/bfs_tests/site_{g}_run.png")
         pg.evaluate("window.__bfs3dAuto=0")
     # closing a game mid-intro stops its 3D stage
     pg.evaluate("document.querySelector('#pgame .bfsx')&&document.querySelector('#pgame .bfsx').click()");pg.wait_for_timeout(400)

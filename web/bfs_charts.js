@@ -111,12 +111,12 @@ function versus(c){
   o+=`<rect x="${M+62}" y="${y+3}" width="${wb}" height="18" rx="4" fill="${rc}" opacity="${r.b<0?.45:1}"/><text x="${M+66+wb}" y="${y+16}" class="bv">${sgn(r.b)}</text>`});
  return wrap(c.title,o+'</svg>','Faded bars are below average (negative).')}
 
-function fight(c){ // one row per bout: chance for the first-named fighter, centred at 50%
+function fight(c){ // one row per bout: chance for the first-named fighter, centered at 50%
  const Rw=c.rows||[];if(!Rw.length)return '';const H=10+Rw.length*30,L=SM?170:250,R=44,M=L+(W-L-R)/2,cut=SM?24:38;let o=svgOpen(H,c.title);
  o+=`<line x1="${M}" x2="${M}" y1="2" y2="${H-4}" class="bz"/>`;
  Rw.forEach((r,i)=>{const y=6+i*30,w=(W-L-R)*(r.v-.5);o+=`<text x="${L-8}" y="${y+15}" class="bv" text-anchor="end">${esc(r.k.length>cut?r.k.slice(0,cut-1)+'…':r.k)}</text>`;
   o+=`<rect x="${Math.min(M,M+w)}" y="${y+3}" width="${Math.abs(w)||1}" height="16" rx="4" class="${r.v>=.5?'bp':'bn'}"/><text x="${W-R+4}" y="${y+15}" class="bv">${Math.round(r.v*100)}%</text>`});
- return wrap(c.title,o+'</svg>',c.note||'Right of the line: the first-named fighter is the BFS favourite.')}
+ return wrap(c.title,o+'</svg>',c.note||'Right of the line: the first-named fighter is the BFS favorite.')}
 
 
 function range(c){ // one row per team: the 10th-90th percentile range, the middle, and a marker (e.g. wins so far)
