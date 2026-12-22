@@ -120,7 +120,7 @@ FILES = {"css": ("bfs", css),
          "brain": ("bfs-brain", "window.BFSBRAIN=" + json.dumps(brain, separators=(",", ":")) + ";"),
          "sports": ("bfs-sports", read(("bfs_charts", "bfs_core", "bfs_views", "bfs_fantasy", "bfs_soccer", "bfs_news", "bfs_player", "bfs_ranks", "bfs_sim", "bfs_tools", "bfs_ui"))),
          "main": ("bfs-main", m.group(1)),
-         "social": ("bfs-social", read(("bfs_social", "bfs_social2", "bfs_arcade", "bfs_ball", "bfs_play")))}      # after the main script: it builds on it
+         "social": ("bfs-social", read(("bfs_social", "bfs_social2", "bfs_arcade", "bfs_ball", "bfs_play", "bfs_online")))}      # after the main script: it builds on it
 NAME = {}
 for k, (stem, text) in FILES.items():
     NAME[k] = f"{stem}.{hashlib.md5(text.encode()).hexdigest()[:10]}.{'css' if k == 'css' else 'js'}"

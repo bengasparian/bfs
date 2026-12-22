@@ -18,10 +18,14 @@ const open_=(p,se)=>se===0||(p.st[se-1]||[]).filter(x=>x>0).length>=NEV;
    cfg: {k,ev,se,lv} starts that right away (the next event, or the same one again).
    Gives back GM: {k, lv, D (difficulty 0..1), ev (the event or null), up(key) 0..5, rnd(), rand(a,b), finish(score,line)} */
 export function choose(S,o,cfg,restart,done){const p=progress(o.id),C=career(o.id);if(window.__bfs3dMode&&!cfg)cfg=window.__bfs3dMode;
- const mk=(k,x={})=>{const day=k==='daily',ev=k==='career'?o.events[x.ev]:day?o.daily(seeded(o.id+today())):null,se=x.se||0,lv=x.lv||1;const r=day?seeded(today()+o.id+'play'):Math.random;
-  const G={k,lv,ev,se,i:x.ev||0,D:k==='career'?clamp(ev.lv+se*.22,0,1.15):day?ev.lv:lvD(lv),up:u=>k==='classic'||day?0:clamp(+p.up[u]||0,0,MAXUP),rnd:r,rand:(a,b)=>a+r()*(b-a)};
+ const mk=(k,x={})=>{if(x.on)return net(x);const day=k==='daily',ev=k==='career'?o.events[x.ev]:day?o.daily(seeded(o.id+today())):null,se=x.se||0,lv=x.lv||1;const r=day?seeded(today()+o.id+'play'):Math.random;
+  const G={k,lv,ev,se,i:x.ev||0,D:k==='career'?clamp(ev.lv+se*.22,0,1.15):day?ev.lv:lvD(lv),up:u=>k==='classic'||day?0:clamp(+p.up[u]||0,0,MAXUP),round(){},say(){},rnd:r,rand:(a,b)=>a+r()*(b-a)};
   S._first=k==='classic'&&!C.plays&&!window.__bfs3dAuto;S.mode=k;
   let ended_=0;G.finish=(sc,line)=>{if(ended_++)return;if(k==='classic'){S.stop();done(S.pay(lv,sc),line+S.record(o.id,lv,sc));return}ended(G,sc,line)};return G};
+ // an online game: Classic scoring at the All-Star level for both players, no upgrades. Every round draws its numbers from the match's own
+ // seed and the round's number, so both see the same wind, the same pitches, the same goalie, whatever happened in the rounds before
+ function net(x){const on=x.on;let r=seeded(on.seed+'|start'),end=0;S._first=false;S.mode='online';on.mute&&on.mute(S);
+  return {k:'classic',lv:3,ev:null,se:0,i:0,D:lvD(3),up:()=>0,on,rnd:()=>r(),rand:(a,b)=>a+r()*(b-a),round:n=>{r=seeded(on.seed+'|'+n)},say:v=>on.live(v),finish:(sc,line)=>{if(end++)return;S.stop();on.finish(sc,line)}}}
  const go=(k,x)=>restart({k,...x});
  function ended(G,sc,line){const q=progress(o.id);let got=0,tp=0,msg='',best=false,n=0;const m=(o.modes||[]).find(z=>z.k===G.k),unit=(G.ev&&G.ev.unit)||(m&&m.unit)||o.unit;
   if(G.ev){n=G.ev.g.filter(g=>sc>=g).length;S.starsWon=n}

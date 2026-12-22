@@ -65,7 +65,7 @@ export async function start(el,done,hud,cfg){
   modes:[{k:'cup',n:'Cup',d:'Four shootouts to lift the cup. You take your kicks and you go in goal.',unit:v=>v>=4?'Cup winner':`${v} round${v===1?'':'s'} won`,how:['In goal: drag to where you think the ball is going (the ring shows your gloves) and let go to dive. His run-up bends toward the side he will shoot. Dive before he strikes the ball and he will see it and go the other way.']},
    {k:'keep',n:'In goal',d:'Only saves. The shots get harder, and three goals against you end it.',unit:SV,how:['In goal: drag to where you think the ball is going (the ring shows your gloves) and let go to dive. His run-up bends toward the side he will shoot. Dive before he strikes the ball and he will see it and go the other way.']}],
   daily:r=>{const w=Math.floor(r()*3),k=Math.floor(r()*4);return w===0?{n:'Keeper of the day',d:'Seven shots at your goal.',lv:.35,kind:'save',m:7,unit:SV,g:[2,3,5]}:{n:KEEPERS[k].n,d:`Seven kicks. He ${KEEPERS[k].d.replace('huge reach, slow to move','has a huge reach but is slow to move')}.`,lv:.35,kind:'kick',k,m:7,g:[3,5,7]}}},cfg,c=>{S.stop();start(el,done,hud,c)},done);
- const LV=GM.lv,MO=GM.k,EVT=GM.ev,CL=MO==='classic',D=GM.D,KIND=EVT?EVT.kind:MO==='cup'?'duel':MO==='keep'?'save':'kick',M=EVT&&EVT.m||5,goal=goalBar(S,GM,{unit:GO});
+ const LV=GM.lv,MO=GM.k,EVT=GM.ev,CL=MO==='classic',D=GM.D,NET=GM.on&&GM.on.duel||null,KIND=NET?'net':EVT?EVT.kind:MO==='cup'?'duel':MO==='keep'?'save':'kick',M=EVT&&EVT.m||5,goal=goalBar(S,GM,{unit:GO});
  const SKY=EVT&&EVT.sky,wx=weather(S,SKY);if(SKY){field.material.roughness=.42}
  let cupR=0,mine=[],theirs=[],saves=0,against=0,turn=KIND==='save'?'save':'kick',team=EVT&&EVT.team||CUP[0],D2=D;
  // your own keeper and their penalty taker, for the shots you have to save; and the stand at the far end, which only they face
@@ -79,25 +79,33 @@ export async function start(el,done,hud,cfg){
  let n=0,goals=0,phase='intro',shot=null,res=null,resT=0,hist=[],kp={dive:null},streak=0;
  const cnt=a=>a.filter(Boolean).length,dots_=a=>a.slice(-6).map(x=>x?'●':'○').join('')||'–';
  const score_=()=>KIND==='save'?saves:KIND==='duel'?0:goals;
- const tick=()=>{if(KIND==='duel'){hud(`${cnt(mine)}-${cnt(theirs)} v ${team}`);S.bug(`YOU ${dots_(mine)} · THEM ${dots_(theirs)}`,`${cnt(mine)}-${cnt(theirs)}`);return}
+ const tick=()=>{if(NET){hud(`${cnt(mine)}-${cnt(theirs)}`);S.bug(`YOU ${dots_(mine)} · ${NET.name.toUpperCase()} ${dots_(theirs)}`,`${cnt(mine)}-${cnt(theirs)}`);GM.say(cnt(mine));return}if(KIND==='duel'){hud(`${cnt(mine)}-${cnt(theirs)} v ${team}`);S.bug(`YOU ${dots_(mine)} · THEM ${dots_(theirs)}`,`${cnt(mine)}-${cnt(theirs)}`);return}
   if(KIND==='save'){hud(`${saves} saved`);S.bug(MO==='keep'?`${3-against} GOAL${against===2?'':'S'} TO GIVE`:`SHOT ${Math.min(n+1,M)} OF ${M}`,SV(saves).toUpperCase());goal(saves);return}
   hud(`Kick ${Math.min(n+1,M)}/${M} · ${CL?goals*20+' pts':GO(goals)}`);S.bug(`KICK ${Math.min(n+1,M)} OF ${M} · vs ${K.n.toUpperCase()}`,`${goals} GOAL${goals===1?'':'S'}`);goal(goals)};
  const reset=()=>{if(turn==='save'){resetSave();return}nm.opacity=1;led.visible=true;cast();if(KIND!=='kick')S.lens(34,34);ball.position.set(0,BR,SPOT);ball.rotation.set(0,0,0);kk.ready(new THREE.Vector3(0,0,SPOT),Math.PI);
   kp={dive:null,plan:null};kpos.set(0,0,.35);keeper.obj.position.copy(kpos);keeper.obj.rotation.set(0,0,0);keeper.play('idle',.1);keeper.rate=12;setPose(keeper,'gkSet',1,true);
-  if(!S.frameShot(new THREE.Vector3(-.97,0,SPOT+2.35),[new THREE.Vector3(-3.66,2.44,0),new THREE.Vector3(3.66,2.44,0),new THREE.Vector3(0,.2,0)],{side:camera.aspect<.9?1.15:.6,look:.6,hmin:camera.aspect<.9?2.3:1.5,hmax:3.4,dmin:2.5})){camera.position.set(1.3,1.8,SPOT+5.4);camera.lookAt(-.1,1.45,0)}back.geometry.attributes.position.array.set(back0);back.geometry.attributes.position.needsUpdate=true;bulge=null;tick();const lean=hist.length>=2?hist.reduce((a,b)=>a+b,0)/hist.length:0;S.tip(Math.abs(lean)>.3?`${K.n} has noticed you like the ${lean<0?'left':'right'}. Drag to aim, let go to lock it in`:'Drag to aim · let go to lock it in')};
+  if(!S.frameShot(new THREE.Vector3(-.97,0,SPOT+2.35),[new THREE.Vector3(-3.66,2.44,0),new THREE.Vector3(3.66,2.44,0),new THREE.Vector3(0,.2,0)],{side:camera.aspect<.9?1.15:.6,look:.6,hmin:camera.aspect<.9?2.3:1.5,hmax:3.4,dmin:2.5})){camera.position.set(1.3,1.8,SPOT+5.4);camera.lookAt(-.1,1.45,0)}back.geometry.attributes.position.array.set(back0);back.geometry.attributes.position.needsUpdate=true;bulge=null;tick();const lean=hist.length>=2?hist.reduce((a,b)=>a+b,0)/hist.length:0;S.tip(Math.abs(lean)>.3&&!NET?`${K.n} has noticed you like the ${lean<0?'left':'right'}. Drag to aim, let go to lock it in`:'Drag to aim · let go to lock it in')};
 
  // their kick: he has picked his spot before he runs, and his run-up bends toward it. Dive before he strikes and he changes his mind
  let foe=null;const resetSave=()=>{cast();led.visible=false;nm.opacity=.45;ball.position.set(0,BR,SPOT);ball.rotation.set(0,0,0);const r=GM.rnd,hard=clamp(D2+(MO==='keep'?n*.045:0),0,1.1),sd=r()<.5?-1:1,mid=r()<.12;
   foe={x:mid?GM.rand(-.5,.5):sd*GM.rand(1.5,2.6+hard*.75),y:GM.rand(.25,.9+hard*1.2),T:lerp(1.12,.62,Math.min(1,hard))*(SKY?.97:1),off:r()<.07,t0:S.t+GM.rand(1.2,2.1),hard};if(foe.off)foe.x+=Math.sign(foe.x||1)*1.6;
   kk.ready(new THREE.Vector3(0,0,SPOT),Math.PI-clamp(foe.x/3.3,-1,1)*lerp(.34,.15,Math.min(1,hard)));kp={dive:null,plan:{guess:false,tell:0}};kpos.set(0,0,.35);keeper.obj.position.copy(kpos);keeper.obj.rotation.set(0,0,0);keeper.rate=12;setPose(keeper,'gkSet',1,true);aim.set(0,1.1);ring.visible=true;ring.position.set(0,1.1,.05);
   back.geometry.attributes.position.array.set(back0);back.geometry.attributes.position.needsUpdate=true;bulge=null;S._fov=null;S._look=null;S._box=null;S._dolly=0;const ph=camera.aspect<.9;S.lens(34,ph?43:34);camera.position.set(0,ph?5.2:2.7,ph?-10:-8.6);camera.lookAt(0,ph?.9:1.25,ph?SPOT*.35:SPOT*.6);out.material.color.set('#41692c');tick();S.pad&&S.pad('act',{label:'DIVE'});S.tip('Drag to where he is going · let go to dive as he strikes it')};
- const dive=()=>{if(turn!=='save'||kp.dive||phase!=='save')return;const early=!shot||shot.t<-.16,d=Math.hypot(aim.x-kpos.x,(aim.y-.9)*.7),sp=5.6+GM.up('glv')*.45;ring.visible=false;S.tip('');diveTo(aim.x,aim.y,clamp(d/sp,.26,.75));kp.early=early&&(!shot||shot.t<-.16)};
+ const dive=()=>{if(turn!=='save'||kp.dive||phase!=='save'||NET&&!shot)return;const early=!shot||shot.t<-.16,d=Math.hypot(aim.x-kpos.x,(aim.y-.9)*.7),sp=5.6+GM.up('glv')*.45;ring.visible=false;S.tip('');diveTo(aim.x,aim.y,clamp(d/sp,.26,.75));kp.early=!NET&&early&&(!shot||shot.t<-.16);if(NET)netD=[aim.x,aim.y,clamp(d/sp,.26,.75),shot.t]};
  K.reachMe=1.02+GM.up('glv')*.045;
  if(KIND==='kick')reset();else setTimeout(()=>S.alive&&reset(),0);
- const hello=()=>S.call(KIND==='kick'?K.n.toUpperCase():KIND==='save'?'YOU ARE IN GOAL':team.toUpperCase(),'gold',KIND==='kick'?`In goal: ${K.d}`:KIND==='save'?`${MO==='keep'?'Three goals and it is over':M+' shots coming'}`:'Best of five, then sudden death. You kick first.');hello();setTimeout(()=>{if(phase==='intro')phase=turn==='save'?'save':'aim'},1400);setTimeout(()=>SND.whistle(),300);
+ const hello=()=>NET?S.call(`YOU v ${NET.name.toUpperCase()}`,'gold','Five kicks each. You both kick, then you both keep goal'):S.call(KIND==='kick'?K.n.toUpperCase():KIND==='save'?'YOU ARE IN GOAL':team.toUpperCase(),'gold',KIND==='kick'?`In goal: ${K.d}`:KIND==='save'?`${MO==='keep'?'Three goals and it is over':M+' shots coming'}`:'Best of five, then sudden death. You kick first.');hello();setTimeout(()=>{if(NET){if(S.alive)nextNet();return}if(phase==='intro')phase=turn==='save'?'save':'aim'},1400);setTimeout(()=>SND.whistle(),300);
  // aiming: where the swipe ends, through the camera, onto the plane of the goal
  const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),0),hit=new THREE.Vector3();
  const toGoal=p=>{ray.setFromCamera(new THREE.Vector2(p.x/p.w*2-1,-(p.y/p.h)*2+1),camera);return ray.ray.intersectPlane(plane,hit)?hit.clone():null};
+  // online: every round both players strike, then each keeps goal against the other's shot on his own screen, and then each watches what
+ // the other's keeper did with his. rn: the round; netD: the dive just made
+ let rn=0,netD=null,netT=0,netF=null;const pack=a=>a.map(v=>(+v).toFixed(2)).join(',');
+ const nextNet=()=>{const w=cnt(mine),l=cnt(theirs),k=mine.length,left=Math.max(0,5-k);if(w>l+left||l>w+left||(k>=5&&w!==l)||k>=12){finish();return}rn=k;turn='kick';shot=null;res=null;reset();phase='aim';if(k>=5&&w===l)S.call('SUDDEN DEATH','gold','');S.clock(24,()=>{if(phase==='aim'||phase==='aimdrag'||phase==='set')netShot(aim.x,aim.y,1.1,false)},'STRIKE')};
+ const netShot=(tx,ty,T,chip)=>{S.clock(0);mode=null;chg.hide();ring.visible=false;dots.visible=false;phase='wait';netT=S.t;NET.shoot(rn,pack([tx,ty,T,chip?1:0]));S.tip(`Struck. Now for ${NET.name}'s kick`)};
+ const netTick=t=>{if(phase!=='wait'&&phase!=='wait2')return;if(NET.left()){phase='done';S.call('THEY LEFT','gold','The game is yours');finish();return}
+  if(phase==='wait'&&t-netT>.9){const q=NET.shot(rn);if(!q)return;const f=q.split(',').map(Number);turn='save';netD=null;kp.dive=null;resetSave();Object.assign(foe,{x:clamp(f[0]||0,-6,6),y:clamp(f[1]||0,0,5),T:clamp(f[2]||.9,.6,1.4),off:false,t0:t+1.5,chip:!!f[3]});kk.ready(new THREE.Vector3(0,0,SPOT),Math.PI-clamp(foe.x/3.3,-1,1)*.22);phase='save';S.call('YOUR SAVE','gold','Drag the gloves, let go to dive')}
+  else if(phase==='wait2'){const q=NET.reply(rn);if(!q)return;const [r,x,y,d,at]=q.split(',').map(Number);netF={save:r===1,dive:d?[clamp(x,-3.6,3.6),clamp(y,0,2.4),clamp(d,.2,.9),clamp(at,-.6,1.5)]:null};const f=NET.mine(rn).split(',').map(Number);turn='kick';shot=null;res=null;reset();S.tip('');phase='run';aim.set(f[0],f[1]);launch(f[0],f[1],1,0,!!f[3]);shot.T=f[2];shot.net=netF}};
  const launch=(tx,ty,pw,curl,chip=false)=>{const T=chip?1.3:lerp(1.05,.48,clamp((pw-.25)/.8,0,1))*(1-GM.up('pow')*.03);shot={tx,ty,T,pw,curl,chip,t:-kk.lead,launched:false};phase='run';kk.go();if(turn==='kick')hist.push(Math.sign(tx)*(Math.abs(tx)>1?1:0));S.tip('')};
 // controls, in two calm steps (like a console penalty): 1) drag anywhere to place the ring, as slowly as you like; let go and
 // the aim is locked. 2) Hold anywhere to strike: the meter fills, let go in the green. Dead center of the green is a PERFECT
@@ -130,6 +138,7 @@ const strike=()=>{mode=null;const v=chg.stop();dots.visible=false;ring.visible=f
  const pw=chip?.4:perfect?1.12:good?1.04:over?1.15:lerp(.5,.9,v/GZ[0]);
  if(chip)S.grade('CHIP','ok','Soft and high');else if(perfect)S.grade('PERFECT STRIKE','perfect','Right where you aimed');else if(good)S.grade('CLEAN STRIKE','good');
  else if(over)S.grade(v>1.06?'SKIED IT':'TOO MUCH POWER','bad','Let go a touch earlier');else S.grade('TOO SOFT','ok','Hold a little longer');
+ if(NET){netShot(tx,ty,chip?1.3:perfect?.76:good?.84:over?.82:lerp(1.15,.9,clamp(v/GZ[0],0,1)),chip);return}
  launch(tx,ty,pw,0,chip)};
  // the keeper's plan for this kick: guess a side early, or wait and react
  // every keeper reads your habits a little (more at higher levels); The Analyst reads them a lot
@@ -158,14 +167,15 @@ const strike=()=>{mode=null;const v=chg.stop();dots.visible=false;ring.visible=f
   if(!kp.dive)return segD(x,y,o.x,0,o.x,2.25*rc)<R+.15;
   const d=kp.dive,k=clamp(d.t/d.dur,0,1),dir=new THREE.Vector2(d.x-d.x0,d.y-.9+.001).normalize();const hx=o.x,hy=o.y+.9;
   const L=lerp(.6,1.25,k)*rc;return segD(x,y,hx-dir.x*.7,hy-dir.y*.7,hx+dir.x*L,hy+dir.y*L)<R+.12};
- S.onFrame=(dt,t)=>{wx.tick(dt);keeper.update(dt);kicker.update(dt);if(turn==='save'){const a=S.axis();if(!kp.dive&&(a.x||a.y))aim.set(clamp(aim.x-a.x*dt*5.2,-GW/2+.12,GW/2-.12),clamp(aim.y+a.y*dt*3,.15,GH-.1));
-   if(phase==='save'&&!shot&&foe&&t>foe.t0&&!S.ui.querySelector('.a3call.show.gold')){launch(foe.x,foe.y,.9,0);shot.T=foe.T;phase='save'}
+ S.onFrame=(dt,t)=>{wx.tick(dt);if(NET){netTick(t);if(shot&&shot.net&&shot.net.dive&&!kp.dive&&shot.t>=shot.net.dive[3])diveTo(...shot.net.dive.slice(0,3))}keeper.update(dt);kicker.update(dt);if(turn==='save'){const a=S.axis();if(!kp.dive&&(a.x||a.y))aim.set(clamp(aim.x-a.x*dt*5.2,-GW/2+.12,GW/2-.12),clamp(aim.y+a.y*dt*3,.15,GH-.1));
+   if(phase==='save'&&!shot&&foe&&t>foe.t0&&!S.ui.querySelector('.a3call.show.gold')){launch(foe.x,foe.y,.9,0,!!foe.chip);shot.T=foe.T;phase='save'}
    if(kp.early&&shot&&!shot.launched&&!shot.flip){shot.flip=1;if(Math.abs(aim.x)>.8&&Math.sign(aim.x)===Math.sign(shot.tx))shot.tx=-shot.tx*.95}
    if(window.__bfs3dAuto&&shot&&shot.launched&&!kp.dive){aim.set(clamp(shot.tx,-3.4,3.4),clamp(shot.ty,.15,2.2));dive()}}
   else{const a=S.axis();if((a.x||a.y)&&mode!=='charge'&&(phase==='aim'||phase==='set')){if(phase==='aim'){phase='set';S.tip((S.touch?'Hold STRIKE':'Hold space')+' · let go in the green')}aim.set(clamp(aim.x+a.x*dt*2.9,-GW/2+.12,GW/2-.12),clamp(aim.y+a.y*dt*1.7,.15,GH-.12));drawPath()}}
   fans.update(t,dt);ledT.offset.x=(t*.04)%1;ring.position.x=lerp(ring.position.x,aim.x,Math.min(1,dt*16));ring.position.y=lerp(ring.position.y,aim.y,Math.min(1,dt*16));if(turn==='save'&&!kp.dive&&phase==='save'||phase==='set'||phase==='aimdrag'){ring.visible=true;ring.material.opacity=.7+.3*Math.sin(t*6)}
-  if(window.__bfs3dAuto&&phase==='aim'&&!shot)launch((n%2?1:-1)*2.9,1.9,.9,0);   // test hook
-  if(turn==='kick'&&!kp.plan&&!shot&&phase!=='done')kp.plan=decide();   // his plan for this kick (made fresh after every reset)
+  if(window.__bfs3dAuto&&NET&&phase==='aim')netShot((rn%2?1:-1)*2.6,1.5,.84,false);
+  if(window.__bfs3dAuto&&!NET&&phase==='aim'&&!shot)launch((n%2?1:-1)*2.9,1.9,.9,0);   // test hook
+  if(turn==='kick'&&!NET&&!kp.plan&&!shot&&phase!=='done')kp.plan=decide();   // his plan for this kick (made fresh after every reset)
   if(!shot||!shot.launched){if(!kp.dive){const P=kp.plan,tl=P&&P.guess?P.tell*(.32-D*.12):0;      // the tell: weight shifted toward his side
     const low=P&&P.guess&&!P.high;kpos.x=lerp(kpos.x,Math.sin(t*1.7)*(P&&P.guess?.12:.25)+tl,Math.min(1,dt*3));keeper.obj.position.x=kpos.x;keeper.obj.rotation.z=lerp(keeper.obj.rotation.z,-tl*.35,Math.min(1,dt*3));
     // on his toes: he rocks from foot to foot and bounces; crouched deeper when he means to go low
@@ -174,21 +184,21 @@ const strike=()=>{mode=null;const v=chg.stop();dots.visible=false;ring.visible=f
    kk.at(shot.t);
    if(!shot.launched){
     if(shot.t>=0){shot.launched=true;SND.kick();
-     const g=turn==='kick'?plan():null;shot.g=g;if(turn==='save'){if(D2<.5&&!kp.dive){mark.visible=true;mark.position.set(shot.tx,shot.ty,.06)}}else if(g)diveTo(g.x,g.y,.55);else shot.react=K.react+(Math.abs(shot.curl)>.4?.06:0)-n*.012}}
+     const g=turn==='kick'&&!NET?plan():null;shot.g=g;if(turn==='save'){if(D2<.5&&!kp.dive){mark.visible=true;mark.position.set(shot.tx,shot.ty,.06)}}else if(g)diveTo(g.x,g.y,.55);else if(!NET)shot.react=K.react+(Math.abs(shot.curl)>.4?.06:0)-n*.012}}
    else{
     const k=clamp(shot.t/shot.T,0,1.4),u=Math.min(k,1);
     const x=lerp(0,shot.tx,u)-shot.curl*Math.sin(u*Math.PI)*1.1,z=lerp(SPOT,0,u),y=BR+(shot.ty-BR)*u+Math.sin(u*Math.PI)*(shot.chip?2.6:(.35+shot.T*.4)*(1-u*.3));
     if(k<=1&&res!=='save')ball.position.set(x,y,z);
     // the keeper stands in front of the line: a save happens where the ball meets his body, and it deflects off him there
-    if(!res&&!shot.kchk&&z<=kpos.z+.25){shot.kchk=1;if(Math.abs(shot.tx)<GW/2-BR&&shot.ty<GH-BR&&shot.ty>0&&keeperCovers(x,y))shot.saveHere=1}ball.rotation.x-=dt*25;ball.rotation.y+=dt*shot.curl*20;
+    if(!res&&!shot.kchk&&z<=kpos.z+.25){shot.kchk=1;if(Math.abs(shot.tx)<GW/2-BR&&shot.ty<GH-BR&&shot.ty>0&&(shot.net?shot.net.save:keeperCovers(x,y)))shot.saveHere=1}ball.rotation.x-=dt*25;ball.rotation.y+=dt*shot.curl*20;
     if(!kp.dive&&shot.react!=null&&shot.t>shot.react){const kx0=kpos.x,lead=clamp((shot.T-shot.t)*K.spd*.55,0,4);diveTo(clamp(shot.tx,kx0-lead,kx0+lead),shot.ty,Math.max(.25,shot.T-shot.t))}
     // the ball reaches the goal line: post, bar, keeper, goal or miss
     if((k>=1||shot.saveHere)&&!res){const inG=Math.abs(shot.tx)<GW/2-BR&&shot.ty<GH-BR&&shot.ty>0;const post=Math.abs(Math.abs(shot.tx)-GW/2)<BR+.06&&shot.ty<GH+.06||Math.abs(shot.ty-GH)<BR+.06&&Math.abs(shot.tx)<GW/2+.06;
-     const saved=shot.saveHere||(inG&&!post&&keeperCovers(shot.tx,shot.ty));
+     const saved=shot.saveHere||(inG&&!post&&(shot.net?shot.net.save:keeperCovers(shot.tx,shot.ty)));
      res=shot.saveHere?'save':post?'post':!inG?(shot.ty>=GH?'over':'wide'):saved?'save':'goal';resT=t;
      mark.visible=false;if(turn==='save'){if(res==='save'){saves++;SND.thud();SND.cheer(1.2);fans.cheer(1);S.haptic([40,30,60]);S.call('SAVED!','good',Math.abs(shot.tx)>2.4?'Full stretch':'');S.shake(.05);S.slowmo(.3,.6)}else if(res==='goal'){against++;SND.groan();S.haptic(80);bulge={x:shot.tx,y:shot.ty,a:.9};S.call('GOAL','bad',shot.flip&&kp.early?'You went early and he saw it':!kp.dive?'You never moved':Math.sign(aim.x)!==Math.sign(shot.tx)&&Math.abs(shot.tx)>.8?'Wrong way. Watch how his run-up bends':'Right idea, a touch late')}else{SND.groan();S.call(res==='post'?'OFF THE POST':'THEY MISSED','good','Lucky escape')}tick()}
      else{if(res==='goal'){goals++;streak++;S.combo(streak,streak);S.haptic([30,30,60]);const corner=Math.abs(shot.tx)>2.6&&shot.ty>1.6;if(shot.chip){SND.cheer(1.4);fans.cheer(1);S.call('THE CHIP!','gold','Cheeky. He went early');S.confetti(new THREE.Vector3(shot.tx,shot.ty,-.5),150);S.slowmo(.3,.8);bulge={x:shot.tx,y:shot.ty,a:.9}}else{SND.cheer(1.2);fans.cheer(1);S.call(corner?'TOP BINS!':'GOAL!','good',corner?'Unstoppable':shot.g&&Math.sign(shot.g.x)!==Math.sign(shot.tx)?'Sent him the wrong way':'');S.confetti(new THREE.Vector3(shot.tx,shot.ty,-.5),150);S.slowmo(.3,.8);bulge={x:shot.tx,y:shot.ty,a:.9}}}
-     else if(res==='save'){streak=0;S.combo(0);S.haptic(80);SND.groan();SND.thud();fans.cheer(.4);S.call('SAVED!','bad',shot.g?(kp.plan&&kp.plan.bluff?'He leaned one way and went the other':`He guessed ${Math.sign(shot.g.x)<0?'left':'right'}. Watch his hips`):(Math.abs(shot.tx)>2.2?'He waited and got there. Strike it harder, at the top of the green':'He waited and reacted. Go closer to the corners'));S.shake(.06)}
+     else if(res==='save'){streak=0;S.combo(0);S.haptic(80);SND.groan();SND.thud();fans.cheer(.4);S.call('SAVED!','bad',NET?`${NET.name} got to it`:shot.g?(kp.plan&&kp.plan.bluff?'He leaned one way and went the other':`He guessed ${Math.sign(shot.g.x)<0?'left':'right'}. Watch his hips`):(Math.abs(shot.tx)>2.2?'He waited and got there. Strike it harder, at the top of the green':'He waited and reacted. Go closer to the corners'));S.shake(.06)}
      else if(res==='post'){streak=0;S.combo(0);S.haptic([40,20,40]);SND.post();SND.groan();S.call('OFF THE POST!','bad','So close')}
      else{streak=0;S.combo(0);SND.groan();S.call(res==='over'?'OVER THE BAR':'WIDE','bad',res==='over'?'Let go a touch earlier':'Aim inside the posts')}tick()}}
     if(res==='goal'&&k>1)ball.position.z=Math.max(-1.85,ball.position.z-dt*6);
@@ -214,12 +224,13 @@ const strike=()=>{mode=null;const v=chg.stop();dots.visible=false;ring.visible=f
  S.state=()=>({phase,n,goals,plan:kp.plan,aim,res,turn,saves,mine,theirs,shot,foe});   // (read by the test scripts)
  // what comes next: another kick, their turn, the next round of the cup, or the end
  const decided=()=>{const a=cnt(mine),b=cnt(theirs),x=mine.length,y=theirs.length;if(x<=5&&y<=5&&(x<5||y<5))return a>b+(5-y)||b>a+(5-x);return x===y&&a!==b};
- let won=0;const after=m=>{const was=turn;shot=null;res=null;if(KIND==='duel'){(was==='kick'?mine:theirs).push(!m);tick();
+ let won=0;const after=m=>{const was=turn;if(NET){const r=res;shot=null;res=null;if(was==='save'){theirs.push(r==='goal');NET.answer(rn,pack([r==='save'?1:0,...(netD||[0,0,0,0])]));tick();turn='kick';phase='wait2';S.tip(`Now your kick: waiting for ${NET.name}'s keeper`)}else{mine.push(!m);tick();nextNet()}return}shot=null;res=null;if(KIND==='duel'){(was==='kick'?mine:theirs).push(!m);tick();
    if(decided()){const w=cnt(mine)>cnt(theirs);if(MO==='cup'&&w&&cupR<3){cupR++;S.call('YOU GO THROUGH','gold',`Next: ${CUP[cupR]}`);SND.cheer(1.4);fans.cheer(1);S.confetti(new THREE.Vector3(0,2,4),160);mine=[];theirs=[];saves=0;team=CUP[cupR];D2=Math.min(1.05,D+cupR*.14);K.react=Math.max(.14,K.react-.02);K.spd+=.35;turn='kick';phase='intro';setTimeout(()=>{if(S.alive){reset();phase='aim'}},1700);return}
     won=w?1:0;finish();return}
    turn=was==='kick'?'save':'kick';phase=turn==='save'?'save':'aim';reset();return}
   if(!S.again(m)||KIND==='save')n++;if(KIND==='save'?(MO==='keep'?against>=3:n>=M):n>=M){finish();return}phase=turn==='save'?'save':'aim';reset()};
  const finish=()=>{phase='done';setPose(kicker,(turn==='kick'?goals>=M*.8:false)?'celebrate':'stand',1);setTimeout(()=>{const a=cnt(mine),b=cnt(theirs);
+  if(NET){GM.finish(a,`${a>b?'You won':a<b?'You lost':'All square'} ${a}-${b} on penalties.`);return}
   if(KIND==='duel'){const line=`${won?'You beat':'You lost to'} ${team} ${a}-${b} on penalties.`;if(MO==='cup'){GM.finish(cupR+won,won?`You won the cup. ${line}`:line)}else GM.finish(won?1+(saves>1?1:0)+(saves>1&&mine.every(Boolean)?1:0):0,line);return}
   if(KIND==='save'){GM.finish(saves,MO==='keep'?`${saves} of ${n} shots saved before the third goal.`:`${saves} of ${M} shots saved.`);return}
   GM.finish(CL?goals*20:goals,`${goals} of ${M} penalties against ${K.n}${goals===M?'. Perfect.':'.'}`)},1300)};

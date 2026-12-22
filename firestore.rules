@@ -22,6 +22,13 @@ rules_version = '2';
 // - weeks/{week}/pts/{uid} and best/{game}/s/{uid}: the weekly and per-game leaderboards, written with a paid play.
 // - picks/{uid}/p/{game}: Pick'em picks (private; the scoring job reads them with its own key).
 // - push/{token}: which alerts a device wants (written by the device; read only by the alerts job).
+// - friends/{a_b}: a friend request, then a friendship. Only the two people in it can see it. One request per pair, and a
+//   turned-down request stays turned down, so nobody can keep asking.
+// - matches/{code}: an online game between two members: whose it is, both scores and moves, no free text at all (reactions
+//   are numbers). Each player writes only their own side; a finished side can't be changed; the result has to follow from
+//   the two scores (or from the other player leaving).
+// - online/{uid}: the online rating (starts at 1000) and record. It only ever moves together with a match's result, for both
+//   players in one step, by exactly what the Elo formula gives.
 // The site owner's account id goes in admin() below and in accounts.json ("admins").
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -282,6 +289,109 @@ service cloud.firestore {
         && request.resource.data.topics is list && request.resource.data.topics.size() <= 60
         && request.resource.data.tz is string && request.resource.data.tz.size() <= 40 && request.resource.data.at == request.time;
       allow delete: if tok.size() >= 20;
+    }
+
+    // ---- Online play: friends, matches and the rating
+    function pair(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    match /friends/{fid} {
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      allow create: if signedIn() && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly(['members', 'from', 'ok', 'no', 'at'])
+        && request.resource.data.members is list && request.resource.data.members.size() == 2
+        && request.auth.uid in request.resource.data.members
+        && request.resource.data.members[0] < request.resource.data.members[1]
+        && fid == request.resource.data.members[0] + '_' + request.resource.data.members[1]
+        && exists(/databases/$(database)/documents/profiles/$(request.resource.data.members[0]))
+        && exists(/databases/$(database)/documents/profiles/$(request.resource.data.members[1]))
+        && request.resource.data.from == request.auth.uid && request.resource.data.ok == false && request.resource.data.no == false
+        && request.resource.data.at == request.time;
+      // the person who was asked says yes or no
+      allow update: if signedIn() && request.auth.uid in resource.data.members && request.auth.uid != resource.data.from
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ok', 'no'])
+        && request.resource.data.ok is bool && request.resource.data.no == !request.resource.data.ok;
+      // taking back a request, ending a friendship; a request that was turned down can only be cleared by the one who was asked
+      allow delete: if signedIn() && ((request.auth.uid in resource.data.members && (resource.data.no == false || request.auth.uid != resource.data.from)) || admin());
+    }
+
+    function rated(uid) { return get(/databases/$(database)/documents/online/$(uid)).data; }
+    function sideNew(s, uid) {
+      return s.keys().hasOnly(['n', 'r', 's', 'd', 'm', 'k', 'e', 'p']) && s.n == prof(uid).username && s.r == rated(uid).r
+        && s.s == 0 && s.d == false && s.m is string && s.m.size() <= 1500 && s.k == '' && s.e == 0 && s.p == request.time;
+    }
+    // a player's own side: once it says done, only reactions and "still here" can change. A score of -1 is giving up.
+    function sideOk(o, n) {
+      return n.keys().hasOnly(['n', 'r', 's', 'd', 'm', 'k', 'e', 'p']) && n.n == o.n && n.r == o.r && n.p == request.time
+        && n.e is int && n.e >= o.e && n.e < 1000000 && n.d is bool && n.s is int && n.s >= -1 && n.s <= 200
+        && n.m is string && n.m.size() <= 1500 && n.k is string && n.k.size() <= 1500
+        && (!o.d || (n.d && n.s == o.s && n.m == o.m && n.k == o.k));
+    }
+    // who won: both done, the higher score; or one is done and the other left (a live game: silent for 100 seconds; a challenge
+    // played whenever: 48 hours gone)
+    function gone(d, s) { return !s.d && (d.live ? request.time > s.p + duration.value(100, 's') : request.time > d.st + duration.value(48, 'h')); }
+    function winner(d) {
+      return d.h.d && d.g.d ? (d.h.s > d.g.s ? 'h' : d.g.s > d.h.s ? 'g' : 't')
+        : d.h.d && d.h.s >= 0 && gone(d, d.g) ? 'h' : d.g.d && d.g.s >= 0 && gone(d, d.h) ? 'g' : '';
+    }
+    match /matches/{mid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && mid.matches('[A-HJ-NP-Z2-9]{6}')
+        && request.resource.data.keys().hasOnly(['game', 'seed', 'live', 'open', 'to', 'host', 'guest', 'pl', 'h', 'g', 'at', 'st', 'f', 'w'])
+        && request.resource.data.game in ['ft', 'pk', 'hr', 'fg', 'so', 'dr', 'tr']
+        && request.resource.data.seed is int && request.resource.data.live is bool
+        && request.resource.data.host == request.auth.uid && request.resource.data.guest == ''
+        && request.resource.data.open in ['', request.resource.data.game]
+        && request.resource.data.to is string && request.resource.data.to != request.auth.uid
+        && (request.resource.data.to == '' ? request.resource.data.pl == [request.auth.uid]
+            : request.resource.data.open == '' && request.resource.data.pl == [request.auth.uid, request.resource.data.to]
+              && get(/databases/$(database)/documents/friends/$(pair(request.auth.uid, request.resource.data.to))).data.ok == true)
+        && sideNew(request.resource.data.h, request.auth.uid) && request.resource.data.g == {}
+        && request.resource.data.at == request.time && request.resource.data.st == request.time
+        && request.resource.data.f == false && request.resource.data.w == '';
+      // joining
+      allow update: if signedIn() && resource.data.guest == '' && request.auth.uid != resource.data.host
+        && (resource.data.to == '' || resource.data.to == request.auth.uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guest', 'open', 'pl', 'g', 'st'])
+        && request.resource.data.guest == request.auth.uid && request.resource.data.open == ''
+        && request.resource.data.pl == [resource.data.host, request.auth.uid] && request.resource.data.st == request.time
+        && sideNew(request.resource.data.g, request.auth.uid);
+      // playing: your own side only
+      allow update: if signedIn() && resource.data.f == false
+        && ((request.auth.uid == resource.data.host && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['h']) && sideOk(resource.data.h, request.resource.data.h))
+         || (request.auth.uid == resource.data.guest && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['g']) && sideOk(resource.data.g, request.resource.data.g)));
+      // the result, with both ratings in the same step
+      allow update: if signedIn() && resource.data.guest != '' && request.auth.uid in resource.data.pl && resource.data.f == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['f', 'w']) && request.resource.data.f == true
+        && request.resource.data.w in ['h', 'g', 't'] && request.resource.data.w == winner(resource.data)
+        && getAfter(/databases/$(database)/documents/online/$(resource.data.host)).data.m == mid
+        && getAfter(/databases/$(database)/documents/online/$(resource.data.guest)).data.m == mid;
+      // yours while nobody has joined; a finished or long-dead one; anything of yours once your online record is deleted;
+      // and open games whose host left are anybody's to sweep up
+      allow delete: if signedIn() && (admin()
+        || (request.auth.uid == resource.data.host && resource.data.guest == '')
+        || (request.auth.uid == resource.data.to && resource.data.guest == '')
+        || (request.auth.uid in resource.data.pl && (resource.data.f == true || request.time > resource.data.at + duration.value(72, 'h')
+            || !existsAfter(/databases/$(database)/documents/online/$(request.auth.uid))))
+        || (resource.data.open != '' && request.time > resource.data.h.p + duration.value(10, 'm')));
+    }
+    function elo(a, b, s) { return a + 32.0 * (s - 1.0 / (1.0 + math.pow(10.0, (b - a) / 400.0))); }
+    function outcome(d, uid) { return d.w == 't' ? 0.5 : (d.w == 'h') == (uid == d.host) ? 1.0 : 0.0; }
+    match /online/{uid} {
+      allow read: if true;
+      allow create: if signedIn() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['n', 'r', 'w', 'l', 't', 'm', 'at'])
+        && request.resource.data.n == prof(uid).username && request.resource.data.r == 1000
+        && request.resource.data.w == 0 && request.resource.data.l == 0 && request.resource.data.t == 0
+        && request.resource.data.m == '' && request.resource.data.at == request.time;
+      allow update: if signedIn() && ratedOk(uid, resource.data, request.resource.data,
+          get(/databases/$(database)/documents/matches/$(request.resource.data.m)).data,
+          getAfter(/databases/$(database)/documents/matches/$(request.resource.data.m)).data);
+      function ratedOk(uid, o, n, was, d) {
+        let s = outcome(d, uid);
+        return n.diff(o).affectedKeys().hasOnly(['r', 'w', 'l', 't', 'm', 'at']) && n.at == request.time
+          && was.f == false && d.f == true && uid in d.pl && request.auth.uid in d.pl
+          && n.r is int && math.abs(n.r - elo(o.r, rated(uid == d.host ? d.guest : d.host).r, s)) <= 1.0
+          && n.w == o.w + (s == 1.0 ? 1 : 0) && n.l == o.l + (s == 0.0 ? 1 : 0) && n.t == o.t + (s == 0.5 ? 1 : 0);
+      }
+      allow delete: if signedIn() && (request.auth.uid == uid || admin());
     }
 
     match /daily/{day}/scores/{uid} {

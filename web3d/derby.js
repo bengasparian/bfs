@@ -33,15 +33,15 @@ export async function start(el,done,hud,cfg){
  const pitcher=await player('pitcher','#b91c1c','#f8fafc',Math.floor(rand(11,59)));scene.add(pitcher.obj);const P0=onMound(pitcher);
  const _kh=new THREE.Vector3(0,1.95,0),_kp=a=>[a.obj.position,a.obj.position.clone().add(_kh)];S.keep=()=>hit&&hit.t>.15?[]:[].concat(_kp(batter),_kp(pitcher)).filter(Boolean);   // keep the players on screen
  const batter=await player('baseball','#1d4ed8','#f8fafc',27,'BFS');scene.add(batter.obj);const HT=hitter(S,batter);HT.stance(0);
- let LV=1,D=0,GM={k:'classic',rand,rnd:Math.random,up:()=>0},EVT=null,N=10,wx=null,goal=()=>{},outs=0,round=0,feet=0,zoneHR=0,rhr=0,n=0,hrs=0,pts=0,streak=0,longest=0,phase='intro',pitch=null,swing=null,hit=null,resT=0,res=null,takes=0,gold=false,waitT=0;
+ let LV=1,D=0,GM={k:'classic',rand,rnd:Math.random,up:()=>0,round(){},say(){}},EVT=null,N=10,wx=null,goal=()=>{},outs=0,round=0,feet=0,zoneHR=0,rhr=0,n=0,hrs=0,pts=0,streak=0,longest=0,phase='intro',pitch=null,swing=null,hit=null,resT=0,res=null,takes=0,took=0,gold=false,waitT=0;
  const CL=()=>GM.k==='classic',val=()=>EVT&&EVT.kind==='ft'?feet:EVT&&EVT.zone!=null?zoneHR:hrs;
  const bug=()=>{const l=GM.k==='bracket'?`ROUND ${round+1}: ${rhr} vs ${RIV[round][0].toUpperCase()} ${RIV[round][1]}`:GM.k==='outs'?`${7-outs} OUT${outs===6?'':'S'} LEFT`:`PITCH ${Math.min(n+1,N)} OF ${N}${gold?' · GOLDEN BALL':''}`;
-  const rt=GM.k==='bracket'?`${6-outs} OUT${outs===5?'':'S'} LEFT`:CL()?`${hrs} HR · ${pts} PTS`:EVT&&EVT.kind==='ft'?`${feet} FT`:`${val()} HR`;S.bug(l,rt);hud(CL()?`Pitch ${Math.min(n+1,10)}/10 · ${hrs} HR · ${pts} pts`:`${val()} ${EVT&&EVT.kind==='ft'?'ft':'HR'}`);goal(val())};
+  const rt=GM.k==='bracket'?`${6-outs} OUT${outs===5?'':'S'} LEFT`:CL()?`${hrs} HR · ${pts} PTS`:EVT&&EVT.kind==='ft'?`${feet} FT`:`${val()} HR`;S.bug(l,rt);hud(CL()?`Pitch ${Math.min(n+1,10)}/10 · ${hrs} HR · ${pts} pts`:`${val()} ${EVT&&EVT.kind==='ft'?'ft':'HR'}`);goal(val());if(CL())GM.say(Math.min(GM.on?200:100,pts))};
  const camHome=()=>{if(camera.aspect<.9){camera.position.set(-.42,1.8,5.0);camera.lookAt(-.5,.9,-12)}else{camera.position.set(.2,1.72,4.3);camera.lookAt(-.2,1.0,-12)}};   // on a tall phone he stands further back and left, so the batter fits
 camHome();
- const newPitch=()=>{const rand=GM.rand,lvl=Math.min(1,n/9);const nn=n+Math.round(D*6),types=EVT?EVT.types:nn<2?[0]:nn<4?[0,1]:nn<6?[0,1,2]:[0,1,2,3,4];const type=types[Math.floor(GM.rnd()*types.length)];const P=PITCH[type];
+ const newPitch=()=>{GM.round(n+':'+took);const rand=GM.rand,called=GM.on&&GM.on.pitches&&GM.on.pitches[n],lvl=Math.min(1,n/9);const nn=n+Math.round(D*6),types=EVT?EVT.types:nn<2?[0]:nn<4?[0,1]:nn<6?[0,1,2]:[0,1,2,3,4];const type=called?called[0]:types[Math.floor(GM.rnd()*types.length)];const P=PITCH[type];
   const mph=(lerp(60+D*14,79+D*16,lvl)+(EVT?EVT.mph:0))*P.k*rand(.97,1.03);const inZ=GM.rnd()<(EVT?1-EVT.ball:.8-D*.15);
-  const tgt=inZ?new THREE.Vector3(rand(-.17,.17),rand(.58,1.0),0):new THREE.Vector3((GM.rnd()<.5?-1:1)*rand(.32,.45),rand(.35,1.25),0);
+  const tgt=called?new THREE.Vector3(called[1]+rand(-.03,.03),called[2]+rand(-.03,.03),0):inZ?new THREE.Vector3(rand(-.17,.17),rand(.58,1.0),0):new THREE.Vector3((GM.rnd()<.5?-1:1)*rand(.32,.45),rand(.35,1.25),0);
   const p0=P0.clone(),T=p0.distanceTo(tgt)/(mph*.44704),a=new THREE.Vector3(P.brk[0],P.brk[1]-G,0);
   const v0=tgt.clone().sub(p0).sub(a.clone().multiplyScalar(.5*T*T)).divideScalar(T);
   pitch={type,mph,inZ:Math.abs(tgt.x)<ZONE.w/2+BR&&tgt.y>ZONE.lo-BR&&tgt.y<ZONE.hi+BR,p0,v0,a,T,t:-1.25,tgt,thrown:false};bug();S.tip(n===0?'Tap ON the ball as it reaches the plate':D<.5||GM.up('eye')>1?`${P.n} coming`:'')};   // the pitch is called out only at the lower levels: reading it yourself is the skill
@@ -65,7 +65,7 @@ camHome();
  // the distance Statcast would report: where the flight would come down on the field
  const project=(ev,la,phi,from)=>{const f=fly(ev,la,phi,from);for(let i=0;i<4000&&f.p.y>0;i++){accel(f.v,.005);f.p.addScaledVector(f.v,.005)}return Math.hypot(f.p.x,f.p.z)/FT};
  const TW=()=>.13-D*.04+GM.up('eye')*.006,RW=()=>1.15-D*.25+GM.up('con')*.05;
- const result=(kind,big,sub)=>{res=kind;resT=S.t;S.call(big,kind==='hr'?'gold':kind==='ball'?'good':'bad',sub)};
+ const result=(kind,big,sub)=>{res=kind;resT=S.t;S.call(big,kind==='hr'?'gold':kind==='ball'||kind==='take'?'good':'bad',sub)};
  const contact=()=>{const pb=ballAt(pitch.T),sc=toScreen(pb);const tap=swing.tap;const e=swing.at-pitch.T;        // e > 0: late
   // forgiving on a phone: your thumb only needs to land near the ball (a big target), and the timing window is a quarter second
   const dy=(tap.y-sc.y)/(sc.h*.1),dx=(tap.x-sc.x)/(sc.h*.16);const reach=Math.hypot(dx,dy*.8);
@@ -102,7 +102,8 @@ camHome();
     if(swing&&!swing.done&&pitch.t>=swing.at){swing.done=true;contact()}
     if(!hit&&pitch.t>pitch.T+.3&&!res){
      if(swing){streak=0;gold=false;result('k','STRIKE','Swing and a miss')}
-     else if(!pitch.inZ&&takes<3){takes++;result('ball','BALL','Good eye: you get that pitch back')}
+     else if(!pitch.inZ&&GM.on&&GM.on.pitches){pts+=5;result('take','GOOD EYE','A ball. That is worth 5 points')}
+     else if(!pitch.inZ&&takes<3){takes++;took++;result('ball','BALL','Good eye: you get that pitch back')}
      else{streak=0;result('k','STRIKE','Looking. Swing at strikes')}
      phase='res'}}}
   if(hit){for(let k=0;k<6;k++)stepFly(hit,dt/6);hit.t+=dt;ball.position.copy(hit.p);
@@ -123,7 +124,7 @@ camHome();
   if(res&&t-resT>(res==='hr'?2.6:res==='ball'?1.1:1.6)){const was=res;res=null;if(was!=='hr'&&was!=='ball')outs++;if(was==='ball'){phase='wait';waitT=t;ball.visible=false;pitch=null;swing=null;pitcher.move('pitch',{at:-1.3,rate:0,hold:true,fade:.5});return}if(S.again(was!=='hr'))n--;nextPitch()}};
  // the bracket: six outs a round, like the derbies of old; beat the other hitter's number and you move on
  const over=()=>{if(GM.k==='outs')return outs>=7;if(GM.k!=='bracket')return n>=N;if(rhr>RIV[round][1]){round++;if(round>=RIV.length)return true;S.call('YOU MOVE ON','gold',`Round ${round+1}: ${RIV[round][0]} hit ${RIV[round][1]}`);SND.cheer(1.3);rhr=0;outs=0;D=Math.min(1,GM.D+round*.12);bug();return false}return outs>=6};
- const finish=()=>{phase='done';setTimeout(()=>{GM.finish(CL()?Math.min(100,pts):GM.k==='bracket'?round:val(),GM.k==='bracket'?(round>=RIV.length?`You beat all ${RIV.length} and won the derby with ${hrs} homers.`:`${RIV[round][0]} hit ${RIV[round][1]}; you had ${rhr}.`):`${hrs} home run${hrs===1?'':'s'}${longest?`, longest ${longest} ft`:''}.`)},900)};
+ const finish=()=>{phase='done';setTimeout(()=>{GM.finish(CL()?Math.min(GM.on?200:100,pts):GM.k==='bracket'?round:val(),GM.k==='bracket'?(round>=RIV.length?`You beat all ${RIV.length} and won the derby with ${hrs} homers.`:`${RIV[round][0]} hit ${RIV[round][1]}; you had ${rhr}.`):`${hrs} home run${hrs===1?'':'s'}${longest?`, longest ${longest} ft`:''}.`)},900)};
  bug();GM=await choose(S,{id:'hr',sport:'Baseball',title:'Home Run Derby',how:['Ten pitches. The bat goes where you point: click or tap ON the ball right as it reaches the plate.','Early pulls it, late pushes it the other way. Tap under the ball to lift it, over it to drive it.','Take a ball outside the zone and you get the pitch back. Three homers in a row earns a golden ball worth double.'],keys:[['Mouse','aim the bat, click to swing'],['Space','swing'],['← → ↑ ↓','move the bat marker to where the ball is going']],unit:HRS,events:EV,
   up:[{k:'pow',n:'Power',d:'The ball comes off your bat harder.'},{k:'con',n:'Contact',d:'A bigger sweet spot: near misses still do damage.'},{k:'eye',n:'Batting eye',d:'A little more time to swing. From level 2 every pitch is called out as it leaves his hand.'}],
   modes:[{k:'bracket',n:'Bracket',d:'Six outs a round. Beat the other hitter to move on; four rounds win the derby.',unit:v=>v>=4?'Derby champion':`${v} round${v===1?'':'s'} won`},

@@ -50,7 +50,7 @@ const SEC={
  boxing:[['news','News'],['champs','Champions']],
  soc:[['news','News'],['scores','Scores'],['power','Power & Odds'],['standings','Table'],['leaders','Top Scorers']],
  cup:[['news','News'],['scores','Scores'],['standings','Table']],
- play:[['games','Games'],['shop','Shop'],['lboard','Leaderboards']]};
+ play:[['games','Games'],['online','Online'],['shop','Shop'],['lboard','Leaderboards']]};
 const OLDV={today:'news',stories:'news'};      // old links keep working
 const st={sport:'all',view:'news',day:null,timer:null,live:{},D:{},at:{},req:0};
 
@@ -199,7 +199,7 @@ function openHub(sport,view,opt={}){
  // a refresh (live scores, "More", a filter) keeps the page where it is: no "Loading", no jump back to the top
  const keep=!!opt.keep&&body.children.length>0,y=window.scrollY;
  if(!keep){body.innerHTML=window.BFSUI?BFSUI.skel():'<div class="bload">Loading…</div>'}
- const R=BFS.render[view]||(()=>'<p>Coming soon.</p>');
+ const R=BFS.render[view]||(()=>window.BFSUI?BFSUI.skel():'<div class="bload">Loading…</div>');
  Promise.resolve(R(sport,req)).then(h=>{if(req!==st.req)return;if(typeof h==='string'){if(keep)body.style.minHeight=body.offsetHeight+'px';body.innerHTML=h}
   if(keep){window.scrollTo(0,y);requestAnimationFrame(()=>{body.style.minHeight='';window.scrollTo(0,y)})}else{window.scrollTo({top:0});requestAnimationFrame(()=>body.classList.remove('bfade'));body.classList.remove('vin');void body.offsetWidth;body.classList.add('vin');clearTimeout(body._vt);body._vt=setTimeout(()=>body.classList.remove('vin'),1200)}})
   .catch(e=>{console.warn(e);if(req===st.req)body.innerHTML=`<div class="panel">Something went wrong loading this page. <button class="ghost" onclick="BFS.refresh()">Try again</button></div>`})}
@@ -216,7 +216,7 @@ const B_vs=(s,a,b)=>BFS.showVs(s,a,b);
 function route(h){
  if(!OVR.test(h||''))hideOv();
  if(!h){if(st.sport==='nfl'&&document.body.dataset.tab&&document.body.dataset.tab!=='hub')return false;openHub('all','news');return true}
- const [k,a,b]=h.split('/');
+ const [k,a,b]=h.split('/');if(k==='s'&&h.split('/')[3])st.arg=h.split('/')[3];      // an invite to an online game (#s/play/online/CODE)
  const inHub=()=>document.body.dataset.tab==='hub'||document.body.dataset.tab==='community';
  if(k==='s'&&(SP[a]||a==='all')){
   // back to the page already on screen (closing a story, a team or an article): keep it as it is, scrolled where it was

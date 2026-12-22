@@ -217,7 +217,7 @@ function gate(){if(!MEMBERS())return '<div class="pnote">Points need BFS account
  if(!signedIn())return `<div class="pnote"><b>Sign in to earn points.</b> Every game plays without an account; with one, each play pays points you can spend in the shop, and your best scores go on the leaderboards. <button class="btn" type="button" onclick="openAcc()">Sign in or join</button></div>`;
  if(W.live===false)return '<div class="pnote"><b>Practice mode for now.</b> The points system is being switched on; until then your scores show but no points are saved.</div>';return ''}
 B.render.games=async()=>{await wallet().catch(()=>null);await myBests().catch(()=>{});const best=Object.assign({},LS('bfs_best')||{},W.best||{});
- return `${gate()}${ptsLine(W.doc)}${KINDS.map(([k,n,sub])=>`<section class="psec"><div class="bsech"><h3>${E(n)}</h3><span class="bmut">${E(sub)}</span></div><div class="plgrid">${Object.entries(G).filter(([,g])=>g.k===k).map(([id,g])=>`<button class="plcard pc-${id}" type="button" data-play="${id}">${COVER[id]?`<span class="pcart"><img src="img/games/${COVER[id]}.webp" alt="" loading="lazy" width="640" height="360"><span class="pci">${SPI(g.sp)}</span></span>`:`<span class="pcart no" style="--sp:${(PART[id]||['#a855f7'])[0]}"><svg class="big" viewBox="0 0 24 24" aria-hidden="true">${(PART[id]||[])[1]||B.ICON.play}</svg></span>`}<b>${E(g.n)}</b><small>${E(g.d)}</small><span class="pcf">${g.srv?'<i>Scored after the games</i>':g.max?`<i>${g.max} pts max</i>`:''}${g.np?'<i>New</i>':''}${best[id]?`<i>Best ${best[id]}</i>`:''}</span></button>`).join('')}</div></section>`).join('')}`};
+ return `${gate()}<a class="onban" href="#s/play/online"><span><b>Play somebody real</b><small>Challenge a friend, share a code, or take a Quick Match against any member. Seven games, one online rating.</small></span><i>Play online</i></a>${ptsLine(W.doc)}${KINDS.map(([k,n,sub])=>`<section class="psec"><div class="bsech"><h3>${E(n)}</h3><span class="bmut">${E(sub)}</span></div><div class="plgrid">${Object.entries(G).filter(([,g])=>g.k===k).map(([id,g])=>`<button class="plcard pc-${id}" type="button" data-play="${id}">${COVER[id]?`<span class="pcart"><img src="img/games/${COVER[id]}.webp" alt="" loading="lazy" width="640" height="360"><span class="pci">${SPI(g.sp)}</span></span>`:`<span class="pcart no" style="--sp:${(PART[id]||['#a855f7'])[0]}"><svg class="big" viewBox="0 0 24 24" aria-hidden="true">${(PART[id]||[])[1]||B.ICON.play}</svg></span>`}<b>${E(g.n)}</b><small>${E(g.d)}</small><span class="pcf">${g.srv?'<i>Scored after the games</i>':g.max?`<i>${g.max} pts max</i>`:''}${g.np?'<i>New</i>':''}${best[id]?`<i>Best ${best[id]}</i>`:''}</span></button>`).join('')}</div></section>`).join('')}`};
 B.render.shop=async()=>{const [w,tpi]=await Promise.all([wallet().catch(()=>null),teamItems()]);const own=new Set(w&&w.__adm?Object.keys(ITEM):(w&&w.items)||[]),eq=(w&&w.eq)||{},me=PROF.me||{};
  const prev=(id)=>{const it=ITEM[id],k=it.k;switch(it.c){
   case 'av':return avShop(id,64);
@@ -404,14 +404,18 @@ function quizSet(Q,n=10){const out=[],used=new Set(),per={};const ok=q=>!used.ha
 const sgn=v=>(v>0?'+':'')+(+v).toFixed(1);
 const qord=n=>n+(n%100>=11&&n%100<=13?'th':({1:'st',2:'nd',3:'rd'})[n%10]||'th');
 const DL=['','Warm-up','Pro','Expert'];
+// an online match: ten questions both players get, chosen by the match's seed. Every question has its own place in the draw, so the two
+// get the same ten even if one of them has a slightly newer question file
+function matchQs(Q,H,seed){const h=s=>{let x=2166136261;for(const c of s){x^=c.charCodeAt(0);x=Math.imul(x,16777619)}x^=x>>>15;x=Math.imul(x,2246822507);return (x^x>>>13)>>>0},L=(H&&H.q&&H.q.length>50?H.q.map(q=>({id:q.id,q:q.q,o:q.o,a:q.o[q.a],ex:q.x,d:q.d,ty:q.t})):Q.map(q=>({id:q.q,...q}))).filter(q=>q.o&&q.o.length>2).map(q=>[h(seed+'|'+q.id),q]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]),used=new Set(),ty={},out=[];
+ for(const [d,k] of [[1,3],[2,4],[3,3]]){let n=0;for(const q of L){if(n>=k)break;if(q.d!==d||used.has(q.q)||(ty[q.ty]||0)>=2)continue;used.add(q.q);ty[q.ty]=(ty[q.ty]||0)+1;out.push(q);n++}}return out}
 // ---- Trivia Blitz: 10 questions, warm-ups first, experts last, 90 seconds
-function TR(el,done,hud,sp){let alive=true,score=0,i=0,end=0,timer=0,streak=0;
- (async()=>{const [Q,H]=await Promise.all([qbank(sp),B.data('trivia').catch(()=>null)]);const qs=histMix(Q,H,sp);if(qs.length<5){card(el,'<p>Not enough questions for this sport right now. Try All sports.</p>');return}
+function TR(el,done,hud,sp,on){let alive=true,score=0,i=0,end=0,timer=0,streak=0;
+ (async()=>{const [Q,H]=await Promise.all([qbank(sp),B.data('trivia').catch(()=>null)]);const qs=on?matchQs(Q,H,on.seed):histMix(Q,H,sp);if(!alive)return;if(qs.length<5){card(el,'<p>Not enough questions for this sport right now. Try All sports.</p>');return}
   end=performance.now()+90000;
   const clock=()=>{if(!alive)return;const left=Math.max(0,Math.ceil((end-performance.now())/1000));hud(`${left}s · ${i}/${qs.length} · ${score} pts`);const b=el.querySelector('.trbar i');if(b)b.style.width=(100*left/90)+'%';if(left<=0){alive=false;done(score,`${score/10} right before the clock ran out.`);return}timer=setTimeout(clock,250)};clock();
   const ask=()=>{if(!alive)return;if(i>=qs.length){alive=false;clearTimeout(timer);done(score,`${score/10} of ${qs.length} right.`);return}const q=qs[i];
    card(el,`<div class="trbar"><i></i></div><div class="trhd"><span class="trd d${q.d}">${DL[q.d]}</span><span class="bmut">Question ${i+1} of ${qs.length}${streak>1?` · ${streak} in a row 🔥`:''}</span></div><div class="trq">${E(q.q)}</div><div class="tro">${q.o.map(o=>`<button class="ghost" type="button" data-o="${E(o)}">${E(o)}</button>`).join('')}</div><div class="trex" aria-live="polite"></div>`);
-   el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const ok=b.dataset.o===q.a;b.classList.add(ok?'good':'bad');if(ok){score+=10;streak++}else{streak=0;const r=[...el.querySelectorAll('[data-o]')].find(x=>x.dataset.o===q.a);if(r)r.classList.add('good')}
+   el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const ok=b.dataset.o===q.a;b.classList.add(ok?'good':'bad');if(ok){score+=10;streak++;if(on)on.live(score)}else{streak=0;const r=[...el.querySelectorAll('[data-o]')].find(x=>x.dataset.o===q.a);if(r)r.classList.add('good')}
     el.querySelectorAll('[data-o]').forEach(x=>x.disabled=true);const ex=el.querySelector('.trex');if(ex&&q.ex)ex.innerHTML=`<b>${ok?'Right.':'Not quite.'}</b> ${E(q.ex)}`;i++;setTimeout(ask,ok?1100:1900)})};
   ask()})();return {stop(){alive=false;clearTimeout(timer)}}}
 
@@ -554,7 +558,7 @@ const GAMES={hl:withSport(HL),gp:oneLeague(GPW,'Guess the Player: pick a league'
 // ------------------------------------------------------------------ the header points badge and sign-in refresh
 function badge(){const acc=$('accbtn');if(!acc||$('ptsbadge'))return;const a=document.createElement('a');a.id='ptsbadge';a.className='ptsb';a.href='#s/play/games';a.hidden=true;a.title='Your BFS points';acc.before(a)}
 badge();let lastU=null;setInterval(()=>{const u=signedIn()?uid():null;if(u!==lastU){lastU=u;W.doc=null;W.best=null;if(u)wallet().catch(()=>{});else{paintPts();applyMine()}}},1500);
-window.BFSPLAY={qbank,trophyHtml,teamItems,G,ITEM,SHOP,wallet,award,cos,nameHtml,framed,walletOf,openGame,weekNow,live:()=>W.live===true};
+window.BFSPLAY={upd,un,trivia:(el,done,hud,on)=>TR(el,done,hud,'all',on),celebrate:()=>celebrate(cos(W.doc).ce||'confetti'),qbank,trophyHtml,teamItems,G,ITEM,SHOP,wallet,award,cos,nameHtml,framed,walletOf,openGame,weekNow,live:()=>W.live===true};
 rulesLive().catch(()=>{});
 // this file loads after the first page is drawn: if that page was a Play page, draw it again now that its views exist
 if(st.sport==='play'&&document.body.dataset.tab==='hub')B.refresh();

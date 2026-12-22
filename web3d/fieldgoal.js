@@ -81,12 +81,12 @@ export async function start(el,done,hud,cfg){VMAX=28.5;
  let i=0,pts=0,makes=0,long=0,phase='intro',kick=null,res=null,resT=0,wind=null,spot=null;
  const DIST=EVT?[...EVT.dist]:CL?[...DIST0]:MO==='long'?[35]:[33];
  const right=()=>CL?`${pts} PTS`:MO==='long'?(long?`LONG ${long}`:'')+` · ${2-misses} MISS${misses===1?'':'ES'} LEFT`:MO==='winner'?`${makes} WON`:`${makes}/${N}`;
- const tick=()=>{hud(`${N<1e9?`Kick ${Math.min(i+1,N)}/${N} · `:''}${CL?pts+' pts':makes+' made'}`);S.bug(`${DIST[Math.min(i,DIST.length-1)]} YARDS · ${['MIDDLE','LEFT HASH','RIGHT HASH'][spot?spot.h:0]}`,right());goal(makes)};
+ const tick=()=>{hud(`${N<1e9?`Kick ${Math.min(i+1,N)}/${N} · `:''}${CL?pts+' pts':makes+' made'}`);S.bug(`${DIST[Math.min(i,DIST.length-1)]} YARDS · ${['MIDDLE','LEFT HASH','RIGHT HASH'][spot?spot.h:0]}`,right());goal(makes);if(CL)GM.say(Math.min(GM.on?200:100,pts))};
  const windTxt=w=>{if(w.mph<1)return 'No wind';const ang=Math.atan2(w.x,-w.z)*180/Math.PI;const dir=Math.abs(ang)<30?'in your face':Math.abs(ang)>150?'at your back':ang>0?'left to right':'right to left';return `Wind ${w.mph} mph ${dir}`};
  // the holder: down on his right knee, left foot planted, one finger on top of the ball
  const HOLD={Spine:[.05,.62,.80],RightUpLeg:[-.12,-1,.06],RightLeg:[0,-.16,-1],LeftUpLeg:[.16,-.10,1],LeftLeg:[.02,-1,-.10],hR:[.06,.36,.50],hL:[.17,.40,.42],eR:[-1,-.1,-.3],eL:[1,.1,-.2],gR:.45,gL:.4,Head:[0,1,.5]};
- const setup=()=>{const d=DIST[i];const h=EVT&&EVT.hash?1+i%2:i===0?0:i%3;spot={x:[0,-HALF,HALF][h],z:d*YD,h};
-  const u7=Math.min(1,i/7),mph=EVT?Math.round(GM.rand(...EVT.wind)):Math.round((i===0?rand(0,4):rand(lerp(3,9,u7),lerp(8,20,u7)))*(1+D*.7));const a=GM.rand(0,Math.PI*2),mps=mph*.44704;wind={mph,x:Math.sin(a)*mps,z:-Math.cos(a)*mps};
+ const setup=()=>{GM.round(i);const d=DIST[i];const h=EVT&&EVT.hash?1+i%2:i===0?0:i%3;spot={x:[0,-HALF,HALF][h],z:d*YD,h};
+  const u7=Math.min(1,i/7),mph=EVT?Math.round(GM.rand(...EVT.wind)):Math.round((i===0?GM.rand(0,4):GM.rand(lerp(3,9,u7),lerp(8,20,u7)))*(1+D*.7));const a=GM.rand(0,Math.PI*2),mps=mph*.44704;wind={mph,x:Math.sin(a)*mps,z:-Math.cos(a)*mps};
   holder.obj.position.set(spot.x+.56,0,spot.z-.06);holder.obj.rotation.y=-Math.PI/2;setPose(holder,HOLD,1,true);
   kk.ready(new THREE.Vector3(spot.x,0,spot.z),Math.PI-Math.atan2(-spot.x,spot.z));gb.position.set(spot.x,0,spot.z);
   line.forEach(L=>{L.a.obj.position.set(spot.x+L.dx,0,spot.z-(L.def?7.7:6.6));L.a.obj.rotation.y=L.def?0:Math.PI;L.a.rate=60;setPose(L.a,'threePoint',1,true);L.a.play('idle');L.jump=null});
@@ -173,5 +173,5 @@ const accDone=()=>{const e=acc.stop();const g=acc.green;let curl,tx=aimX;
     if(!res&&!kick.crossed&&(kick.t>6||kick.p.y<=.1&&kick.t>.5))fail('NO GOOD',kick.pw<.95?'Short. Hold a little longer for more leg':'It died in the wind')}
    if(res&&!kick.mood&&kk.done&&S.t-resT>.3){kick.mood=1;kicker.rate=7;setPose(kicker,res==='good'?'celebrate':'despair',1)}
    if(res&&S.t-resT>2.2){const m=res==='miss';kick=null;res=null;if(!S.again(m)){i++;if(MO==='long')DIST[i]=DIST[i-1]+(m?0:3);if(MO==='winner')DIST[i]=Math.min(58,Math.round(33+i*2.6+GM.rand(-2,3)))}if(MO==='winner'&&m||MO==='long'&&misses>1||i>=N){finish();return}phase='aim';aimX=0;setup();if(MO==='winner')S.call(`${DIST[i]} YARDS`,'gold',SIT[i%SIT.length])}}};
- const finish=()=>{phase='done';setTimeout(()=>{const t=`${makes} of ${N<1e9?N:i} field goals${N<1e9&&makes===N?', a perfect day':''}${makes?`, long of ${long} yards`:''}.`;GM.finish(CL?Math.min(100,pts):MO==='long'?long:makes,t)},800)};
+ const finish=()=>{phase='done';setTimeout(()=>{const t=`${makes} of ${N<1e9?N:i} field goals${N<1e9&&makes===N?', a perfect day':''}${makes?`, long of ${long} yards`:''}.`;GM.finish(CL?Math.min(GM.on?200:100,pts):MO==='long'?long:makes,t)},800)};
  return {stop:()=>S.stop()}}
