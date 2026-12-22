@@ -26,6 +26,19 @@ TOPICS = [   # (topic, pattern over the cluster's headlines), first match wins
 SPEC = re.compile(r"\?|\b(could|might|may|reportedly|rumou?r\w*|expected to|likely|unlikely|possible|possibly|chance|suggests?|considering|weighing|appears?|seemingly|cryptic|hint\w*|speculat\w*|what we know|outlook|eyes?|monitor\w*|no telling)\b", re.I)
 FIRM = re.compile(r"\b(announces?|announced|confirms?|confirmed|officially|placed on|signs|signed|traded to|has been traded|acquires|acquired|released|waived|suspended for|ruled out|activated|named|fined|stripped of|found guilty|guilty of|penalized|forfeits?)\b", re.I)
 
+_NOT = r"(?!s?\W*(?:request|rumou?rs?|talks?|market|block|deadline|demand|speculation|buzz|interest|value|chips?|candidates?|targets?|bait|offers?|proposals?|ideas?|packages?|destinations?|machine|scenarios?|kicker))"
+_MAYBE = re.compile(r"\b(could|may|might|should|would|if|wants?|asks?|asked|hop(?:es|ing)|to be|not|won't|never|near|close to|likely|mock|potential|possible|proposed|blockbuster idea)\b", re.I)
+SAID = r"(?:traded to|(?:has been|was|been|gets?|got|is) traded|trade grades?|acquire[sd]?|trade (?:is )?(?:official|completed|finalized))"
+AFTER = r"(?:before|after|since|following|post|by|his)\b[^.?!;:]{0,28}?\btrade\b" + _NOT
+
+
+def trade_done(heads, sur):
+    """the headlines that report the trade as finished, or look back on it. One plain report is enough; a passing mention
+    (\"after the Gordon trade\") needs a second one, because a headline can be loose"""
+    H = [h for h in heads if re.search(rf"\b{re.escape(sur)}\b", h["h"], re.I)]; ok = lambda h, m: m and not _MAYBE.search(h["h"][max(0, m.start() - 34):m.start()])
+    a = [h for h in H if ok(h, re.search(rf"\b{SAID}\b", h["h"], re.I))]; b = [h for h in H if h not in a and ok(h, re.search(rf"\b{AFTER}", h["h"], re.I))]
+    return a + b if a or len(b) >= 2 else []
+
 
 # how the process works, for the reader who doesn't know (checked against the NFL's collective bargaining agreement and league rules)
 LEARN = {
@@ -230,10 +243,11 @@ def write(sport, pid, heads, D, story, NOW, S_):
     t = team_key(D, who.get("t")); tm = (D["teams"][t] if t else None)
     team = f"the {tm['n']}" if tm else (who.get("t") or "his team")
     srcs = sorted({h["s"] for h in heads})
-    spec = [h for h in heads if SPEC.search(h["h"])]; firm = [h for h in heads if FIRM.search(h["h"]) and not SPEC.search(h["h"])]
+    done = trade_done(heads, sur) if topic == "trade" else []
+    spec = [h for h in heads if SPEC.search(h["h"]) and h not in done]; firm = [h for h in heads if h in done or FIRM.search(h["h"]) and not SPEC.search(h["h"])]
     sid = f"news-{sport}-{pid}-{topic}"
     bl = []
-    what = {"retirement": "his future in the game", "trade": "trade talk", "discipline": "a league ruling", "suspension": "a suspension", "contract": "his contract",
+    what = {"retirement": "his future in the game", "trade": "the trade that sent him to a new team" if done else "trade talk", "discipline": "a league ruling", "suspension": "a suspension", "contract": "his contract",
             "injury": "his health", "return": "his return", "news": "a run of reports"}[topic]
     span = day_of(heads[0]["d"]) + ("" if day_of(heads[0]["d"]) == day_of(heads[-1]["d"]) else f" and {day_of(heads[-1]['d'])}")
     lg = ("the " + LEAGUE[sport]) if sport in ("nfl", "nba", "nhl") else LEAGUE[sport]
@@ -255,7 +269,8 @@ def write(sport, pid, heads, D, story, NOW, S_):
                 ("BFS hasn't seen a report that the team has made it official." if not any(re.search(r"\b(placed on (?:the )?reserved?/?retired|officially retire|team confirms|confirms retirement)\b", h["h"], re.I) for h in heads) else
                  "A report says it has been made official."))
     elif topic == "trade":
-        txt += ("A trade is real when the teams announce it; until then it's talk." + (" At least one headline reports a completed deal." if any(re.search(r"\btraded to\b|has been traded|acquire[sd]", h["h"], re.I) for h in heads) else " No headline here reports a completed deal."))
+        txt = (f"The trade itself is done. {txt}What's still talk is everything around it: what else his old and new teams do next, and how he fits." if done else
+               txt + "A trade is real when the teams announce it; until then it's talk. No headline here reports a completed deal.")
     elif topic == "discipline":
         txt += "A league ruling is official when the league announces it" + (", and at least one headline reports one." if firm else "; none of these headlines reports a final ruling yet.")
     elif topic == "injury":
@@ -269,7 +284,7 @@ def write(sport, pid, heads, D, story, NOW, S_):
     line = who.get("line") or ""
     if sport == "nfl": line = (f"has {line} this season" if line else "")
     elif line and not line.startswith(("averaged", "hit", "had")): line = "has " + line + " this season"
-    elif line and sport != "mlb": line += " this season"
+    elif line and sport != "mlb": line += " this season" + (", his two teams combined" if done else "")
     bl.append({"p": (f"{name} ({who.get('pos') or ''}{', ' + team if tm else ''}) " + (line or "is on the roster") + (f" in {who['gp']} games" if who.get('gp') and line else "") + ". "
                      + (f"He's been averaging {who['fpg']:.1f} fantasy points a game" + (f" as the team's {who['role']}" if who.get("role") else "") + ". " if who.get("fpg") else "")
                      + (f"His current status on the official injury report: {who['inj'].replace('_', ' ').lower()}." if who.get("inj") else ""))})
@@ -321,7 +336,7 @@ def write(sport, pid, heads, D, story, NOW, S_):
     bl.append({"h": "What we don't know yet"})
     unk = {"retirement": f"Whether {sur} has formally told the team or the league, whether this is final, and whether he'll play again this season. ",
            "discipline": "Whether the team asks for a review, and what the ruling changes for the roster and future drafts.",
-           "trade": "Which teams are actually talking, what the price would be, and whether a deal happens at all. Most trade talk never becomes a trade.",
+           "trade": (f"How {sur} fits, and how many minutes and shots he keeps once the new rotation settles. The first few games after a trade say very little: roles usually take weeks to sort out." if done else "Which teams are actually talking, what the price would be, and whether a deal happens at all. Most trade talk never becomes a trade."),
            "contract": {"nfl": "How much is guaranteed. The headline value of an NFL deal is rarely what gets paid; the guarantee and the first-year cap number tell you what the team really committed to.",
                         "nba": "The structure: whether the last year is a player or team option, and what the deal does to the team's luxury-tax and apron position.",
                         "nhl": "The cap hit, which is the contract's average value per season, and whether it comes with trade protection. Both matter more to the team than the total.",
@@ -332,7 +347,7 @@ def write(sport, pid, heads, D, story, NOW, S_):
            "news": "How this develops."}[topic]
     bl.append({"p": unk})
     bl.append({"p": "This page updates as new reports come in. The headlines belong to the outlets that ran them; the numbers are BFS's."})
-    title = {"retirement": f"{name} and the retirement question: everything we know", "trade": f"{name} trade talk: everything we know", "discipline": f"The {name} ruling: what we know and what it means",
+    title = {"retirement": f"{name} and the retirement question: everything we know", "trade": f"The {name} trade: everything we know" if done else f"{name} trade talk: everything we know", "discipline": f"The {name} ruling: what we know and what it means",
              "suspension": f"{poss(name)} suspension: what we know and what it means", "contract": f"{poss(name)} contract: what we know",
              "injury": f"{poss(name)} injury: what we know and what it means", "return": f"{poss(name)} return: what we know", "news": f"The {name} story: everything we know"}[topic]
     dek = f"{len(heads)} reports from {len(srcs)} outlet{'s' if len(srcs) > 1 else ''}, in order and linked. What's settled, what isn't, and what the numbers say about {name}{'' if name.endswith('.') else '.'}"

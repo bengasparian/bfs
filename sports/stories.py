@@ -208,9 +208,11 @@ def power_story(sport, D):
         mg = np.mean([g["m"] for g in last]); sos = np.mean([T.get(g["opp"], {}).get("P", 0.0) for g in last])
         exp = sum(g["p"] for g in last if g["p"] is not None)
         sc = "; ".join(f"{'beat' if g['m'] > 0 else 'lost to' if g['m'] < 0 else 'tied'} {the(sport) if g['opp'] in T else ''}{nm(D, g['opp']) if g['opp'] in T else 'a smaller school'} {int(max(g['ms'], g['ts']))}-{int(min(g['ms'], g['ts']))}" for g in last[-4:])
-        blocks.append({"p": f"**{label}: {nm(D, t, False)}** ({ordinal(m['rk7'])} to {ordinal(m['rk'])}). They went {w}-{l} this week, {by(mg, u)}: {sc}. BFS expected {exp:.1f} win{'' if f'{exp:.1f}' == '1.0' else 's'} from those games. "
-                            + ("Their opponents were better than average, which makes the week count for more." if sos > 0 and mv[1] > 0 else
-                               "Their opponents were below average, which is why it cost them so much." if sos < 0 and mv[1] < 0 else "")})
+        one = len(last) == 1; did = f"This week they {sc}" if one else f"They went {w}-{l} this week, {by(mg, u)}: {sc}"
+        had = (f"BFS had given them a {100 * exp:.0f}% chance. " if exp else "") if one else f"BFS expected {exp:.1f} win{'' if f'{exp:.1f}' == '1.0' else 's'} from those games. "
+        blocks.append({"p": f"**{label}: {nm(D, t, False)}** ({ordinal(m['rk7'])} to {ordinal(m['rk'])}). {did}. {had}"
+                            + (f"{'That is a better team than average, which makes the result' if one else 'Their opponents were better than average, which makes the week'} count for more." if sos > 0 and mv[1] > 0 else
+                               f"{'That is a below-average team' if one else 'Their opponents were below average'}, which is why it cost them so much." if sos < 0 and mv[1] < 0 else "")})
     ph = X.phase(sport, D)
     if ph < 0.15:
         blocks.insert(1, {"p": pick(sid + "e", "A word on timing: it is early. With only a handful of games played, BFS still leans on last season (it carries part of each team's old rating over), and every result moves the numbers a lot.",
@@ -357,7 +359,7 @@ def luck_story(sport, D):
     lucky = sorted(ts, key=lambda t: -resid[t])[:3]; unlucky = sorted(ts, key=lambda t: resid[t])[:3]
     u = UNIT[sport]
     wk = datetime.datetime.now(ET).isocalendar()[1]
-    pts = [{"x": round(float(T[t]["mov"]), 2), "y": round(float(y_), 3), "label": T[t].get("ab") or nm(D, t), "hi": t in lucky + unlucky, "id": t} for t, y_ in zip(ts, y)]
+    pts = [{"x": round(float(T[t]["mov"]), 2), "y": round(float(y_), 3), "label": T[t].get("ab") or nm(D, t), "hi": t in lucky + unlucky, "id": t, "w": round(float(resid[t]), 1)} for t, y_ in zip(ts, y)]
     blocks = [{"p": f"A team's scoring margin is the best simple sign of how good it is; its win-loss record adds luck from close games. Across "
                     f"{len(ts)} {LEAGUE[sport]} teams this season, margin per game and winning percentage have a correlation of **r = {r:.2f}** "
                     f"(1.00 would be a perfect straight line), so margin explains **{100 * r * r:.0f}%** of the differences in records. "

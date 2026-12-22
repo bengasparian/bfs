@@ -683,7 +683,7 @@ def talk_scatter(c, s, D):
     if s["kind"] == "luck" and c.get("fit"):
         a, b = c["fit"]
         for p in P:
-            p["res"] = p["y"] - (a + b * p["x"]); g_ = recgames(D, p.get("id")); p["w"] = p["res"] * g_ if g_ else None
+            p["res"] = p["y"] - (a + b * p["x"]); g_ = recgames(D, p.get("id")); p["w"] = p["w"] if p.get("w") is not None else p["res"] * g_ if g_ else None
         P.sort(key=lambda p: p["res"]); lo, hi = P[0], P[-1]
         far = [p for p in P if p.get("w") is not None and abs(p["w"]) >= 2]
         def off(p): return f"{plain(abs(p['w']))} wins" if p.get("w") is not None else f"{plain(100 * abs(p['res']), 0)} points of winning percentage"
