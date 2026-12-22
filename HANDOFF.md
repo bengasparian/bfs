@@ -25,6 +25,8 @@ and fix every error it finds.
   and says so when it can't load (`tests/lboard.py`).
 
 ## Left to do
+0. **Publish.** The December 22 work is on the branch `claude/peaceful-cray-lnm6qw`; merge it into `main`, then run "Sports data (BFS)"
+   and "Update BFS" once and crawl the live site again (the crawl of the old live version on December 22 found no problems).
 1. **Firestore (owner only).** Publish `firestore.rules`: Firebase console > Firestore Database > Rules > paste > Publish.
 2. **After the next data run**, look at a few new deep dives on the live site. Pieces written before December 22 are retired
    by that run (`"v": 2` in `sports/stories.py` marks the new kind).
