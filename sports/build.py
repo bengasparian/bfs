@@ -233,25 +233,38 @@ def build(sport):
     for t, s_ in st.items():
         if t in meta and s_.get("group"): meta[t]["conf"] = s_["group"]
     # ---- Elo over all history, the ridge ratings now, BFS Power
-    Xe, Ef, EH, last_s = elo(g_done, **{k: PARAMS[sport]["elo"][k] for k in ("K", "home", "revert", "mov")})
+    # games against schools outside Division I (they appear once or twice a season, so nothing can be learned from them) stay out
+    # of the ratings: research/bt_college.py
+    minor = np.zeros(len(g_done), bool)
+    if M.minor:
+        cnt = pd.concat([g_done[["season", "home"]].set_axis(["s", "t"], axis=1), g_done[["season", "away"]].set_axis(["s", "t"], axis=1)]).value_counts()
+        few = lambda s_, t: (t not in rk_set) if s_ == season else cnt.get((s_, t), 0) < 12
+        rk_set = set(ranked); minor = np.array([few(s_, h) or few(s_, a) for s_, h, a in zip(g_done.season, g_done.home, g_done.away)], bool)
+        print(f"{sport}: {int(minor[(g_done.season == season).to_numpy()].sum())} games against schools outside Division I left out of the ratings", flush=True)
+    g_fit = g_done[~minor].reset_index(drop=True)
+    Xf, Ef, EH, last_s = elo(g_fit, **{k: PARAMS[sport]["elo"][k] for k in ("K", "home", "revert", "mov")})
+    Xe = np.zeros(len(g_done)); Xe[~minor] = Xf
     E = elo_now(Ef, last_s, season, PARAMS[sport]["elo"]["revert"])
     asof = tnow if in_season else float(cs.t.max()) + 1
-    teams_all = sorted(set(g_done.home) | set(g_done.away))
-    R, hfa = M.ratings(g_done, teams_all, asof, season)
+    teams_all = sorted(set(g_fit.home) | set(g_fit.away))
+    R, hfa = M.ratings(g_fit, teams_all, asof, season)
     GA = aux_games(sport, g_done, season) if M.aux else None
     RA, hfaA = M.aux_ratings(GA, teams_all, asof, season)
     P_all = M.power(R, E, teams_all, RA)
     mu = float(np.mean([P_all[t] for t in ranked])) if ranked else 0.0
     P_all = {t: v - mu for t, v in P_all.items()}
     P = {t: P_all[t] for t in ranked}
-    hfaP = M.home_edge(hfa, hfaA)
-    off, de = off_def(g_done, teams_all, asof, season, M.p["half"], M.p["carry"])
+    played = {}
+    for h, a in zip(cs.home, cs.away): played[h] = played.get(h, 0) + 1; played[a] = played.get(a, 0) + 1
+    nmed = float(np.median([played.get(t, 0) for t in ranked])) if ranked else 0      # the home edge for a typical game today
+    hfaP = M.home_edge(hfa, hfaA, nmed)
+    off, de = off_def(g_fit, teams_all, asof, season, M.p["half"], M.p["carry"])
     # ---- the season week by week (ranks 7 days ago, the ratings history for charts)
     start = float(cs.t.min()) if len(cs) else asof
     cps = list(np.arange(start + 7, asof - 1, 7.0)) + [asof]     # weekly, and today
     hist = {t: [] for t in ranked}; snap = {}
     for d in cps:
-        Rd, _ = M.ratings(g_done, teams_all, d, season)
+        Rd, _ = M.ratings(g_fit, teams_all, d, season)
         Ed = elo_at(EH, d, start, PARAMS[sport]["elo"]["revert"])
         Ad, _ = M.aux_ratings(GA, teams_all, d, season)
         Pd = M.power(Rd, Ed, ranked, Ad); snap[d] = Pd
@@ -266,17 +279,19 @@ def build(sport):
     gw["Xe"] = Xe
     idx = np.where(gw.season == season)[0]
     days = np.floor(gw.t.to_numpy()[idx])
-    pre = {}
+    pre = {}; seen = {}
     for d in np.unique(days):
-        Rd, hd = M.ratings(g_done, teams_all, float(d), season)
+        Rd, hd = M.ratings(g_fit, teams_all, float(d), season)
         Ad, ha = M.aux_ratings(GA, teams_all, float(d), season)
         for i in idx[days == d]:
+            h_, a_ = gw.home[i], gw.away[i]; n_ = min(seen.get(h_, 0), seen.get(a_, 0)); seen[h_] = seen.get(h_, 0) + 1; seen[a_] = seen.get(a_, 0) + 1
+            if minor[i]: pre[i] = M.minor if h_ in rk_set else 1 - M.minor; continue
             x = Rd.get(gw.home[i], 0.0) - Rd.get(gw.away[i], 0.0) + (0 if gw.neutral[i] else hd)
             xa = Ad.get(gw.home[i], 0.0) - Ad.get(gw.away[i], 0.0) + (0 if gw.neutral[i] else ha)
             sp = gw.spread[i] if M.line and "spread" in gw else float("nan")
             # an NFL game with a betting line: the line plus BFS's ratings (what BFS showed before that game)
             neu = bool(gw.neutral[i])
-            pre[i] = M.prob_line(x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], sp, neu) if sp == sp else M.prob_raw(x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], xa, neu)
+            pre[i] = M.prob_line(x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], sp, neu) if sp == sp else M.prob_raw(x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], xa, neu, n_)
     games = []; acc = {"all": [0, 0, 0.0, 0.0], "d7": [0, 0, 0.0, 0.0], "d30": [0, 0, 0.0, 0.0]}
     rset = set(ranked)
     for i in idx:
@@ -305,7 +320,8 @@ def build(sport):
         KM, MISS = nba_missing(cur) if sport == "nba" else nhl_missing(cur) if sport == "nhl" else (None, {})
         for j, u in enumerate(sorted(ups, key=lambda x: x["t"])):
             h, a = u["home"]["id"], u["away"]["id"]
-            if h not in P_all or a not in P_all: p = None
+            if M.minor and (h in rk_set) != (a in rk_set): p = M.minor if h in rk_set else 1 - M.minor
+            elif h not in P_all or a not in P_all: p = None
             else:
                 rh, ra = rest[ups.index(u)]
                 sp = u.get("spread")
@@ -315,7 +331,7 @@ def build(sport):
                     XE = E.get(h, 1500.0) - E.get(a, 1500.0) + (0 if neu else PARAMS[sport]["elo"]["home"])
                     p = M.prob_line(X, XE, rh, ra, float(sp), neu)
                 else:
-                    p = M.prob(P_all[h], P_all[a], hfaP, u.get("neutral", False), rh, ra)
+                    p = M.prob(P_all[h], P_all[a], M.home_edge(hfa, hfaA, min(played.get(h, 0), played.get(a, 0))), u.get("neutral", False), rh, ra)
             mh, ma = MISS.get(str(h), [0.0, []]), MISS.get(str(a), [0.0, []])
             if KM and p is not None and (mh[0] or ma[0]):
                 z = math.log(p / (1 - p)) + KM * (ma[0] - mh[0]); p = 1 / (1 + math.exp(-z))
@@ -342,7 +358,7 @@ def build(sport):
             rest.append([r1(r.t, 2), r.home, r.away, int(bool(r.neutral))])
     # ---- team table
     pyx = PARAMS[sport].get("pyth", 2.0)
-    TT = {}
+    TT = {}; weakest = min(P.values()) if P else 0.0      # how a schedule counts an opponent with no rating of its own
     # records: the pro leagues' standings count only regular-season games (not the playoffs or the in-season cup final);
     # college records include the postseason (bowls, tournaments), as the schools' own records do
     if sport in ("nba", "wnba", "nhl", "mlb", "nfl"):
@@ -353,7 +369,7 @@ def build(sport):
     for t in ranked:
         m = meta.get(t, {}); rc = record(cr, t, sport)
         opp = list(cs.loc[cs.home == t, "away"]) + list(cs.loc[cs.away == t, "home"])
-        sos = float(np.mean([P_all.get(o, 0.0) for o in opp])) if opp else None
+        sos = float(np.mean([P_all.get(o, weakest) for o in opp])) if opp else None
         pyth = None
         if rc["gp"] and rc["pf"] is not None and rc["pf"] + rc["pa"] > 0:
             pyth = rc["pf"] ** pyx / (rc["pf"] ** pyx + rc["pa"] ** pyx)

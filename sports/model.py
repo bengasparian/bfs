@@ -7,6 +7,9 @@
     Xe = Elo gap (FiveThirtyEight-style, margin-of-victory multiplier, preseason reversion) + Elo's home edge
     situation = rest: back-to-backs and days of rest (NBA, NHL, MLB, college hoops); rest-day difference (football)
   a, b, c, d are a logistic regression fit on the training seasons only; the test seasons scored it.
+  College only (research/bt_college.py): the home edge starts larger and shrinks, d + d2/(n+3), n = the fewer of the two
+  teams' games so far (early home games are mostly scheduled mismatches); games against schools outside Division I are left
+  out of the basketball ratings, and get the share of those games Division I teams have won instead of a rating-based chance.
 
   BFS Power (the number in the rankings) puts both ratings on one scale, in points (goals, runs) better than an average
   team on a neutral field: Power = (a*R + b*(Elo - 1500)/25 + k*A) / s, centred on this season's teams, where s is the slope
@@ -90,16 +93,20 @@ class Model:
         if sport == "nfl" and P.get("market"): self.line = P["market"]["with_spread"]     # a game with a betting line
         if self.aux: self.a, self.b = c[0], c[1]; self.c = c[2:-2]; self.k = c[-2]; self.d = c[-1]
         else: self.a, self.b = c[0], c[1]; self.c = c[2:-1]; self.d = c[-1]
-        self.s = float(self.p["scale"])
+        self.s = float(self.p["scale"]); self.d2 = float(P.get("home_early", 0.0)); self.minor = P.get("minor_win")
 
     def power(self, R, E, teams, A=None):
         """BFS Power for `teams` (not yet centred); A = the third rating (shots or market), when the sport has one"""
         A = A or {}
         return {t: (self.a * R.get(t, 0.0) + self.b * (E.get(t, 1500.0) - 1500.0) / 25.0 + self.k * A.get(t, 0.0)) / self.s for t in teams}
 
-    def home_edge(self, hfa_ridge, hfa_aux=0.0):
-        """the whole home edge on the Power scale (points a neutral site takes away)"""
-        return (self.a * hfa_ridge + self.b * self.e["home"] / 25.0 + self.k * hfa_aux + self.d) / self.s
+    def early(self, n):
+        """the extra home edge early in a college season, on the logit scale (n = the fewer of the two teams' games so far)"""
+        return self.d2 / (max(n, 0) + 3.0) if self.d2 else 0.0
+
+    def home_edge(self, hfa_ridge, hfa_aux=0.0, n=0):
+        """the whole home edge on the Power scale (points a neutral site takes away) after n games"""
+        return (self.a * hfa_ridge + self.b * self.e["home"] / 25.0 + self.k * hfa_aux + self.d + self.early(n)) / self.s
 
     def aux_ratings(self, ga, teams, asof, season):
         """the third rating as of `asof` (ratings, its home edge); nothing when the sport has none or there is no data"""
@@ -110,9 +117,9 @@ class Model:
         z = self.s * (P_h - P_a + (0.0 if neutral else hfa_power)) + float(np.dot(self.c, situ_row(self.sport, rest_h, rest_a)))
         return 1.0 / (1.0 + math.exp(-z))
 
-    def prob_raw(self, X, Xe, rest_h, rest_a, Xa=0.0, neutral=False):
+    def prob_raw(self, X, Xe, rest_h, rest_a, Xa=0.0, neutral=False, n=0):
         """from the separate gaps, each with its own home edge (walk-forward checks)"""
-        z = self.a * X + self.b * Xe / 25.0 + self.k * Xa + float(np.dot(self.c, situ_row(self.sport, rest_h, rest_a))) + (0.0 if neutral else self.d)
+        z = self.a * X + self.b * Xe / 25.0 + self.k * Xa + float(np.dot(self.c, situ_row(self.sport, rest_h, rest_a))) + (0.0 if neutral else self.d + self.early(n))
         return 1.0 / (1.0 + math.exp(-z))
 
     def prob_line(self, X, Xe, rest_h, rest_a, spread, neutral=False):

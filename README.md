@@ -74,8 +74,13 @@ current sources around the data already in `index.html`.
    - **NHL**: rating + Elo + a **shot rating** (shots-on-goal margins, `research/nhl_shots.py`): log loss 0.6643 → 0.6607
      on 2022–2026. Shootouts count as a quarter-goal margin.
    - **MLB**: the margin regression added almost nothing once Elo was in, so MLB Power is essentially a slow Elo.
-   - **College basketball**: Elo added nothing, so it is the margin regression (no blowout cap) plus rest.
-   - **College football**: the margin regression does nearly all the work.
+   - **College basketball**: mostly the margin regression, with a little Elo and rest. Games against schools outside Division I
+     are left out (they play one or two games a season in the data, so they were being rated near average and inflated whoever
+     beat them), and the home edge starts larger and shrinks as the season goes on. On 28,479 games from 2021-22 to 2025-26,
+     log loss 0.543 to 0.534 and picks 71.7% to 71.9% against the formula it replaced (`research/bt_college.py`).
+   - **College football**: the margin regression alone (Elo and rest added nothing), with a very light pull toward average and
+     the same shrinking home edge. On 3,659 games with an FBS team from 2022 to 2025, log loss 0.523 to 0.492 and picks 73.1%
+     to 74.3%, better in every season.
    - **NBA**: rating, Elo and rest (back-to-backs matter most here).
    The site's "How BFS Power works" box explains each sport's formula with its fitted weights and test table.
 4. Every setting was chosen on training seasons only (2013–2020; NFL 2010–2018) by `research/bt_power.py` and

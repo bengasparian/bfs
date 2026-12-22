@@ -10,9 +10,10 @@
 Every number is computed from the league file (data/<sport>.json: final scores and BFS's pregame odds); nothing is estimated
 by hand. Each story explains the model in plain words, then what it says, then what it can't say.
 """
-import math, datetime
+import json, math, os, datetime
 import numpy as np
 
+CARRY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "params.json"))).get("carry", {})
 CLOSE = {"nfl": 8, "ncaaf": 8, "nba": 5, "wnba": 5, "ncaam": 5, "nhl": 1, "mlb": 1}
 CLOSE_TXT = {"nfl": "one-score games (decided by 8 points or fewer)", "ncaaf": "one-score games (decided by 8 points or fewer)",
              "nba": "games decided by 5 points or fewer", "wnba": "games decided by 5 points or fewer", "ncaam": "games decided by 5 points or fewer",
@@ -200,9 +201,20 @@ def regress_story(sport, D, story, NOW):
     u = UNIT[sport]; wk = NOW.isocalendar()[1]
     big = max(pts, key=lambda p: p[1])
     P = [{"x": round(p[1], 2), "y": round(p[2], 2), "label": D["teams"][p[0]].get("ab") or nm(D, p[0]), "hi": p[0] in up + down, "id": p[0]} for p in pts]
+    ex = 10 if u == "points" else 1; the_l = ("" if sport in ("ncaam", "ncaaf") else "the ") + LEAGUE[sport]
+    # how sure is that slope, and is it normal? (past seasons at the same half length: research/bt_carry.py)
+    bse = se / math.sqrt(((x - x.mean()) ** 2).sum()); lo, hi = b1 - 2 * bse, b1 + 2 * bse; half = float(np.mean([p[3] // 2 for p in pts])); hist_ = []; odd = 0
+    if CARRY.get(sport):
+        k = min(CARRY[sport], key=lambda z: abs(int(z) - half)); c = CARRY[sport][k]; odd = 1 if b1 > c["hi"] else -1 if b1 < c["lo"] else 0
+        hist_ = [{"h": "Is that normal?"},
+                 {"p": f"BFS ran the same test on {c['seasons']} past seasons, comparing each team's first {k} games with its next {k}. On average **{pct(c['avg'])}** of an early edge carried over, and in most seasons it was between {pct(c['lo'])} and {pct(c['hi'])}. "
+                       + (f"So this year's {pct(b1)} is unusually high: the teams that started well have mostly stayed good, and the early standings have been a better guide than they usually are." if odd > 0 else
+                          f"So this year's {pct(b1)} is unusually low: there has been more shuffling than in a typical season, and an early lead has told you less than it usually does." if odd < 0 else
+                          f"This year's {pct(b1)} is inside that range, so it's an ordinary season by this measure.")},
+                 {"p": f"One caution: with only {len(pts)} teams, the slope itself is uncertain. The data fit anything from about {max(0, lo):.2f} to {hi:.2f}." + (f" The past average of {c['avg']:.2f} is {'inside' if lo <= c['avg'] <= hi else 'outside'} that range, so " + ("some of the difference may just be chance." if lo <= c["avg"] <= hi else "chance alone is an unlikely explanation.") if odd else "")}]
     blocks = [
-        {"p": f"Split every {LEAGUE[sport]} team's season in half: its first {mins[sport] // 2}+ games and the rest. Then ask the oldest question in sports statistics: "
-              f"**if a team was {abs(round(big[1], 1))} {u} a game better than its opponents early, how much better should we expect it to be later?** "
+        {"p": f"Split every {LEAGUE[sport]} team's season in half: roughly the first {round(half)} games and the {round(half)} since. Then ask the oldest question in sports statistics: "
+              f"**when a team starts out much better than its opponents, how much of that lasts?** {"" if sport in ("ncaam", "ncaaf") else "The "}{nm(D, big[0])} had the best first half, {big[1]:+.1f} {u} a game. "
               f"The answer is a **regression line**, fitted to all {len(pts)} teams."},
         {"chart": {"type": "scatter", "title": f"Scoring margin per game: first half of the season vs second half ({D.get('slabel', '')})",
                    "x": f"first half: {u} per game", "y": f"second half: {u} per game", "pts": P, "fit": [round(float(b0), 3), round(float(b1), 3)], "r": round(r, 3),
@@ -210,9 +222,10 @@ def regress_story(sport, D, story, NOW):
                    "note": "Solid line: the fitted regression. Dashed: 'no change' (y = x). Shaded: where about two-thirds of teams land around the line."}},
         {"h": "What the line says"},
         {"p": f"The fitted line is: second-half margin = {b0:+.2f} + **{b1:.2f}** × first-half margin. That slope is the key number. A slope of 1 would mean early "
-              f"form carries over completely; 0 would mean the first half tells you nothing. At {b1:.2f}, a team that was +10 {u} a game early is expected to be "
-              f"about {b0 + 10 * b1:+.1f} later: it keeps {'nearly all' if b1 >= .95 else pct(b1)} of its edge{'' if b1 >= .95 else ' and gives back the rest'}. That give-back is **regression to the mean**: "
+              f"form carries over completely; 0 would mean the first half tells you nothing. At {b1:.2f}, a team that was {ex:+g} {u if ex != 1 else u[:-1]} a game early is expected to be "
+              f"about {b0 + ex * b1:+.{1 if ex > 1 else 2}f} later: it keeps {'nearly all' if b1 >= .95 else pct(b1)} of its edge{'' if b1 >= .95 else ' and gives back the rest'}. The part teams give back is called **regression to the mean**: "
               f"the luck in a team's early results (close games, hot shooting, soft schedules) doesn't repeat, while the skill does."},
+        *hist_,
         {"p": f"The correlation is r = {r:.2f}, so the first half explains about **{pct(r * r)}** of the differences in second-half margins (that's r², "
               f"the share of the variation the line accounts for). Around the line, the typical miss is ±{se:.1f} {u} a game."},
         {"h": "Who beat the line, and who fell off"},
@@ -226,7 +239,7 @@ def regress_story(sport, D, story, NOW):
             "r measures how tightly the dots follow the line, from −1 to 1; r² is the share of the spread the line explains."]}},
     ]
     s = story(f"{sport}-regress-{D['season']}-w{wk}", sport, "regress",
-              f"How much of a hot start is real? {LEAGUE[sport][0].upper() + LEAGUE[sport][1:]} teams keep " + ("nearly all" if b1 >= .95 else pct(b1)) + " of their early edge",
-              f"A regression on every team's first and second halves: slope {b1:.2f}, r = {r:.2f}. The biggest risers and fallers.", blocks, teams=up + down)
+              (f"In {the_l}, the good starts have lasted this year" if odd > 0 else f"In {the_l}, good starts have faded faster than usual" if odd < 0 else f"How much of a hot start lasts? In {the_l}, about {pct(b1)}"),
+              f"Every team's first half against its second, set next to past seasons. Teams have kept {'nearly all' if b1 >= .95 else pct(b1)} of their early edge.", blocks, teams=up + down)
     s["score"] = .5
     return s

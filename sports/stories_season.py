@@ -23,7 +23,7 @@ def kind_today(sport, day):
     return KINDS[(day.toordinal() + off) % len(KINDS)]
 
 def unit1(sport, x):
-    u = UNIT[sport]; return f"{x:.1f} {u if abs(round(x, 1)) != 1 else u[:-1]}"
+    u = UNIT[sport]; d = 1 if u == "points" else 2; return f"{x:.{d}f} {u if abs(round(x, d)) != 1 else u[:-1]}"
 
 THE = {"ncaam": "college basketball", "ncaaf": "college football", "laliga": "La Liga", "seriea": "Serie A", "ligue1": "Ligue 1", "mls": "MLS"}
 def the_lg(sport): return THE.get(sport) or f"the {LEAGUE.get(sport, sport.upper())}"
@@ -42,22 +42,22 @@ def ladder(sport, D, story, NOW):
     college = sport in ("ncaam", "ncaaf"); top = ts[:25] if college else ts
     a, b = T[top[0]], T[top[1]]; gap = a["P"] - b["P"]; u = UNIT[sport]; key = f"{sport}-ladder-{NOW.date()}"; A_ = who(sport, a)
     lede = pick(key + "l",
-                f"Start at the top: {A_[0][0].lower()+A_[0][1:] if A_[0].startswith('The') else A_[0]} ({a['rec']}) {A_[1]} the best team in the {L(sport, D)} right now by BFS Power, about {unit1(sport, a['P'])} better than an average team on a neutral {COURT[sport]}.",
-                f"Nobody in the {L(sport, D)} is playing better than {A_[0][0].lower()+A_[0][1:] if A_[0].startswith('The') else A_[0]} ({a['rec']}). BFS Power has {'them' if A_[4] == 'they' else 'it'} {unit1(sport, a['P'])} better than an average team on a neutral {COURT[sport]}.",
-                f"If you had to bet on one {L(sport, D)} team tonight against an average opponent on a neutral {COURT[sport]}, BFS would take {A_[0][0].lower()+A_[0][1:] if A_[0].startswith('The') else A_[0]} ({a['rec']}) and give you about {unit1(sport, a['P'])}.")
+                f"Start at the top: {A_[0][0].lower()+A_[0][1:] if A_[0].startswith('The') else A_[0]} ({a['rec']}) {A_[1]} the best team in {the_lg(sport)} right now by BFS Power, about {unit1(sport, a['P'])} better than an average team on a neutral {COURT[sport]}.",
+                f"Nobody in {the_lg(sport)} is playing better than {A_[0][0].lower()+A_[0][1:] if A_[0].startswith('The') else A_[0]} ({a['rec']}). BFS Power has {'them' if A_[4] == 'they' else 'it'} {unit1(sport, a['P'])} better than an average team on a neutral {COURT[sport]}.",
+                f"If you had to bet on one {L(sport, D)} team tonight against an average opponent on a neutral {COURT[sport]}, BFS would take {A_[0][0].lower()+A_[0][1:] if A_[0].startswith('The') else A_[0]} ({a['rec']}) and make {'them' if A_[4] == 'they' else 'it'} about a {a['P']:.1f}-{UNIT[sport][:-1]} favorite.")
     B_ = who(sport, b)
     lede += " " + (f"{B_[0]} ({b['rec']}) {B_[1]} level with {'them' if A_[4] == 'they' else 'it'}." if gap < .05 else f"{B_[0]} ({b['rec']}) {B_[1]} right behind, only {unit1(sport, gap)} back." if gap < 1.5 else
                    f"That's {unit1(sport, gap)} clear of {B_[0][0].lower()+B_[0][1:] if B_[0].startswith('The') else B_[0]} ({b['rec']}) in second, which is a real gap this far into the season.")
     n = len(top); cut1, cut2, cut3 = max(3, n // 6), max(6, n // 2), max(8, n - n // 5)
-    def row(t): m = T[t]; return f"**{nm(D, t, False)}** ({m['rec']}, {f1(m['mov'])} a game)"
     sos_rank = {t: i + 1 for i, t in enumerate(sorted(top, key=lambda t: -(T[t].get("sos") or 0)))}   # 1 = toughest schedule
-    blocks = [{"p": lede},
-              {"h": "The tiers"},
-              {"p": "**Contenders:** " + ", ".join(row(t) for t in top[:cut1]) + "."},
-              {"p": "**In the hunt:** " + ", ".join(row(t) for t in top[cut1:cut2]) + "."}]
-    if not college:
-        blocks.append({"p": "**Treading water:** " + ", ".join(row(t) for t in top[cut2:cut3]) + "."})
-        blocks.append({"p": "**Long way to go:** " + ", ".join(row(t) for t in top[cut3:]) + "."})
+    tier = [("Contenders", top[:cut1]), ("In the hunt", top[cut1:cut2])] + ([("Next group", top[cut2:])] if college else [("Middle of the pack", top[cut2:cut3]), ("Long way to go", top[cut3:])])
+    TR = [[lab if j == 0 else "", T[t]["rk"], nm(D, t, False), T[t]["rec"], f1(T[t]["mov"]), f1(T[t]["P"])] for lab, L_ in tier for j, t in enumerate(L_)]
+    ago = (NOW.date() - datetime.timedelta(days=27)).isoformat(); rise = {t: T[t]["P"] - old[-1] for t in top for old in [[v for d_, v in T[t].get("hist") or [] if d_ <= ago]] if old}
+    g1 = T[top[cut1 - 1]]["P"] - T[top[cut1]]["P"]; hot = max(rise, key=rise.get) if rise else None; big = 1 if u == "points" else .15
+    blocks = [{"p": lede}, {"h": "The tiers"},
+              {"p": f"The line under the contenders is {'a real one' if g1 >= big else 'thin'}: No. {cut1} and No. {cut1 + 1} are {g1:.{1 if u == 'points' else 2}f} {u} apart."
+                    + (f" {who(sport, T[hot])[0]} {who(sport, T[hot])[2]} gained the most ground in the last four weeks, {unit1(sport, rise[hot])}." if hot and rise[hot] >= big else "")},
+              {"table": {"cols": ["Tier", "Rank", "Team", "Record", "Margin", "Power"], "rows": TR, "teams": top}}]
     # the team whose record and play disagree the most
     wp = {t: (T[t]["w"] + T[t].get("t", 0) / 2) / T[t]["gp"] for t in top}
     rec_rank = {t: i + 1 for i, t in enumerate(sorted(top, key=lambda t: -wp[t]))}
@@ -79,12 +79,13 @@ def ladder(sport, D, story, NOW):
         if para:
             blocks.append({"h": "Better (or worse) than the record says"})
             blocks.append({"p": para})
-    blocks.append({"chart": {"type": "bars", "title": f"BFS Power, {D['slabel']}" + (" (top 25)" if college else ""), "y": f"{u} better than average",
+    blocks.append({"chart": {"type": "bars", "title": f"BFS Power, {D['slabel']}" + (" (top 25)" if college else ""), "y": f"{u} better than average", "of": "team",
                              "bars": [{"x": T[t].get("ab") or nm(D, t), "v": round(T[t]["P"], 2), "hi": i < cut1, "tip": f"{T[t]['n']} {T[t]['rec']}"} for i, t in enumerate(top)],
                              "note": "BFS Power: how many points (or goals, or runs) a team would beat an average team by on a neutral site, from this season's margins."}})
-    title = pick(key + "t", f"Where every {L(sport, D)} team stands right now", f"The {L(sport, D)} pecking order: contenders, pretenders and everyone else",
-                 f"{L(sport, D)} tiers: who's for real as the season rolls on")
-    return story(f"{sport}-ladder-{NOW.date()}", sport, "season", title, f"Every team sorted into tiers by how well they've actually played, and the record that doesn't match the play.", blocks, teams=top[:6])
+    LG_ = L(sport, D); LC = LG_[:1].upper() + LG_[1:]
+    title = pick(key + "t", f"{'The top 25 in ' + LG_ if college else 'Every ' + LG_ + ' team'}, sorted into tiers", f"{LC} tiers: {nm(D, top[0])}, {nm(D, top[1])} and who's chasing them",
+                 f"{LC} tiers: who's for real, and whose record is lying")
+    return story(f"{sport}-ladder-{NOW.date()}", sport, "season", title, f"Where the lines fall between the contenders and everyone else, and the record that doesn't match the play.", blocks, teams=top[:6])
 
 # ------------------------------------------------------------------ race
 def race(sport, LD, story, NOW):
@@ -110,7 +111,7 @@ def race(sport, LD, story, NOW):
     except Exception: pass
     blocks = [{"p": lede},
               {"p": f"Behind them: " + "; ".join(f"**{r['n']}** ({r['tm']}) {r['dv']}" for r in R[2:6]) + "."},
-              {"chart": {"type": "bars", "title": f"{c['n']}, {LD.get('season', '')}", "y": c.get("ab") or c["n"],
+              {"chart": {"type": "bars", "title": f"{c['n']}, {LD.get('season', '')}", "y": c.get("ab") or c["n"], "of": "player",
                          "bars": [{"x": r["n"].split()[-1], "v": round(float(r["v"]), 3), "hi": i == 0, "tip": f"{r['n']} ({r['tm']}) {r['dv']}"} for i, r in enumerate(R)],
                          "note": "The league's own leaderboard (players who qualify)."}}]
     title = f"{c['n']} race: {a['n']} and {b['n']} in a dead heat" if tie else pick(key + "t", f"{c['n']} race: {a['n']} out front", f"Who leads {the_lg(sport)} in {c['n'].lower()}? {a['n']}, for now",
@@ -126,20 +127,20 @@ def movers(sport, D, story, NOW):
         if old and T[t].get("gp", 0) >= 5: ch[t] = T[t]["P"] - old[-1]
     if len(ch) < 8: return None
     up = sorted(ch, key=lambda t: -ch[t])[:3]; dn = sorted(ch, key=lambda t: ch[t])[:3]
-    if ch[up[0]] < 0.5: return None
-    key = f"{sport}-movers-{NOW.date()}"; u = UNIT[sport]
-    def rise(t): m = T[t]; return f"**{m['n']}** ({m['rec']}, {m['l10']} in their last 10) are up {unit1(sport, ch[t])}, to No. {m['rk']}"
-    def fall(t): m = T[t]; return f"**{m['n']}** ({m['rec']}, {m['l10']} in their last 10) are down {unit1(sport, -ch[t])}, to No. {m['rk']}"
-    lede = pick(key, f"Two weeks is a long time in the {L(sport, D)}. Nobody has made more of it than the **{T[up[0]]['n']}**, whose BFS Power rating is up {unit1(sport, ch[up[0]])} since {datetime.date.fromisoformat(ago).strftime('%B %-d')}.",
-                f"The biggest climber in the {L(sport, D)} over the last two weeks? The **{T[up[0]]['n']}**, up {unit1(sport, ch[up[0]])} in BFS Power since {datetime.date.fromisoformat(ago).strftime('%B %-d')}.",
-                f"Some teams are heating up and some are cooling off. In the {L(sport, D)}, the **{T[up[0]]['n']}** have climbed the most in BFS Power over the last two weeks: {unit1(sport, ch[up[0]])}.")
+    if ch[up[0]] < (0.5 if UNIT[sport] == "points" else 0.1): return None
+    key = f"{sport}-movers-{NOW.date()}"; u = UNIT[sport]; typ = sorted(abs(x) for x in ch.values())[len(ch) // 2]
+    def rise(t): m = T[t]; return f"**{m['n']}** ({m['rec']}, {m['l10']} in their last 10) are up {unit1(sport, ch[t])} to No. {m['rk']}"
+    def fall(t): m = T[t]; return f"**{m['n']}** ({m['rec']}, {m['l10']} in their last 10) are down {unit1(sport, -ch[t])} to No. {m['rk']}"
+    lede = pick(key, f"Two weeks is a long time in {the_lg(sport)}. Nobody has made more of it than the **{T[up[0]]['n']}**, whose BFS Power rating is up {unit1(sport, ch[up[0]])} since {datetime.date.fromisoformat(ago).strftime('%B %-d')}.",
+                f"The biggest climber in {the_lg(sport)} over the last two weeks? The **{T[up[0]]['n']}**, up {unit1(sport, ch[up[0]])} in BFS Power since {datetime.date.fromisoformat(ago).strftime('%B %-d')}.",
+                f"Some teams are heating up and some are cooling off. In {the_lg(sport)}, the **{T[up[0]]['n']}** have climbed the most in BFS Power over the last two weeks: {unit1(sport, ch[up[0]])}.")
     blocks = [{"p": lede}, {"h": "Rising"}, {"p": "; ".join(rise(t) for t in up) + "."}, {"h": "Slipping"}, {"p": "; ".join(fall(t) for t in dn) + "."},
-              {"p": f"A change of a {u[:-1]} or two in two weeks is normal noise; anything past three usually means something real changed, like a return from injury, a lineup shuffle or a soft (or brutal) stretch of the schedule."},
-              {"chart": {"type": "bars", "title": f"Change in BFS Power since {datetime.date.fromisoformat(ago).strftime('%b %-d')}", "y": f"{u}",
+              {"p": f"For scale: the typical {L(sport, D)} team has moved {typ:.{1 if u == 'points' else 2}f} {u} in these two weeks, so {'these are big moves' if ch[up[0]] >= 2.5 * typ else 'the top of this list is a real move, and the rest is closer to ordinary'}. BFS Power moves when results beat or miss what it expected, so a climb means a team has been better than its old rating, not just that it won."},
+              {"chart": {"type": "bars", "title": f"Change in BFS Power since {datetime.date.fromisoformat(ago).strftime('%b %-d')}", "y": f"{u} gained or lost", "of": "team",
                          "bars": [{"x": T[t].get("ab") or nm(D, t), "v": round(ch[t], 2), "hi": t in up, "tip": f"{T[t]['n']}: now No. {T[t]['rk']}"} for t in up + dn[::-1]],
                          "note": "The three biggest risers and fallers."}}]
-    title = pick(key + "t", f"{L(sport, D)} risers and fallers: {T[up[0]]['s'] if T[up[0]].get('s') else T[up[0]]['n']} on the move", f"Who's hot and who's not in the {L(sport, D)}",
-                 f"Two weeks, big changes: the {L(sport, D)} teams moving up and down")
+    title = pick(key + "t", f"{L(sport, D)[:1].upper() + L(sport, D)[1:]} risers and fallers: {T[up[0]]['s'] if T[up[0]].get('s') else T[up[0]]['n']} on the move", f"Who's hot and who's not in {the_lg(sport)}: {nm(D, up[0])} up, {nm(D, dn[0])} down",
+                 f"Two weeks of movement in {the_lg(sport)}, from {nm(D, up[0])} to {nm(D, dn[0])}")
     return story(key, sport, "season", title, "The teams that have climbed and slipped the most in BFS Power over the last two weeks.", blocks, teams=up + dn)
 
 # ------------------------------------------------------------------ awards

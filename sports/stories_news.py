@@ -240,7 +240,7 @@ def write(sport, pid, heads, D, story, NOW, S_):
         if sport == "nfl":
             mates = sorted(mates, key=lambda m_: -(m_.get("proj") or 0))[:3]
             bl.append({"p": (f"If {sur} doesn't play, the {who.get('pos')} work on his team falls to " + "; ".join(f"{m_['n']} ({m_.get('role') or 'depth'}, {m_.get('proj', 0):.1f} projected points this week)" for m_ in mates) + ". "
-                             if mates else "") + "BFS's projections already reflect the official injury report and update every half hour."})
+                             if mates else "") + "BFS's projections already reflect the official injury report and refresh every few hours."})
         else:
             unit_ = "fantasy points last season" if sport == "mlb" else "fantasy points a game"
             bl.append({"p": (f"He ranks {who['rk']}" + ("th" if 10 <= (who['rk'] or 0) % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get((who['rk'] or 0) % 10, "th")) + f" at his position ({who.get('pos')}) in BFS's fantasy rankings and is rostered in {round(who.get('own') or 0)}% of ESPN leagues. " if who.get("rk") else "")

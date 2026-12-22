@@ -1,0 +1,30 @@
+{
+ "SRS": {
+  "logloss": 0.5526,
+  "brier": 0.1864,
+  "picked": 0.714,
+  "games": 28479,
+  "rank_acc": 0.4732
+ },
+ "Record": {
+  "logloss": 0.5783,
+  "brier": 0.1977,
+  "picked": 0.6929,
+  "games": 28479,
+  "rank_acc": 0.4937
+ },
+ "Elo": {
+  "logloss": 0.5505,
+  "brier": 0.1866,
+  "picked": 0.7121,
+  "games": 28479,
+  "rank_acc": 0.5017
+ },
+ "BFS Power (final)": {
+  "logloss": 0.5337,
+  "brier": 0.1806,
+  "picked": 0.7187,
+  "games": 28479,
+  "rank_acc": 0.4495
+ }
+}

@@ -40,8 +40,13 @@ def an_word(w):
     if CONSONANT_U.match(h): return False
     return h[0].lower() in "aeiou"
 
+def _letter(m):
+    """a capital A in the middle of a sentence is a name ("Serie A in goals", "Group A"), not the word "a\""""
+    return m.group(1)[0].isupper() and bool(re.search(r"[\w,;)]\s*$", m.string[:m.start()]))
+
 def _aan(m):
     art, w = m.group(1), m.group(2)
+    if _letter(m): return m.group(0)
     want = an_word(w)
     if want is None: return m.group(0)
     new = "an" if want else "a"
@@ -73,7 +78,7 @@ def issues(t):
         if m.group(1).lower() not in KEEP2: out.append(f"doubled word '{m.group(0)}'")
     for m in ART.finditer(t):
         want = an_word(m.group(2))
-        if want is not None and (m.group(1).lower() == "an") != want: out.append(f"'{m.group(0)}'")
+        if want is not None and not _letter(m) and (m.group(1).lower() == "an") != want: out.append(f"'{m.group(0)}'")
     for m in ONE.finditer(t):
         if not _named(m): out.append(f"'{m.group(0)}'")
     return out

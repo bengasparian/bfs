@@ -564,12 +564,13 @@ def nfl_deep(D, story, NOW, S, old):
     O, Dd = team_tables(P); LO, LD = L_(O, Dd)
     O = O[O.index.isin(D["teams"])]; Dd = Dd[Dd.index.isin(D["teams"])]
     def age(s): return (NOW - datetime.datetime.fromisoformat(s.get("first", s["at"]))).total_seconds() / 86400
+    TD = NOW.strftime('%Y%m%d'); now_ = lambda s: str(s["id"]).endswith(TD)      # today's piece (rewritten in place); anything older is a past one
     recent = [s for s in old if s.get("sport") == "nfl" and s.get("kind") == "deep"]
-    today = {s.get("sub"): s for s in recent if age(s) < 0.8}
+    today = {s.get("sub"): s for s in recent if now_(s)}
     out = []; taken = set()
     td = today.get("diagnosis")
     mode = ("good" if any(w in td["title"] for w in ("got this good", "what's real")) else "bad") if td else ("bad" if NOW.date().toordinal() % 2 == 0 else "good")
-    cov = {s.get("team") for s in recent if s.get("sub") == "diagnosis" and 0.8 <= age(s) < 35} | {s.get("team") for s in recent if 0.8 <= age(s) < 10}
+    cov = {s.get("team") for s in recent if s.get("sub") == "diagnosis" and not now_(s) and age(s) < 35} | {s.get("team") for s in recent if not now_(s) and age(s) < 10}
     cand = []
     for t in O.index:
         if td and t != td.get("team"): continue
@@ -585,8 +586,8 @@ def nfl_deep(D, story, NOW, S, old):
         except Exception:
             import traceback; traceback.print_exc()
     th = today.get("hidden")
-    used = ({s.get("fact") for s in recent if s.get("sub") == "hidden" and 0.8 <= age(s) < 30} |
-            {str(s.get("fact", "")).rsplit("-", 1)[0] + "-k" for s in recent if s.get("sub") == "hidden" and 0.8 <= age(s) < 6})
+    used = ({s.get("fact") for s in recent if s.get("sub") == "hidden" and not now_(s) and age(s) < 30} |
+            {str(s.get("fact", "")).rsplit("-", 1)[0] + "-k" for s in recent if s.get("sub") == "hidden" and not now_(s) and age(s) < 6})
     try:
         s = hidden_story(D, P, O, Dd, LO, LD, nm, story, NOW, set() if th else used, skip=() if th else taken)
         if s and (not th or s.get("fact") == th.get("fact")): out.append(s)
@@ -594,7 +595,7 @@ def nfl_deep(D, story, NOW, S, old):
         import traceback; traceback.print_exc()
     tu = today.get("unit"); side = "offense" if NOW.date().toordinal() % 2 == 0 else "defense"; best = (NOW.date().toordinal() // 2) % 2 == 0
     if tu: side = str(tu.get("fact", "offense-")).split("-")[0]; best = "broken" not in tu["title"]
-    usedu = {s.get("fact") for s in recent if s.get("sub") == "unit" and 0.8 <= age(s) < 30}
+    usedu = {s.get("fact") for s in recent if s.get("sub") == "unit" and not now_(s) and age(s) < 30}
     X = O if side == "offense" else Dd; hi = (side == "offense") == best
     up_ = [t for t in X.index if (tu and t == tu.get("team")) or (not tu and t not in taken and f"{side}-{t}" not in usedu)]
     if up_:

@@ -279,7 +279,7 @@ body:not([data-nflx="1"]) #ticker,body:not([data-nflx="1"]) .ctrl,body:not([data
 /* the scores strip on News pages */
 .nstrip{display:flex;align-items:stretch;gap:8px;margin:12px 0 14px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
 .nstrc{display:flex;gap:8px}
-.nstrip.wait{height:76px}
+.nstrip.wait{height:100px}
 .schip{flex:none;width:148px;display:flex;flex-direction:column;gap:3px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;color:inherit;text-decoration:none;font-size:.84rem}
 .schip.live{border-color:color-mix(in srgb,#e11d48 50%,var(--line))}
 .schip:hover{border-color:var(--line2)}
@@ -774,7 +774,6 @@ html[data-bfsth="goat"]{--acc:#facc15;--acc-ink:#1a1402;--acc2:#ff4fd8;--acc3:#f
 .bhook{font:600 italic 1.12rem/1.5 var(--body,inherit)!important;color:var(--ink);border-left:3px solid var(--acc);padding-left:12px;margin:4px 0 14px}
 .bkick{font-weight:800;color:var(--acc);margin-top:14px}
 .btalk{font:800 1rem var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--acc2);margin:14px 0 4px}
-.bvoice{display:block;font-size:.74rem;color:var(--mute);font-style:italic}
 details.blearn{padding:8px 14px}details.blearn>summary{cursor:pointer;font:800 .8rem var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--acc2)}details.blearn[open]>summary{margin-bottom:6px}
 /* advanced stats and past seasons on the profile card */
 .pfadv .bfsst{border-color:color-mix(in srgb,var(--acc) 55%,var(--line));background:color-mix(in srgb,var(--acc) 8%,var(--panel))}

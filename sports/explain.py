@@ -1,10 +1,10 @@
-"""Teaching notes for every BFS story.
+"""Analysis and teaching notes for every BFS story.
 
-A reader who has never seen a dumbbell chart, a standard error or a power rating should still come away understanding the
-story. So after every chart this adds "How to read this chart", worked through with that chart's own numbers, and at the
-end of every story "The idea behind it" (the concept the story rests on, taught from scratch, with this sport's numbers)
-and a short glossary. Everything is generated from the story's own data and the sport's data file, so every number in a
-note is the same number the chart draws.
+After a chart comes a sentence or two on what it shows (talk_*: written only where there is something specific to say), then a
+folded "How to read this chart" worked through with that chart's own numbers. At the end, one folded box teaches the concept
+the story rests on, with its key terms. Folded, so the story comes first and the lesson is there for anyone who wants it.
+Everything is generated from the story's own data and the sport's data file, so every number in a note is the same number the
+chart draws.
 
 enrich(story, D) is idempotent: blocks it added before (marked "x") are removed and written again.
 """
@@ -54,7 +54,7 @@ def draws(D):
     G = [g for g in (D or {}).get("games") or [] if g[4] is not None and g[5] is not None]
     if len(G) < 30: return ""
     d = sum(g[4] == g[5] for g in G) / len(G)
-    return f" This season {pc(d)} of {(D or {}).get('label') or 'league'} matches have been draws ({len(G)} played), so a favorite at 55% to win is a clear favorite."
+    return f" This season {pc(d)} of {(D or {}).get('label') or 'league'} matches have been draws ({len(G)} played), so a team at 55% to win is a clear favorite."
 
 
 def model_test(D):
@@ -111,6 +111,11 @@ def how_bars(c, s, D):
     yl = str(c.get("y") or "")
     if "won by" not in yl and not (s["kind"] in ("streak", "skid", "turn", "season") and "margin" in (c.get("title") or "").lower()):
         hi = [b for b in B if b.get("hi")]
+        if c.get("of"):
+            f = sg if l["v"] < 0 else plain
+            return [f"Each bar is one {c['of']}, and its height is {yl or 'the number in the title'}." + (" Bars above the zero line are better than average and bars below are worse." if l["v"] < 0 < w["v"] and "average" in yl else
+                    " Bars above the zero line went up and bars below went down." if l["v"] < 0 < w["v"] else "") + (" The highlighted bars are the ones the story is about." if 0 < len(hi) < len(B) else ""),
+                    f"Worked example: {w['x']} has the tallest bar at {f(w['v'], 2 if abs(w['v']) < 2 else 1)}; {l['x']} has the shortest at {f(l['v'], 2 if abs(l['v']) < 2 else 1)}. Hover or tap a bar for the details."] + ([c["note"]] if c.get("note") else [])
         what = (c.get("title") or "").split(": ", 1)[-1].replace(", game by game", "").replace(", every game", "")
         out = [f"Each bar is one {game(s['sport'])}, oldest on the left. Its height is {what or yl or 'the number in the title'}" + (f" ({yl})" if yl and yl not in what else "") + "."
                + (" Bars above the zero line are better than average and bars below are worse." if l["v"] < 0 < w["v"] else ""),
@@ -224,7 +229,7 @@ def how_calib(c, s, D):
     if not R: return []
     r = max(R, key=lambda x: x["n"])
     return ["This chart answers one question: when BFS says a team has, say, a 70% chance, does that team really win about 70% of the time? "
-            "Every game is sorted into groups by the chance BFS gave the favorite before kickoff. Each dot is one group.",
+            "Every game is sorted into groups by the chance BFS gave the favorite beforehand. Each dot is one group.",
             "Left to right: the chance BFS gave (on average, within the group). Down to up: how often the favorite actually won. The dashed diagonal is perfection: "
             "a dot on it means the chance and the real result matched exactly. Bigger dots stand for more games, so they are more trustworthy.",
             f"Worked example: the biggest group has {r['n']} games in which BFS gave the favorite about {pc(r['p'])}. The favorites won {pc(r['y'])} of them, "
@@ -269,7 +274,7 @@ def how_hbar(c, s, D):
     if not R: return []
     return ["Each bar is one way of measuring the same player's fantasy points per game: longer bars are more points. Comparing them shows whether a hot or cold stretch "
             "is far from the player's usual level.",
-            "Worked example: " + "; ".join(f"{r['k']}: {plain(r['v'])}" for r in R) + ". BFS's projection blends these, and leans on the longer record (see 'The idea behind it')."]
+            "Worked example: " + "; ".join(f"{r['k']}: {plain(r['v'])}" for r in R) + ". BFS's projection blends these, and leans on the longer record (the box at the end of the story explains how)."]
 
 
 def how_versus(c, s, D):
@@ -380,8 +385,10 @@ def how_table(t, s, D):
 def c_power(s, D):
     sp = s["sport"]; u = unit(sp); L = lg(sp, D); t = model_test(D); h = ((D or {}).get("model") or {}).get("hfa")
     P = [f"A power rating answers one question: if this team played a perfectly average {L} team on a neutral field, by how many {u} would it win or lose? "
-         f"BFS Power is that number. +6 means about six {u} better than average; −3 means three worse. Because the scale is in {u}, it works like a betting spread: "
-         f"a +6 team against a +2 team on a neutral field should win by about 4.",
+         + ("BFS Power is that number. +6 means about six points better than average; −3 means three worse. Because the scale is in points, it works like a betting spread: "
+            "a +6 team against a +2 team on a neutral field should win by about 4." if u == "points" else
+            f"BFS Power is that number. +1 means about one {one(sp)} a game better than average; −0.5 means half a {one(sp)} worse. To compare two teams, subtract: "
+            f"a +0.8 team should beat a +0.2 team by about 0.6 {u} a game on average."),
          "Why not just use the standings? A record counts every win the same. A power rating also asks who you beat and by how much. Beating good teams by a lot says more "
          "than squeaking past bad ones, and scoring margin repeats from week to week much better than wins and losses in close games do.",
          "How it is built: BFS starts from the final score of every game this season, adjusts each margin for the opponent and for where it was played, and counts recent games "
@@ -570,12 +577,13 @@ def c_poll(s, D):
 
 
 def c_player(s, D):
+    pct_ = any((b.get("chart") or {}).get("type") == "pctl" for b in s.get("blocks") or [])
     P = ["Fantasy points (ESPN's default scoring) turn a stat line into one number. A player's recent average and season average often disagree; the question is which to trust.",
          "BFS tested that on past seasons: it predicted each player's rest of season from the season average, the last 15 days and ESPN's projection, and found the mix that "
          "predicted best. Recent form deserved only a small weight; most hot and cold streaks fade, because a short stretch has a lot of luck in it (a few hot shooting nights, "
          "a soft schedule, extra minutes while a teammate sat).",
-         "The percentile chart is for category leagues, where each stat is its own contest: a player at the 90th percentile in blocks helps you win blocks even with average points."]
-    return P, [["Fantasy points per game", "the average of a player's fantasy scores"], ["Percentile", "the share of comparable players he beats in a stat"],
+         "The percentile chart is for category leagues, where each stat is its own contest: a player at the 90th percentile in blocks helps you win blocks even with average points." if pct_ else ""]
+    return P, [["Fantasy points per game", "the average of a player's fantasy scores"]] + ([["Percentile", "the share of comparable players he beats in a stat"]] if pct_ else []) + [
                ["Projection", "BFS's best guess for the rest of the season, per game"]]
 
 
@@ -619,69 +627,21 @@ CONCEPT = {"power": c_power, "home": c_home, "luck": c_luck, "upset": c_upset, "
            "recap": c_mma, "belts": c_belts, "race": c_sim}
 
 
-def enrich(s, D=None, charts_only=False):
-    """add the teaching notes to one story (in place) and return it. charts_only: just the 'How to read this chart' notes
-    (for stories that already teach their own concept)"""
-    try:
-        base = [b for b in s.get("blocks") or [] if not b.get("x")]
-        out = []
-        for b in base:
-            out.append(b)
-            try:
-                if "chart" in b:
-                    p = HOW.get(b["chart"].get("type"), lambda *a: [])(b["chart"], s, D)
-                    if p: out.append({"learn": {"t": "How to read this chart", "p": p}, "x": 1})
-                elif "table" in b:
-                    p = how_table(b["table"], s, D)
-                    if p: out.append({"learn": {"t": "How to read this table", "p": p}, "x": 1})
-            except Exception:
-                pass
-        fn = None if charts_only else CONCEPT.get(s.get("kind"))
-        if not charts_only and s.get("sport") in SOC and s.get("kind") in ("power", "race", "sim", "preview", "upset"):
-            fn = {"power": c_soc_power, "race": c_soc_sim, "sim": c_soc_sim, "preview": c_preview, "upset": c_upset}[s["kind"]]
-        if not charts_only and s.get("sport") == "mma": fn = c_mma
-        if not charts_only and s.get("sport") == "boxing": fn = c_belts
-        if fn:
-            P, T = fn(s, D)
-            out.append({"h": "The idea behind it", "x": 1})
-            out += [{"p": p, "x": 1} for p in P if p]
-            if T: out.append({"terms": T, "x": 1})
-        s["blocks"] = out
-    except Exception:
-        pass
-    return s
+# the title of the folded box at the end of a story, by kind
+IDEA = {"power": "How BFS Power works", "home": "How to tell a real home edge from noise", "luck": "Why margin beats record", "upset": "What a win chance means",
+        "preview": "How BFS gets its chance", "streak": "How to judge a streak", "skid": "How to judge a skid", "calib": "How to grade a forecast", "sim": "How the simulation works",
+        "race": "How the simulation works", "quad": "How BFS splits offense and defense", "turn": "How BFS finds a turning point", "sched": "How BFS measures a schedule",
+        "market": "How to read a betting line as a percentage", "conf": "How conferences get compared", "corr": "What a correlation tells you", "poll": "The poll and the formula",
+        "player": "How much to trust a hot or cold stretch", "recap": "How BFS rates fighters", "belts": "How boxing's belts work"}
 
 
-# ================================================================================================ voices and chart talk
-# Four BFS voices write the stories, so they don't all sound alike. Each story gets one, picked from its id, so the same
-# story always reads the same. They are BFS's house voices, labeled as such, not invented reporters.
-VOICES = {
-    "bar":    {"n": "Bar Talk", "d": "the friend who knows every number, explained over a drink",
-               "jump": "What the chart is saying", "idea": "The short version", "how": "How to read this chart"},
-    "film":   {"n": "The Film Room", "d": "sharp, confident takes, every one backed by a number",
-               "jump": "What the chart tells us", "idea": "The concept, straight", "how": "How to read this chart"},
-    "street": {"n": "Quick Hits", "d": "short, direct and to the point",
-               "jump": "What stands out", "idea": "Why it works", "how": "How to read this chart"},
-    "class":  {"n": "Class Is In", "d": "the teacher who loves sports and wants you to get it",
-               "jump": "Let's look closer", "idea": "The lesson", "how": "How to read this chart"},
-}
-VKEYS = ["bar", "film", "street", "class"]
-
-
-def voice_of(s):
-    h = 0
-    for ch in str(s.get("id") or s.get("title") or ""): h = (h * 31 + ord(ch)) % 1000003
-    return VKEYS[h % 4]
-
-
-GAMES = {"nba": 82, "wnba": 44, "nhl": 82, "mlb": 162, "nfl": 17, "ncaaf": 12, "ncaam": 31}
-CLOSE = {"nba": 5, "wnba": 5, "ncaam": 5, "nfl": 7, "ncaaf": 7, "nhl": 1, "mlb": 2}
+# ------------------------------------------------------------------------------------------------ what the charts say
 
 
 def tname(D, x):
     T = (D or {}).get("teams") or {}
     m = T.get(str(x.get("id"))) if isinstance(x, dict) else None
-    return (m or {}).get("n") or (x.get("label") if isinstance(x, dict) else str(x))
+    return (m or {}).get("s") or (m or {}).get("n") or (x.get("label") if isinstance(x, dict) else str(x))
 
 
 def recgames(D, tid):
@@ -698,235 +658,198 @@ def poss(n):
     return n + "'" if str(n).endswith("s") else n + "'s"
 
 
+def vb(sp, one, many):
+    """college teams are singular in American English (Duke has), pro nicknames and soccer sides plural (the Lakers have, Arsenal have)"""
+    return one if sp in ("ncaam", "ncaaf") else many
+
+
+def cap(t):
+    return t[:1].upper() + t[1:]
+
+
+def names(L):
+    L = list(L)
+    return L[0] if len(L) == 1 else " and ".join(L) if len(L) == 2 else ", ".join(L[:-1]) + " and " + L[-1]
+
+
 def talk_scatter(c, s, D):
     P = [dict(p) for p in c.get("pts") or c.get("rows") or []]
-    if len(P) < 4: return [], {}
-    sp = s["sport"]; u = unit(sp)
+    if len(P) < 4: return []
+    sp = s["sport"]; t = the_(sp)
     for p in P: p["nm"] = tname(D, p)
     if s["kind"] == "luck" and c.get("fit"):
         a, b = c["fit"]
         for p in P:
             p["res"] = p["y"] - (a + b * p["x"]); g_ = recgames(D, p.get("id")); p["w"] = p["res"] * g_ if g_ else None
-        P.sort(key=lambda p: p["res"]); lo, hi = P[0], P[-1]; r = c.get("r") or 0; G = GAMES.get(sp, 82 if sp not in SOC else 38)
+        P.sort(key=lambda p: p["res"]); lo, hi = P[0], P[-1]
         far = [p for p in P if p.get("w") is not None and abs(p["w"]) >= 2]
-        out = [f"The line is the whole story here, and it's steep: every extra {one(sp)} of margin a {game(sp)} is worth about {plain(100 * b)} points of winning percentage, "
-               f"which over a {G}-{game(sp)} season is roughly {plain(b * G)} wins. The dots hug it (r = {plain(r, 2)}, close to a perfect 1). When a team sits far off the line, something other than how much it outscores people is writing its record.",
-               f"The biggest outlier above the line is {hi['nm']}: {pc(hi['y'])} wins on a {sg(hi['x'])} margin, about "
-               + (f"{plain(abs(hi['w']))} wins more than that margin usually buys" if hi.get("w") is not None else f"{plain(100 * hi['res'], 0)} points of winning percentage above it")
-               + f". At the other end, {lo['nm']} are the furthest below, "
-               + (f"{plain(abs(lo['w']))} wins short" if lo.get("w") is not None else f"{plain(100 * abs(lo['res']), 0)} points under")
-               + f". {len(far)} team{'s are' if len(far) != 1 else ' is'} two or more wins off the line either way."]
-        return out, {"lucky": hi["nm"], "lucky_w": hi.get("w"), "unlucky": lo["nm"], "unlucky_w": lo.get("w"), "r": r}
+        def off(p): return f"{plain(abs(p['w']))} wins" if p.get("w") is not None else f"{plain(100 * abs(p['res']), 0)} points of winning percentage"
+        return [f"Most teams sit close to the line. {cap(t)}{hi['nm']} {vb(sp, 'is', 'are')} the furthest above it: they win {pc(hi['y'])} of the time on a {sg(hi['x'])} margin, about {off(hi)} more than that margin usually buys. "
+                f"{cap(t)}{lo['nm']} {vb(sp, 'is', 'are')} the furthest below, about {off(lo)} short of what they've earned."
+                + (f" In all, {len(far)} of {len(P)} teams are at least two wins from where their margin puts them." if far else "")]
     if s["kind"] == "quad":
-        q = {"both": [p for p in P if p["x"] > 0 and p["y"] > 0], "off": [p for p in P if p["x"] > 0 >= p["y"]], "def": [p for p in P if p["y"] > 0 >= p["x"]],
-             "none": [p for p in P if p["x"] <= 0 and p["y"] <= 0]}
-        bal = max(P, key=lambda p: min(p["x"], p["y"])); lop = max([p for p in P if p["x"] + p["y"] > 0] or P, key=lambda p: abs(p["x"] - p["y"]))
-        out = [f"Only {len(q['both'])} of {len(P)} teams are above average on both ends: that top-right corner is where contenders usually live. "
-               f"{len(q['off'])} win mainly by scoring, {len(q['def'])} mainly by stopping people, and {len(q['none'])} are below average at both.",
-               f"The most complete team is {bal['nm']} ({sg(bal['x'])} on offense, {sg(bal['y'])} on defense): no weak side to attack. The most lopsided good team is "
-               f"{lop['nm']}, {sg(lop['x'])} on offense against {sg(lop['y'])} on defense: when they meet a team strong where they're weak, that's the matchup to watch."]
-        return out, {"both": len(q["both"]), "n": len(P), "bal": bal["nm"], "lop": lop["nm"]}
+        both = [p for p in P if p["x"] > 0 and p["y"] > 0]; o_ = [p for p in P if p["x"] > 0 >= p["y"]]; d_ = [p for p in P if p["y"] > 0 >= p["x"]]
+        good = [p for p in P if p["x"] + p["y"] > 0] or P
+        bal = max(P, key=lambda p: min(p["x"], p["y"])); lop = max(good, key=lambda p: abs(p["x"] - p["y"])); w = "offense" if lop["x"] > lop["y"] else "defense"
+        return [f"{len(both)} of {len(P)} teams are above average at both ends. Another {len(o_)} get by mostly on offense and {len(d_)} mostly on defense. "
+                f"{cap(t)}{bal['nm']} {vb(sp, 'has', 'have')} the fewest holes ({sg(bal['x'])} on offense, {sg(bal['y'])} on defense). {cap(t)}{lop['nm']} {vb(sp, 'is', 'are')} the most one-sided of the good teams: "
+                f"{sg(lop[('x' if w == 'offense' else 'y')])} on {w}, {sg(lop[('y' if w == 'offense' else 'x')])} on the other end."]
     if s["kind"] == "poll":
-        xs = [p["x"] for p in P]; ys = [p["y"] for p in P]
-        rx = {v: i for i, v in enumerate(sorted(xs))}; ry = {v: i for i, v in enumerate(sorted(ys))}
-        n = len(P); dsum = sum((rx[p["x"]] - ry[p["y"]]) ** 2 for p in P); rho = 1 - 6 * dsum / (n * (n * n - 1))
         over = max(P, key=lambda p: p["y"] - p["x"]); under = max(P, key=lambda p: p["x"] - p["y"])
-        out = [f"The voters and the formula agree more than they fight: the rank correlation is {plain(rho, 2)} (1 would be the same order). But the edges are where it gets fun.",
-               f"The poll's favorite relative to the numbers is {over['nm']}: No. {over['x']} with the voters, No. {over['y']} in BFS Power. Usually that means a shiny record built "
-               f"on soft opponents. The other way, {under['nm']} are No. {under['x']} in the poll but No. {under['y']} by BFS: a team whose scores say more than its losses do."]
-        return out, {"over": over["nm"], "under": under["nm"], "rho": rho}
-    return [], {}
+        out = f"The widest split is over {over['nm']}: No. {over['x']} with the voters, No. {over['y']} in BFS Power." if over["y"] - over["x"] >= under["x"] - under["y"] else \
+              f"The widest split is over {under['nm']}: No. {under['x']} with the voters, No. {under['y']} in BFS Power."
+        close = sum(abs(p["x"] - p["y"]) <= 3 for p in P)
+        return [out + f" On {close} of the {len(P)} ranked teams, the two are within three spots of each other."]
+    return []
 
 
 def talk_dumbbell(c, s, D):
-    R = c.get("rows") or []
-    if not R: return [], {}
-    sp = s["sport"]; u = unit(sp)
+    R = [r for r in c.get("rows") or [] if r.get("a") is not None and r.get("b") is not None]
+    if not R: return []
+    sp = s["sport"]; u = unit(sp); t = the_(sp)
     if s["kind"] == "home":
-        gaps = [(r["k"], r["b"] - r["a"]) for r in R if r.get("a") is not None and r.get("b") is not None]
-        if not gaps: return [], {}
-        road = [k for k, g in gaps if g < 0]; big = max(gaps, key=lambda x: x[1]); avg = sum(g for _, g in gaps) / len(gaps)
+        gaps = [(r["k"], r["b"] - r["a"]) for r in R]
+        road = [k for k, g in gaps if g < 0]; big = max(gaps, key=lambda x: x[1])
         h = ((D or {}).get("model") or {}).get("hfa")
-        out = [f"Here's a number to keep in your head: for an average team, the gap between home and road margin should be about twice the home edge, because the edge helps "
-               f"once at home and hurts once on the road. " + (f"BFS's edge is {plain(h, 2)} {u}, so a normal gap is about {plain(2 * h)}. " if h else "")
-               + f"The teams on this chart average {plain(avg)}.",
-               f"The extreme case is {big[0]}: {plain(big[1])} {u} better at home. "
-               + (f"And {len(road)} team{'s have' if len(road) != 1 else ' has'} actually played better on the road ({', '.join(road[:4])}{'…' if len(road) > 4 else ''}), "
-                  "which no building explains. That's schedule and randomness, and it's exactly why BFS doesn't trust any one team's split." if road else
-                  "Every team here is better at home, which is what you'd expect.")]
-        return out, {"big": big[0], "big_g": big[1], "road": len(road)}
+        return [(f"For an average team the home-road gap should be about {plain(2 * h)} {u}: the edge helps once at home and hurts once on the road. " if h else "")
+                + f"{cap(t)}{big[0]} {vb(sp, 'is', 'are')} at {plain(big[1])}, the widest here."
+                + (f" {cap(t)}{names(road[:3])} {'has' if len(road) == 1 and not t else 'have'} actually been better on the road, which no building explains; that's schedule and chance." if road else "")]
     if s["kind"] == "market":
-        r = max(R, key=lambda r: abs((r.get("b") or 0) - (r.get("a") or 0)))
-        return [f"The biggest argument on the board is {r['k']}: BFS says {plain(r['a'])}%, the betting line says {plain(r['b'])}%. A gap that size means one side knows something; "
-                "with betting lines, it's often injury or lineup news BFS's scores-only ratings can't see yet."], {"big": r["k"]}
-    moved = [r for r in R if r.get("a") is not None and r.get("b") is not None]
-    if not moved: return [], {}
+        r = max(R, key=lambda r: abs(r["b"] - r["a"]))
+        return [f"The biggest disagreement is {r['k']}: BFS has the home side at {plain(r['a'])}%, the line at {plain(r['b'])}%. When a gap is that wide it's usually the line that knows something, "
+                "like an injury or a lineup change that BFS's scores-only rating can't see yet."]
     def rel(r):
         sd = abs(r["lg"]) * .1 if r.get("lg") else 1
         return (r["b"] - r["a"]) * (-1 if r.get("good") == "low" else 1) / (sd or 1)
-    up = max(moved, key=rel); dn = min(moved, key=rel)
-    out = [f"The row that moved the most in the good direction is {up['k']} ({plain(up['a'])} → {plain(up['b'])}); the one that slipped the most is {dn['k']} "
-           f"({plain(dn['a'])} → {plain(dn['b'])}). Rows that barely moved are the tell: if the underlying play is the same, the results probably won't stay this extreme."]
-    return out, {"up": up["k"], "dn": dn["k"]}
+    up = max(R, key=rel); dn = min(R, key=rel); un = c.get("unit") or ""
+    f = lambda r: f"{r['k']} ({plain(r['a'])}{un} to {plain(r['b'])}{un})"
+    parts = []
+    if rel(dn) < -.35: parts.append(f"The biggest slip is {f(dn)}")
+    if rel(up) > .35: parts.append(f"{'the biggest gain' if parts else 'The biggest gain is'} {f(up)}")
+    if not parts: return ["Nothing on this chart moved much. The way they played barely changed, even though the results did."]
+    return ["; ".join(parts) + ". " + ("The other rows are close to where they were." if sum(abs(rel(r)) > .35 for r in R) <= 2 else "Most of the rows moved, so this wasn't just one thing.")]
 
 
 def talk_bars(c, s, D):
     B = c.get("bars") or []
-    if not B: return [], {}
+    if not B: return []
     sp = s["sport"]; u = unit(sp)
     if s["kind"] in ("race", "sim") or "%" in str(c.get("y") or ""):
         B = sorted(B, key=lambda b: -b["v"]); live = [b for b in B if b["v"] >= 5]
-        return [f"{B[0]['x']} carry the race at {plain(B[0]['v'])}%, " + (f"with {B[1]['x']} next at {plain(B[1]['v'])}%. " if len(B) > 1 else "")
-                + f"Only {len(live)} team{'s have' if len(live) != 1 else ' has'} a 1-in-20 shot or better; everyone else needs the season to go sideways."], {"lead": B[0]["x"]}
+        return [f"Only {len(live)} team{'s have' if len(live) != 1 else ' has'} better than a 1-in-20 chance." if len(live) < len(B) else f"All {len(B)} teams here still have at least a 1-in-20 chance."]
+    if "won by" not in str(c.get("y") or "") or c.get("of"): return []     # ranked bars speak for themselves; the story's own text covers them
     m = lambda L: sum(b["v"] for b in L) / len(L) if L else None
-    y = str(c.get("y") or "")
-    if "won by" not in y:                        # not a game-margin chart: talk about the bars as they are
-        yl = re.sub(r"\s*\(.*?\)", "", y).strip() or u; f = sg if any(b["v"] < 0 for b in B) else plain
-        hi = [b for b in B if b.get("hi")]; lo = [b for b in B if not b.get("hi")]
-        if len(hi) == 1 and lo:
-            h = hi[0]; mx = max(b["v"] for b in lo); mn = min(b["v"] for b in lo)
-            where = ("the tallest bar on the chart" if h["v"] > mx else "the lowest bar on the chart" if h["v"] < mn else "inside the range of the others")
-            return [f"The highlighted bar ({h['x']}) is {f(h['v'])} {yl}, {where}. The other {len(lo)} average {f(m(lo))}, so the gap is {plain(abs(h['v'] - m(lo)))}."], {"hi": h["x"]}
-        if hi and lo:
-            return [f"The highlighted bars average {f(m(hi))} {yl}; the rest average {f(m(lo))}. That gap is the story."], {"hi": len(hi)}
-        S_ = sorted(B, key=lambda b: -b["v"])
-        if len(S_) < 2: return [], {}
-        return [f"{S_[0]['x']} {'is' if sp in SOC or len(B) < 3 else 'sits'} at the top of the chart ({f(S_[0]['v'])} {yl}) and {S_[-1]['x']} at the bottom ({f(S_[-1]['v'])}). "
-                f"The spread between them is {plain(S_[0]['v'] - S_[-1]['v'])}."], {"top": S_[0]["x"]}
-    hi = [b for b in B if b.get("hi")] or B; lo = [b for b in B if not b.get("hi")]
-    cl = CLOSE.get(sp, 1); close = [b for b in hi if abs(b["v"]) <= cl]; cw = sum(1 for b in close if b["v"] > 0)
-    out = [f"In the stretch this story is about, the average margin was {sg(m(hi))} {u} a {game(sp)}"
-           + (f", against {sg(m(lo))} the rest of the way" if lo else "") + ". "
-           + (f"{len(close)} of those {len(hi)} were close ({cl} {u if cl > 1 else one(sp)} or fewer), and they went {cw}-{len(close) - cw}. "
-              "Close games are the coin flips: a run of them going one way is luck more often than it's a skill." if close else
-              f"Not one of them was close ({cl} {u if cl > 1 else one(sp)} or fewer). That's not luck; those are real wins and losses.")]
-    return out, {"avg": m(hi), "close": len(close)}
+    hi = [b for b in B if b.get("hi")]
+    if not hi or len(hi) == len(B): return []
+    best = max(B, key=lambda b: b["v"]); worst = min(B, key=lambda b: b["v"])
+    x = (worst if m(hi) < 0 else best)
+    note = f"{'The low point' if m(hi) < 0 else 'The high point'} of the season, {x['x']} ({x.get('tip', '')}), {'came during this run' if x.get('hi') else 'came before this run'}." if x.get("tip") else ""
+    return [note] if note else []
 
 
 def talk_line(c, s, D):
     S = [x for x in c.get("series") or [] if len(x.get("pts") or []) > 1]
-    if len(S) < 2: return [], {}
-    ch = [(x["name"], x["pts"][-1][1] - x["pts"][0][1], x["pts"][-1][1]) for x in S]
-    up = max(ch, key=lambda x: x[1]); dn = min(ch, key=lambda x: x[1]); top = max(ch, key=lambda x: x[2]); bot = min(ch, key=lambda x: x[2]); u = unit(s["sport"]); t = the_(s["sport"])
-    drop = (f"the steepest drop to {t}{dn[0]} ({sg(dn[1])})" if dn[1] < -.05 else f"nobody on it has really fallen; {t}{dn[0]} are the flattest ({sg(dn[1])})")
-    return [f"Follow the slopes, not just the end points. The steepest climb on the chart belongs to {t}{up[0]} ({sg(up[1])} {u} since the first point); {drop}. "
-            f"Right now the gap between {t}{top[0]} at the top and {t}{bot[0]} at the bottom is {plain(top[2] - bot[2])} {u}: on a neutral field, "
-            "that's how much BFS would favor one over the other."], {"up": up[0], "dn": dn[0]}
+    if len(S) < 2 or c.get("plain") or "Power" not in (c.get("title") or ""): return []       # running totals and other lines: the story covers them
+    ch = [(x["name"], x["pts"][-1][1] - x["pts"][0][1]) for x in S]; u = unit(s["sport"]); t = the_(s["sport"])
+    up = max(ch, key=lambda x: x[1]); dn = min(ch, key=lambda x: x[1])
+    lead = sorted(S, key=lambda x: -x["pts"][0][1])[0]["name"]; now = sorted(S, key=lambda x: -x["pts"][-1][1])[0]["name"]
+    out = f"{cap(t)}{up[0]} {vb(s['sport'], 'has', 'have')} climbed the most of this group since the first date, {sg(up[1])} {u}." if up[1] > 0 else ""
+    if dn[1] < -.05 * (10 if u == "points" else 1): out += f" {cap(t)}{dn[0]} {vb(s['sport'], 'has', 'have')} lost the most ground ({sg(dn[1])})."
+    if lead != now: out += f" {cap(t)}{lead} started on top; {t}{now} {vb(s['sport'], 'is', 'are')} there now."
+    return [out.strip()] if out else []
 
 
 def talk_calib(c, s, D):
     R = [r for r in c.get("rows") or [] if r.get("n")]
-    if not R: return [], {}
-    n = sum(r["n"] for r in R); off = sum(r["n"] * (r["y"] - r["p"]) for r in R) / n; worst = max(R, key=lambda r: abs(r["y"] - r["p"]))
-    return [f"Squint at the dots versus the diagonal. Across all {n:,} games, BFS's favorites won {('more' if off > 0 else 'less')} often than it said by "
-            f"{plain(abs(100 * off))} percentage points on average, which is {'basically dead on' if abs(off) < .02 else 'a real lean worth fixing'}. "
-            f"The biggest miss is the {pc(worst['p'])} group ({worst['n']} games), where favorites won {pc(worst['y'])}."], {"bias": off}
+    if not R: return []
+    n = sum(r["n"] for r in R); off = sum(r["n"] * (r["y"] - r["p"]) for r in R) / n; worst = max((r for r in R if r["n"] >= 20), key=lambda r: abs(r["y"] - r["p"]), default=None)
+    return [f"Across {n:,} games, BFS's favorites won {'more' if off > 0 else 'less'} often than it said, by {plain(abs(100 * off))} percentage points on average. "
+            + ("That's about as close as a forecast gets." if abs(off) < .02 else "That's a lean worth watching.")
+            + (f" The biggest miss with a real sample is the {pc(worst['p'])} group: {worst['n']} games, and favorites won {pc(worst['y'])} of them." if worst else "")]
 
 
 def talk_range(c, s, D):
     R = c.get("rows") or []
-    if not R: return [], {}
+    if not R: return []
+    t = the_(s["sport"])
     if s["kind"] in ("sim", "race"):
-        wide = max(R, key=lambda r: r["hi"] - r["lo"]); tight = min(R, key=lambda r: r["hi"] - r["lo"])
-        t = the_(s["sport"]).capitalize()
-        return [f"Notice how different the bar widths are. {t}{wide['k']} have the widest range ({plain(wide['lo'], 0)} to {plain(wide['hi'], 0)}): lots of coin-flip games left, "
-                f"so their season can still swing either way. {t}{tight['k']} are the most locked in ({plain(tight['lo'], 0)} to {plain(tight['hi'], 0)})."], {"wide": wide["k"]}
+        a = R[0]; over = [r["k"] for r in R[1:] if r["hi"] >= a["mid"]]
+        return [f"The bars overlap a lot. {cap(t)}{a['k']} are projected for {plain(a['mid'], 0)}, and {len(over)} other team{'s' if len(over) != 1 else ''} could reach that number inside their own 80% range"
+                + (f" ({names([t + k for k in over[:4]])}{' among them' if len(over) > 4 else ''})." if over else ".")] if over else [f"No other team's 80% range reaches {t}{poss(a['k'])} middle projection of {plain(a['mid'], 0)}."]
     if s["kind"] == "conf":
-        best = max(R, key=lambda r: r["mid"]); deep = min(R, key=lambda r: r["hi"] - r["lo"])
-        return [f"The {best['k']} are the best on average ({sg(best['mid'])}), but look at the bar lengths too: the {deep['k']} have the tightest spread, a league of equals, "
-                "where every week is a fight."], {"best": best["k"]}
-    return [], {}
+        best = max(R, key=lambda r: r["mid"]); deep = min(R, key=lambda r: r["hi"] - r["lo"]); wide = max(R, key=lambda r: r["hi"] - r["lo"])
+        return [f"The {best['k']} has the best average ({sg(best['mid'])}). The {deep['k']} is the most even from top to bottom, and the {wide['k']} has the biggest gap between its best team and its worst."]
+    return []
 
 
 def talk_cbar(c, s, D):
     R = c.get("rows") or []
-    if not R: return [], {}
+    if not R: return []
     if s["kind"] == "corr":
-        top = max(R, key=lambda r: abs(r["v"]))
-        pos = [r for r in R if r["v"] > 0]; neg = [r for r in R if r["v"] < 0]
-        return [f"{top['k']} is the loudest signal here (r = {plain(top['v'], 2)}): on its own it lines up with roughly {int(round(top['v'] ** 2 * 20) * 5)}% of the gaps between teams. "
-                f"{len(pos)} factors push winning up and {len(neg)} drag it down. If you're judging a team quickly, start with the longest bars."], {"top": top["k"]}
+        top = max(R, key=lambda r: abs(r["v"])); low = min(R, key=lambda r: abs(r["v"]))
+        return [f"{top['k']} lines up with winning more than anything else here (r = {plain(top['v'], 2)}). {low['k']} barely matters on its own (r = {plain(low['v'], 2)})."]
     if s["kind"] == "sched":
-        e = max(R, key=lambda r: r["v"]); h = min(R, key=lambda r: r["v"])
-        t = the_(s["sport"])
-        return [f"From the softest road to the hardest: {t}{poss(e['k'])} remaining games are worth {sg(e['v'])} wins, {t}{poss(h['k'])} {sg(h['v'])}. That's a {plain(e['v'] - h['v'])}-win "
-                "swing between two teams that might be equally good, which is more than enough to decide a playoff spot."], {"easy": e["k"], "hard": h["k"]}
-    return [], {}
+        e = max(R, key=lambda r: r["v"]); h = min(R, key=lambda r: r["v"]); t = the_(s["sport"])
+        return [f"The difference between the softest schedule left ({t}{e['k']}, {sg(e['v'])} wins) and the hardest ({t}{h['k']}, {sg(h['v'])}) is {plain(e['v'] - h['v'])} wins."
+                + (" That can decide a playoff spot between two teams that are equally good." if e["v"] - h["v"] >= 1.5 else "")]
+    return []
 
 
 def talk_odds(c, s, D):
     R = c.get("rows") or []
-    if len(R) < 2: return [], {}
-    fav = max(R, key=lambda r: r["v"])
-    if len(R) == 3:
-        return [f"{fav['k']} are the pick at {pc(fav['v'])}, but don't sleep on the middle of the bar: a {pc(R[1]['v'])} draw chance means this ends level about "
-                f"{round(R[1]['v'] * 10)} times in 10."], {}
-    dog = min(R, key=lambda r: r["v"])
-    return [f"{fav['k']} at {pc(fav['v'])} is a real favorite, but play this game ten times and {dog['k']} take about {round(dog['v'] * 10)} of them. That's the whole point of a "
-            "percentage: it tells you how often, not who."], {}
+    if len(R) == 3: return [f"The draw is live at {pc(R[1]['v'])}, about one time in {plain(1 / R[1]['v'], 0)}."] if R[1]["v"] > .05 else []
+    return []
 
 
 def talk_versus(c, s, D):
-    R = c.get("rows") or []
-    if not R: return [], {}
-    L, Rt = c.get("left", "left"), c.get("right", "right"); big = max(R, key=lambda r: abs(r["a"] - r["b"]))
-    nl = sum(1 for r in R if r["a"] > r["b"]); h = ((D or {}).get("model") or {}).get("hfa"); u = unit(s["sport"])
-    return [f"{L} win {nl} of the {len(R)} rows and {Rt} win {len(R) - nl}. The widest gap is {big['k']} ({sg(big['a'], 2)} vs {sg(big['b'], 2)}): if this game has a "
-            "deciding matchup, that's where it is."
-            + (f" One thing these rows leave out is the home edge, worth about {plain(h, 2)} {u} on BFS's scale; when the rows are close, it's often what tips the chances."
-               if h else "")], {}
+    if s.get("own"): return []              # the preview compares them in its own words
+    R = [r for r in c.get("rows") or [] if r["k"] not in ("BFS Power", "Schedule faced")]
+    if not R: return []
+    L, Rt = c.get("left", "left"), c.get("right", "right"); big = max(R, key=lambda r: abs(r["a"] - r["b"])); t = the_(s["sport"])
+    return [f"The widest gap between them is on {big['k'].lower()}, where {t}{L if big['a'] > big['b'] else Rt} {vb(s['sport'], 'is', 'are')} {plain(abs(big['a'] - big['b']), 1 if unit(s['sport']) == 'points' else 2)} {unit(s['sport'])} better."]
 
 
 def talk_fight(c, s, D):
     R = c.get("rows") or []
-    if not R: return [], {}
+    if not R: return []
     if s["kind"] == "preview":
         close = [r for r in R if abs(r["v"] - .5) < .1]
-        return [f"{len(close)} of the {len(R)} bouts are inside 40-60: genuine toss-ups. Those are the ones to watch."], {}
+        return [f"{len(close)} of the {len(R)} bouts are between 40% and 60%, close enough to call toss-ups."] if close else ["None of these bouts is a toss-up by BFS's numbers."]
     ups = [r for r in R if r["v"] < .5]
-    return [f"BFS's favorite won {len(R) - len(ups)} of {len(R)} bouts. " + (f"The biggest shock: {min(ups, key=lambda r: r['v'])['k']}, a {pc(min(r['v'] for r in ups))} shot." if ups else "No upsets on the card.")], {}
+    return [f"BFS had the winner as the underdog in {len(ups)} of {len(R)} bouts" + (f". The longest shot to come in: {min(ups, key=lambda r: r['v'])['k']}, at {pc(min(r['v'] for r in ups))}." if ups else ".")]
 
 
 TALK = {"scatter": talk_scatter, "dumbbell": talk_dumbbell, "bars": talk_bars, "line": talk_line, "calib": talk_calib, "range": talk_range, "cbar": talk_cbar,
         "odds": talk_odds, "versus": talk_versus, "fight": talk_fight}
 
 
-
-def pick(L, s, salt=0):
-    h = salt
-    for ch in str(s.get("id") or ""): h = (h * 33 + ord(ch)) % 1000003
-    return L[h % len(L)]
-
-
-_enrich0 = enrich
-
-
 def enrich(s, D=None, charts_only=False):
-    """the teaching notes, in one of four BFS voices: a way in, what each chart is really saying (worked from its own
-    numbers), the how-to-read box (folded away for people who know), the idea behind it, the key terms, and a way out.
-    charts_only: only the folded 'How to read this chart' box under every chart (stories that write their own analysis)"""
-    try:
-        _enrich0(s, D, charts_only)
-        if charts_only:
-            for b in s["blocks"]:
-                if b.get("x") and b.get("learn"): b["learn"]["fold"] = True
-            return s
-        v = voice_of(s); V = VOICES[v]; s["voice"] = {"k": v, "n": V["n"], "d": V["d"]}
-        out = []; first = True
-        for b in s["blocks"]:
-            if b.get("x") and b.get("h") == "The idea behind it":
-                out.append({"h": V["idea"], "x": 1}); continue
-            if b.get("x") and b.get("learn"):
-                L = dict(b["learn"]); L["t"] = V["how"] if L.get("t", "").startswith("How to read this chart") else L.get("t"); L["fold"] = True
-                out.append({"learn": L, "x": 1}); continue
-            out.append(b)
+    """add the notes to one story (in place) and return it: a line or two on what each chart shows, the folded reading guide
+    under every chart and table, and one folded box at the end that teaches the idea. charts_only: just the reading guides
+    (for stories that write their own analysis and teach their own concept). Safe to run again: its own blocks ("x") are redone"""
+    out = []; ko = charts_only or s.get("own")
+    for b in [b for b in s.get("blocks") or [] if not b.get("x")]:
+        out.append(b)
+        try:
             if "chart" in b:
-                try:
-                    P, _ = TALK.get(b["chart"].get("type"), lambda *a: ([], {}))(b["chart"], s, D)
-                except Exception:
-                    P = []
-                if P: out.append({"h": V["jump"], "x": 1, "lvl": 4}); out += [{"p": p, "x": 1} for p in P]
-        s["blocks"] = out
-    except Exception:
-        pass
+                ty = b["chart"].get("type")
+                for p in (TALK[ty](b["chart"], s, D) if ty in TALK and not ko else []):
+                    if p: out.append({"p": p, "x": 1})
+                p = HOW.get(ty, lambda *a: [])(b["chart"], s, D)
+                if p: out.append({"learn": {"t": "How to read this chart", "p": p, "fold": True}, "x": 1})
+            elif "table" in b:
+                p = how_table(b["table"], s, D)
+                if p: out.append({"learn": {"t": "How to read this table", "p": p, "fold": True}, "x": 1})
+        except Exception: pass
+    sp, kind = s.get("sport"), s.get("kind")
+    fn = None if charts_only else CONCEPT.get(kind)
+    if fn and sp in SOC: fn = {"power": c_soc_power, "race": c_soc_sim, "sim": c_soc_sim}.get(kind, fn)
+    if fn and sp == "mma": fn = c_mma
+    if fn:
+        try:
+            P, T = fn(s, D)
+            out.append({"learn": {"t": IDEA.get("recap" if sp == "mma" else kind, "The idea behind it"), "fold": True,
+                                  "p": [p for p in P if p] + ["**" + k + ":** " + v + "." for k, v in T or []]}, "x": 1})
+        except Exception: pass
+    s["blocks"] = out; s.pop("voice", None)
     return s
