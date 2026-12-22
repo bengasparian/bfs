@@ -1,10 +1,10 @@
 # plays every way to play the six 3D games (classic, career, each mode, the daily) to the result screen, with the built-in player, and checks
 # that the result, the stars and the training points are kept, that an upgrade can be bought, and that the menu fits the screen
-#   python tests/modes.py [game ...]      the site has to be served on port 8790, with local.html built
+#   python tests/modes.py [game ... or game/mode, like ft/heat]      the site has to be served on port 8790, with local.html built
 import sys,json
 from playwright.sync_api import sync_playwright
 WAYS={'ft':['career:1','career:5','contest','heat','daily'],'pk':['career:0','career:11','cup','keep','daily'],'hr':['career:5','bracket','outs','daily'],'fg':['career:0','career:7','long','daily'],'so':['career:4','sudden','style','daily'],'dr':['career:0','career:2','career:10','winner','fourth','daily']}
-GAMES=sys.argv[1:] or list(WAYS);bad=0
+ONLY={a.split('/')[0]:a.split('/')[1:] for a in sys.argv[1:]};GAMES=list(ONLY) or list(WAYS);WAYS.update({g:v for g,v in ONLY.items() if v});bad=0
 def page(b,dev):
     cx=b.new_context(**({'viewport':{'width':1280,'height':760}} if dev=='desk' else {'viewport':{'width':390,'height':760},'has_touch':True,'is_mobile':True}),service_workers='block');pg=cx.new_page();er=[]
     pg.on('pageerror',lambda e:er.append(str(e)[:200]));pg.on('console',lambda m:er.append(m.text[:200]) if m.type=='error' and 'net::' not in m.text and 'Failed to load' not in m.text else None);pg.route('**/*espn*',lambda r:r.abort());return cx,pg,er
