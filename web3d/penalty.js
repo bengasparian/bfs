@@ -112,7 +112,7 @@ let aim=new THREE.Vector2(0,1.1),aim0=null,sw0=null,mode=null,held=0;
 const drawPath=()=>{const show=D<.5;dots.visible=show&&(phase==='set'||phase==='aimdrag');if(!dots.visible)return;
  for(let i=0;i<30;i++){const u=i/29,x=lerp(0,aim.x,u),z=lerp(SPOT,0,u),y=BR+(aim.y-BR)*u+Math.sin(u*Math.PI)*.55*(1-u*.3);dotP.set([x,y,z],i*3)}dots.geometry.attributes.position.needsUpdate=true;
  dotM.color.set(Math.abs(aim.x)>GW/2-.35&&aim.y>1.4?'#4ade80':'#ffffff')};
-S.act={down:()=>{if(turn==='save'){dive();return}if((phase!=='aim'&&phase!=='set'&&phase!=='aimdrag')||mode==='charge')return;sw0=null;phase='set';ring.visible=true;mode='charge';chg.start()},up:()=>{if(mode==='charge'&&!sw0)strike()}};S.pads([{a:'act',label:'STRIKE'}]);
+S.act={down:()=>{if(turn==='save'){dive();return}if((phase!=='aim'&&phase!=='set'&&phase!=='aimdrag')||mode==='charge')return;sw0=null;phase='set';ring.visible=true;mode='charge';chg.start()},up:()=>{if(mode==='charge'&&!sw0)strike()}};S.pads([{a:'act',label:'STRIKE'}]);S.stick(true,1);
 S.onDown=p=>{if(turn==='save'){if(phase==='save'&&!kp.dive){sw0=p;aim0=aim.clone()}return}if(mode==='charge'||phase!=='aim'&&phase!=='set')return;sw0=p;aim0=aim.clone();ring.visible=true;
  if(phase==='aim'){phase='aimdrag';mode='aim'}else{mode='charge';chg.start()}};
 S.onMove=p=>{if(!sw0)return;const dx=p.x-sw0.x,dy=p.y-sw0.y;if(turn==='save'){aim.set(clamp(aim0.x-dx/Math.min(p.w,p.h*1.2)*GW*1.5,-GW/2+.12,GW/2-.12),clamp(aim0.y-dy/p.h*GH*2.6,.15,GH-.1));return}
@@ -162,7 +162,7 @@ const strike=()=>{mode=null;const v=chg.stop();dots.visible=false;ring.visible=f
    if(phase==='save'&&!shot&&foe&&t>foe.t0&&!S.ui.querySelector('.a3call.show.gold')){launch(foe.x,foe.y,.9,0);shot.T=foe.T;phase='save'}
    if(kp.early&&shot&&!shot.launched&&!shot.flip){shot.flip=1;if(Math.abs(aim.x)>.8&&Math.sign(aim.x)===Math.sign(shot.tx))shot.tx=-shot.tx*.95}
    if(window.__bfs3dAuto&&shot&&shot.launched&&!kp.dive){aim.set(clamp(shot.tx,-3.4,3.4),clamp(shot.ty,.15,2.2));dive()}}
-  else{const a=S.axis();if((a.x||a.y)&&mode!=='charge'&&(phase==='aim'||phase==='set')){if(phase==='aim'){phase='set';S.tip('Hold space to strike · let go in the green')}aim.set(clamp(aim.x+a.x*dt*2.9,-GW/2+.12,GW/2-.12),clamp(aim.y+a.y*dt*1.7,.15,GH-.12));drawPath()}}
+  else{const a=S.axis();if((a.x||a.y)&&mode!=='charge'&&(phase==='aim'||phase==='set')){if(phase==='aim'){phase='set';S.tip((S.touch?'Hold STRIKE':'Hold space')+' · let go in the green')}aim.set(clamp(aim.x+a.x*dt*2.9,-GW/2+.12,GW/2-.12),clamp(aim.y+a.y*dt*1.7,.15,GH-.12));drawPath()}}
   fans.update(t,dt);ledT.offset.x=(t*.04)%1;ring.position.x=lerp(ring.position.x,aim.x,Math.min(1,dt*16));ring.position.y=lerp(ring.position.y,aim.y,Math.min(1,dt*16));if(turn==='save'&&!kp.dive&&phase==='save'||phase==='set'||phase==='aimdrag'){ring.visible=true;ring.material.opacity=.7+.3*Math.sin(t*6)}
   if(window.__bfs3dAuto&&phase==='aim'&&!shot)launch((n%2?1:-1)*2.9,1.9,.9,0);   // test hook
   if(turn==='kick'&&!kp.plan&&!shot&&phase!=='done')kp.plan=decide();   // his plan for this kick (made fresh after every reset)

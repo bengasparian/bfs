@@ -135,7 +135,7 @@ const y=.6+r*.75,z=-3.4-r*.95;const b=new THREE.Mesh(new THREE.BoxGeometry(26,.7
   guide.material.color.set(Math.abs(yaw)<AIMTOL()?'#4ade80':'#ffffff')};   // green: lined up on the rim
  const rise=x0=>{if(phase!=='aim'||drag)return;if(!CT)S.clock(0);drag={x0,y0:0,btn:x0==null,yaw:0,t0:S.t,ph:rand(0,6.28)};chg.start();me.move('jumper',{at:DIP,rate:0,hold:true,root:.2,fade:.16});SND.tone&&SND.tone(220,.04,.04)};
  S.onDown=p=>{if(drag){if(drag.btn){drag.x0=p.x;drag.y0=drag.yaw}}else rise(p.x)};
- S.act={down:()=>rise(null),up:()=>{if(drag&&drag.btn)letGo()}};S.pads([{a:'act',label:'SHOOT'}]);
+ S.act={down:()=>rise(null),up:()=>{if(drag&&drag.btn)letGo()}};S.pads([{a:'act',label:'SHOOT'}]);S.stick(true,1);
  S.onMove=(p,path)=>{if(!drag||drag.x0==null)return;drag.yaw=yawOf(p,drag)};
  S.onUp=()=>{if(!drag)return;if(drag.btn){drag.x0=null;drag.y0=drag.yaw;return}letGo()};
  const letGo=()=>{const d=drag;drag=null;const v=chg.stop();guide.visible=false;const aimErr=d.yaw+sway(d);

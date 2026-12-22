@@ -184,14 +184,34 @@ export async function stage(el,opt={}){
  let path=[];const P=e=>{const r=renderer.domElement.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top,w:r.width,h:r.height,t:S.t}};
  const cv=renderer.domElement;cv.style.touchAction='none';
  cv.addEventListener('pointerdown',e=>{ac();try{cv.setPointerCapture(e.pointerId)}catch(x){}const p=P(e);path=[p];S.onDown&&S.onDown(p)});
- cv.addEventListener('pointermove',e=>{if(!path.length)return;const p=P(e);path.push(p);if(path.length>200)path.shift();S.onMove&&S.onMove(p,path)});
+ cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&S.onHover)S.onHover(P(e));if(!path.length)return;const p=P(e);path.push(p);if(path.length>200)path.shift();S.onMove&&S.onMove(p,path)});
+ // where a point of the world is on the screen, and where the pointer is on a wall of the world facing us at depth z: both as the last
+ // frame really drew it (the lens and the camera's step back included), so a marker sits exactly under the pointer
+ const VP=new THREE.Matrix4(),IV=new THREE.Matrix4();let drawn=false;const vp=()=>{if(!drawn){camera.updateMatrixWorld();VP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);IV.copy(VP).invert()}};
+ S._drawn=()=>{VP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);IV.copy(VP).invert();drawn=true};S.cut=()=>{drawn=false};
+ S.screen=v=>{vp();const p=v.clone().applyMatrix4(VP),w=cv.clientWidth,h=cv.clientHeight;return {x:(p.x+1)/2*w,y:(1-p.y)/2*h,w,h}};
+ S.onWall=(p,z=0)=>{vp();const x=p.x/p.w*2-1,y=1-p.y/p.h*2,a=new THREE.Vector3(x,y,-1).applyMatrix4(IV),b=new THREE.Vector3(x,y,1).applyMatrix4(IV),k=(z-a.z)/(b.z-a.z);return a.lerp(b,k)};
+ S.cursor=c=>{cv.style.cursor=c||''};
  const up=e=>{if(!path.length)return;const p=P(e);path.push(p);const pp=path;path=[];S.onUp&&S.onUp(p,pp)};
  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
  // buttons and keys. S.act = {label, down(), up()} is the game's main action (space bar or Enter on a computer; on a touch screen a
  // round button under the right thumb, so the left thumb is free to aim or skate). S.act2 is a second one (Shift, or a second
  // button). S.axis() reads the arrow keys or WASD: x right, y up, both -1..1. hint: what the intro says about them
  const HELD=new Set(),TOUCH=window.__bfs3dTouch??matchMedia('(pointer:coarse)').matches;S.touch=TOUCH;
- S.axis=()=>({x:(HELD.has('ArrowRight')||HELD.has('KeyD')?1:0)-(HELD.has('ArrowLeft')||HELD.has('KeyA')?1:0),y:(HELD.has('ArrowUp')||HELD.has('KeyW')?1:0)-(HELD.has('ArrowDown')||HELD.has('KeyS')?1:0)});
+ const keyAxis=()=>({x:(HELD.has('ArrowRight')||HELD.has('KeyD')?1:0)-(HELD.has('ArrowLeft')||HELD.has('KeyA')?1:0),y:(HELD.has('ArrowUp')||HELD.has('KeyW')?1:0)-(HELD.has('ArrowDown')||HELD.has('KeyS')?1:0)});
+ // the thumb stick (touch screens only): S.stick() puts it up at the lower left; the whole lower left of the screen is its touch area,
+ // so it jumps to wherever the thumb lands and goes home when it is let go. Push it a little to go slowly, all the way for full speed.
+ // S.stick(false) hides it. S.axis() reads it like the arrow keys, but with everything in between
+ const J={x:0,y:0,on:false,used:false,el:null};S.joy=J;
+ S.stick=(show=true,small)=>{if(!TOUCH)return;if(!J.el){const z=document.createElement('div');z.className='a3jz';z.innerHTML='<div class="a3joy" aria-hidden="true"><b></b><i></i></div>';ui.insertBefore(z,ui.firstChild);J.el=z;const bs=z.firstChild,kn=bs.lastChild,R=52;let id=null,cx=0,cy=0;
+   const home=()=>{id=null;J.on=false;J.x=J.y=0;bs.classList.remove('on','full');bs.style.transform='';kn.style.transform=''};
+   const mv=e=>{let dx=e.clientX-cx,dy=e.clientY-cy,l=Math.hypot(dx,dy);if(l>R*1.5){cx+=dx*(1-R*1.5/l);cy+=dy*(1-R*1.5/l);const b=bs._h;bs.style.transform=`translate(${cx-b[0]}px,${cy-b[1]}px)`;dx=e.clientX-cx;dy=e.clientY-cy;l=Math.hypot(dx,dy)}   // the base follows a thumb that runs off it
+    const k=l>R?R/l:1;kn.style.transform=`translate(${dx*k}px,${dy*k}px)`;const m=clamp((Math.min(l,R)/R-.16)/.72,0,1);J.x=l?dx/l*m:0;J.y=l?-dy/l*m:0;const f=m>=1;if(f&&!bs.classList.contains('full'))S.haptic(6);bs.classList.toggle('full',f)};
+   z.addEventListener('pointerdown',e=>{if(id!=null)return;e.preventDefault();e.stopPropagation();ac();id=e.pointerId;try{z.setPointerCapture(id)}catch(x){}const r=bs.getBoundingClientRect();bs._h=[r.left+r.width/2,r.top+r.height/2];cx=e.clientX;cy=e.clientY;if(Math.hypot(cx-bs._h[0],cy-bs._h[1])<R){cx=bs._h[0];cy=bs._h[1]}bs.style.transform=`translate(${cx-bs._h[0]}px,${cy-bs._h[1]}px)`;J.on=J.used=true;bs.classList.add('on');mv(e)});
+   z.addEventListener('pointermove',e=>{if(e.pointerId===id)mv(e)});const end=e=>{if(e.pointerId===id)home()};z.addEventListener('pointerup',end);z.addEventListener('pointercancel',end);z.addEventListener('contextmenu',e=>e.preventDefault());J.home=home}
+  J.el.classList.toggle('show',!!show);J.el.classList.toggle('small',!!small);   // small: only the stick itself takes the touch, where the rest of the screen is for dragging and flicking
+  if(!show)J.home()};
+ S.axis=()=>J.on?{x:J.x,y:J.y}:keyAxis();
  const fire=(a,on)=>{const A=S[a];if(!A||A.off||ui.querySelector('.a3intro'))return;ac();if(on){A._on=true;A.down&&A.down()}else if(A._on){A._on=false;A.up&&A.up()}};
  const which=c=>c==='Space'||c==='Enter'?'act':c==='ShiftLeft'||c==='ShiftRight'?'act2':null;
  const kd=e=>{if(!S.alive||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test((e.target||{}).tagName||''))return;const go=ui.querySelector('.a3go');
@@ -234,7 +254,7 @@ export async function stage(el,opt={}){
    if(Math.abs(want-camera.fov)>.05){camera.fov=lerp(camera.fov,want,Math.min(1,dt*(want>camera.fov?8:2.5)));camera.updateProjectionMatrix()}}catch(e){}}
   let sv=null;if(shk>.001){sv=camera.position.clone();camera.position.add(new THREE.Vector3(rand(-1,1),rand(-1,1),rand(-1,1)).multiplyScalar(shk));shk*=Math.pow(.02,dt)}
   if(window.__bfs3dFast&&frames%20){requestAnimationFrame(loop);return}
-  if(S._mir){if(Q===2)S._mir.render();else S._mir.on.value=0}if(Q===2)composer.render();else renderer.render(scene,camera);if(sv)camera.position.copy(sv);if(dolly0)camera.position.copy(dolly0);
+  if(S._mir){if(Q===2)S._mir.render();else S._mir.on.value=0}if(Q===2)composer.render();else renderer.render(scene,camera);S._drawn();if(sv)camera.position.copy(sv);if(dolly0)camera.position.copy(dolly0);
   requestAnimationFrame(loop)};
  fit();requestAnimationFrame(loop);return S}
 

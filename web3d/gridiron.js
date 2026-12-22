@@ -95,18 +95,23 @@ export function throwAway(P){if(P.phase!=='live'||P.play.run||Math.abs(P.QB.x-P.
 function end(P,k,x={}){if(P.res)return;P.phase='dead';P.res={k,y:P.carrier?P.carrier.y:P.ball.y,...x};P.ev.push(k)}
 const down_=(P,by,o={})=>{const c=P.carrier,s=c===P.QB&&c.y<P.yl&&!P.play.run;const y=clamp(c.y+(o.dive?0:s?0:.55),-5,110);if(y>=100)return end(P,'td');if(y<=0)return end(P,'safety',{by});end(P,s?'sack':'tackle',{y,by:by&&by.k})};
 /* inp: {x,y} the way the ball carrier (or the quarterback) is steered, -1..1, null for none; juke, dive: true on the step it is pressed */
+export const moveOf=i=>{const x=Math.abs(i.x||0),y=i.y||0;return x>.42&&x>y*.75?'juke':y>.25?'stiff':'spin'};
 export function step(P,dt,inp={}){if(P.phase==='pre'||P.phase==='dead')return;P.t+=dt;const t=P.t,pl=P.play,B=P.ball,q=P.QB;
  // ---- the ball carrier
  if(pl.run&&!P.handed&&t>=pl.run){P.handed=1;P.carrier=P.B;B.by='B';P.ev.push('handoff');P.runT=t}
  const c=P.carrier;P.jt=Math.max(0,(P.jt||0)-dt);P.jcd=Math.max(0,(P.jcd||0)-dt);
- if(c&&inp.juke&&P.jcd<=0&&(c!==q||q.y>P.yl-9)){const s=Math.sign(inp.x||(P.lastS=-(P.lastS||-1)));P.jt=.34+P.up.legs*.02;P.jcd=2.1-P.up.legs*.2;c.vx+=s*6.2;P.ev.push('juke')}
+ if(c&&inp.juke&&P.jcd<=0&&(c!==q||q.y>P.yl-9)){const s=Math.sign(inp.x||(P.lastS=-(P.lastS||-1)));
+  // which move: a cut to the side you are pushing, a stiff arm when you run straight at him (it doesn't work on a lineman or from
+  // behind), a spin when you pull back or let go (slower, but it leaves him further behind)
+  const k=P.mv=inp.mv||moveOf(inp);P.mvs=s;P.jcd=2.1-P.up.legs*.2+(k==='stiff'?.3:0);P.jt=(k==='juke'?.34:k==='stiff'?.44:.40)+P.up.legs*.02;
+  if(k==='juke')c.vx+=s*6.2;else if(k==='spin'){c.vx=c.vx*.72+s*2.4;c.vy*=.72}P.ev.push(k)}
  if(c&&inp.dive&&(c!==q||c.y>P.yl)&&!P.dv&&(!pl.run||P.handed)){P.dv=.32;P.ev.push('dive')}
  const user=!!(inp.x||inp.y);
  if(c){let sp=c.spd*(c===q?1:.9);
   if(P.dv){P.dv-=dt;c.x+=c.vx*dt*.8;c.y+=Math.max(4.6,c.vy*.8)*dt;if(c.y>=100)return end(P,'td');if(P.dv<=0){P.dv=0;return down_(P,null,{dive:1})}}
-  else if(c===q&&!pl.run){if(user)go(c,c.x+inp.x*6,c.y+inp.y*6,sp*(q.y>P.yl?1:.86),dt,20);else if(!P.moved&&!pl.scr)go(c,P.bx,P.yl-7.4,4.2,dt,14);else if(pl.scr)go(c,P.bx,P.yl-8.8,4.4,dt,12);else go(c,c.x,c.y,0,dt,20);if(user)P.moved=1;c.fx=0;c.fy=1}
+  else if(c===q&&!pl.run){if(user)go(c,c.x+inp.x*6,c.y+inp.y*6,sp*Math.min(1,hyp(inp.x,inp.y))*(q.y>P.yl?1:.86),dt,20);else if(!P.moved&&!pl.scr)go(c,P.bx,P.yl-7.4,4.2,dt,14);else if(pl.scr)go(c,P.bx,P.yl-8.8,4.4,dt,12);else go(c,c.x,c.y,0,dt,20);if(user)P.moved=1;c.fx=0;c.fy=1}
   else if(c===q)go(c,P.bx+(P.B.x-P.bx)*.12,P.yl-(pl.k==='draw'?6.2:5),3,dt);
-  else if(user){const s=hyp(inp.x,inp.y);go(c,c.x+inp.x/s*6,c.y+inp.y/s*6,sp,dt,P.jt>0?26:19)}
+  else if(user){const s=hyp(inp.x,inp.y);go(c,c.x+inp.x/s*6,c.y+inp.y/s*6,sp*lerp(.45,1,Math.min(1,s)),dt,P.jt>0?26:19)}
   else if(pl.run&&t<P.runT+.7&&c===P.B)go(c,P.bx+pl.hole*P.dir,P.yl+2.5,sp*.92,dt);
   else go(c,clamp(c.x,-SIDE+1.5,SIDE-1.5),c.y+8,sp,dt);
   if(Math.abs(c.x)>SIDE-.15)return c===q&&c.y<P.yl&&!pl.run?end(P,'sack',{y:c.y,oob:1}):end(P,'oob',{y:Math.min(100,c.y)});
@@ -147,7 +152,7 @@ export function step(P,dt,inp={}){if(P.phase==='pre'||P.phase==='dead')return;P.
  if(P.carrier&&!P.dv){const cc=P.carrier;if(!(cc===q&&pl.run))for(const d of P.P){if(d.s!=='D'||d.stun>0||held(d,t)){d.on=0;continue}const z=dist(d,cc),pk=cc===q&&!P.scr;
    d.on=!pk&&z<1.75?(d.on||0)+dt:Math.max(0,(d.on||0)-dt*2);                       // on his heels long enough, he dives and gets an ankle
    if(z<(pk?.85:1)||d.on>P.leg_){d.on=0;
-   if(P.jt>0&&!d.beat){d.stun=lerp(.85,.5,Math.min(1,P.D));d.beat=1;P.broke=(P.broke||0)+1;P.ev.push('broke');cc.vx*=.93;cc.vy*=.93;continue}
+   if(P.jt>0&&!d.beat&&!(P.mv==='stiff'&&(d.pos==='DL'||d.y<cc.y-.35))){d.stun=lerp(.85,.5,Math.min(1,P.D))*(P.mv==='spin'?1.25:P.mv==='stiff'?.85:1);d.beat=1;P.broke=(P.broke||0)+1;P.ev.push('broke');cc.vx*=.93;cc.vy*=.93;continue}
    return down_(P,d)}}}
  // ---- the ball
  if(P.air){const a=P.air;a.t+=dt;const s=Math.min(1,a.t/a.T);B.x=lerp(a.x0,a.x,s);B.y=lerp(a.y0,a.y,s);B.h=lerp(2.05,1.25,s)+4*a.H*s*(1-s);
@@ -190,8 +195,8 @@ export function bot(P,mem,dt,o={}){const inp={x:0,y:0},q=P.QB,rt=o.react??.3;if(
      const L=hyp(a.x-q.x,a.y-q.y),s=clamp(((d.x-q.x)*(a.x-q.x)+(d.y-q.y)*(a.y-q.y))/(L*L),0,1);if(d.pos!=='DL'&&s>.15&&s<.9){const h=lerp(2.05,1.25,s)+GYD*a.T*a.T/2*s*(1-s);if(h<2.8&&hyp(q.x+(a.x-q.x)*s-d.x,q.y+(a.y-q.y)*s-d.y)<1.1)m=Math.min(m,-.5)}}
      const nz=o.noise?(mem.nz=mem.nz||{},mem.nz[k]=mem.nz[k]??(o.rnd()-.5)*2*o.noise):0;m+=nz;const sc=Math.min(m,2.5)+clamp(a.y-P.yl,-3,22)*.075;if(m>(near<2?-.1:.55)&&sc>bs){bs=sc;best=[k,pw]}}}
    if(best){mem.w=(mem.w||0)+dt;if(mem.w>=rt||near<1.7){inp.throw=best;return inp}}else mem.w=0;
-   if(near<2.2||P.t>3.8){inp.x=Math.sign(q.x-P.bx||1);inp.y=P.t>3.2?1:.15;if(Math.abs(q.x-P.bx)>5&&near<1.8&&P.t>3)inp.away=true;if(near<1.2)inp.juke=true}}
+   if(near<2.2||P.t>3.8){inp.x=Math.sign(q.x-P.bx||1);inp.y=P.t>3.2?1:.15;if(Math.abs(q.x-P.bx)>5&&near<1.8&&P.t>3)inp.away=true;if(near<1.2){inp.juke=true;inp.mv='juke'}}}
   if(P.scr){inp.y=1}}
  else if(P.carrier&&P.carrier!==q){const c=P.carrier;let bx=0,bv=-1e9;for(const a of [-1.1,-.6,-.25,0,.25,.6,1.1]){const ux=Math.sin(a),uy=Math.cos(a);let v=uy*3;for(const d of P.P){if(d.s!=='D'||d.stun>0||d.by&&P.t<d.free-.15)continue;const z=hyp(c.x+ux*2.6-d.x-d.vx*.25,c.y+uy*2.6-d.y-d.vy*.25);v-=4.5/Math.max(.4,z*z*.35)}if(Math.abs(c.x+ux*4)>SIDE-.8)v-=6;if(v>bv){bv=v;bx=a}}
-  mem.a=lerp(mem.a||0,bx,Math.min(1,dt/(rt*.7)));inp.x=Math.sin(mem.a);inp.y=Math.cos(mem.a);let n=9;for(const d of P.P)if(d.s==='D'&&!(d.by&&P.t<d.free)&&!(d.stun>0))n=Math.min(n,dist(d,c));if(n<1.6&&P.jcd<=0&&(!o.rnd||o.rnd()<.03))inp.juke=true}
+  mem.a=lerp(mem.a||0,bx,Math.min(1,dt/(rt*.7)));inp.x=Math.sin(mem.a);inp.y=Math.cos(mem.a);let n=9;for(const d of P.P)if(d.s==='D'&&!(d.by&&P.t<d.free)&&!(d.stun>0))n=Math.min(n,dist(d,c));if(n<1.6&&P.jcd<=0&&(!o.rnd||o.rnd()<.03)){inp.juke=true;inp.mv='juke'}}
  return inp}

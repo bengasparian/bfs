@@ -46,11 +46,13 @@ camHome();
   const v0=tgt.clone().sub(p0).sub(a.clone().multiplyScalar(.5*T*T)).divideScalar(T);
   pitch={type,mph,inZ:Math.abs(tgt.x)<ZONE.w/2+BR&&tgt.y>ZONE.lo-BR&&tgt.y<ZONE.hi+BR,p0,v0,a,T,t:-1.25,tgt,thrown:false};bug();S.tip(n===0?'Tap ON the ball as it reaches the plate':D<.5||GM.up('eye')>1?`${P.n} coming`:'')};   // the pitch is called out only at the lower levels: reading it yourself is the skill
  const ballAt=t=>pitch.p0.clone().addScaledVector(pitch.v0,t).addScaledVector(pitch.a,.5*t*t);
- const toScreen=v=>{const p=v.clone().project(camera),r=S.renderer.domElement.getBoundingClientRect();return {x:(p.x+1)/2*r.width,y:(1-p.y)/2*r.height,h:r.height}};
- const doSwing=p=>{if(phase!=='pitch'||swing||!pitch)return;swing={t:0,at:pitch.t+SWING,tap:p,b0:HT.bt};S.tip('');const sc=toScreen(ballAt(pitch.T)),off=clamp((p.y-sc.y)/(sc.h*.1),-2,2);HT.swinging=true;HT.aim(ballAt(pitch.T).add(new THREE.Vector3(0,-off*.09,0)));SND.swish()};
+ const toScreen=S.screen;
+ const doSwing=p=>{if(phase!=='pitch'||swing||!pitch)return;swing={t:0,at:pitch.t+SWING,tap:p,b0:HT.bt};S.tip('');const sc=toScreen(ballAt(pitch.T)),off=clamp((p.y-sc.y)/(sc.h*.1),-2,2);if(p.w)aimBat(p);HT.swinging=true;HT.aim(ballAt(pitch.T).add(new THREE.Vector3(0,-off*.09,0)));SND.swish()};
  S.onDown=p=>doSwing(p);
  // on a keyboard: a marker you steer with the arrows shows where the barrel will go; the space bar swings through it
  const pci=new THREE.Mesh(new THREE.RingGeometry(.075,.092,36),new THREE.MeshBasicMaterial({color:'#facc15',transparent:true,opacity:.9,depthTest:false}));pci.renderOrder=9;pci.position.set(0,(ZONE.lo+ZONE.hi)/2,.01);pci.visible=!S.touch;scene.add(pci);
+ const cue=new THREE.Mesh(new THREE.RingGeometry(.092,.101,40),new THREE.MeshBasicMaterial({color:'#f8fafc',transparent:true,opacity:0,depthTest:false}));cue.renderOrder=9;cue.visible=false;scene.add(cue);
+ const aimBat=p=>{const w=S.onWall(p,0);pci.position.set(clamp(w.x,-.8,.8),clamp(w.y,.12,1.6),.01)};S.onHover=p=>{if(!swing&&!hit)aimBat(p)};S.cursor('crosshair');
  S.act={down:()=>{const sc=toScreen(pci.position);doSwing({x:sc.x,y:sc.y,h:sc.h})}};
  const fly=(ev,la,phi,from)=>{const v=ev*.44704,a=phi*Math.PI/180,l=la*Math.PI/180;return {p:from?from.clone():new THREE.Vector3(.1,.9,-.2),v:new THREE.Vector3(Math.sin(a)*Math.cos(l)*v,Math.sin(l)*v,-Math.cos(a)*Math.cos(l)*v),t:0,ev,la,phi,landed:false,hr:false,wall:false}};
  const accel=(v,h)=>{const s=v.length(),hz=Math.hypot(v.x,v.z)||1;
@@ -83,12 +85,14 @@ camHome();
  const stance=()=>{HT.stance(.4);pitcher.move('pitch',{at:-1.3,rate:0,hold:true,fade:.5})};
  const nextPitch=()=>{n++;hit=null;pitch=null;bug();if(over()){finish();return}phase='wait';waitT=S.t;ball.visible=false;stance();swing=null;pitch=null;camHome();trail.visible=false};
  S.onFrame=(dt,t)=>{if(wx)wx.tick(dt);
-  {const a=S.axis();if(!swing&&(a.x||a.y))pci.position.set(clamp(pci.position.x+a.x*dt*.95,-.6,.6),clamp(pci.position.y+a.y*dt*.95,.25,1.4),.01);pci.visible=!S.touch&&!hit&&(phase==='wait'||phase==='pitch')}
+  {const a=S.axis();if(!swing&&(a.x||a.y))pci.position.set(clamp(pci.position.x+a.x*dt*.95,-.6,.6),clamp(pci.position.y+a.y*dt*.95,.25,1.4),.01);pci.visible=(!S.touch||!!swing)&&!hit&&(phase==='wait'||phase==='pitch')}
   if(swing){swing.t+=dt;HT.bt=swing.t<SWING?lerp(swing.b0,0,swing.t/SWING):Math.min(.72,HT.bt+dt)}else if(phase==='pitch'&&pitch)HT.bt=clamp(pitch.t-pitch.T,SET,LOAD);else HT.bt=Math.max(SET,HT.bt-dt*.7);
   HT.put();
   pitcher.update(dt);batter.update(dt);HT.hold(dt);fans.update(t,dt);
   if(phase!=='pitch'&&pitcher.mv&&pitch)pitcher.mv.t+=dt;   // he finishes his follow-through
-  if(phase==='wait'&&t-waitT>.9){phase='pitch';newPitch()}
+  if(phase==='pitch'&&pitch&&!swing&&!hit&&LV<=2&&pitch.t>-.1){const l=pitch.T-SWING-pitch.t,k=clamp(l/.55,0,1);cue.visible=pci.visible&&l>-.12;cue.position.copy(pci.position);cue.scale.setScalar(1+k*2.4);cue.material.opacity=.85*(1-k*.75);cue.material.color.set(Math.abs(l)<.05?'#4ade80':'#f8fafc')}else cue.visible=false;
+  if(phase==='wait'&&!swing&&!window.__bfs3dAuto){const u=clamp((t-waitT-.3)/1.1,0,1);HT.bt=SET+Math.sin(u*Math.PI)*.24}
+  if(phase==='wait'&&t-waitT>(window.__bfs3dAuto?.9:1.9)){phase='pitch';newPitch()}
   if(phase==='pitch'&&pitch){pitch.t+=dt;
    if(pitcher.mv)pitcher.mv.t=Math.max(0,pitcher.mv.m.key/pitcher.mv.m.fps+pitch.t+REL);
    if(pitch.t<0){ball.visible=pitch.t>-.62;pitcher.bones.RightHandMiddle1.getWorldPosition(ball.position)}   // in his hand until he lets it go
@@ -120,7 +124,7 @@ camHome();
  // the bracket: six outs a round, like the derbies of old; beat the other hitter's number and you move on
  const over=()=>{if(GM.k==='outs')return outs>=7;if(GM.k!=='bracket')return n>=N;if(rhr>RIV[round][1]){round++;if(round>=RIV.length)return true;S.call('YOU MOVE ON','gold',`Round ${round+1}: ${RIV[round][0]} hit ${RIV[round][1]}`);SND.cheer(1.3);rhr=0;outs=0;D=Math.min(1,GM.D+round*.12);bug();return false}return outs>=6};
  const finish=()=>{phase='done';setTimeout(()=>{GM.finish(CL()?Math.min(100,pts):GM.k==='bracket'?round:val(),GM.k==='bracket'?(round>=RIV.length?`You beat all ${RIV.length} and won the derby with ${hrs} homers.`:`${RIV[round][0]} hit ${RIV[round][1]}; you had ${rhr}.`):`${hrs} home run${hrs===1?'':'s'}${longest?`, longest ${longest} ft`:''}.`)},900)};
- bug();GM=await choose(S,{id:'hr',sport:'Baseball',title:'Home Run Derby',how:['Ten pitches. Tap ON the ball right as it reaches the plate.','Early pulls it, late pushes it the other way. Tap under the ball to lift it, over it to drive it.','Take a ball outside the zone and you get the pitch back. Three homers in a row earns a golden ball worth double.'],keys:[['Space','swing'],['← → ↑ ↓','move the bat marker to where the ball is going']],unit:HRS,events:EV,
+ bug();GM=await choose(S,{id:'hr',sport:'Baseball',title:'Home Run Derby',how:['Ten pitches. The bat goes where you point: click or tap ON the ball right as it reaches the plate.','Early pulls it, late pushes it the other way. Tap under the ball to lift it, over it to drive it.','Take a ball outside the zone and you get the pitch back. Three homers in a row earns a golden ball worth double.'],keys:[['Mouse','aim the bat, click to swing'],['Space','swing'],['← → ↑ ↓','move the bat marker to where the ball is going']],unit:HRS,events:EV,
   up:[{k:'pow',n:'Power',d:'The ball comes off your bat harder.'},{k:'con',n:'Contact',d:'A bigger sweet spot: near misses still do damage.'},{k:'eye',n:'Batting eye',d:'A little more time to swing. From level 2 every pitch is called out as it leaves his hand.'}],
   modes:[{k:'bracket',n:'Bracket',d:'Six outs a round. Beat the other hitter to move on; four rounds win the derby.',unit:v=>v>=4?'Derby champion':`${v} round${v===1?'':'s'} won`},
    {k:'outs',n:'Seven outs',d:'Swing until you have made seven outs. Anything that is not a homer is an out.',unit:HRS}],

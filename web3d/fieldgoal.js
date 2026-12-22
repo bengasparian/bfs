@@ -117,7 +117,7 @@ const drawPath=()=>{dots.visible=D<.5&&(phase==='set'||phase==='aimdrag');if(!do
 let lastCurl=0;const launch=(tx,pw,curl=0)=>{lastCurl=curl;const v=VK()*Math.min(pw,1),la=39*Math.PI/180,yaw=Math.atan2(tx-spot.x,spot.z)-(pw>1?(pw-1)*.5:0);
  kick={p:new THREE.Vector3(spot.x,.15,spot.z),v:new THREE.Vector3(Math.sin(yaw)*Math.cos(la)*v,Math.sin(la)*v,-Math.cos(yaw)*Math.cos(la)*v),curl,t:-kk.lead,launched:false,crossed:false,pw};phase='run';kk.go();S.tip('')};
 const swingStart=()=>{if(phase!=='aim'&&phase!=='set')return;S.clock(0);need=needPw();phase='set';mode='charge';ring.visible=true;const top=1;chg.zones([[clamp(need,0,.99),top,'green'],[top-.04,top,'green'],[1,1.15,'red']]);chg.start()};
-S.act={down:()=>{if(phase==='acc')accDone();else{sw0=null;swingStart()}},up:()=>{if(mode==='charge'&&!sw0)swingEnd()}};S.pads([{a:'act',label:'KICK'}]);
+S.act={down:()=>{if(phase==='acc')accDone();else{sw0=null;swingStart()}},up:()=>{if(mode==='charge'&&!sw0)swingEnd()}};S.pads([{a:'act',label:'KICK'}]);S.stick(true,1);
 S.onDown=p=>{if(phase==='acc'){accDone();return}if(mode==='charge')return;if(phase!=='aim'&&phase!=='set')return;sw0=p;aim0=aimX;ring.visible=true;need=needPw();
  if(phase==='aim'){phase='aimdrag';mode='aim';drawPath()}else swingStart()};
 S.onMove=p=>{if(!sw0)return;if(mode==='charge'&&Math.abs(p.x-sw0.x)+Math.abs(p.y-sw0.y)>16){chg.hide();mode='aim';phase='aimdrag';sw0=p;aim0=aimX;return}
@@ -148,7 +148,7 @@ const accDone=()=>{const e=acc.stop();const g=acc.green;let curl,tx=aimX;
  S.onFrame=(dt,t)=>{wx.tick(dt,wind||undefined);kicker.update(dt);holder.update(dt);line.forEach(L=>L.a.update(dt));fans.update(t,dt);ribT.offset.x=(t*.03)%1;
   if(phase==='acc'&&acc.on&&S.t-acc.t0>1.8)accDone();
   if(window.__bfs3dAuto&&phase==='aim'&&!kick)launch(-wind.x*.09*spot.z/20,Math.min(1,needPw()+.05));   // test hook
-  {const ax=S.axis().x;if(ax&&mode!=='charge'&&(phase==='aim'||phase==='set')){if(phase==='aim'){phase='set';need=needPw();S.tip('Hold space to kick · let go in the green')}ring.visible=true;aimX=clamp(aimX+ax*dt*2.6,-6,6);drawPath()}}
+  {const ax=S.axis().x;if(ax&&mode!=='charge'&&(phase==='aim'||phase==='set')){if(phase==='aim'){phase='set';need=needPw();S.tip((S.touch?'Hold KICK':'Hold space')+' · let go in the green')}ring.visible=true;aimX=clamp(aimX+ax*dt*2.6,-6,6);drawPath()}}
   ring.position.set(lerp(ring.position.x,aimX,Math.min(1,dt*14)),BAR+1.6,.05);
   const ws=Math.min(1,wind.mph/18),wy=Math.atan2(-wind.z,wind.x);flags.forEach(F=>{F.m.rotation.y=wy;const P=F.m.geometry.attributes.position;for(let k=0;k<P.count;k++){const x=F.p0[k*3];P.setY(k,F.p0[k*3+1]-x*(1-ws)*.8);P.setZ(k,Math.sin(t*(6+ws*10)-x*6)*.08*x*(.3+ws))}P.needsUpdate=true});
   const WP=wind3.geometry.attributes.position;for(let k=0;k<WN;k++){let x=WP.getX(k)+wind.x*dt*1.2,z=WP.getZ(k)+wind.z*dt*1.2;if(x>26)x-=52;if(x<-26)x+=52;if(z>62)z-=68;if(z<-6)z+=68;WP.setX(k,x);WP.setZ(k,z)}WP.needsUpdate=true;wind3.material.opacity=.08+ws*.4;

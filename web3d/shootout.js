@@ -120,7 +120,7 @@ export async function start(el,done,hud,cfg){
  const windUp=hi=>{if(phase!=='skate'||wind)return;wind={side:0,hi,x0:null,lat:0};chg.start();if(hold)wind.x0=hold.last??null};
  const letFly=()=>{if(!wind)return;const w=wind;wind=null;const v=chg.stop();ring.visible=false;hold=null;if(phase!=='skate')return;const lo=.74-D*.01-HND*.012,hi_=.92-D*.05+HND*.01,f={x:w.side*.62,y:w.hi?.95:.22};
   const pw=v>hi_?1.21+(v-hi_)*1.2:v>=lo?1.05:lerp(.4,.76,v/lo);release(f.x,f.y,pw,v>hi_?'over':v>=lo?'snipe':'soft')};
- S.act={down:()=>windUp(!!S.touch),up:letFly};S.act2={down:()=>windUp(false),up:letFly};S.pads([{a:'act',label:'HIGH'},{a:'act2',label:'LOW'}]);
+ S.act={down:()=>windUp(!!S.touch),up:letFly};S.act2={down:()=>windUp(false),up:letFly};S.pads([{a:'act',label:'HIGH'},{a:'act2',label:'LOW'}]);S.stick(true,1);
  const release=(x,y,pw,q)=>{const lat=Math.abs(clamp((run.tx-run.x)*6,-VX,VX));
   if(q==='over')S.grade('OVERCOOKED','bad','Too hard: it sprays');else if(q==='soft')S.grade('SOFT WRISTER','ok','More on it beats the goalie');
   else if(lat>LAT)S.grade('OFF BALANCE','ok','Shooting mid-cut: settle the puck first');else S.grade('SNIPE','perfect','Crisp release');shoot(x,y,Math.min(pw,1.5),lat)};
@@ -145,7 +145,7 @@ export async function start(el,done,hud,cfg){
  S.onFrame=(dt,t)=>{me.update(dt);gk.update(dt);fans.update(t,dt);jb.rotation.y+=dt*.15;
   if(window.__bfs3dAuto&&phase==='skate'&&run.z<9&&!shot)shoot(gx>0?-.75:.75,.25,.95);   // test hook
   if(phase==='skate'||phase==='shot'){
-   if(phase==='skate'){const a=S.axis();if(wind){if(!S.touch){wind.side=a.x;if(a.y)wind.hi=a.y>0}ring.visible=true;ring.position.set(wind.side*.62,wind.hi?.95:.22,.02);ring.material.color.set(covers(ring.position.x,ring.position.y)?'#f87171':'#4ade80')}else if(a.x)run.tx=clamp(run.tx+a.x*dt*5.2,-4.5,4.5);
+   if(phase==='skate'){const a=S.axis();if(wind){if(!S.touch){wind.side=a.x;if(a.y)wind.hi=a.y>0}else if(S.joy.on){wind.side=Math.abs(a.x)>.35?Math.sign(a.x):0;if(Math.abs(a.y)>.4)wind.hi=a.y>0}ring.visible=true;ring.position.set(wind.side*.62,wind.hi?.95:.22,.02);ring.material.color.set(covers(ring.position.x,ring.position.y)?'#f87171':'#4ade80')}else if(a.x)run.tx=clamp(run.tx+a.x*dt*5.2,-4.5,4.5);
     run.t+=dt;run.z-=run.spd*dt;const vx=clamp((run.tx-run.x)*6,-VX,VX);run.x+=vx*dt;
     if(Math.abs(vx)>3&&Math.random()<.6){const s=spray.find(q=>q.l<=0);if(s){s.l=.4;s.m.position.set(run.x,.05,run.z);s.v.set(-Math.sign(vx)*rand(1,3),rand(.5,1.5),rand(-.5,.5));s.m.visible=true}}
     if(run.z<2.4&&!shot){wind=null;chg.hide();ring.visible=false;phase='res';result('miss','NO SHOT','Out of ice. Shoot sooner')}}
