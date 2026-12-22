@@ -47,7 +47,14 @@ schedules stay as a backup.
 Sources (all free and public): ESPN's public site and fantasy APIs (scoreboards, standings, rankings, player stats and
 projections, photos, logos), the [sportsdataverse](https://github.com/sportsdataverse/sportsdataverse-data) open data
 releases (every game and box score since 2012, rebuilt daily from ESPN, the NHL and MLB), [nflverse](https://github.com/nflverse/nfldata)
-(NFL games and lines), Wikipedia's lists of current boxing champions (CC BY-SA 4.0) and ESPN's boxing headlines.
+(NFL games and lines), Wikipedia's lists of current boxing champions (CC BY-SA 4.0) and ESPN's boxing headlines. Player
+ratings also use nflverse's advanced stats (from Pro Football Reference), [FPL-Elo-Insights](https://github.com/olbauday/FPL-Elo-Insights)
+by olbauday and [Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League) by vaastav (MIT) for the Premier
+League, the [Chadwick Bureau register](https://github.com/chadwickbureau/register) (ODC-BY 1.0) for baseball names and
+[cfbfastR-data](https://github.com/sportsdataverse/cfbfastR-data) for college football rosters. Past award votes
+(`sports/award_votes.json`) come from the leagues, the AP and Sports Reference by way of the open collections of jjrawci
+(NFL-mvp-model), sumitrodatta (bball-reference-datasets), cdalzell (the Lahman database) and cooperross399 (nhl-betting-lab). The
+site's own list is under Learn > Sources.
 
 ## How the page is put together
 `assemble.py` builds the site from its sources (`template.html`, `web/*.js`, `web/*.css`, `app.css`) and the data. It writes
@@ -88,6 +95,35 @@ current sources around the data already in `index.html`.
    earlier games only. `sports/params.json` holds the settings and the results. Pythagorean exponents (expected win %
    from points for and against) were fit the same way (`research/pyth.py`).
 
+5. **Who is playing counts** (`sports/strength.py`, `sports/rosters.py`, `research/bt_roster.py`): in the NBA, WNBA, college
+   basketball and MLB each game's chance also uses the players expected to play, how good each one is, and in baseball the
+   starting pitchers, the lineup and the bullpen. Tested on five later seasons: NBA log loss 0.616 to 0.605 with who is out,
+   MLB 0.680 to 0.677 with the starters, WNBA 0.607 to 0.597, college basketball 0.535 to 0.533. College football games with a
+   betting line use it the way the NFL's do (`research/cfb_market.py`).
+
+## Player power rankings (`sports/pranks.py`)
+How good each player is, not what he is worth in fantasy or trades. Each player's play becomes one number per minute, snap,
+plate appearance or 90 minutes. "Right now" counts this season in full and earlier ones less, and holds a player with little
+playing time close to an ordinary one; "this season" is the same number from this season alone. 72 is an average regular, and
+the scale is in standard deviations, shrunk by how well the number is known to track talent. The mixes were chosen on older
+seasons and scored on newer ones (`research/players_*.py`, results in `sports/players_model.json` and on the page itself).
+It covers the NBA, WNBA, NHL, NFL, MLB, college football, men's college basketball and the Premier League; the UFC and boxing
+have their own ratings.
+
+## Award races (`sports/races.py`, `sports/awards_live.py`)
+Twenty-two votes in seven leagues, all with one method: a conditional logit learned from **full voting results**, not only winners
+(`research/award_votes.py` collects them, `research/awards_fit.py` fits and tests). Every past season is predicted from earlier
+votes only, at a quarter, half, three quarters and the end of the season, and the chances shown are calibrated on those
+predictions. Races for statistical awards (the Rocket Richard and so on) come from the leaderboards. Once a winner is announced
+the page finds it and shows it next to BFS's final list. Each race's page shows how often its No. 1 went on to win.
+
+## Playoff odds (`web/bfs_sim.js`, `web/bfs_tools.js`)
+The rest of each season is played 4,000 times in the visitor's browser (in the background) with BFS's own game chances and each
+league's real playoff format and tiebreakers as far as records decide them. Visitors can pick games and see the odds move.
+`research/sim_bt.py` runs the same file on past seasons (2,838 team seasons in five leagues): teams given about 60% made it 57
+to 72% of the time by league, and the odds beat "who holds a spot today" at the quarter and the halfway mark in every league. Title
+odds are the least certain part.
+
 Fantasy projections (`sports/fantasy.py`) blend the season so far, the last 15 days and ESPN's projection with weights
 fit on past seasons (`research/fantasy_bt.py`); MLB before its season uses a Marcel-style projection. UFC ratings
 (`sports/mma.py`) are Elo ratings tuned on 2014–2020 bouts and tested on 2021 onward.
@@ -108,6 +144,13 @@ running again for the site to keep updating; rerun it after a season ends if you
   gives its quick answers).
 - **The timer**: `timer/worker.js` runs as the Cloudflare Worker `bff-timer` with a `GH_TOKEN` secret (a fine-grained
   GitHub token with Actions read and write on this repository only).
+
+## The games
+The 3D games are plain ES modules in `web3d/`, loaded only when a game opens: `core.js` (the stage, players, animation, sound),
+`venue.js` and `ballpark.js` (places), `modes.js` (careers, upgrades, the daily, weather; kept on the visitor's device), one file
+per game, `gridiron.js` (the rules and physics of BFS Football, with no graphics, so `tests/drive_sim.mjs` can play thousands of
+drives) and `ballgame.js` (the same for BFS Baseball, `tests/ball_sim.mjs`). Clubs in BFS Baseball live in `web/bfs_ball.js`.
+Only Classic counts for the shared leaderboards, so upgrades never decide them.
 
 ## Checks
 Every run, `sports/check.py` checks each data file before it is saved: the ranked teams, ranks 1..n in order, BFS Power

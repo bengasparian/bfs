@@ -1,4 +1,4 @@
-# Handoff: the site-wide recheck (December 22, 2026)
+# Handoff: the site-wide recheck and the second round (December 22, 2026)
 
 The job: recheck the whole site, make it more accurate, improve formulas where testing supports it, remove code that isn't
 needed, make the articles better and more human, make the games' models, graphics and mechanics better, then run a full check
@@ -25,8 +25,18 @@ and fix every error it finds.
   and says so when it can't load (`tests/lboard.py`).
 - **Published December 22** and crawled live at both sizes with no problems; every 3D game opens there.
 
+- **Second round.** NFL articles scroll again (a swipe and wheel test now covers every panel). Player power rankings, overall and by
+  position, for eight leagues. Award races relearned from full voting results, with Offensive Player of the Year added; receivers
+  and backs are now judged by how voters have really voted. Rosters, injuries and starting pitchers count in game chances.
+  Playoff odds with "play it out yourself", team comparison, an injury report, score filters, sortable tables, downloads and
+  calendar files. Games: careers, upgrades, more ways to play and a daily; BFS Football; BFS Baseball with nine innings and
+  a club to build. Articles from the player rankings, deeper stat races, and no repeats within days. README explains each.
+- Ideas taken from the owner's own the-football-franchise repository: the play-calling and down, distance and clock logic, and
+  players who develop and age.
+
 ## Left to do
 1. **Firestore (owner only).** Publish `firestore.rules`: Firebase console > Firestore Database > Rules > paste > Publish.
+   Until then the leaderboards for BFS Baseball and BFS Football (`bb`, `dr`) don't take scores; the games play normally.
 
 ## Checks
 ```
@@ -38,6 +48,10 @@ python3 tests/mobile.py; python3 tests/site.py
 python3 tests/seq.py derby 12 250        # a contact sheet of a game playing itself (hoops, penalty, fieldgoal, shootout, flappy)
 python3 tests/sw.py; python3 tests/wipe.py; python3 tests/lboard.py
 python3 tests/controls.py                # the games' buttons, keys and sideways layout
+python3 tests/modes.py                   # every career, mode and daily to its result screen (slow; name games to split it up)
+python3 tests/scroll.py                  # swipes and wheels through every page, overlay and panel
+python3 tests/tools.py                   # playoff odds, comparison, filters, injury report, downloads (ESPN stood in for)
+node tests/ball_sim.mjs; node tests/drive_sim.mjs 420     # the baseball and football rules, played out by the thousand
 BFS_OUT=data python3 -m sports.check
 ```
 Before committing, delete the `bfs*.js` and `bfs*.css` files the local build leaves in the repo root (the site's own job writes

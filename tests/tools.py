@@ -1,3 +1,5 @@
+# the season tools: playoff odds (and picking games), comparing teams, the injury report, score filters, calendar and CSV files, the bot's
+# answers, on a computer and a phone, with ESPN stood in for.  python tests/tools.py (local.html built; it starts its own server on 8795)
 import sys,json,re,time
 from playwright.sync_api import sync_playwright
 import http.server,threading,functools,os
@@ -17,6 +19,7 @@ def route(r):
     if 'scoreboard' in u and '/nba/' in u:return r.fulfill(json={"events":ev})
     if 'espn' in u:return r.abort()
     return r.continue_() if '127.0.0.1' in u else r.abort()
+bad=[]
 with sync_playwright() as p:
     b=p.chromium.launch()
     for nm,o in(('d',dict(viewport={'width':1240,'height':900})),('p',dict(viewport={'width':390,'height':800},has_touch=True,is_mobile=True))):
@@ -30,8 +33,8 @@ with sync_playwright() as p:
         for i,(h,sel) in enumerate([('vs/nba/2/13','.vst'),('s/nba/scores','.scf'),('s/nba/inj','.injw'),('team/nba/13','.tmbtns'),('vs/epl/359/382','.vst'),('s/nhl/odds','.odtb'),('s/mlb/odds','.bexp'),('s/wnba/odds','.bexp'),('vs/ncaaf/61/333','.vst')]):
             g.evaluate(f"location.hash='{h}'")
             try:g.wait_for_selector(sel,timeout=15000)
-            except Exception as e:print('MISSING',h)
-            g.wait_for_timeout(900);g.screenshot(path=f'/tmp/bfs_tests/tools_{nm}{4+i}.png');w=W();print(h,w,'OVERFLOW' if w[0]>w[1] else '')
+            except Exception as e:bad.append('missing '+nm+' '+h)
+            g.wait_for_timeout(900);g.screenshot(path=f'/tmp/bfs_tests/tools_{nm}{4+i}.png');w=W();print(h,w);bad+=['too wide '+nm+' '+h] if w[0]>w[1] else []
             if h=='s/nba/scores':
                 for k in('live','mine','post',''):g.evaluate(f"BFSV.f('{k}')");g.wait_for_timeout(500);print(k,g.evaluate("document.querySelectorAll('#hubbody .sg').length"),end=' ')
                 g.evaluate("BFSV.s()");g.wait_for_timeout(500);print(g.evaluate("[...document.querySelectorAll('#hubbody .sg')].map(x=>x.querySelectorAll('.sgn b')[0].textContent+'-'+x.querySelectorAll('.sgn b')[1].textContent).slice(0,4)"));g.evaluate("BFSV.s()")
@@ -42,4 +45,5 @@ with sync_playwright() as p:
         with g.expect_download() as d:g.click('[data-csv]')
         print(d.value.suggested_filename,open(d.value.path()).read()[:330])
         for q in("what are the Knicks playoff odds","chance the packers win the super bowl"):print(g.evaluate("async q=>{const r=await BFS.quickAnswer(q);return r&&r.html}",q))
-        print('ERR',er)
+        print('errors',er);bad+=er
+print('tools ok' if not bad else 'PROBLEMS '+str(bad));sys.exit(1 if bad else 0)
