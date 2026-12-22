@@ -198,7 +198,7 @@ function openHub(sport,view,opt={}){
  const body=$('hubbody');
  // a refresh (live scores, "More", a filter) keeps the page where it is: no "Loading", no jump back to the top
  const keep=!!opt.keep&&body.children.length>0,y=window.scrollY;
- if(!keep){body.innerHTML='<div class="bload">Loading…</div>';body.classList.add('bfade')}
+ if(!keep){body.innerHTML=window.BFSUI?BFSUI.skel():'<div class="bload">Loading…</div>'}
  const R=BFS.render[view]||(()=>'<p>Coming soon.</p>');
  Promise.resolve(R(sport,req)).then(h=>{if(req!==st.req)return;if(typeof h==='string'){if(keep)body.style.minHeight=body.offsetHeight+'px';body.innerHTML=h}
   if(keep){window.scrollTo(0,y);requestAnimationFrame(()=>{body.style.minHeight='';window.scrollTo(0,y)})}else{window.scrollTo({top:0});requestAnimationFrame(()=>body.classList.remove('bfade'));body.classList.remove('vin');void body.offsetWidth;body.classList.add('vin');clearTimeout(body._vt);body._vt=setTimeout(()=>body.classList.remove('vin'),1200)}})

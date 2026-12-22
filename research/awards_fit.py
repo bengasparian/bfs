@@ -51,6 +51,7 @@ def contests(sp, k, T, names=None, old=False):
         for fr in R.FR:
             t = T[y, fr]
             if names is not None: t = t.assign(n=t.index.map(lambda i: names.get(str(i), str(i))))
+            if k == "mip": H = R.bball_past([T.get((x, 1.0)) for x in range(y - 14, y)]); t = t.assign(yrs=H.yrs.reindex(t.index).fillna(0), best=H.best.reindex(t.index))
             if sp == "mlb": pw = R.won_before(sp, k, y, t.n); t["prev"] = pw
             c, F = R.CANDS[sp](sp, k, y, t, P, seen, fr, **({"old": True} if old else {}), **({"P2": T.get((y - 2, 1.0))} if sp == "nfl" else {}))
             if c is None: continue
@@ -71,13 +72,24 @@ def stages(d, al):
     return out
 
 
+_ST = {}
+
+
+def _stack(d, al):
+    k = (id(d), al)
+    if k not in _ST: _ST[k] = (d, [(r, m, q) for r, m, q in stages(d, al)])
+    return _ST[k][1]
+
+
 def fit(D, cols, lam, half, last, al=0):
-    L = [(d[2][cols].to_numpy(float)[r], m[r], q * (.5 ** ((last - d[0]) / half) if half else 1.)) for d in D for r, m, q in stages(d, al)]
+    X, W, A, n = [], [], [], []
+    for d in D:
+        x = d[2][cols].to_numpy(float); a = .5 ** ((last - d[0]) / half) if half else 1.
+        for r, m, q in _stack(d, al): X.append(x[r]); W.append(m[r]); A.append(q * a); n.append(int(r.sum()))
+    X = np.vstack(X); W = np.concatenate(W).astype(float); A = np.array(A); n = np.array(n); i = np.r_[0, np.cumsum(n)[:-1]]; g_ = np.repeat(np.arange(len(n)), n); XT = X.T
     def f(b):
-        v = lam * b @ b; g = 2 * lam * b
-        for x, w, a in L:
-            s = x @ b; m = s.max(); e = np.exp(s - m); p = e / e.sum(); q = p * w; q = q / max(q.sum(), 1e-300); v -= a * np.log(max(p[w].sum(), 1e-300)); g -= a * (x.T @ (q - p))
-        return v, g
+        s = X @ b; e = np.exp(s - np.maximum.reduceat(s, i)[g_]); p = e / np.add.reduceat(e, i)[g_]; q = p * W; t = np.maximum(np.add.reduceat(q, i), 1e-300)
+        return lam * b @ b - A @ np.log(t), 2 * lam * b - XT @ (A[g_] * (q / t[g_] - p))
     return minimize(f, np.full(len(cols), .1), jac=True, method="L-BFGS-B", bounds=[(None, None) if c in R.FREE else (0, None) for c in cols]).x
 
 
@@ -144,10 +156,10 @@ def old(sp, k, y, fr, T, F):
 
 
 def run(sp):
-    T = tables(sp); nm = json.load(open(os.path.join(C, "mlb_names.json"))) if sp == "mlb" else None; jobs = [k for k in R.HIST[sp] if sp != "mlb" or k[:2] == "al"]
+    T = tables(sp); nm = json.load(open(os.path.join(C, "mlb_names.json"))) if sp == "mlb" else None; jobs = [k for k in R.HIST[sp] if (sp != "mlb" or k[:2] == "al") and k in os.environ.get("ONLY", k).split(",")]
     if nm: nm = {str(a): (b if isinstance(b, str) else b[0] if isinstance(b, list) else b.get("n")) for a, b in nm.items()}
     import multiprocessing as mp; globals().update(TT=T, NM=nm)
-    with mp.get_context("fork").Pool(int(os.environ.get("JOBS", 4))) as ex: Z = ex.starmap(one, [(sp, k) for k in jobs], chunksize=1)
+    with mp.get_context("fork").Pool(int(os.environ.get("JOBS", 4))) as ex: Z = [r.get() for r in [ex.apply_async(one, (sp, k)) for k in jobs]]
     M = {}
     for k, m, log, txt in Z: M[k] = m; LOG.extend(log); print(txt, flush=True)
     return M
@@ -160,10 +172,18 @@ def one(sp, k):
     T = TT; LOG.clear(); txt = []
     if sp == "mlb": a, m1 = contests(sp, k, T, NM); b, m2 = contests(sp, "nl" + k[2:], T, NM); C_, miss = a + b, m1 + m2; k = k[2:]      # both leagues' votes teach one model
     else: C_, miss = contests(sp, k, T)
-    ys = sorted({c[0] for c in C_}); cols = list(C_[0][2].columns); n = len(ys); te = ys[-(8 if n >= 18 else 6 if n >= 13 else 4):]; sel = [y for y in ys[5:] if y < te[0]][-12:] or [y for y in ys if y < te[0]][-2:]
-    W = lambda s, yy, fr, log=None: walk(C_, C_, cols, *s, yy, fr, log); has = any(c[5] for c in C_) and (sp, k) not in WINNER
+    ys = sorted({c[0] for c in C_}); allc = list(C_[0][2].columns); ex = [c for c in R.EXTRA.get((sp, k), []) if c in allc]; cols0 = [c for c in allc if c not in ex]; n = len(ys); te = ys[-(8 if n >= 18 else 6 if n >= 13 else 4):]; sel = [y for y in ys[5:] if y < te[0]][-12:] or [y for y in ys if y < te[0]][-2:]
+    W = lambda s, yy, fr, log=None: walk(C_, C_, s[3], *s[:3], yy, fr, log); has = any(c[5] for c in C_) and (sp, k) not in WINNER
     def pick(yy):                                                              # how much to hold back, how fast old votes fade, how much the places behind the winner teach
-        sc = lambda s: np.mean([(lambda r: r["ll"] + .25 * r.get("place", 0))(score(W(s, yy, fr))) for fr in (.5, 1.0)]); return min(((l, h, a) for l in (.1, .3, 1., 2.) for h in (0, 8) for a in ((0, .6) if has else (0,))), key=sc)
+        sc = lambda s, F=(.5, 1.0): np.mean([(lambda r: r["ll"] + .25 * r.get("place", 0))(score(W(s, yy, fr))) for fr in F]); hy = lambda cc: min(((l, h, a, cc) for l in (.1, .3, 1., 2.) for h in (0, 8) for a in ((0, .6) if has else (0,))), key=sc)
+        s = hy(cols0)
+        if not ex: return s
+        best = sc(s, R.FR)                                                      # one change at a time (a number added, or one taken out), as long as each makes the older votes clearly easier to call
+        for _ in range(5):
+            cc = s[3]; tr = [(*s[:3], cc + [c]) for c in ex if c not in cc] + ([] if os.environ.get("ADDONLY") else [(*s[:3], [d for d in cc if d != c]) for c in cc if c not in ("qb", "goalie")]); v = [sc(x, R.FR) for x in tr]; i = int(np.argmin(v))
+            if v[i] > best - .02: break
+            s, best = tr[i], v[i]
+        return hy(s[3])
     first = pick(sel); test = {str(fr): {**score(W(first, te, fr)), "seasons": [te[0], te[-1]]} for fr in R.FR}; det = W(first, te, 1.0); base = {}
     for fr in R.FR:
         o = [x for x in (old(sp, k, y, fr, T, None) for y in te) if x is not None] if sp not in ("mlb", "ncaaf") else []
@@ -171,7 +191,7 @@ def one(sp, k):
     final = pick([y for y in ys[5:]] or te); last = max(ys)                    # the test above used settings chosen on the older votes; the live model may use every vote
     W1 = lambda D, cc, s: {str(fr): {c: round(float(v), 3) for c, v in zip(cc, fit([c for c in D if c[1] == fr and c[3].any()], cc, s[0], s[1], last, s[2])) if abs(v) > .004} for fr in R.FR}
     tot = lambda r: sum(v["no1"] + v["top3"] for v in r.values()); use = "new"; late = lambda r: sum(-v["ll"] for f, v in r.items() if float(f) >= .5)
-    m = {"use": "new", "lam": final[0], "half": final[1], "al": final[2], "votes": [ys[0], ys[-1]], "ballots": sum(1 for c in C_ if c[1] == 1 and c[5]), "test": test, "before": base, "w": W1(C_, cols, final)}; O = None
+    m = {"use": "new", "lam": final[0], "half": final[1], "al": final[2], "votes": [ys[0], ys[-1]], "ballots": sum(1 for c in C_ if c[1] == 1 and c[5]), "test": test, "before": base, "w": W1(C_, final[3], final[:3])}; O = None
     if (sp, k) in (("nba", "roy"), ("nfl", "dpoy")) and tot(test) < tot(base):                                         # the older formula keeps the job only if it also gave the winners better chances
         O, _ = contests(sp, k, T, old=True); s = (.1, 0, 0); t2 = {str(fr): {**score(walk(O, O, ["idx"], *s, te, fr)), "seasons": [te[0], te[-1]]} for fr in R.FR}
         if late(t2) > late(test): use = "old"; m |= {"use": "old", "lam": .1, "half": 0, "al": 0, "test": t2, "w": W1(O, ["idx"], s)}
@@ -179,7 +199,7 @@ def one(sp, k):
     for fr in R.FR:                                                            # all seasons with at least five earlier votes, for the calibration
         if O: walk(O, O, ["idx"], .1, 0, 0, ys[5:], fr, f"{sp}-{k}")
         else: W(final, ys if sp == "mlb" else ys[5:], fr, f"{sp}-{k}")
-    txt = f"{sp} {k} first {first} final {final} | " + " ".join(f"{f}: {t['no1']}/{t['n']} top3 {t['top3']} ll {t['ll']} place {t.get('place')} in10 {t.get('in10')}" for f, t in m["test"].items()) + " | OLD " + " ".join(f"{b['no1']}/{b['n']} t{b['top3']}" for b in base.values()) + f" {use} | miss {[x for x in miss if x[1] == 1.0]}\n    {[(r[0], r[1], round(r[2], 2)) for r in det]}\n    {m['w']['1.0']}"
+    txt = f"{sp} {k} first {first[:3]} +{[c for c in first[3] if c in ex]} -{[c for c in cols0 if c not in first[3]]} final {final[:3]} +{[c for c in final[3] if c in ex]} -{[c for c in cols0 if c not in final[3]]} | " + " ".join(f"{f}: {t['no1']}/{t['n']} top3 {t['top3']} ll {t['ll']} place {t.get('place')} in10 {t.get('in10')}" for f, t in m["test"].items()) + " | OLD " + " ".join(f"{b['no1']}/{b['n']} t{b['top3']}" for b in base.values()) + f" {use} | miss {[x for x in miss if x[1] == 1.0]}\n    {[(r[0], r[1], round(r[2], 2)) for r in det]}\n    {m['w']['1.0']}"
     return k, m, list(LOG), txt
 
 

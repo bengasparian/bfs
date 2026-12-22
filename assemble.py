@@ -102,7 +102,7 @@ if os.environ.get("BFF_INLINE_ART") != "1":
     css = re.sub(r"""url\(["']?data:image/(webp|png|jpeg|svg\+xml);base64,([A-Za-z0-9+/=]{8000,})["']?\)""", _ext, css)
     for f in os.listdir("art"):
         if f"art/{f}" not in keep: os.remove(f"art/{f}")   # artwork no longer used
-css += "\n" + open("web/bfs.css").read()
+css += "\n" + open("web/bfs.css").read() + "\n" + open("web/bfs_ui.css").read()
 
 # the styles and scripts are separate files named after their contents (bfs-main.1a2b3c4d5e.js): a browser downloads and
 # compiles each one once and keeps it until it really changes, so a return visit only fetches the page's data. The files of
@@ -118,7 +118,7 @@ for _k in ("brain", "kb"):
     except Exception as e: print(f"{_k}.json could not be read:", e)
 FILES = {"css": ("bfs", css),
          "brain": ("bfs-brain", "window.BFSBRAIN=" + json.dumps(brain, separators=(",", ":")) + ";"),
-         "sports": ("bfs-sports", read(("bfs_charts", "bfs_core", "bfs_views", "bfs_fantasy", "bfs_soccer", "bfs_news", "bfs_player", "bfs_ranks", "bfs_sim", "bfs_tools"))),
+         "sports": ("bfs-sports", read(("bfs_charts", "bfs_core", "bfs_views", "bfs_fantasy", "bfs_soccer", "bfs_news", "bfs_player", "bfs_ranks", "bfs_sim", "bfs_tools", "bfs_ui"))),
          "main": ("bfs-main", m.group(1)),
          "social": ("bfs-social", read(("bfs_social", "bfs_social2", "bfs_arcade", "bfs_ball", "bfs_play")))}      # after the main script: it builds on it
 NAME = {}
