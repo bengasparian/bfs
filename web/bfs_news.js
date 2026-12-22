@@ -18,6 +18,8 @@ function visual(s,D){const t=D&&D.teams&&D.teams[s.team||(s.teams||[])[0]];if(s.
 // a BFS story in a list
 function storyRow(s,D){return `<a class="nwrow" href="#story/${E(s.id)}">${visual(s,D)}<span class="nrb"><span class="nk2"><b>${E(SPS(s.sport))}</b> · ${E(KIND()[s.kind]||'Analysis')}</span><b class="nh">${E(s.title)}</b><span class="nd">${E(s.dek||'')}</span><small>${chIcon(s)}${E(ago(s.first||s.at))}${s.first&&s.at&&s.at!==s.first?' · updated':''}</small></span></a>`}
 B.storyRow=s=>storyRow(s,B.st.D[s.sport]);
+// when an NFL article belongs in the list: its last update, but a correction made days later doesn't bring an old story back to the top
+const artT=a=>{const p=new Date(a.pub||a.upd||0),u=new Date(a.upd||a.pub||0);return u-p>1728e5?p:u};
 function artRow(a){const img=typeof artImg==='function'?artImg(a):null;return `<a class="nwrow" href="#news/a/${E(a.id)}">${img?`<span class="nvis ph"><img src="${E(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></span>`:`<span class="nvis sp"><svg viewBox="0 0 24 24" aria-hidden="true">${B.ICON.nfl}</svg></span>`}<span class="nrb"><span class="nk2"><b>NFL</b> · BFS Original${a.kind?' · '+E(({breaking:'Breaking',preview:'Game preview',outlook:'Game outlook',slate:'Sunday outlook',recap:'Recap',injuries:'Injury report',landscape:'Fantasy landscape'})[a.kind]||''):''}</span><b class="nh">${E(a.title)}</b><span class="nd">${E(a.dek||'')}</span><small>${E(ago(a.upd||a.pub))}</small></span></a>`}
 function hlRow(h){return `<a class="hrow" href="${E(h.u)}" target="_blank" rel="noopener">${h.img?`<img src="${E(h.img)}" alt="" loading="lazy" onerror="this.remove()">`:''}<span><small><b>${E(SPS(h.sport))}</b> · ESPN · ${E(ago(h.at))}</small><b>${E(h.t)}</b></span></a>`}
 // the lead story: big, with its first chart drawn
@@ -70,7 +72,7 @@ B.render.news=async(sport,req)=>{
  for(const s of pick){if(sec.length>=2)break;if(s!==ld&&!sec.includes(s))sec.push(s)}
  const used=new Set([ld,...sec].filter(Boolean).map(s=>s.id));
  let feed=L.filter(s=>!used.has(s.id)).map(s=>({t:new Date(s.first||s.at),k:s.kind,sp:s.sport,h:storyRow(s,DM[s.sport])}));
- if((sport==='all'&&HP.kinds.fantasy!==0&&sports.includes('nfl')||sport==='nfl')&&hasNFL())feed=feed.concat(ART.slice(0,sport==='nfl'?40:12).map(a=>({t:new Date(a.upd||a.pub||0),k:'nfl:'+(a.kind||''),sp:'nfl',h:artRow(a)})));
+ if((sport==='all'&&HP.kinds.fantasy!==0&&sports.includes('nfl')||sport==='nfl')&&hasNFL())feed=feed.concat(ART.slice().sort((a,b)=>artT(b)-artT(a)).slice(0,sport==='nfl'?40:12).map(a=>({t:artT(a),k:'nfl:'+(a.kind||''),sp:'nfl',h:artRow(a)})));
  feed.sort((a,b)=>b.t-a.t);
  // mix it up: big-game stories, previews, rankings, season pieces and fantasy land in batches when the data updates, so walk the
  // newest-first list and, where the next story would be the same kind as the last one, pull forward the nearest one that isn't
@@ -111,6 +113,8 @@ new MutationObserver(()=>{if(!foldQ)foldQ=requestAnimationFrame(foldScan)}).obse
 // ---------------------------------------------------------------- search
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9#@ ]+/g,' ').replace(/\s+/g,' ').trim();
 const PAGES=[['Scores today','#s/all/scores','scores live games today results schedule'],['Power rankings','#s/all/power','power rankings best teams'],...(B.PRANKS||['nfl','nba','nhl','mlb','wnba','ncaaf','ncaam','epl']).map(s=>[`${SP[s].n} player rankings`,`#s/${s}/pr`,'best players by position rating how good']),...['nfl','nba','nhl','mlb','wnba','ncaaf','ncaam'].map(s=>[`${SP[s].n} award races`,`#s/${s}/leaders`,'awards mvp race opoy dpoy rookie of the year heisman cy young hart trophy chances leaders']),['Community','#community','community posts social feed people'],['Messages','#dm','messages dm direct inbox'],
+ ...['nfl','nba','nhl','mlb','wnba'].flatMap(k=>[[`${SP[k].n} playoff odds`,`#s/${k}/odds`,`${k} playoff odds chances picture bracket simulator title championship super bowl stanley cup world series projected standings`],[`${SP[k].n} injury report`,`#s/${k}/inj`,`${k} injuries injury report who is out hurt status`]]),
+ ['Compare two teams','#vs/nfl','compare teams side by side head to head matchup who wins'],
  ['NFL fantasy rankings','#players','fantasy football rankings start sit projections'],['NFL trade values','#players/values','trade values trade chart dynasty'],['My league','#league','my league lineup waivers matchup roster'],['Mock draft','#draft','mock draft draft board'],
  ['Fantasy help: trade analyzer','#help','trade analyzer waivers trends matchups betting props parlays'],['How BFS works','#learn','learn how it works accuracy sources'],['NFL standings','#s/nfl/standings','nfl standings'],['NBA standings','#s/nba/standings','nba standings'],['NHL standings','#s/nhl/standings','nhl standings'],['MLB standings','#s/mlb/standings','mlb standings'],
  ['NBA fantasy','#s/nba/fantasy','nba fantasy basketball rankings categories'],['NHL fantasy','#s/nhl/fantasy','nhl fantasy hockey rankings'],['MLB fantasy','#s/mlb/fantasy','mlb fantasy baseball rankings'],['UFC fights and picks','#s/mma/events','ufc mma fights picks card'],['UFC rankings','#s/mma/rankings','ufc rankings pound for pound p4p'],['Boxing champions','#s/boxing/champs','boxing champions belts undisputed'],

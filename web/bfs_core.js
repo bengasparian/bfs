@@ -42,9 +42,9 @@ const ICON={all:'<path d="M4 5h7v6H4zM13 5h7v3h-7zM13 10h7v9h-7zM4 13h7v6H4z"/>'
 // section (they show in their own bar once you open Fantasy, so the sport's main bar stays simple)]
 const SEC={
  all:[['news','News'],['scores','Scores'],['power','Power Rankings'],['pr','Player Rankings']],
- team:[['news','News'],['scores','Scores'],['power','Power Rankings'],['pr','Player Rankings'],['standings','Standings'],['leaders','Leaders & Awards'],
+ team:[['news','News'],['scores','Scores'],['power','Power Rankings'],['pr','Player Rankings'],['odds','Playoff Odds'],['standings','Standings'],['leaders','Leaders & Awards'],['inj','Injuries'],
   ['fantasy','Fantasy',null,1],['fstart','Start / Sit',null,1],['fwaiver','Waivers',null,1],['ftrade','Trades',null,1],['fdraft','Draft',null,1],['fleague','My League',null,1],['flearn','Learn',null,1]],
- nfl:[['news','News'],['scores','Scores','live'],['power','Power Rankings'],['pr','Player Rankings'],['standings','Standings'],['leaders','Leaders & Awards'],
+ nfl:[['news','News'],['scores','Scores','live'],['power','Power Rankings'],['pr','Player Rankings'],['odds','Playoff Odds'],['standings','Standings'],['leaders','Leaders & Awards'],['inj','Injuries'],
   ['fantasy','Fantasy','players',1],['fstart','Start / Sit','help/calls',1],['fwaiver','Waivers','help/tg',1],['ftrade','Trades','help/mta',1],['fdraft','Draft','draft',1],['fleague','My League','league',1],['flearn','Learn','learn',1]],
  mma:[['news','News'],['events','Fights'],['rankings','Rankings']],
  boxing:[['news','News'],['champs','Champions']],
@@ -130,7 +130,8 @@ function chip(sport,g,D){
  return `<a class="schip${live?' live':''}" href="#g/${sport}/${E(g.id)}"><span class="scs">${E(SP[sport].s||SP[sport].n)} · ${live?`<b class="lv">${E(g.detail||'LIVE')}</b>`:pre?E(tm12(g.date)):E(g.detail||'Final')}</span>${isSoc(sport)?r(g.h)+r(g.a):r(g.a)+r(g.h)}${pk?`<span class="scp">${pk}</span>`:''}</a>`}
 
 // ------------------------------------------------------------------ the shell: header rows, sport bar, section bar, app bar
-function views(sport){if(sport==='soccer')sport=lastSoc();if(isSoc(sport))return SP[sport].cup?SEC.cup:sport==='epl'?SEC.soc.slice(0,3).concat([['pr','Player Rankings']],SEC.soc.slice(3)):SEC.soc;return SEC[sport]||SEC.team.filter(v=>!v[3]||(SP[sport]||{}).fant)}
+function views(sport){if(sport==='soccer')sport=lastSoc();if(isSoc(sport))return SP[sport].cup?SEC.cup:sport==='epl'?SEC.soc.slice(0,3).concat([['pr','Player Rankings']],SEC.soc.slice(3)):SEC.soc;return SEC[sport]||SEC.team.filter(v=>(!v[3]||(SP[sport]||{}).fant)&&(!(v[0]==='odds'||v[0]==='inj')||PRO.includes(sport)))}
+const PRO=['nfl','nba','nhl','mlb','wnba'];      // the leagues with playoff odds and an injury report
 function lastSoc(){const v=lsG('bfs_soc');return SOC.includes(v)?v:'epl'}
 const PANE_SEC={players:'fantasy',live:'scores',news:'news',league:'fleague',draft:'fdraft',learn:'flearn'};
 // the NFL's fantasy sections are panes of the NFL page (and the Start / Sit, Waivers and Trades sections are tabs of its Help pane)
@@ -207,10 +208,11 @@ function ov(html,cls=''){let o=$('bfsov');if(!o){o=document.createElement('div')
   o.addEventListener('click',e=>{if(e.target===o||e.target.closest('.bfsx'))closeOv()});addEventListener('keydown',e=>{if(e.key==='Escape'&&!o.hidden)closeOv()})}
  o.className='bfsov '+cls;$('bfsovc').innerHTML=html;o.hidden=false;document.body.classList.add('noscroll');o.querySelector('.bfsovbox').scrollTop=0;o.scrollTop=0}
 function hideOv(){const o=$('bfsov');if(!o||o.hidden)return false;o.hidden=true;document.body.classList.remove('noscroll');return true}
-const OVR=/^(story|team|g|fighter|post|u|tag|dm|search|pl|p)(\/|$)/;
+const OVR=/^(story|team|vs|g|fighter|post|u|tag|dm|search|pl|p)(\/|$)/;
 function closeOv(){if(hideOv()&&OVR.test(location.hash.slice(1))){if(document.body.dataset.tab==='hub')setHash(`s/${st.sport}/${st.view}`,false);else if(document.body.dataset.tab==='community')setHash('community',false);else setHash(document.body.dataset.tab||'',false)}}
 
 // ------------------------------------------------------------------ router (called first by the page's own router)
+const B_vs=(s,a,b)=>BFS.showVs(s,a,b);
 function route(h){
  if(!OVR.test(h||''))hideOv();
  if(!h){if(st.sport==='nfl'&&document.body.dataset.tab&&document.body.dataset.tab!=='hub')return false;openHub('all','news');return true}
@@ -226,6 +228,7 @@ function route(h){
  if(k==='news'){if(!inHub())openHub('nfl','news');if(a==='a'&&b&&typeof openArticle==='function')openArticle(b,true);else setHash('s/nfl/news',false);return true}
  if(k==='story'){if(!inHub())openHub(st.sport==='nfl'||st.sport==='community'?'all':st.sport,'news');setHash(h,false);BFS.showStory(a);return true}
  if(k==='team'&&SP[a]){if(!inHub())openHub(a,'power');setHash(h,false);BFS.showTeam(a,b);return true}
+ if(k==='vs'&&SP[a]){if(!inHub())openHub(a,'power');setHash(h,false);B_vs(a,b,h.split('/')[3]);return true}
  if(k==='g'&&SP[a]){if(!inHub())openHub(a==='nfl'?'all':a,a==='nfl'?'news':'scores');setHash(h,false);BFS.showGame(a,b);return true}
  if(k==='fighter'){if(!inHub())openHub('mma','rankings');setHash(h,false);BFS.showFighter(a);return true}
  if(k==='search'){if(!inHub())openHub('all','news');setHash(h,false);BFS.search.results(decodeURIComponent(h.slice(7)));return true}

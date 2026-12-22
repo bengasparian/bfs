@@ -14,7 +14,7 @@ from .stories_more import pick, f1, nm
 
 LEAGUE = {"nba": "NBA", "wnba": "WNBA", "nhl": "NHL", "mlb": "MLB", "ncaam": "college basketball", "ncaaf": "college football", "nfl": "NFL",
           "epl": "Premier League", "laliga": "La Liga", "bund": "Bundesliga", "seriea": "Serie A", "ligue1": "Ligue 1", "mls": "MLS", "ucl": "Champions League"}
-DULL = re.compile(r"kick|punt|return|fumble|interception yards|penalt|turnover|foul|minutes|games played|offside|card", re.I)   # not a race anyone follows
+DULL = re.compile(r"kick|punt|return|kickoff|fumble|interception yards|penalt|turnover|foul|minutes|games played|offside|card", re.I)   # not a race anyone follows
 UNIT = {"nba": "points", "wnba": "points", "nhl": "goals", "mlb": "runs", "ncaam": "points", "ncaaf": "points", "nfl": "points"}
 COURT = {"nba": "court", "wnba": "court", "ncaam": "court", "nhl": "rink", "mlb": "field", "nfl": "field", "ncaaf": "field"}
 KINDS = ["ladder", "race", "movers", "awards", "best"]
@@ -95,14 +95,45 @@ def ladder(sport, D, story, NOW):
     return story(f"{sport}-ladder-{NOW.date()}", sport, "season", title, f"Where the lines fall between the contenders and everyone else, and the record that doesn't match the play.", blocks, teams=top[:6])
 
 # ------------------------------------------------------------------ race
-def race(sport, LD, story, NOW):
+WORDS = {3: "three", 4: "four", 5: "five", 6: "six"}
+cap = lambda t: t[:1].upper() + t[1:]
+
+def chase(sport, c, R, D, PR, key=""):
+    """the part of a race piece under the leaderboard: the leader's pace, what the chasers need, and how good BFS says these players are"""
+    T = (D or {}).get("teams") or {}; a, b = R[0], R[1]; out = []; left = {}
+    for g in (D or {}).get("rest") or []: left[g[1]] = left.get(g[1], 0) + 1; left[g[2]] = left.get(g[2], 0) + 1
+    A, Bt = T.get(str(a.get("tid"))) or {}, T.get(str(b.get("tid"))) or {}; la, lb = left.get(str(a.get("tid")), 0), left.get(str(b.get("tid")), 0); va, vb = float(a["v"]), float(b["v"])
+    count = va == int(va) and va >= 5 and not re.search(r"per game|average|percent|rating|plus", c["n"], re.I); her = sport == "wnba"; he, his, him = ("she", "her", "her") if her else ("he", "his", "him"); what = c["n"].lower()
+    if count and A.get("gp") and Bt.get("gp") and la >= 2 and lb >= 2:
+        fa = va / A["gp"] * (A["gp"] + la); need = (fa - vb) / lb; rate = vb / Bt["gp"]; d = 0 if max(va, fa) >= 400 else 1; f = lambda x, k: f"{x:,.{k}f}"
+        out.append({"h": pick(key + "p", "The pace", "What it takes to catch up", "Where this is heading")}); up = need / max(rate, 1e-9)
+        the_ = "" if (UNIT.get(sport) or "goals") == "goals" and sport != "nhl" else "the "
+        out.append({"p": f"{cap(the_ + str(A.get('s') or a['tm']))} have {la} games left. If **{a['n']}** keeps producing at the same rate per team game, {he} finishes with about **{f(fa, 0)}** {what}. To catch {him}, **{b['n']}** would need about {f(need, d)} a game over the {lb} games {the_}{Bt.get('s') or b['tm']} have left; {he} has averaged {f(rate, d)} so far. "
+                    + ("That takes a real jump." if up > 1.5 else "That's a step up, not a miracle." if up > 1.15 else "That's close to what " + he + " already does, so this one is open.")})
+    by = {str(p.get("e")): p for p in (PR or {}).get("players") or [] if p.get("e")}; one = {x["k"]: (x.get("n") or x["k"]) for x in (PR or {}).get("groups") or []}
+    q = [(r_, by[str(r_["id"])]) for r_ in R[:6] if str(r_.get("id")) in by and by[str(r_["id"])].get("rp")]
+    if len(q) >= 3:
+        top = min(q, key=lambda x: x[1].get("rk") or 9999); lo = max(q, key=lambda x: x[1].get("rk") or 9999)
+        out.append({"h": pick(key + "h", "Leading a stat isn't the same as being the best", "How good are these players overall?", "Beyond this one number")})
+        t = pick(key + "b", "BFS also rates every player on everything " + he + " does, not one column.", f"One column only says so much, so here is where BFS's player ratings, which count everything a player does, put them.", f"BFS's player ratings look at the whole game, not just {what}.") + " " + (f"Of the top {WORDS[len(q)]}" if len(q) == len(R[:6]) else "Of the names above that BFS rates") + f", **{top[0]['n']}** ranks highest: No. {top[1]['rk']} in {the_lg(sport)} at {top[1]['o']:.1f}." if top[1].get("rk") else ""
+        if t and top[0] is not a and q[0][0] is a: t += f" **{a['n']}** is " + (f"No. {q[0][1]['rk']}" if q[0][1].get("rk") else "outside the overall list") + f" at {q[0][1]['o']:.1f}."
+        elif t and lo[1].get("rk") and lo[1]["rk"] > 60: t += f" **{lo[0]['n']}** is the other end of it: high on this list, No. {lo[1]['rk']} overall."
+        if t: out.append({"p": t})
+        else: out.pop()
+    return out
+
+def race(sport, LD, story, NOW, D=None, PR=None):
     cats = [c for c in (LD or {}).get("cats") or [] if len(c.get("rows") or []) >= 5 and not DULL.search(c.get("n") or "")]
     if not cats: return None
     cats = [c for c in cats[:8] if not ran(f"{sport}-race-{c['k']}", NOW.date())]
     if not cats: return None
-    c = cats[NOW.date().toordinal() % len(cats)]; c = {**c, "n": c["n"].replace("3 Points Field Goal Percentage", "3-Point Percentage").replace("Free Throws Percentage", "Free Throw Percentage")}; R = c["rows"][:8]; key = f"{sport}-race-{c['k']}-{NOW.date()}"
+    c = cats[NOW.date().toordinal() % len(cats)]; c = {**c, "n": re.sub(r"free throws percentage", "Free Throw Percentage", re.sub(r"3 points field goal percentage", "3-Point Percentage", c["n"], flags=re.I), flags=re.I)}; R = c["rows"][:8]; key = f"{sport}-race-{c['k']}-{NOW.date()}"
     for r in R:
         if r.get("dv") and str(r["dv"]).isdigit() and len(str(r["dv"])) >= 4: r["dv"] = f"{int(r['dv']):,}"
+    for r in R:      # what the page shows must tell two players apart: .484 as 48.4, a rating of 125.86 as 125.9
+        v = float(r["v"])
+        if re.search("percentage", c["n"], re.I) and sport in ("nba", "wnba", "ncaam") and v <= 1: r["dv"] = f"{100 * v:.1f}"
+        elif v != int(v) and re.fullmatch(r"\d+", str(r.get("dv") or "")): r["dv"] = f"{v:.1f}"
     a, b, cc = R[0], R[1], R[2]; tie = a.get("dv") == b.get("dv")
     if tie:
         lede = f"It's a dead heat in {c['n'].lower()}: **{a['n']}** ({a['tm']}) and **{b['n']}** ({b['tm']}) are tied at {a['dv']}."
@@ -114,15 +145,17 @@ def race(sport, LD, story, NOW):
         if tie: raise ValueError
         gap = float(a["v"]) - float(b["v"]); rel = gap / max(1e-9, abs(float(b["v"])))
         if float(b["v"]) < 12 and float(a["v"]) == int(float(a["v"])):   # small counts: say how many, not a percentage
-            g_ = int(round(gap)); lede += " " + (f"A lead of {g_} is nothing this early; one good week changes it." if g_ <= 2 else f"That's a {g_}-{c['n'].lower().split()[0].rstrip('s')} cushion."); raise ValueError
+            g_ = int(round(gap)); lede += " " + (f"A lead of {g_} is thin: one good day changes it." if g_ <= 2 else f"That's a {g_}-{c['n'].lower().split()[0].rstrip('s')} cushion."); raise ValueError
         lede += " " + (f"That's a gap of {abs(rel) * 100:.0f}%, a big one." if rel > .12 else
-                       f"That's close enough that one big week could flip it." if rel < .04 else f"That's a gap of {abs(rel) * 100:.0f}%: a real lead, but one that can go.")
+                       f"That's close enough that one good day could flip it." if rel < .04 else f"That's a gap of {abs(rel) * 100:.0f}%: a real lead, but one that can go.")
     except Exception: pass
     blocks = [{"p": lede},
               {"p": f"Behind them: " + "; ".join(f"**{r['n']}** ({r['tm']}) {r['dv']}" for r in R[2:6]) + "."},
               {"chart": {"type": "bars", "title": f"{c['n']}, {LD.get('season', '')}", "y": c.get("ab") or c["n"], "of": "player",
                          "bars": [{"x": r["n"].split()[-1], "v": round(float(r["v"]), 3), "hi": i == 0, "tip": f"{r['n']} ({r['tm']}) {r['dv']}"} for i, r in enumerate(R)],
                          "note": "The league's own leaderboard (only players who qualify)."}}]
+    try: blocks += chase(sport, c, R, D, PR, key)
+    except Exception as e: print("  race extras:", sport, e)
     title = f"{c['n']} race: {a['n']} and {b['n']} in a dead heat" if tie else pick(key + "t", f"{c['n']} race: {a['n']} out front", f"Who leads {the_lg(sport)} in {c['n'].lower()}? {a['n']}, for now",
                  f"Chasing {a['n']}: the {c['n'].lower()} leaderboard")
     return story(key, sport, "season", title, f"The top of the {c['n'].lower()} leaderboard and how close the chase is.", blocks, players=[r["id"] for r in R[:5] if r.get("id")])
@@ -200,7 +233,7 @@ def best(sport, R, D, story, NOW):
         for k in SHOW.get(sport, ["g", "a", "cs", "sv"]):
             if k not in C: continue
             i, c = C[k]; v = p["st"][i] if i < len(p["st"]) else None
-            if v is None or k == "kp" and p["g"] not in ("SP", "RP") or c.get("g") and p["g"] not in (list(c["g"]) if sport == "nhl" else c["g"].split(",")) or not v and k not in ("int",): continue
+            if v is None or k == "kp" and p["g"] not in ("SP", "RP") or c.get("g") and (("PIT" if p["g"] in ("SP", "RP") else "BAT") if sport == "mlb" else p["g"]) not in (list(c["g"]) if sport == "nhl" else c["g"].split(",")) or not v and k not in ("int",): continue
             x = f"{v:,.{c.get('d', 0)}f}"; x = x[:-2] if k in ("sk", "gsax") and x.endswith(".0") else x; w = WORD[k]; x = x.lstrip("0") if k in ("avg", "ops") else x
             o.append(f"{x}{w}" if w[0] in " %" else f"{x} {w[:-1] if x == '1' and w.endswith('s') else 'interception thrown' if x == '1' and k == 'int' else 'catch' if x == '1' and k == 'rec' else w}")
         o = o[:4]
@@ -247,8 +280,8 @@ def best(sport, R, D, story, NOW):
             [{"p": lede}, {"p": "After him: " + "; ".join(f"{tag(p)}, {p['age']}, {one(p)}, {p['o']:.1f} (No. {p['rk']} overall)" for p in A[1:]) + "."}, {"p": f"{wd(len(up))} of the eight are already among the 25 best players in {lg}, whatever their age." if len(up) > 1 else f"Most are still on the way up: {'only ' + up[0]['n'] + ' is' if up else 'none of them is'} among the 25 best players in {lg} yet."}, bars(A, "o", f"Best players {lim} and under"), why], A
     def form():
         A = [p for p in P if p.get("s") is not None and p.get("rks") and p["rk"] <= 150]
-        hi = sorted(A, key=lambda p: -(p["s"] - p["o"]))[:4]; lo = sorted((p for p in A if p["rk"] <= 60), key=lambda p: p["s"] - p["o"])[:4]
-        if len(hi) < 4 or len(lo) < 4 or hi[0]["s"] - hi[0]["o"] < 1.5 or lo[0]["o"] - lo[0]["s"] < 3: return None
+        hi = [p for p in sorted(A, key=lambda p: -(p["s"] - p["o"])) if p["s"] - p["o"] >= 1][:4]; lo = sorted((p for p in A if p["rk"] <= 60), key=lambda p: p["s"] - p["o"])[:4]
+        if len(hi) < 3 or len(lo) < 4 or hi[0]["s"] - hi[0]["o"] < 2 or lo[0]["o"] - lo[0]["s"] < 3: return None
         a, z = hi[0], lo[0]
         return "form", pick(f"{sport}{day}f", f"Above their level, below their level: {lg} stars this season", f"{z['n']} is better than this, and {a['n']} may be this good", f"Who is having a career year in {lg}, and who isn't"), "This season's play against each player's full record.", \
             [{"p": f"BFS keeps two ratings for every player: how good he is on his whole record, and how he has played this season. Most of the time they agree. For {tag(a)} they don't: he has played like {'an' if str(a['s'])[0] == '8' else 'a'} {a['s']:.1f} this season against a full rating of {a['o']:.1f}." + (f" The line: {line(a)}." if line(a) else "")},
@@ -303,7 +336,7 @@ def season_stories(load, story, NOW, ET):
         for kk in order:                         # today's kind, or the next one that has something to say
             if kk in ("ladder", "movers") and ran(f"{sport}-{kk}", day, 4): continue
             try:
-                s = ladder(sport, D, story, NOW) if kk == "ladder" else movers(sport, D, story, NOW) if kk == "movers" else race(sport, LDS.get(sport), story, NOW) if kk == "race" else best(sport, pr(sport), D, story, NOW) if kk == "best" else awards(sport, LDS.get(sport), story, NOW)
+                s = ladder(sport, D, story, NOW) if kk == "ladder" else movers(sport, D, story, NOW) if kk == "movers" else race(sport, LDS.get(sport), story, NOW, D, pr(sport)) if kk == "race" else best(sport, pr(sport), D, story, NOW) if kk == "best" else awards(sport, LDS.get(sport), story, NOW)
             except Exception as e:
                 import traceback; traceback.print_exc(); s = None
             if s: out.append(s); break
@@ -311,7 +344,7 @@ def season_stories(load, story, NOW, ET):
     lgs = [lg for lg in ("epl", "laliga", "bund", "seriea", "ligue1", "mls") if (LDS.get(lg) or {}).get("cats") and (((load(lg) or {}).get("state") == "in" and (load(lg) or {}).get("next")))]   # games still to play
     for lg in lgs[day.toordinal() % max(1, len(lgs)):] + lgs[:day.toordinal() % max(1, len(lgs))]:
         try:
-            s = (best(lg, pr(lg), load(lg), story, NOW) if (day.toordinal() // len(lgs)) % 2 else None) or race(lg, LDS.get(lg), story, NOW)
+            s = (best(lg, pr(lg), load(lg), story, NOW) if (day.toordinal() // len(lgs)) % 2 else None) or race(lg, LDS.get(lg), story, NOW, load(lg), pr(lg))
             if s: out.append(s); break
         except Exception:
             import traceback; traceback.print_exc()

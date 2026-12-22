@@ -369,7 +369,7 @@ def build(sport):
         for h, a, t in done_keys: dk.setdefault((h, a), []).append(t)
         for r in rr.sort_values("t").itertuples():
             if any(abs(t - r.t) < 0.6 for t in dk.get((r.home, r.away), [])): continue      # finished already (ESPN had it first)
-            rest.append([r1(r.t, 2), r.home, r.away, int(bool(r.neutral))])
+            rest.append([r1(r.t, 4), r.home, r.away, int(bool(r.neutral))])
     # ---- team table
     pyx = PARAMS[sport].get("pyth", 2.0)
     TT = {}; weakest = min(P.values()) if P else 0.0      # how a schedule counts an opponent with no rating of its own

@@ -35,7 +35,7 @@ def run(b,g,mode):
         pg.wait_for_function(f"{S}.state().phase=='pre'");down();up();pg.wait_for_function(f"{S}.state().P.t>.9",timeout=25000)
         if mode=='keys':pg.keyboard.down('Digit2');pg.wait_for_timeout(150);pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png');pg.keyboard.up('Digit2')
         else:
-            q=pg.locator('.m3rec button').nth(1).bounding_box();pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png');pg.touchscreen.tap(q['x']+26,q['y']+26)
+            pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png');q=pg.locator('.m3rec button').nth(1).bounding_box();pg.touchscreen.tap(q['x']+26,q['y']+26)
         pg.wait_for_function(f"{S}.state().P.air||{S}.state().P.done||{S}.state().P.res",timeout=8000);st=pg.evaluate(f"(()=>{{const P={S}.state().P;return [!!P.air,P.done&&P.done.k,P.res&&P.res.k]}})()")
         ok=not er and (st[0] or bool(st[1]) or st[2] in('inc','pbu','int'));print('OK ' if ok else 'BAD',g,mode,st,er[:2]);cx.close();return ok
     elif g=='bat':

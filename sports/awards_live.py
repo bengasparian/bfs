@@ -186,7 +186,7 @@ def races(sp, W):
     y = season(sp); T = R.TABLE[sp](sp, y, now=True); fr = float((T.drop_duplicates("tid" if "tid" in T else "tm").tg.median()) / FULL[sp]) if T is not None and len(T) else 0
     d = today(); over = {"nfl": d.month in range(1, 9), "ncaaf": d.month in (1, 2, 3, 4, 5, 6, 7) or (d.month == 12 and d.day >= 12), "nba": d.month in range(5, 10) or (d.month == 4 and d.day >= 16), "nhl": d.month in range(5, 10) or (d.month == 4 and d.day >= 20),
                          "ncaam": d.month in range(4, 11), "wnba": d.month >= 10 or d.month < 5, "mlb": d.month >= 10 or d.month < 4}[sp]
-    if fr < .1:                                                                  # the new season has barely started: last season's final ladders stay
+    if fr < .1:                                                                  # the new season has barely started: last season's final lists stay
         y -= 1; T = R.TABLE[sp](sp, y); over = True
         if T is None: return []
     fr = 1.0 if over else min(1.0, fr); P = past(sp, y - 1); P2 = past(sp, y - 2) if sp == "nfl" else None; seen = newcomers(sp, y) if any(m in ("roy", "calder") for _, m, _ in AWARDS[sp]) else set()

@@ -14,7 +14,7 @@ with sync_playwright() as p:
         pg.goto(U);pg.wait_for_timeout(2500)
         subs=pg.evaluate("""()=>{const o={};if(window.BFS&&BFS.SP)for(const k in BFS.SP)o[k]=1;return Object.keys(o)}""")
         routes=list(R)
-        for s in SP: routes+=[f'#s/{s}']+[f'#s/{s}/{x}' for x in('power','scores','standings','fantasy','leaders','news','awards','stats','rankings','teams','table','props')]
+        for s in SP: routes+=[f'#s/{s}']+[f'#s/{s}/{x}' for x in('power','odds','inj','pr','scores','standings','fantasy','leaders','news','awards','stats','rankings','teams','table','props')]
         seen=set()
         for r in routes:
             er.clear();pg.evaluate(f"location.hash={json.dumps(r)}");pg.wait_for_timeout(350)

@@ -153,7 +153,7 @@ def run(sp):
     return M
 
 
-WINNER = {("nba", "mvp"), ("nhl", "vezina"), ("nhl", "norris"), ("nhl", "calder")}      # here learning from the places behind the winner made the unseen seasons worse, so only the winners teach
+WINNER = {("nba", "mvp"), ("nhl", "vezina"), ("nhl", "calder")}      # here learning from the places behind the winner made the unseen seasons worse, so only the winners teach
 
 
 def one(sp, k):

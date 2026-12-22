@@ -25,15 +25,15 @@ B.render.scores=async sport=>{
  if(sport==='all'){
   const day=B.etDay(),list=['nfl','nba','nhl','ncaaf','ncaam','mlb','epl','laliga','bund','seriea','ligue1','ucl','mls','wnba','mma'];
   const [boards,datas]=await Promise.all([Promise.all(list.map(s=>B.scoreboard(s,day).catch(()=>[]))),Promise.all(list.map(s=>s==='mma'||!SP[s].team?null:B.data(s)))]);
-  let html=head(`Today · ${E(B.niceDay(day))}`,'Live scores from ESPN · BFS win chances from BFS Power · tap a league to open or close it'),anyLive=false,n=0,nsec=0;
+  let html=head(`Today · ${E(B.niceDay(day))}`,'Live scores from ESPN · BFS win chances from BFS Power · tap a league to open or close it')+'<!--f-->',anyLive=false,n=0,nsec=0;
   list.forEach((s,i)=>{let G=boards[i]||[];if(!G.length)return;const D=datas[i];
    if(SP[s].coll){const top=new Set((D&&D.order||[]).slice(0,s==='ncaam'?40:30));const f=G.filter(g=>g.h&&g.a&&(g.h.rank||g.a.rank||top.has(g.h.id)||top.has(g.a.id)));G=f.length?f:G.slice(0,12)}
-   G=G.slice().sort((a,b)=>(a.state==='in'?0:a.state==='pre'?1:2)-(b.state==='in'?0:b.state==='pre'?1:2)||new Date(a.date)-new Date(b.date));
+   G=pickG(s,G,D);if(!G.length)return;
    if(G.some(g=>g.state==='in'))anyLive=true;n+=G.length;
    const more=s==='mma'?'events':'scores';
    const lv=G.filter(g=>g.state==='in').length,F=st.fold||(st.fold={}),open=F[s]!=null?F[s]:(lv>0||nsec<2);nsec++;
    html+=`<details class="bsec bfold" data-lg="${s}"${open?' open':''}><summary class="bsech"><h3>${E(SP[s].n)} <small class="bmut">${G.length} game${G.length>1?'s':''}${lv?` · <b class="lv">${lv} live</b>`:''}</small></h3><a class="bmore" href="${s==='nfl'?'#live':`#s/${s}/${more}`}">All ${E(SP[s].s||SP[s].n)} →</a></summary><div class="sglist">${G.slice(0,s==='ncaam'?16:24).map(g=>B.gameCard(s,g,D)).join('')}</div></details>`});
-  if(!n)html+=`<div class="panel">No games on ESPN's schedule today.</div>`;
+  html=html.replace('<!--f-->',filtBar());if(!n)html+=`<div class="panel">${st.sf?'No games match that right now.':"No games on ESPN's schedule today."}</div>`;
   if(anyLive)live(()=>B.render.scores('all').then(h=>{if(document.body.dataset.tab==='hub'&&st.view==='scores'&&st.sport==='all')$('hubbody').innerHTML=h}));
   return html}
  st.day=st.day||B.etDay();const day=st.day;
@@ -41,13 +41,20 @@ B.render.scores=async sport=>{
  wireDays();const nav=dayNav(day);
  if(G&&G.err)return nav+`<div class="panel">ESPN's scoreboard did not load (${E(G.err.message)}). <button class="ghost" onclick="BFS.refresh()">Try again</button></div>`;
  let list=G;if(SP[sport].coll&&st.top25!==false){const top=new Set((D&&D.order||[]).slice(0,25));list=G.filter(g=>g.h&&g.a&&(g.h.rank||g.a.rank||top.has(g.h.id)||top.has(g.a.id)))}
- list=list.slice().sort((a,b)=>(a.state==='in'?0:a.state==='pre'?1:2)-(b.state==='in'?0:b.state==='pre'?1:2)||new Date(a.date)-new Date(b.date));
+ const all0=list.length;list=pickG(sport,list,D);
  const tog=SP[sport].coll?`<div class="pills btog"><button class="${st.top25!==false?'on':''}" onclick="BFSV.top25(true)">Ranked teams</button><button class="${st.top25===false?'on':''}" onclick="BFSV.top25(false)">All ${G.length} games</button></div>`:'';
  if(G.some(g=>g.state==='in'))live(B.refresh);
  const acc=D&&D.acc&&D.acc.all;
- return nav+tog+(list.length?`<div class="sglist">${list.map(g=>B.gameCard(sport,g,D)).join('')}</div>`:`<div class="panel">No ${E(SP[sport].n)} games${SP[sport].coll&&st.top25!==false&&G.length?' with ranked teams':''} on this day.</div>`)
+ return nav+tog+(all0?filtBar():'')+(list.length?`<div class="sglist">${list.map(g=>B.gameCard(sport,g,D)).join('')}</div>`:`<div class="panel">No ${E(SP[sport].n)} games${SP[sport].coll&&st.top25!==false&&G.length?' with ranked teams':''}${all0?' match that':' on this day'}.</div>`)
   +(acc&&acc.n?`<p class="bmut bfoot">BFS picks this season: <b>${acc.right}-${acc.n-acc.right}</b> (${acc.pct}%), each using only what was known before the game. <a href="#s/${sport}/power">How BFS Power works →</a></p>`:'')};
-window.BFSV={top25(v){st.top25=v;B.refresh()}};
+// filters on every scores page, and "best games first": how even BFS thinks the game is, and how good the two teams are
+const FAVT=s=>{try{return new Set((JSON.parse(localStorage.getItem('bfs_fav')||'{}').t||[]).filter(k=>k.startsWith(s+':')).map(k=>k.slice(s.length+1)))}catch(e){return new Set()}};
+function good(sport,g,D){if(!g.h||!g.a||!D||!D.order)return 0;const n=D.order.length,q=t=>{const m=D.teams[t.id];return m&&m.rk?1-(m.rk-1)/n:0};let c=0;const o=B.isSoc(sport)?B.bfsOdds3(sport,g,D):null,p=o?null:B.bfsOdds(sport,g,D);if(o)c=1-Math.abs(o.h-o.a);else if(p!=null)c=1-Math.abs(2*p-1);return .5*c+.5*(q(g.h)+q(g.a))/2}
+function pickG(sport,G,D){const f=st.sf||'',fv=f==='mine'?FAVT(sport):null;
+ const L=G.filter(g=>f==='live'?g.state==='in':f==='pre'?g.state==='pre':f==='post'?g.state==='post':f==='mine'?!!(g.h&&g.a&&(fv.has(String(g.h.id))||fv.has(String(g.a.id)))):true),o=g=>g.state==='in'?0:g.state==='pre'?1:2;
+ return L.slice().sort((a,b)=>st.ss==='best'?good(sport,b,D)-good(sport,a,D):o(a)-o(b)||new Date(a.date)-new Date(b.date))}
+const filtBar=()=>`<div class="scf"><div class="pills">${[['','All'],['live','Live'],['pre','Coming up'],['post','Final'],['mine','My teams']].map(([k,l])=>`<button type="button" class="${(st.sf||'')===k?'on':''}" onclick="BFSV.f('${k}')">${l}</button>`).join('')}</div><button type="button" class="ghost${st.ss==='best'?' on':''}" aria-pressed="${st.ss==='best'}" title="The most even games between the strongest teams, by BFS's numbers" onclick="BFSV.s()">Best games first</button></div>${st.sf==='mine'?'<p class="bmut">Your teams are the ones you gave a star on their team page.</p>':''}`;
+window.BFSV={f(v){st.sf=v;B.refresh()},s(){st.ss=st.ss==='best'?'':'best';B.refresh()},top25(v){st.top25=v;B.refresh()}};
 
 // ---------------------------------------------------------------- Power Rankings: each sport's own formula, explained
 const LEAGUE={nfl:'NFL',nba:'NBA',nhl:'NHL',mlb:'MLB',wnba:'WNBA',ncaaf:'FBS college football',ncaam:'Division I college basketball'};
@@ -107,7 +114,7 @@ B.render.power=async sport=>{
  return `${offNote(D,sport)}${head(`BFS ${E(SP[sport].s||SP[sport].n)} Power Rankings <small class="bmut">${E(D.slabel)}</small>`,`Updated ${E(ago(D.at))}`)}
  ${accBox(sport,D)}
  ${SP[sport].coll?`<div class="bfilt"><input id="bpq" class="find" placeholder="Find a team" autocomplete="off"><select id="bpc"><option value="">All conferences</option>${confs.map(c=>`<option ${c===cf?'selected':''}>${E(c)}</option>`).join('')}</select></div>`:''}
- <div class="bxtools"><button class="ghost bxmore" type="button" onclick="const t=this.closest('.bxtools').nextElementSibling.querySelector('table');t.classList.toggle('all');this.textContent=t.classList.contains('all')?'Fewer columns ▴':'More columns: offense, defense, schedule, streak ▾'">More columns: offense, defense, schedule, streak ▾</button></div>
+ <div class="bxtools"><button class="ghost bxmore" type="button" onclick="const t=this.closest('.bxtools').nextElementSibling.querySelector('table');t.classList.toggle('all');this.textContent=t.classList.contains('all')?'Fewer columns ▴':'More columns: offense, defense, schedule, streak ▾'">More columns: offense, defense, schedule, streak ▾</button><button class="ghost" type="button" onclick="location.hash='vs/${sport}/${E(D.order[0])}/${E(D.order[1])}'">Compare two teams</button><button class="ghost" type="button" data-csv="${E(sport)}-power-rankings">Download this table</button></div>
  <div class="btw"><table class="bxt bpow"><thead><tr><th title="Rank, and the change from a week ago">Rk</th><th>Team</th>${ap?'<th class="hm">AP</th>':''}<th>Record</th><th title="${E(unit(sport))} better than an average team on a neutral field">Power</th><th class="hm bxx" title="Scoring vs average, opponents and home edge removed">Off</th><th class="hm bxx" title="Points allowed vs average (+ is better)">Def</th><th class="hm bxx" title="Average BFS Power of opponents so far">SOS</th><th class="hm">L10</th><th class="hm bxx">Strk</th><th class="hm">Season</th></tr></thead><tbody>${rows}</tbody></table></div>
  <p class="bmut bfoot sm2">Tap a team for its offense, defense, schedule and every game with BFS's pre-game odds.</p>`};
 
@@ -123,6 +130,7 @@ B.showTeam=async(sport,id)=>{
  B.ov(`<div class="tmh" style="--tc:${BFSC.vis(m.c,m.c2)}">${B.logo(m.logo,m.ab,'tlb')}<div><h2>${E(m.n)}</h2><div class="bmut">${E(m.conf||SP[sport].n)} · ${E(m.rec)}${m.strk?' · '+E(m.strk):''}</div></div><div class="tmp"><b>${sg(m.P)}</b><small>BFS Power · ${ord(m.rk)}</small></div></div>
  <div class="bstat">${[['Offense',sg(m.off)],['Defense',sg(m.def)],['Schedule faced',sg(m.sos)],['Margin per game',sg(m.mov)],['Expected win %',m.pyth!=null?pc(m.pyth):'–'],['Wins vs expected',m.luck!=null?sg(m.luck):'–']].map(x=>`<div><small>${x[0]}</small><b>${x[1]}</b></div>`).join('')}</div>
  <p class="bmut">Offense and defense: ${unit(sport)} scored and allowed per game compared with an average team, adjusted for opponents and home games. Expected win %: what the scoring margin usually produces (Pythagorean formula fit on past seasons). Wins vs expected: positive means more wins than the margin explains (often close-game luck).</p>
+ <div class="tmbtns"><button class="ghost" type="button" onclick="location.hash='vs/${sport}/${E(id)}/${E(D.order.find(t=>t!==id))}'">Compare with another team</button>${(B.ODDS||[]).includes(sport)&&(D.rest||[]).length?`<button class="ghost" type="button" onclick="location.hash='s/${sport}/odds'">Playoff odds</button>`:''}${N.length||(D.rest||[]).length?`<button type="button" class="ghost" data-cal="${E(sport+'|'+id)}">Add games to my calendar</button>`:''}</div>
  ${chart}
  ${N.length?`<h3>Coming up</h3><div class="sglist">${N.map(g=>{const home=g.h===id,o=home?g.a:g.h,p=g.p==null?null:home?g.p:1-g.p;return `<a class="tmrow" href="#g/${sport}/${E(g.id)}"><span class="tmd">${d0(g.t)}</span><span class="btm2">${home?'vs':'at'} ${tLogo(D,o)} ${E(tName(D,o))}</span><b class="tmr">${pc(p)}</b><span class="tmo"><small>BFS win chance${g.line?` · line ${E(g.line)}`:''}${g.tv?` · ${E(g.tv)}`:''}</small></span></a>`}).join('')}</div>`:''}
  <h3>Results <small class="bmut">BFS picked ${right} of ${dec} right · tap a game for its box score</small></h3><div class="sglist">${G.slice().reverse().map(g=>{const r=g.ms>g.ts?'W':g.ms<g.ts?'L':'T';return `<a class="tmrow" href="#g/${sport}/${E(g.id)}"><span class="tmd">${d0(g.t)}</span><span class="btm2">${g.home?'vs':'at'} ${tLogo(D,g.opp)} ${E(tName(D,g.opp))}${g.post===2?' <small class="bmut">doesn\'t count in the standings</small>':g.post?' <small class="bmut">playoffs</small>':''}</span><b class="tmr r${r==='T'?'D':r}">${r} ${g.ms}-${g.ts}</b><span class="tmo"><small>BFS before: ${pc(g.p)} to win${g.p!=null&&g.ms!==g.ts?((g.p>.5)===(g.ms>g.ts)?' ✓':' ✗'):''}</small></span></a>`}).join('')||'<p class="bmut">No games yet this season.</p>'}</div>

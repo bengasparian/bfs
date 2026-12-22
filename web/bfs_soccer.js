@@ -76,6 +76,7 @@ async function showTeam(sport,id){
  const sts=(S&&S.stories||[]).filter(s=>s.sport===sport&&(s.team===id||(s.teams||[]).includes(id))).slice(0,4);
  const chances=eu?[['Win the league',m.p1],[`Top ${R.top}`,m.ptop],['Relegated',m.prel]]:[["Supporters' Shield",m.p1],['Make the playoffs',m.ppo]];
  B.ov(`<div class="tmh" style="--tc:${BFSC.vis(m.c,m.c2)}">${B.logo(m.logo,m.ab,'tlb')}<div><h2>${E(m.n)}</h2><div class="bmut">${E(SP[sport].n)}${m.pos?' · '+ord(m.pos):''} · ${m.pts} pts · ${E(m.rec)}</div></div><div class="tmp"><b>${sg(m.P,2)}</b><small>BFS Power · ${ord(m.rk)}</small></div></div>
+ <div class="tmbtns"><button class="ghost" type="button" onclick="location.hash='vs/${sport}/${E(id)}/${E(D.order.find(t=>t!==id))}'">Compare with another team</button><button type="button" class="ghost" data-cal="${E(sport+'|'+id)}">Add games to my calendar</button></div>
  <div class="bstat">${[['Attack',sg(m.off,2)],['Defense',sg(m.def,2)],['Goal difference',sg(m.gd,0)],['Projected points',m.xpts!=null?Math.round(m.xpts):'–'],...chances.map(([k,p])=>[k,pc(p)])].map(x=>`<div><small>${x[0]}</small><b>${x[1]}</b></div>`).join('')}</div>
  <p class="bmut">Attack and defense: goals scored and allowed per match compared with an average ${E(SP[sport].n)} team, adjusted for opponents and home games (+ is better for both). The chances come from 10,000 simulations of the rest of the season. Form: ${form(m.form)}</p>
  ${chart}

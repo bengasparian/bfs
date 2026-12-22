@@ -108,7 +108,7 @@ def bball_cands(sp, k, y, T, P, seen, frac, old=False):
     elif k == "mip":
         if P is None: return None, None
         c = T[reg].join(P[["gs", "mn", "pts", "gp"]], rsuffix="0", how="inner"); c = c[(c.gp0 >= 20) & (c.gs0 <= 16)].copy(); c["d"] = c.gs - c.gs0; c["dp"] = c.pts - c.pts0; c["dm"] = c.mn - c.mn0
-        c["s"] = z(c.d) + z(c.gs); c = c.nlargest(40, "s"); F = {"d": z(c.d), "dp": z(c.dp), "gs": z(c.gs), "pts": z(c.pts), "dm": z(c.dm), "win": z(c.win)}
+        c["s"] = z(c.d) + z(c.gs); c = c.nlargest(40, "s"); F = {"d": z(c.d), "dp": z(c.dp), "gs": z(c.gs), "pts": z(c.pts), "dm": z(c.dm), "win": z(c.win), "gp1": z(c.gp / c.tg)}
     if k in ("mvp", "dpoy"): F["prev"] = won_before(sp, k, y, c.n)
     return c, pd.DataFrame(F, index=c.index)
 
@@ -216,7 +216,7 @@ def nhl_cands(sp, k, y, T, P, seen, frac):
         T["last"] = P.gsaa.reindex(T.index).fillna(0) if P is not None and "gsaa" in P else 0.0; c = T[G & (T.gp >= .4 * T.tg)].copy(); F = {"gsaa": z(c.gsaa), "svp": z(c.svp), "w": z(c.w), "gp": z(c.gp), "last": z(c["last"])}
     elif k == "norris":
         T["last"] = (P.pts.fillna(0) / P.mgp).reindex(T.index).fillna(0) if P is not None else 0.0; c = T[(T.pos == "D") & (T.gp >= .6 * T.tg)].copy(); c["s"] = z(c.pts) + z(c.t); c = c.nlargest(40, "s")
-        F = {"pts": z(c.pts), "g": z(c.g), "t": z(c.t), "pm": z(c.pm), "win": z(c.win), "last": z(c["last"])}
+        F = {"pts": z(c.pts), "g": z(c.g), "t": z(c.t), "last": z(c["last"])}      # plus-minus and the team's record were tried: leaving them out called the ballots of later seasons better
     elif k == "calder":
         a = T[~G & ~T.index.isin(seen) & (T.gp >= .4 * T.tg)].nlargest(25, "pts"); b = T[G & ~T.index.isin(seen) & (T.gp >= .3 * T.tg)]; c = pd.concat([a, b]); g = c.pos == "G"; dd = c.pos == "D"
         F = {"pts": zz(c.pts, ~g), "g": zz(c.g, ~g), "t": zz(c.t, ~g), "dman": dd.astype(float), "gsaa": pd.Series(np.where(g, c.gsaa.fillna(0) / 10, 0.0), c.index), "goalie": g.astype(float), "win": z(c.win)}
@@ -275,7 +275,7 @@ def mlb_cands(sp, k, y, T, P, seen, frac):
     elif kk == "cy":
         c = T[T.ip >= .3 * T.tg].nlargest(35, "pit").copy(); F = {"pit": z(c.pit), "ra": z(-c.ra9), "fip": z(-c.fip), "ip": z(c.ip), "k": z(c.pk), "gw": z(c.gw), "last": z(c["last"])}
     else:
-        c = T[~T.index.isin(seen) & ((T.pa >= 1.2 * T.tg) | (T.ip >= .22 * T.tg))].nlargest(25, "war").copy(); m = c.pa >= 1.2 * c.tg; F = {"war": z(c.war), "bat": z(c.bat), "hr": z(c.hr), "win": z(c.win), "hit": m.astype(float), "k": z(c.pk)}
+        c = T[~T.index.isin(seen) & ((T.pa >= 1.2 * T.tg) | (T.ip >= .22 * T.tg))].nlargest(25, "war").copy(); m = c.pa >= 1.2 * c.tg; F = {"war": z(c.war), "bat": z(c.bat), "hr": z(c.hr), "rbi": pd.Series(np.where(m, z(c.rbi.where(m)).fillna(0), 0.0), c.index), "win": z(c.win), "hit": m.astype(float), "k": z(c.pk)}
     F["prev"] = c["prev"] if "prev" in c else 0.0 * c.war
     if kk == "roy": F.pop("prev")
     return c, pd.DataFrame(F, index=c.index)

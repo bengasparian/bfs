@@ -7,7 +7,7 @@ MODES = {"phone": ({"width": 390, "height": 844}, True), "wide": ({"width": 844,
 arg = [a for a in sys.argv[1:] if a in MODES]; url = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:8790/local.html")
 if not arg:
     P = [subprocess.Popen([sys.executable, __file__, m, url]) for m in MODES]; sys.exit(max(p.wait() for p in P))
-PAGES = ["", "#players", "#news", "#help/trends", "#learn/sources", "#s/all/news", "#s/nba", "#s/nba/power", "#s/nba/leaders", "#s/nba/awards", "#s/nba/players", "#s/nfl/players", "#s/nhl/players", "#s/mlb/players",
+PAGES = ["", "#players", "#news", "#help/trends", "#learn/sources", "#s/all/news", "#s/nba", "#s/nba/power", "#s/nba/odds", "#s/nfl/odds", "#vs/nba/2/13", "#s/nba/leaders", "#s/nba/awards", "#s/nba/players", "#s/nfl/players", "#s/nhl/players", "#s/mlb/players",
          "#s/nhl/fantasy", "#s/epl/table", "#s/ncaam/rankings", "#s/mma", "#s/boxing", "#s/play/games", "#s/play/shop", "#community"]
 # how far everything on the page has scrolled, and whether the thing under the finger could still go down
 SUM = "()=>{let s=scrollY;document.querySelectorAll('*').forEach(e=>{if(e.scrollTop)s+=e.scrollTop});return s}"
