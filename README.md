@@ -110,12 +110,19 @@ seasons and scored on newer ones (`research/players_*.py`, results in `sports/pl
 It covers the NBA, WNBA, NHL, NFL, MLB, college football, men's college basketball and the Premier League; the UFC and boxing
 have their own ratings.
 
+Baseball hitters are adjusted for the ballparks they hit in (`mlb_parks`, learned from four seasons of scores). In a test on how
+hitters did the next season in road games only (`research/park_bt.py`) it was better in 9 of 9 seasons. For pitchers it changed
+nothing (4 of 9), so they are not adjusted.
+
 ## Award races (`sports/races.py`, `sports/awards_live.py`)
 Twenty-two votes in seven leagues, all with one method: a conditional logit learned from **full voting results**, not only winners
 (`research/award_votes.py` collects them, `research/awards_fit.py` fits and tests). Every past season is predicted from earlier
 votes only, at a quarter, half, three quarters and the end of the season, and the chances shown are calibrated on those
 predictions. Races for statistical awards (the Rocket Richard and so on) come from the leaderboards. Once a winner is announced
 the page finds it and shows it next to BFS's final list. Each race's page shows how often its No. 1 went on to win.
+
+Tried and left out: adjusting baseball numbers for the ballpark. Voters don't, and the races called past votes slightly worse with
+it. The rookie race misses mostly on pitchers voters loved for a short, dominant season; eleven other mixes did no better.
 
 ## Playoff odds (`web/bfs_sim.js`, `web/bfs_tools.js`)
 The rest of each season is played 4,000 times in the visitor's browser (in the background) with BFS's own game chances and each

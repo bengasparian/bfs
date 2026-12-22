@@ -272,16 +272,37 @@ POSADJ = {"C": 12.5, "SS": 7.5, "2B": 2.5, "3B": 2.5, "CF": 2.5, "LF": -7.5, "RF
 FPOS = {2: "C", 3: "1B", 4: "2B", 5: "3B", 6: "SS", 7: "LF", 8: "CF", 9: "RF"}
 
 
+_PK = {}
+
+
+def mlb_parks(y, now=False):
+    """how many runs each ballpark adds, by venue id (1.10 = a tenth more than an average park). One ridge regression on the final scores of the
+    four seasons before y (and y itself so far, when it is this season): runs = the two teams that season + the park, the park held back as if it
+    also had 60 average games. Checked on 2018-2026: it missed the next season's park effect by .078, calling every park average missed by .100"""
+    if (y, now) in _PK: return _PK[y, now]
+    Q = []
+    for t in range(y - 4, y + (1 if now else 0)):
+        g = S.sdv("mlb_schedules", f"mlb_schedule_{t}", refresh=now and t == y)
+        if g is None: continue
+        g = g[(g.game_type == "R") & g.detailed_state.isin(["Final", "Completed Early"])].drop_duplicates("game_pk"); r = (g.home_score + g.away_score).astype(float)
+        if len(g) > 100: Q.append(pd.DataFrame({"h": g.home_team_id.astype(str) + f"_{t}", "a": g.away_team_id.astype(str) + f"_{t}", "v": g.venue_id, "x": r / r.mean() - 1}))
+    if not Q: return pd.Series(dtype=float)
+    q = pd.concat(Q); n = len(q); t = pd.factorize(pd.concat([q.h, q.a]))[0].reshape(2, n); v, V = pd.factorize(q.v); nt = t.max() + 1; X = np.zeros((n, nt + len(V))); i = np.arange(n); X[i, t[0]] = 1; X[i, t[1]] += 1; X[i, nt + v] = 1
+    b = np.linalg.solve(X.T @ X + 60 * np.eye(X.shape[1]), X.T @ q.x.to_numpy(float)); _PK[y, now] = pd.Series(1 + b[nt:], V); return _PK[y, now]
+
+
 def mlb_table(y, now):
     d = S.sdv("mlb_pbp", f"mlb_pbp_{y}", refresh=now); x = S.sdv("mlb_hitting_models", f"mlb_expected_stats_{y}", refresh=now); xe = S.sdv("mlb_pitching_models", f"mlb_xera_{y}", refresh=now)
     f = S.sdv("mlb_fielding_models", f"mlb_oaa_{y}", refresh=now); fr = S.sdv("mlb_fielding_models", f"mlb_catcher_framing_{y}", refresh=now)
     if any(v is None for v in (d, x, xe, f, fr)): return None
     d = d[d.event_type.notna()].copy(); e = d.event_type; d = d[~(e.isin(NOTPA) | e.str.startswith("pickoff") | e.str.startswith("caught_stealing"))]; e = d.event_type
-    d["w"] = e.map(WOBA).fillna(0); d["k"] = e.str.startswith("strikeout").astype(float); d["bb"] = e.eq("walk").astype(float); d["hr"] = e.eq("home_run").astype(float)
+    g = S.sdv("mlb_schedules", f"mlb_schedule_{y}", refresh=now)
+    d["pf"] = d.game_pk.map(g.drop_duplicates("game_pk").set_index("game_pk").venue_id).map(mlb_parks(y, now)).fillna(1.0) ** .5 if g is not None else 1.0      # runs go with the square of what a plate appearance is worth
+    d["w"] = e.map(WOBA).fillna(0); d["wp"] = d.w / d.pf; d["k"] = e.str.startswith("strikeout").astype(float); d["bb"] = e.eq("walk").astype(float); d["hr"] = e.eq("home_run").astype(float)
     d["h"] = e.isin(["single", "double", "triple", "home_run"]).astype(float); d["tb"] = e.map({"single": 1, "double": 2, "triple": 3, "home_run": 4}).fillna(0); d["obp"] = (d.h + e.isin(["walk", "hit_by_pitch"])).astype(float)
     d["ab"] = (~e.isin(["walk", "hit_by_pitch", "sac_fly", "sac_fly_double_play"])).astype(float)
-    ag = dict(den=("w", "size"), w=("w", "sum"), k=("k", "sum"), bb=("bb", "sum"), hr=("hr", "sum"), h=("h", "sum"), tb=("tb", "sum"), ob=("obp", "sum"), ab=("ab", "sum"), gp=("game_pk", "nunique"))
-    b = d.groupby("batter_id").agg(**ag); b["xw"] = x.set_index("batter").xwoba.astype(float).reindex(b.index) * b.den; b["xw"] = b.xw.fillna(b.w); lg = d.w.mean()
+    ag = dict(den=("w", "size"), pf=("pf", "mean"), w=("w", "sum"), k=("k", "sum"), bb=("bb", "sum"), hr=("hr", "sum"), h=("h", "sum"), tb=("tb", "sum"), ob=("obp", "sum"), ab=("ab", "sum"), gp=("game_pk", "nunique"))
+    b = d.groupby("batter_id").agg(**{**ag, "w": ("wp", "sum")}); b["xw"] = x.set_index("batter").xwoba.astype(float).reindex(b.index) * b.den / b.pf; b["xw"] = b.xw.fillna(b.w); lg = d.wp.mean()          # hitters count for what they did in an average park: it called their next season on the road better in 9 of 9 tests; for pitchers it changed nothing (4 of 9)
     f = f.assign(fielder_id=f.fielder_id.astype(float).astype(int), p=f.position.astype(int).map(FPOS)); fr = fr.assign(catcher_id=fr.catcher_id.astype(float).astype(int)); fr = fr.groupby("catcher_id", as_index=False)[["framing_runs", "takes"]].sum(); o = f.groupby("fielder_id").agg(oaa=("oaa", "sum"), opp=("opportunities", "sum")); mp = f.sort_values("opportunities").drop_duplicates("fielder_id", keep="last").set_index("fielder_id").p
     b["oaa"] = o.oaa.reindex(b.index).fillna(0) * .85; b["frm"] = fr.set_index("catcher_id").framing_runs.reindex(b.index).fillna(0); caught = b.index.isin(fr[fr.takes > 1500].catcher_id)
     b["pos"] = np.where(caught, "C", mp.reindex(b.index).where(o.opp.reindex(b.index).fillna(0) >= .35 * b.den, "DH")); b["pos"] = b.pos.fillna("DH")
@@ -318,7 +339,7 @@ def mlb(cur):
     R, info = rate(X, cur, {"BAT": {"w": {"runs": 1.0}, "dec": M["bat"]["dec"], "reg": M["bat"]["reg"], "acc": M["bat"]["acc"]}, "PIT": {"w": {"runs": 1.0}, "dec": M["pit"]["dec"], "reg": M["pit"]["reg"], "acc": M["pit"]["acc"]}}, {"BAT": 270, "PIT": 300})
     a = X.sort_values("season").drop_duplicates("pid", keep="last").set_index("pid"); T = R.join(a.drop(columns=["grp", "den", "season", "runs"]), on="pid"); cs = set(X[X.season == cur].pid)
     T["grp"] = T.pos; T["nm"] = T.pid.str[1:].map(K).fillna(T.nm); T["avg"] = T.h / T.ab; T["obp"] = T.ob / T.den; T["slg"] = T.tb / T.ab; T["ops"] = T.obp + T.slg; den = T.den.replace(0, np.nan)
-    T["wo"] = T.w / den; T["xwo"] = T.xw / den; T["fr"] = T.fb; T["kp"] = 100 * T.k / den; T["bp"] = 100 * T.bb / den; isb = T.pid.str[0] == "b"
+    T["wo"] = T.w * T.pf / den; T["xwo"] = T.xw * T.pf / den; T["fr"] = T.fb; T["kp"] = 100 * T.k / den; T["bp"] = 100 * T.bb / den; isb = T.pid.str[0] == "b"
     for f in ("hr", "avg", "ops", "xwo", "fr"): T.loc[~isb, f] = np.nan
     T["xwa"] = (T.xw / den).where(~isb); T["xer"] = T.era.where(~isb); T["bf"] = T.den.where(~isb); T["pa"] = T.den.where(isb); T.loc[~T.pid.isin(cs), ["gp", "hr", "avg", "ops", "kp", "bp", "fr"]] = np.nan
     A, N, _ = rosters("mlb"); inj = hurt("mlb"); PIT = ("SP", "RP", "P", "CL")
