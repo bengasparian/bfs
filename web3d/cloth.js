@@ -15,10 +15,38 @@ float over(float x,float a){float w=fwidth(x)*.7+1e-5;return smoothstep(a-w,a+w,
 `;
 // hooks a pattern into three's own lighting: `body` sets col, rgh (roughness) and hgt (height in metres, for bumps)
 // extra.keepMap: a floor or a field (its own picture, no numbers per point); extra.out: a last word on the finished colour
-export function hook(m,key,body,uni={},extra={}){m.vertexColors=!extra.keepMap;
+// ------------------------------------------------------------------ one body for every part of him
+// Each player has his own build: x muscle (0 lean .. 1 jacked), y weight carried at the middle (0 none .. 1 a lineman), z neck and
+// shoulders, w limbs. Skin, cloth and pads all swell by the same field, worked out from where a point sits on the resting body, so
+// nothing pokes through anything. The cloth also moves: five springs (shirt tail, each leg of the shorts, each sleeve) trail the body,
+// and the folds follow what the arms, spine and hips are doing.
+const BODY=`uniform vec4 uBody;
+float gs(float x,float c,float s){x=(x-c)/s;return exp(-x*x);}
+float bodyAmt(vec3 p,vec3 n){float ax=abs(p.x),arm=smoothstep(.19,.25,ax)*step(1.2,p.y),tr=(1.-smoothstep(.17,.24,ax))*step(.93,p.y)*(1.-smoothstep(1.46,1.50,p.y)),leg=1.-smoothstep(.90,.97,p.y),m=uBody.x,h=uBody.y,o=0.;
+ o+=arm*(1.-smoothstep(.66,.74,ax))*(m*(.013*gs(ax,.24,.055)+.011*gs(ax,.345,.07)+.008*gs(ax,.555,.06))+uBody.w*.006+h*.012*gs(ax,.33,.13));
+ o+=tr*(m*(.013*gs(p.y,1.335,.07)*max(0.,n.z)+.014*gs(p.y,1.27,.09)*abs(n.x)+.010*gs(p.y,1.36,.08)*max(0.,-n.z))+h*(.052*gs(p.y,1.09,.13)*(.35+.65*max(0.,n.z))+.018*gs(p.y,1.30,.12)));
+ o+=(1.-smoothstep(.20,.26,ax))*uBody.z*(.016*gs(p.y,1.475,.035)*step(.02,ax)+.011*gs(p.y,1.525,.030));
+ o+=leg*smoothstep(.14,.24,p.y)*(m*(.012*gs(p.y,.76,.11)*(.6+.4*n.z)+.009*gs(p.y,.41,.07)*(.45+.55*max(0.,-n.z)))+uBody.w*.005+h*(.020*gs(p.y,.86,.12)+.009*gs(p.y,.42,.12)));return o;}
+`;
+const V4=(...a)=>({value:new THREE.Vector4(...a)}),still=()=>({uBody:V4(0,0,0,0),uLag:{value:Array.from({length:5},()=>new THREE.Vector3())},uAct:V4(0,0,0,0),uHip:V4(0,0,0,0),uT:{value:0}});
+let CUR=still();
+export function dress(b){CUR=still();if(!b)return CUR;CUR.uBody.value.set(b.muscle??.5,b.weight??0,b.neck??.5,b.limb??0);return CUR}
+// the springs: what the cloth hangs from, how far it may swing, how stiff it is and how slowly it settles
+const HANG=[['Hips',null,.0,.075,95,9],['LeftUpLeg','LeftLeg',.62,.085,80,7.5],['RightUpLeg','RightLeg',.62,.085,80,7.5],['LeftArm','LeftForeArm',.55,.040,160,11],['RightArm','RightForeArm',.55,.040,160,11]];
+const _p=new THREE.Vector3(),_e=new THREE.Vector3(),_f=new THREE.Vector3(),_iq=new THREE.Quaternion();
+export function swing(ath,dt){const U=ath.dyn;if(!U||dt<=0)return;const B=ath.bones,K=U.s||(U.s=HANG.map(()=>({x:null,v:new THREE.Vector3()})));dt=Math.min(dt,.05);U.uT.value+=dt;ath.model.getWorldQuaternion(_iq).invert();
+ HANG.forEach(([a,b,at,mx,k,c],i)=>{const A=B[a],Z=b&&B[b];if(!A)return;_p.setFromMatrixPosition(A.matrixWorld);if(Z){_e.setFromMatrixPosition(Z.matrixWorld);_f.copy(_e).sub(_p);_p.addScaledVector(_f,at);_f.normalize()}const s=K[i];if(!s.x||s.x.distanceToSquared(_p)>.36){s.x=_p.clone();s.v.set(0,0,0)}
+  // cloth has weight: under a raised thigh or arm it hangs straight down from it
+  const lift=Z?Math.sqrt(Math.max(0,1-Math.max(0,-_f.y)**2)):0,n=Math.max(1,Math.ceil(dt/.012)),h=dt/n;for(let q=0;q<n;q++){s.v.x+=((_p.x-s.x.x)*k-s.v.x*c)*h;s.v.y+=((_p.y-s.x.y)*k-s.v.y*c-k*lift*(i<3?.040:.014))*h;s.v.z+=((_p.z-s.x.z)*k-s.v.z*c)*h;s.x.addScaledVector(s.v,h)}
+  _e.copy(s.x).sub(_p);const l=_e.length();if(l>mx){_e.multiplyScalar(mx/l);s.x.copy(_p).add(_e);s.v.multiplyScalar(.6)}U.uLag.value[i].copy(_e).applyQuaternion(_iq)});
+ // what the joints are doing, for the folds: arms up, how far the chest is turned from the hips, how bent he is, each hip
+ const dir=(a,b)=>{_p.setFromMatrixPosition(B[a].matrixWorld);return _e.setFromMatrixPosition(B[b].matrixWorld).sub(_p).normalize().applyQuaternion(_iq)},z=1-Math.exp(-dt*14),to=(o,k,v)=>{o[k]+=(v-o[k])*z},W=U.uAct.value,H=U.uHip.value;
+ to(W,'x',dir('LeftArm','LeftForeArm').y*.5+.5);to(W,'y',dir('RightArm','RightForeArm').y*.5+.5);dir('LeftShoulder','RightShoulder');const a1=Math.atan2(_e.z,-_e.x);dir('LeftUpLeg','RightUpLeg');const a0=Math.atan2(_e.z,-_e.x);to(W,'z',Math.max(-1,Math.min(1,Math.atan2(Math.sin(a1-a0),Math.cos(a1-a0))*1.4)));to(W,'w',1-Math.max(0,dir('Hips','Neck').y));
+ to(H,'x',Math.max(0,dir('LeftUpLeg','LeftLeg').z));to(H,'y',Math.max(0,dir('RightUpLeg','RightLeg').z));to(H,'z',-dir('LeftLeg','LeftFoot').z);to(H,'w',-dir('RightLeg','RightFoot').z)}
+export function hook(m,key,body,uni={},extra={}){m.vertexColors=!extra.keepMap;const D=extra.keepMap?null:CUR;if(D)uni={...uni,...D};
  m.onBeforeCompile=s=>{Object.assign(s.uniforms,uni);
-  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vB;varying vec3 vBN;'+(extra.vpars||'')).replace('#include <begin_vertex>','#include <begin_vertex>\nvB=position;vBN=normal;'+(extra.vert||''));
-  let f=s.fragmentShader.replace('#include <common>','#include <common>\n'+NOISE+(extra.pars||''))
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vB;varying vec3 vBN;'+(D?BODY:'')+(extra.vpars||'')).replace('#include <begin_vertex>','#include <begin_vertex>\nvB=position;vBN=normal;'+(D?'transformed+=normal*bodyAmt(position,normal);':'')+(extra.vert||'')).replace('#include <skinning_vertex>','#include <skinning_vertex>\n'+(extra.skin||''));
+  let f=s.fragmentShader.replace('#include <common>','#include <common>\n'+NOISE+(D?'uniform vec4 uBody,uAct,uHip;\n':'')+(extra.pars||''))
    .replace('#include <color_fragment>',`vec3 B=vB,col=diffuseColor.rgb;float ax=abs(B.x),ao=${extra.keepMap?'1.':'clamp(vColor.r,0.,1.)'},hem=${extra.keepMap?'0.':'clamp(vColor.g,0.,1.)*.06'},rgh=roughness,hgt=0.,mtl=metalness;\n${body}\ndiffuseColor.rgb=col;`)
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=rgh;').replace('#include <metalnessmap_fragment>','float metalnessFactor=mtl;')
    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
@@ -45,6 +73,19 @@ if(hd>.5){vec3 k=texture2D(uMap,vec2((vMapUv.x-.625)/.375,1.-(vMapUv.y-.15625)/.
  col=mix(col,uHair*1.4,k.g*.93);hgt+=k.g*vn(B*vec3(500.,900.,500.))*.0004;
  float bd=clamp(k.b*2.08,0.,1.)*(1.-step(.52,k.b)),sc=smoothstep(.55,.95,k.b);
  col=mix(col,mix(col*.52,uHair,.35),clamp(bd*uBeard*grain,0.,.85));col=mix(col,uHair*1.15,clamp(sc*uScalp*(.55+.6*grain),0.,.96));rgh=mix(rgh,.8,sc*uScalp*.7);}
+{ // the muscles under the skin: deltoid, biceps and triceps with the groove between them, forearm, quads, knee, calf, collarbones, neck
+ float m=.35+.85*uBody.x,mh=0.,arm=smoothstep(.185,.225,ax)*smoothstep(1.2,1.3,B.y);vec2 a2=vec2(B.z+.022,B.y-1.437);float th=atan(a2.y,a2.x);   // 0 = the front of the arm (biceps), +-pi = the back (triceps)
+ float up=exp(-pow((ax-.345)/.075,2.)),gr=exp(-pow((abs(abs(th)-1.62))/.26,2.));mh+=arm*up*(.0042*exp(-pow(th/.8,2.))+.0040*exp(-pow((3.1416-abs(th))/.8,2.))-.0034*gr);
+ float dl=ax-(.285+.030*cos(th*2.));mh+=arm*(-.0030*exp(-pow(dl/.012,2.))+.0030*exp(-pow((ax-.235)/.035,2.)));
+ float fa=exp(-pow((ax-.545)/.075,2.));mh+=arm*fa*(.0030*cos(th*2.+.6)-.0022*exp(-pow((th-.9)/.22,2.))-.0018*exp(-pow((th+2.1)/.22,2.)));mh+=arm*.0024*exp(-pow((ax-.472)/.018,2.))*smoothstep(1.4,2.2,abs(th));
+ float vn1=abs(B.z+.022-.018-.010*sin(ax*34.)),vn2=abs(B.y-1.437-.012-.012*sin(ax*27.+1.));mh+=arm*uBody.x*.0011*smoothstep(.44,.52,ax)*(1.-smoothstep(.70,.76,ax))*(exp(-pow(vn1/.0022,2.))*step(0.,B.y-1.437)+exp(-pow(vn2/.0022,2.))*step(0.,B.z+.022));
+ float lx=B.x-sign(B.x)*.104,in_=-lx*sign(B.x);float qd=(1.-smoothstep(.90,.95,B.y))*smoothstep(.12,.16,B.y),fr_=smoothstep(-.012,.012,B.z);
+ mh+=qd*fr_*(.0030*exp(-pow((B.y-.62)/.035,2.)-pow((in_-.030)/.022,2.))+.0024*exp(-pow((B.y-.655)/.05,2.)-pow((in_+.036)/.022,2.))-.0026*exp(-pow((B.y-.70)/.10,2.))*exp(-pow((abs(lx)-.020)/.007,2.)));
+ mh+=qd*fr_*(.0050*exp(-pow((B.y-.530)/.022,2.)-pow(lx/.022,2.))-.0028*exp(-pow((B.y-.498)/.010,2.))*exp(-pow(lx/.035,2.))+.0026*exp(-pow(lx/.008,2.))*smoothstep(.16,.22,B.y)*(1.-smoothstep(.44,.48,B.y)));
+ mh+=qd*(1.-fr_)*(.0040*exp(-pow((B.y-.415)/.055,2.)-pow((abs(lx)-.022)/.018,2.))-.0034*exp(-pow((B.y-.40)/.07,2.))*exp(-pow(lx/.007,2.))-.0030*exp(-pow((B.y-.335)/.014,2.)));
+ float tr=(1.-smoothstep(.17,.21,ax))*smoothstep(.98,1.04,B.y)*(1.-smoothstep(1.53,1.57,B.y)),cb=smoothstep(.012,.035,ax)*(1.-smoothstep(.13,.18,ax))*smoothstep(-.02,.02,B.z);mh+=tr*cb*(.0024*exp(-pow((B.y-1.452-.10*(ax-.09))/.010,2.))-.0016*exp(-pow((B.y-1.470-.10*(ax-.09))/.012,2.)));
+ mh+=tr*smoothstep(1.455,1.485,B.y)*.0026*exp(-pow((ax-.030-(B.y-1.455)*.35)/.012,2.))*smoothstep(-.03,.02,B.z);
+ mh*=m*(1.-smoothstep(1.50,1.54,B.y)*(1.-smoothstep(.12,.16,ax)));hgt+=mh;col*=1.+clamp(mh*70.,-.20,.10);}
 if(uKit.x>.5){float g=over(ax,.752);col=mix(col,uGlove*(.85+.3*fbm(B*160.)),g);rgh=mix(rgh,.7,g);hgt+=g*(vn(B*300.)-.5)*.0004+.0012*band(ax,.752,.775);}
 if(uKit.y>.5){float g=band(ax,.700,.742)*step(1.2,B.y);col=mix(col,uBand,g);rgh=mix(rgh,.95,g);hgt+=g*(.002+.0004*sin(ax*2600.));}
 `,u,{wrap:true,pars:'uniform sampler2D uMap;uniform vec3 uHair,uGlove,uBand;uniform float uBeard,uScalp,uSeed;uniform vec2 uKit;varying vec2 vMapUv;',vpars:'varying vec2 vMapUv;',vert:'vMapUv=uv;',light:'reflectedLight.indirectDiffuse*=vec3(1.05,.99,.96);reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(1.18,.92,.86),1.-ao);'})}
@@ -65,8 +106,23 @@ export const PART={shirt:0,pants:1,sock:2,glove:3,belt:4,cap:5,sleeve:6};
 export function clothMat(part,style,a,b,c,num){const none=clothMat.none||(clothMat.none=new THREE.DataTexture(new Uint8Array(4),1,1));
  return hook(new THREE.MeshStandardMaterial({color:a,roughness:.82}),'bfs-cloth',`
 vec3 A=col,T=uB,U=uC;float n=fbm(B*70.),fr=length(fwidth(B)),fine=1.-smoothstep(.0008,.0030,fr);bool fnt=vBN.z>0.;
-hgt=(fbm(B*vec3(30.,17.,30.))-.5)*.0042+(fbm(B*vec3(75.,48.,75.))-.5)*.0011;
+hgt=(fbm(B*vec3(22.,11.,22.))-.5)*.0026+(fbm(B*vec3(75.,48.,75.))-.5)*.0008;
 float knit=sin(B.x*2100.)*sin(B.y*2100.+B.z*1200.);hgt+=fine*knit*.00012;
+{ // folds: where the cloth is pulled it runs in straight lines from what pulls it; where there is too much of it, it piles up
+ float F=0.,wp=(fbm(B*vec3(7.,5.,7.))-.5)*1.2,wq=(fbm(B*19.+4.)-.5),tight=uS==3?.45:uS==4?.85:1.;
+ if(uP==0){float s=B.x>0.?1.:-1.,rais=B.x>0.?uAct.x:uAct.y;vec2 c=vec2(ax-.185,B.y-1.345);float r=length(c),an=atan(c.x*-1.,-c.y);
+  F+=ridge(an*1.75+wp*.8)*exp(-pow((r-.105)/.085,2.))*smoothstep(.02,.07,r)*(.35+.9*rais)*(1.-smoothstep(.20,.26,ax));                                   // from the armpit
+  F+=ridge(ax*10.+B.z*6.+wp*1.5+B.y*2.)*(1.-smoothstep(1.02,1.34,B.y))*step(ax,.24)*(uS==3?.30:uS==4?.55:.95);                // hanging drape
+  float w0=uS==3||uS==4?1.075:1.03;F+=ridge(B.y*13.+wp*1.7+ax*2.5)*exp(-pow((B.y-w0)/.075,2.))*step(ax,.23)*(.22+2.2*uAct.w);                            // bunched at the waist
+  F+=ridge(B.x*(B.z>0.?8.:-8.)*sign(uAct.z)+B.y*10.+wp*1.2)*exp(-pow((B.y-1.17)/.13,2.))*abs(uAct.z)*1.5*step(ax,.24);   // wrung by the turn of the chest
+  F+=ridge(ax*19.+wp*1.5)*smoothstep(.24,.30,ax)*(uS==5?.85:.40)*(1.-smoothstep(.72,.76,ax));                          // rings on the sleeve
+ }else if(uP==1){float hf=B.x>0.?uHip.x:uHip.y,kn=B.x>0.?uHip.z:uHip.w;vec2 c=vec2(ax-.055,B.y-.885);float r=length(c),an=atan(c.x,-c.y);
+  F+=ridge(an*1.6+wp*.8)*smoothstep(.02,.06,r)*exp(-pow((r-.11)/.09,2.))*(.35+1.2*hf);                                                      // from the crotch
+  F+=ridge((B.y+ (ax-.1)*.5)*14.+wp*1.5)*exp(-pow((B.y-.90)/.05,2.))*step(0.,B.z)*hf*1.3;                               // the crease of a lifted hip
+  if(uS==1||uS==2||uS==5)F+=ridge(atan(B.z,ax-.104)*1.27+wp*1.3+B.y*2.)*(1.-smoothstep(.62,.86,B.y))*.85;                  // shorts hang in flutes
+  else{F+=ridge(B.y*19.+wp*1.6+ax*4.)*exp(-pow((B.y-.53)/.055,2.))*(.18+1.4*max(0.,kn));if(uS==4)F+=ridge(atan(B.z,ax-.104)*1.27+wp*1.4)*.55*smoothstep(.30,.42,B.y)*(1.-smoothstep(.75,.9,B.y))+ridge(B.y*17.+wp*1.8)*(1.-smoothstep(.30,.46,B.y))*.8;}
+ }else if(uP==6)F+=ridge(ax*17.+wp*1.6)*.6;
+ F=F*tight*(1.+.5*wq);hgt+=F*.0088;col*=1.+clamp((F-.45)*.20,-.11,.07);}
 if(uP==0){
  float neck=step(ax,.17)*step(1.40,B.y),arm=step(.20,ax),bot=1.-step(1.12,B.y);
  if(uS==1){col=mix(col,T,band(hem,.0,.013)*(1.-bot));col=mix(col,U,band(hem,.013,.0165)*(1.-bot));float sd=1.-smoothstep(.030,.034,abs(B.z+.012)-.02*(1.22-B.y));col=mix(col,T,sd*step(.10,ax)*step(B.y,1.27)*.95);hgt+=fine*.0002*step(.35,vn(B*900.));}
@@ -95,7 +151,14 @@ else if(uP==5){vec3 q=B-vec3(0.,1.702,.006);float an=atan(q.x,q.z),sm=abs(fract(
  vec2 t=vec2(.5+q.x/.075,(q.y-.012)/.052);if(q.z>.08&&uN.z>.5&&t.x>0.&&t.x<1.&&t.y>0.&&t.y<1.){vec4 l=texture2D(uNum,t);col=mix(col,l.rgb,l.a);hgt+=l.a*.0016;}}
 else if(uP==6){col=mix(col,T,band(hem,.0,.02)*step(.6,ax));rgh=.6;}
 col*=.93+.14*n;`,{uB:{value:C(b)},uC:{value:C(c)},uP:{value:part},uS:{value:style},uNum:{value:num?num.tex:none},uN:{value:new THREE.Vector3(num?num.back:0,num?num.front:0,num?1:0)}},
- {pars:'uniform vec3 uB,uC,uN;uniform int uP,uS;uniform sampler2D uNum;',light:'float nv=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);reflectedLight.indirectDiffuse*=1.+.55*nv;'})}   // the soft bright edge of cloth
+ {pars:'uniform vec3 uB,uC,uN;uniform int uP,uS;uniform sampler2D uNum;float ridge(float x){float a=1.-smoothstep(.10,.32,fwidth(x)),f=1.-abs(fract(x)-.5)*2.;return mix(.38,f*f*(3.-2.*f),a);}',vpars:'uniform int uP,uS;uniform vec3 uLag[5];uniform float uT;',
+ // the cloth in motion: the trailing side swings free, the leading side is pressed on the body; loose edges ripple as he runs
+ skin:`{float ax=abs(position.x),w=0.;vec3 L=vec3(0.);bool lf=position.x>0.;
+ if(uP==0&&ax<.24){w=uS==3||uS==4?.55*gs(position.y,1.06,.055):1.-smoothstep(uS==5?.86:.90,1.28,position.y);L=uLag[0];}
+ else if(uP==0){w=smoothstep(.24,uS==5?.70:.40,ax)*(uS==3?.35:1.)*(uS==5?.55:1.);L=lf?uLag[3]:uLag[4];}
+ else if(uP==1&&uS!=3&&uS!=4){w=1.-smoothstep(.60,.86,position.y);L=lf?uLag[1]:uLag[2];}
+ else if(uP==1&&uS==4){w=.30*gs(position.y,.42,.10);L=lf?uLag[1]:uLag[2];}
+ if(w>.001){vec3 N=normalize(objectNormal);float i=dot(L,N);vec3 d=L-N*min(0.,i)*.92;float sp=length(L);d+=N*sin(dot(position,vec3(31.,17.,37.))+uT*17.)*sp*.10;transformed+=d*w;}}`,light:'float nv=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);reflectedLight.indirectDiffuse*=1.+.55*nv;'})}   // the soft bright edge of cloth
 // shoes: a sole, an upper with panels and stitching, a tongue and laces
 export function shoeMat(a,b,sole,skate){return hook(new THREE.MeshStandardMaterial({color:a,roughness:.5}),'bfs-shoe',`
 float lx=(ax-.104),y=B.y,z=B.z+.020;float s=over(y,.0235);col=mix(uC,col,s);rgh=mix(.7,.46,s);

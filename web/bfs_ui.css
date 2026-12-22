@@ -239,3 +239,14 @@ body.bfs2.lite .top,.lite body.bfs2 .top,.lite .appbar,.lite .cmtabs{background:
 .pgon .pgstage:has(>.oncard:not(.set)){display:grid;align-content:center}.pgon .oncard{width:100%}
 .onban{display:flex;gap:16px;align-items:center;justify-content:space-between;margin:0 0 16px;padding:16px 20px;border-radius:var(--r);color:#fff!important;text-decoration:none!important;background:linear-gradient(110deg,#5b21b6,#9333ea 55%,#0e7490);box-shadow:var(--e1);position:relative;overflow:hidden;transition:transform .2s var(--ease),box-shadow .2s}.onban::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.22) 50%,transparent 60%);transform:translateX(-110%);animation:onsh 6s 1.2s var(--ease) infinite}@keyframes onsh{25%,100%{transform:translateX(110%)}}.onban b{display:block;font:800 1.45rem/1.1 var(--cond)}.onban small{color:#ede9fe;font-size:.95rem}.onban i{flex:none;font:700 1.05rem var(--cond);background:#fff;color:#4c1d95;padding:11px 18px;border-radius:999px}
 @media(hover:hover){.onban:hover{transform:translateY(-2px);box-shadow:var(--e2)}}@media(max-width:560px){.onban{flex-wrap:wrap}.onban i{width:100%;text-align:center}}@media(prefers-reduced-motion:reduce){.onban::after{animation:none;display:none}}
+
+/* the sign-in note on one line where there is room, the leaderboard beside how it works, a player's page from BFS's own numbers */
+.pnote.pn1{flex-wrap:nowrap;align-items:center;justify-content:space-between}.pnote.pn1 .btn{flex:none}
+.lb2{display:grid;gap:16px;align-items:start}.lb2>div,.lb2>aside{min-width:0}.lb2 .lbx{max-width:none}.lb2 .lbhow{margin-top:12px;max-width:none}.lbon{margin:0}
+@media (min-width:900px){.lb2{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}}
+@media (max-width:640px){.pnote.pn1{flex-wrap:wrap}}
+.lbx li{transition:transform .15s var(--ez,ease),background .15s}.lbx li:hover{transform:translateX(3px)}
+.prcard header{display:flex;align-items:center;gap:14px;padding:14px 60px 14px 14px;margin:0 0 12px;border-radius:14px;background:linear-gradient(100deg,color-mix(in srgb,var(--tc) 38%,var(--panel)),var(--panel) 75%)}.prcard header h2{margin:0}.prcard header small{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.prcard header .bface{width:64px;height:64px}.prcard header .tl{width:18px;height:18px}
+.tmx{margin:10px 0}
+/* weekly calls: each number stands inside its own bar, so they never sit on each other */
+.wcbars{max-width:none}.wcbb i em{top:7px;writing-mode:vertical-rl;transform:translateX(-50%) rotate(180deg);line-height:1;color:#07130a;font-size:.72rem;font-weight:800}

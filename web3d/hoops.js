@@ -76,8 +76,8 @@ const y=.6+r*.75,z=-3.4-r*.95;const b=new THREE.Mesh(new THREE.BoxGeometry(26,.7
  const fireP=[];const fireM=new THREE.MeshBasicMaterial({color:'#ff7a18',transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false});
  for(let i=0;i<60;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.06,8,6),fireM.clone());m.visible=false;scene.add(m);fireP.push({m,l:0})}
  // the shooter
- const me=await player('basketball','#1d4ed8','#facc15',30,'BFS');scene.add(me.obj);me.play('idle');
- const _kh=new THREE.Vector3(0,1.95,0),_kp=a=>[a.obj.position,a.obj.position.clone().add(_kh)];S.keep=()=>[].concat(_kp(me)).filter(Boolean);   // keep the players on screen
+ const me=await player('basketball','#1d4ed8','#facc15',30,'BFS',undefined,{tall:1.07});scene.add(me.obj);me.play('idle');
+ const _kh=new THREE.Vector3(0,2.08,0),_kp=a=>[a.obj.position,a.obj.position.clone().add(_kh)];S.keep=()=>[].concat(_kp(me)).filter(Boolean);   // keep the players on screen
  const GM=await choose(S,{id:'ft',sport:'Basketball',title:'Around the World',how:['Ten spots, a new set every game, from the free-throw line to way downtown: worth more the further out you go, and one MONEY SPOT is worth double.','Shot meter, 2K style: press and hold to rise into your jumper, slide left or right to aim (the dotted line shows the shot), and let go at the top, in the green.','Your aim drifts as you rise (more from deep): slide against it to keep the dotted line green on the rim.','Dead center is an EXCELLENT release. The green shrinks from deep and at higher levels. Three makes in a row and you are ON FIRE: a bigger green, a steadier aim and a bonus.'],keys:[['Space','hold to rise, let go in the green'],['← →','aim while you rise']],touch:'The SHOOT button works too: hold it with your right thumb and slide your left thumb to aim.',unit:MK,events:EV,
   up:[{k:'rel',n:'Release',d:'A wider green on the shot meter.'},{k:'range',n:'Steady aim',d:'Your aim drifts less as you rise, most of all from deep.'},{k:'touch',n:'Soft touch',d:'Shots that catch the rim roll in more often.'}],
   modes:[{k:'one',n:'One on one',d:'First to seven against five players, each better than the last. Dribble, shake him, shoot over him, then guard him.',unit:v=>v>=5?'Court champion':`${v} beaten`,how:['With the ball: the stick dribbles. MOVE is a crossover to the side you hold, a step back if you pull away from the rim, or a pump fake if you hold nothing.','The green on the shot meter is wide when you are open and shrinks when he gets a hand up. Beat him first, then shoot. Drive hard past him for a layup or a dunk.','On defense stay between him and the rim. JUMP as he shoots. STEAL when he dips to cross over and the ball drops low; a shoulder shake with the ball still high is a fake.']},{k:'contest',n:'3-point contest',d:'Five racks, 25 balls, 70 seconds. The last ball on every rack counts double, and one rack is all money balls. The score to beat is 26.',unit:PT,how:['In the contest the next ball is ready while the last one is still in the air. Keep shooting.']},
@@ -110,10 +110,10 @@ const y=.6+r*.75,z=-3.4-r*.95;const b=new THREE.Mesh(new THREE.BoxGeometry(26,.7
  if(!CT)RUN.forEach(q=>{const d=Math.hypot(q.x,q.z);q.v=CL?Math.round(5+d*.95):1});
  if(CL){const m=3+Math.floor(rnd()*6);RUN[m].v*=2;RUN[m].money=true;RUN[m].n='Money spot: '+RUN[m].n.toLowerCase()}
  const N=()=>MO==='heat'?1e9:RUN.length,spot=()=>RUN[Math.min(n,RUN.length-1)],dist=()=>Math.hypot(spot().x,spot().z);
- const GC=.9;                                                                     // where the green sits on the meter (the top of the jump)
- const zoneW=()=>{const d=dist();return clamp(.078-d*.0034,.028,.072)*(1-D*.5)*(onFire()?1.35:1)*(1+GM.up('rel')*.055)};   // half-width of the green: smaller from deep and at higher levels
- const chg=S.charge({fill:.62,label:'RELEASE'});const setZones=()=>{const w=zoneW();chg.zones([[GC-w,GC+w,'green'],[GC-w-.06,GC-w,'amber'],[GC+w,GC+w+.06,'amber'],[1.06,1.15,'red']])};
- const tick=()=>{hud(CT?`Ball ${Math.min(n+1,N())}/${N()} · ${pts} pts`:MO==='heat'?`${made_} made`:`Spot ${Math.min(n+1,N())}/${N()} · ${CL?pts+' pts':made_+' made'}`);S.bug(spot().n.toUpperCase()+(CL?` · ${spot().v} PTS`:spot().money?' · MONEY BALL':''),CT?PT(pts).toUpperCase():`${made_} MADE${MO==='heat'?` · ${2-misses} MISS${misses===1?'':'ES'} LEFT`:onFire()?' · 🔥 ON FIRE':''}`);goal(CT?pts:made_);if(CL)GM.say(Math.min(GM.on?200:100,pts))};
+ const _f0=new THREE.Vector3(),_f1=new THREE.Vector3(),GC=.9;                                                                     // where the green sits on the meter (the top of the jump)
+ const zoneW=()=>{const d=dist();return clamp(.078-d*.0034,.028,.072)*(1-D*.5)*(D<.15?1.3:1)*(onFire()?1.35:1)*(1+GM.up('rel')*.055)};   // half-width of the green: smaller from deep and at higher levels
+ const chg=S.charge({fill:.62,label:'RELEASE'});S.arc(chg,()=>[_f0.copy(me.obj.position),_f1.copy(me.obj.position).setY(me.obj.position.y+1.98)]);const setZones=()=>{const w=zoneW();chg.zones([[GC-w,GC+w,'green'],[GC-w-.06,GC-w,'amber'],[GC+w,GC+w+.06,'amber'],[1.06,1.15,'red']])};
+ const tick=()=>{hud(CT?`Ball ${Math.min(n+1,N())}/${N()} · ${pts} pts`:MO==='heat'?`${made_} made`:`Spot ${Math.min(n+1,N())}/${N()} · ${CL?pts+' pts':made_+' made'}`);S.board({style:'nba',t:[{n:'BFS',v:CT||CL?pts:made_,c:'#1d4ed8'}],c:[MO==='heat'?`${2-misses} miss${misses===1?'':'es'} left`:CT?`Ball ${Math.min(n+1,N())}/${N()}`:`Shot ${Math.min(n+1,N())}/${N()}`,[spot().n,'hi'],CL?`${spot().v} pts`:spot().money?['Money ball','gold']:null,onFire()?['On fire','hot']:null]});goal(CT?pts:made_);if(CL)GM.say(Math.min(GM.on?200:100,pts))};
  // from Pro up there's a shot clock: start your jumper before it runs out or the spot is gone
  const violation=()=>{if(phase!=='aim'||drag)return;streak=0;S.combo(0);SND.buzz?SND.buzz():SND.groan();S.call('SHOT CLOCK','bad','No shot, no points');phase='late';misses++;setTimeout(()=>{if(!S.alive)return;n++;if(n>=N()){finish();return}phase='aim';place()},1300)};
  const SC=()=>EVT?EVT.clock||0:CT||MO==='heat'?0:D>0?lerp(10,5,D):0;
@@ -148,6 +148,7 @@ const y=.6+r*.75,z=-3.4-r*.95;const b=new THREE.Mesh(new THREE.BoxGeometry(26,.7
   else{tier='bad';txt=err<0?'VERY EARLY':'VERY LATE'}
   // the aim: off line by more than the tolerance and an excellent release drops a grade (and the ball goes where it pointed)
   const offLine=Math.abs(aimErr)>AIMTOL();if(offLine&&tier==='perfect'){tier='good'}
+  S.read([['Timing',Math.abs(err)<=w*.35?'Excellent':((Math.abs(err)<=w?'slightly ':Math.abs(err)>w+.06?'very ':'')+(err<0?'early':'late')).replace(/^./,c=>c.toUpperCase()),Math.abs(err)<=w?'good':Math.abs(err)<=w+.06?'ok':'bad'],['Aim',offLine?(aimErr<0?'Pulled left':'Pushed right'):'On line',offLine?'bad':'good'],['Distance',`${Math.round(dist()*3.281)} ft`]],{title:'Shot',bar:err/.2,green:w/.2});
   S.grade(offLine&&(tier==='perfect'||tier==='good')?(aimErr<0?'GOOD RELEASE, PULLED LEFT':'GOOD RELEASE, PUSHED RIGHT'):txt,offLine&&tier==='good'?'ok':tier,sub||(offLine?'Slide against the drift to stay on line':`Release ${Math.round(clamp(100-Math.abs(err)/.25*100,0,100))}%`));
   // inside the green the shot follows the guide (a whisker off unless EXCELLENT); outside it comes up short or long
   // a green release on line is a make, every time: no hidden luck. Outside the green the miss follows the error exactly
@@ -155,7 +156,7 @@ const y=.6+r*.75,z=-3.4-r*.95;const b=new THREE.Mesh(new THREE.BoxGeometry(26,.7
   shoot(e,offLine?aimErr:aimErr*.5,tier)};
  // the launch: e is the release error (0 = the arc that drops through the middle of the rim)
  const launchOf=(e,yaw)=>{const s=spot();
-  const from=new THREE.Vector3(s.x,2.35,s.z).add(new THREE.Vector3(-s.x,0,-s.z).normalize().multiplyScalar(.25));
+  const from=new THREE.Vector3(s.x,2.5,s.z).add(new THREE.Vector3(-s.x,0,-s.z).normalize().multiplyScalar(.25));
   const R=Math.hypot(from.x,from.z),H=RIM_H-from.y,th=(R>9?46:R>5.5?50:53)*Math.PI/180;
   const vNeed=Math.sqrt(G*R*R/(2*Math.cos(th)**2*(R*Math.tan(th)-H)));
   const v=vNeed*(1+e);const dir=Math.atan2(-from.x,-from.z)-yaw;   // sliding right turns the shot to the right on screen
@@ -175,6 +176,7 @@ const y=.6+r*.75,z=-3.4-r*.95;const b=new THREE.Mesh(new THREE.BoxGeometry(26,.7
    if(b.t>2.6||b.made&&b.p.y<.6){scene.remove(b.m);AIR.splice(q,1)}}
   if(phase==='reload'&&t>=readyT){phase='aim';const mv=spot().ball===0;ball.visible=true;if(mv)place();else{me.moveOut(.16);me.rate=16;setPose(me,HOLD,1);me.play('idle');shot=null;setZones();tick()}setRack()}
   if((phase==='last'||over_)&&!AIR.length&&phase!=='done')finish()};
+ if(!ONE)S.tag(()=>phase==='done'?null:_f0.copy(me.obj.position).setY(0),{n:'30 CARTER',c:'#38bdf8'});
  if(!ONE)place();if(CT){setRack();S.clock(CT.time,()=>{over_=true;if(drag){drag=null;chg.stop();guide.visible=false}phase='last';S.call('TIME!','bad','')},'SECONDS')}
  if(!ONE)S.call(CT?'GO!':spot().n.toUpperCase(),'gold',CL?'Ten spots. One shot each.':CT?`${N()} balls, ${CT.time} seconds`:MO==='heat'?'Two misses and it is over':EVT.n);
  const rimPts=[];for(let i=0;i<36;i++){const a=i/36*Math.PI*2;rimPts.push(new THREE.Vector3(Math.cos(a)*RIM_R,RIM_H,Math.sin(a)*RIM_R))}

@@ -41,6 +41,17 @@ ETH=['african','asian','caucasian'];eth=[target(e+'-'+SEX+'-young') for e in ETH
 body=sorted({i for f in G['body'] for i,_ in f});lo=base[body][:,1].min();S=1.80/(base[body][:,1].max()-lo)
 to_m=lambda v:(v-[0,lo,0])*S
 src=to_m(base);morph=[(e-mean)*S for e in eth]
+# six more ways a face differs (each may run either way): square jaw, lean cheeks, wide nose, heavy brow, long face, full lips
+FACE={'square':[('head/head-square',.7),('chin/chin-width-incr',.5),('chin/chin-prominent-incr',.4)],'lean':[('head/head-fat-decr',.7),('cheek/l-cheek-bones-incr',.7),('cheek/r-cheek-bones-incr',.7)],
+ 'nose':[('nose/nose-scale-horiz-incr',.8),('nose/nose-nostrils-width-incr',.6)],'brow':[('head/head-age-incr',.35),('eyebrows/eyebrows-trans-forward',.7),('eyebrows/eyebrows-trans-down',.4)],
+ 'long':[('head/head-scale-vert-incr',.45),('chin/chin-height-incr',.5),('nose/nose-scale-vert-incr',.5)],'lips':[('mouth/mouth-lowerlip-volume-incr',.8),('mouth/mouth-upperlip-volume-incr',.8)]}
+def tgt(p):
+    d=np.zeros((len(V0),3))
+    for l in open(MD+'targets/'+p+'.target'):
+        a=l.split()
+        if len(a)==4 and a[0][0]!='#': d[int(a[0])]=[float(x) for x in a[1:]]
+    return d
+if not FAN: morph+=[sum(w*tgt(p) for p,w in L)*S for L in FACE.values()];ETH=ETH+list(FACE)
 J={g[6:]:src[sorted({i for f in G[g] for i,_ in f})].mean(0) for g in G if g.startswith('joint-')}
 # ------------------------------------------------------------------ the skeleton: same bones and turns, joints moved to fit him
 CT={5121:np.uint8,5123:np.uint16,5126:np.float32};NC={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4,'MAT4':16}
@@ -112,13 +123,13 @@ for b,L_ in Wj.items():
     t,bone=route(b);a,o,M=X_[t];ix=np.array([int(x[0]) for x in L_]);w=np.array([x[1] for x in L_])
     if not len(ix): continue
     np.add.at(W[:,JI[bone]],ix,w);np.add.at(pos,ix,w[:,None]*((src[ix]-a)@M.T+o));np.add.at(tot,ix,w)
-    for k in range(3): np.add.at(mo[k],ix,w[:,None]*(morph[k][ix]@M.T))
+    for k in range(len(morph)): np.add.at(mo[k],ix,w[:,None]*(morph[k][ix]@M.T))
 ok=tot>1e-6;pos[ok]/=tot[ok,None];W[ok]/=tot[ok,None]
 hd_=(W[:,JI['Head']]>.9)&(pos[:,1]>1.56);moc=[]
-for k in range(3): mo[k][ok]/=tot[ok,None];moc.append(mo[k][hd_].mean(0));mo[k]-=moc[k];mo[k]*=(1 if SPORT in('basketball','soccer','base') else np.clip((1.715-pos[:,1:2])/.04,0,1)*np.clip((pos[:,2:3]+.03)/.05,0,1))*np.clip((pos[:,1:2]-1.50)/.06,0,1)*np.clip(W[:,[JI['Head']]]*1.5,0,1)      # only the face varies: the body has to fit its clothes
+for k in range(len(morph)): mo[k][ok]/=tot[ok,None];moc.append(mo[k][hd_].mean(0));mo[k]-=moc[k];mo[k]*=(1 if SPORT in('basketball','soccer','base') else np.clip((1.715-pos[:,1:2])/.04,0,1)*np.clip((pos[:,2:3]+.03)/.05,0,1))*np.clip((pos[:,1:2]-1.50)/.06,0,1)*np.clip(W[:,[JI['Head']]]*1.5,0,1)      # only the face varies: the body has to fit its clothes
 eyes=[sorted({i for f in G['helper-%s-eye'%s] for i,_ in f}) for s in 'lr']
 a,o,M=X_['H']
-for ix in eyes: pos[ix]=(src[ix]-a)@M.T+o;W[ix]=0;W[ix,JI['Head']]=1;[mo[k].__setitem__(ix,morph[k][ix]@M.T-moc[k]) for k in range(3)]
+for ix in eyes: pos[ix]=(src[ix]-a)@M.T+o;W[ix]=0;W[ix,JI['Head']]=1;[mo[k].__setitem__(ix,morph[k][ix]@M.T-moc[k]) for k in range(len(morph))]
 eyeC=[(pos[ix].max(0)+pos[ix].min(0))/2 for ix in eyes]
 # ------------------------------------------------------------------ meshes
 def tri(faces): return np.array([[f[0],f[k],f[k+1]] for f in faces for k in range(1,len(f)-1)])   # (n,3,2): vertex, uv
@@ -220,7 +231,7 @@ def shirt(hem,sleeve,loose,neck,vdepth,sl=.012,tank=False,hang=.97,tuck=False,pa
     N=normals(M.p,M.F)
     if pads:      # shoulder pads: an arch over each shoulder and a plate on the chest and back
         a=np.abs(M.p[:,0]);up=np.clip((M.p[:,1]-1.30)/.12,0,1);cap=np.exp(-((a-.185)/.085)**2)*np.clip((M.p[:,1]-1.36)/.05,0,1)
-        plate=np.exp(-((a-.08)/.10)**2)*np.exp(-((M.p[:,1]-1.36)/.09)**2);M.p+=N*(.042*cap+.030*plate*np.clip(np.abs(N[:,2])*1.5,0,1))[:,None]+np.array([0,1,0])*(.022*cap)[:,None]
+        plate=np.exp(-((a-.08)/.10)**2)*np.exp(-((M.p[:,1]-1.36)/.09)**2);M.p+=N*(.052*cap+.036*plate*np.clip(np.abs(N[:,2])*1.5,0,1))[:,None]+np.array([0,1,0])*(.022*cap)[:,None]
         M.smooth(6)
     out=np.clip((np.abs(M.p[:,0])-.17)/.05,0,1)*np.clip((M.p[:,1]-1.25)/.05,0,1)
     N=normals(M.p,M.F);M.p+=N*(loose*(1-out)+sl*out)[:,None]
@@ -339,15 +350,15 @@ if SPORT=='football':
 elif SPORT=='baseball':
     c=np.array([0,1.702,.006])
     def f(P_):      # the batter's helmet: a flap over the ear that faces the pitcher
-        q=P_-c;d=shell(q,(.110,.112,.137),.010);edge=-.018+.0*q[:,2]-.040*np.clip((-q[:,2]+.02)/.10,0,1)*np.clip(1-(-q[:,2])/.4,0,1);flap=np.clip((q[:,0]-.05)/.02,0,1)*np.exp(-(np.abs(q[:,2]+.004)/.050)**6);d=smax(d,(edge-.062*flap)-q[:,1],.006)
+        q=P_-c;d=shell(q-[0,-.004,.008],(.0985,.106,.125),.009);edge=-.018+.0*q[:,2]-.040*np.clip((-q[:,2]+.02)/.10,0,1)*np.clip(1-(-q[:,2])/.4,0,1);flap=np.clip((q[:,0]-.05)/.02,0,1)*np.exp(-(np.abs(q[:,2]+.004)/.050)**6);d=smax(d,(edge-.062*flap)-q[:,1],.006)
         d=np.maximum(d,.0115-np.hypot(q[:,1]+.044,q[:,2]+.012)-1*(q[:,0]<.06))
         for X in (-1,1): d=np.maximum(d,.0055-np.hypot(q[:,0]-X*.034,np.maximum(np.abs(q[:,2]+.03)-.018,0))-1*(q[:,1]<.07))
-        x,yy,z=q.T;bz=z-.045;brim=np.maximum(np.maximum((np.sqrt((x/.090)**2+(np.maximum(bz,0)/.150)**2)-1)*.09,np.abs(yy+.006+1.9*x*x+.10*np.maximum(bz-.07,0))-.0032),.118*np.sqrt(np.maximum(0,1-(x/.108)**2))-z)
+        x,yy,z=q.T;bz=z-.045;brim=np.maximum(np.maximum((np.sqrt((x/.084)**2+(np.maximum(bz,0)/.142)**2)-1)*.09,np.abs(yy+.010+2.2*x*x+.10*np.maximum(bz-.07,0))-.0032),.112*np.sqrt(np.maximum(0,1-(x/.099)**2))-z)
         return smin(d,brim,.006)
     parts['helmet']=rigid(solid(f,c-[.12,.105,.15],c+[.12,.125,.21]),'Head')
     def f(P_):      # the pitcher's cap
-        q=P_-c;d=shell(q*[1,1,1]-[0,-.002,0],(.0965,.112,.127),.006);d=smax(d,-.012-.018*np.clip(-q[:,2]/.12,0,1)-q[:,1],.003);x,yy,z=q.T;bz=z-.045
-        brim=np.maximum(np.maximum((np.sqrt((x/.083)**2+(np.maximum(bz,0)/.146)**2)-1)*.09,np.abs(yy+.008+3.4*x*x+.14*np.maximum(bz-.07,0))-.0026),.108*np.sqrt(np.maximum(0,1-(x/.095)**2))-z);return np.minimum(smin(d,brim,.004),np.linalg.norm(q-[0,.110,0],axis=1)-.008)
+        q=P_-c;d=shell(q-[0,-.006,.009],(.0845,.0985,.1115),.005);d=smax(d,-.012-.018*np.clip(-q[:,2]/.12,0,1)-q[:,1],.003);x,yy,z=q.T;bz=z-.045
+        brim=np.maximum(np.maximum((np.sqrt((x/.077)**2+(np.maximum(bz,0)/.138)**2)-1)*.09,np.abs(yy+.010+4.*x*x+.14*np.maximum(bz-.07,0))-.0026),.100*np.sqrt(np.maximum(0,1-(x/.085)**2))-z);return np.minimum(smin(d,brim,.004),np.linalg.norm(q-[0,.0915,.009],axis=1)-.0065)
     parts['cap']=rigid(solid(f,c-[.105,.045,.14],c+[.105,.125,.205],.0035),'Head')
     H_=P['LeftHand']
     def f(P_):      # the pitcher's mitt: padded fingers, thumb, heel and a woven web
@@ -420,9 +431,9 @@ if SPORT in('basketball','soccer','base','fan'):
     H_=Mesh(np.vstack(PP),np.vstack(FF),np.vstack(WW),np.vstack(UV));ff=H_.uv[:,1];H_.F=H_.F[(ff[H_.F]>.42).any(1)];keep_=np.unique(H_.F);H_.used();parts['hair']=H_;H_.mo=[np.tile(m[near],(LAY,1))[keep_] for m in mo]
 # ------------------------------------------------------------------ skin: what cloth doesn't hide, with texture coordinates, face shapes, eyes
 F=BT[~cover[BF].all(1)];key,inv=np.unique(F.reshape(-1,2),axis=0,return_inverse=True);skin=Mesh(pos[key[:,0]],inv.reshape(-1,3),W[key[:,0]],VT[key[:,1]]);skin.N=NB[key[:,0]];skin.mo=[m[key[:,0]] for m in mo];parts['skin']=skin
-ep=[];ef=[];ew=[];eu=[];em=[[],[],[]]
+ep=[];ef=[];ew=[];eu=[];em=[[] for _ in mo]
 for ix,g,c in zip(eyes,('helper-l-eye','helper-r-eye'),eyeC):
-    f=tri(G[g])[:,:,0];l={v:k for k,v in enumerate(ix)};r=(pos[ix].max(0)-pos[ix].min(0))[1]/2;n0=sum(map(len,ep));ef.append(np.vectorize(l.get)(f)+n0);ep.append(pos[ix]);ew.append(W[ix]);q=(pos[ix]-c)/r;eu.append(np.stack([q[:,0]*.5+.5,q[:,1]*.5+.5+(q[:,2]<0)*0],1));[em[k].append(mo[k][ix]) for k in range(3)]
+    f=tri(G[g])[:,:,0];l={v:k for k,v in enumerate(ix)};r=(pos[ix].max(0)-pos[ix].min(0))[1]/2;n0=sum(map(len,ep));ef.append(np.vectorize(l.get)(f)+n0);ep.append(pos[ix]);ew.append(W[ix]);q=(pos[ix]-c)/r;eu.append(np.stack([q[:,0]*.5+.5,q[:,1]*.5+.5+(q[:,2]<0)*0],1));[em[k].append(mo[k][ix]) for k in range(len(mo))]
 E=Mesh(np.vstack(ep),np.vstack(ef),np.vstack(ew),np.vstack(eu));E.mo=[np.vstack(m) for m in em];parts['eye']=E
 # ------------------------------------------------------------------ contact shading: how much open sky each point sees, from 96 directions
 def openness():
@@ -462,7 +473,7 @@ for nm,M in parts.items():
     if M.uv is not None: at['TEXCOORD_0']=put((M.uv*[1,-1]+[0,1] if nm=='skin' else M.uv).astype('f4'),5126,'VEC2',tgt=34962)
     pr={'attributes':at,'indices':put(M.F.astype('u4').ravel(),5125,'SCALAR',tgt=34963),'material':len(mats)};mats.append({'name':nm,'pbrMetallicRoughness':{'roughnessFactor':.8,'metallicFactor':0}})
     me={'name':nm,'primitives':[pr]}
-    if hasattr(M,'mo'): pr['targets']=[{'POSITION':put(m.astype('f4'),5126,'VEC3',True)} for m in M.mo];me['weights']=[0,0,0];me['extras']={'targetNames':ETH}
+    if hasattr(M,'mo'): pr['targets']=[{'POSITION':put(m.astype('f4'),5126,'VEC3',True)} for m in M.mo];me['weights']=[0]*len(M.mo);me['extras']={'targetNames':ETH}
     meshes.append(me);print(f'  {nm}: {len(M.p)} points, {len(M.F)} triangles, y {M.p[:,1].min():.3f}..{M.p[:,1].max():.3f}')
 old_mesh=[i for i,n in enumerate(nodes) if 'mesh' in n];par=next(i for i,n in enumerate(nodes) if old_mesh[0] in n.get('children',[]))
 for i in old_mesh: nodes[i].pop('mesh');nodes[i].pop('skin',None);nodes[par]['children'].remove(i)

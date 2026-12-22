@@ -13,6 +13,7 @@ import {UnrealBloomPass} from '../vendor/three/examples/jsm/postprocessing/Unrea
 import {OutputPass} from '../vendor/three/examples/jsm/postprocessing/OutputPass.js';
 import {Lens} from './lens.js';
 import * as M from './cloth.js';
+import {broadcast} from './hud.js';
 import {crowd,seatMat,turfMat,blades,floorMat,mirror,surroundings,glare,nightSky,soccerBall,netTexture} from './venue.js';
 export {crowd,seatMat,turfMat,blades,floorMat,glare,nightSky,soccerBall,netTexture};
 import {RoomEnvironment} from '../vendor/three/examples/jsm/environments/RoomEnvironment.js';
@@ -121,11 +122,11 @@ export async function stage(el,opt={}){
   // a hold-to-charge meter (more control than a sweep): it fills while you hold, from empty to full in o.fill seconds, then keeps
   // creeping into the red; let go inside the green. Returns the value (0..1.15) when you let go. zones: [[from,to,'green'|'amber'|'red'],...] on a 0..1.15 scale
   charge(o={}){const el=document.createElement('div');el.className='a3pow a3chg';el.innerHTML='<div class="tr"></div><i class="f"></i><span></span>';ui.appendChild(el);let on=false,t0=0,val=0;const MX=1.15;
-   const C={fill:o.fill||.9,label:o.label||'POWER',
+   const C={el,lingers:false,fill:o.fill||.9,label:o.label||'POWER',
     zones(z){el.querySelectorAll('.zn').forEach(x=>x.remove());const tr=el.querySelector('.tr');for(const [a,b,k] of z){const d=document.createElement('b');d.className='zn '+(k||'green');d.style.left=(a/MX*100)+'%';d.style.width=((b-a)/MX*100)+'%';tr.appendChild(d)}},
     show(){el.classList.add('show');el.querySelector('span').textContent=C.label;el.querySelector('.f').style.left='0%'},
     start(){on=true;t0=S.t;val=0;C.show()},
-    stop(){on=false;const v=val;setTimeout(()=>el.classList.remove('show'),450);return v},hide(){on=false;el.classList.remove('show')},get on(){return on},get value(){return val},
+    stop(){on=false;const v=val;C.lingers=true;setTimeout(()=>{el.classList.remove('show');C.lingers=false},450);return v},hide(){on=false;C.lingers=false;el.classList.remove('show')},get on(){return on},get value(){return val},
     tick(){if(!on)return;const u=(S.t-t0)/C.fill;val=u<=1?1-Math.pow(1-u,1.6):Math.min(MX,1+(u-1)*.25);el.querySelector('.f').style.left=(val/MX*100)+'%'}};
    ticks.push(C);S.lastCharge=C;return C},
   // an accuracy meter (Madden-style): a needle sweeps back and forth across a bar; tap when it crosses the middle. o.speed is
@@ -226,7 +227,7 @@ export async function stage(el,opt={}){
    b.addEventListener('pointerdown',dn);b.addEventListener('pointerup',up_);b.addEventListener('pointercancel',up_);b.addEventListener('contextmenu',e=>e.preventDefault());ui.appendChild(b)}};
  S.pad=(a,o)=>{const b=ui.querySelector('.a3pad.'+a);if(b){if(o.label)b.textContent=o.label;if(o.off!=null)b.classList.toggle('off',!!o.off)}};
  // effects
- const cgeo=new THREE.PlaneGeometry(.06,.1),conf=[],ticks=[];let tsc=1,slowUntil=0,shk=0;
+ const cgeo=new THREE.PlaneGeometry(.06,.1),conf=[],ticks=[],late=[];broadcast(S,late);let tsc=1,slowUntil=0,shk=0;
  // quality: 2 = full (bloom, soft shadows, sharp), 1 = no bloom pass, 0 = lower resolution and no shadows. It steps down by itself
  // when frames take too long, and the level is remembered for next time.
  let Q;try{Q=+(window.__bfs3dQ??localStorage.getItem('bfs3dq')??(low?1:2))}catch(e){Q=low?1:2}if(!(Q>=0&&Q<=2))Q=low?1:2;
@@ -240,6 +241,7 @@ export async function stage(el,opt={}){
   for(let k=window.__bfs3dFast||0;k>0&&S.alive;k--){S.t+=.025;ticks.forEach(p=>p.tick());S.onFrame&&S.onFrame(.025,S.t)}   // test hook: a whole game in a minute
   ticks.forEach(p=>p.tick());
   try{S.onFrame&&S.onFrame(dt,S.t)}catch(err){console.error(err)}
+  late.forEach(p=>p.tick());
   for(let i=conf.length-1;i>=0;i--){const c=conf[i];c.l-=dt;c.v.y-=6*dt;c.v.multiplyScalar(1-dt*.8);c.m.position.addScaledVector(c.v,dt);c.m.rotation.x+=c.r.x*dt;c.m.rotation.y+=c.r.y*dt;if(c.l<=0||c.m.position.y<0){scene.remove(c.m);c.m.material.dispose();conf.splice(i,1)}}
   // keep in frame: each game lists the points that must stay on screen (its players, the target); the view widens just enough
   // that they clear the score bar at the top and the tips and meters at the bottom, on a tall phone or a wide laptop alike
@@ -295,7 +297,7 @@ export async function athlete(kit={}){
  const FING=[];for(const sd of ['Left','Right'])for(const f of ['Thumb','Index','Middle','Ring','Pinky'])for(const k of [1,2,3]){const n=sd+'Hand'+f+k,b=bones[n];if(!b)continue;const L=sd==='Left';
   const ax=f==='Thumb'?new THREE.Vector3(.75,L?.35:-.35,L?-.4:.4).normalize():new THREE.Vector3(0,0,L?-1:1);FING.push({b,sd:L?'L':'R',base:L0[n],ax:ax.applyQuaternion(T0[n].clone().invert()),a:f==='Thumb'?[.25,.5,.5][k-1]:[1.25,1.6,1.1][k-1]*(f==='Index'?.93:f==='Pinky'?1.08:1)})}
  const mixer=new THREE.AnimationMixer(model);const acts={};for(const c of g.animations)acts[c.name]=mixer.clipAction(c);let cur=null;
- const ath={obj,model,bones,mixer,parts,T0,pose:{},cur:{},w:0,tw:0,drop:0,tdrop:0,gear:[],lift:kit.lift||0,grip:{L:.22,R:.22},_grip:{L:.22,R:.22},
+ const ath={obj,model,bones,dyn:kit.dyn,mixer,parts,T0,pose:{},cur:{},w:0,tw:0,drop:0,tdrop:0,gear:[],lift:kit.lift||0,grip:{L:.22,R:.22},_grip:{L:.22,R:.22},
   // play a recorded move. o.at: where in it to start (seconds before its key moment: the release, the contact, the strike), o.rate:
   // speed, o.hold: stay on the last frame, o.root: how much of his travel to keep (0..1), o.fade: seconds to blend in
   move(name,o={}){const m=moves.moves[name];if(!m){ath.mv=null;return false}if(ath.mv&&ath.mv.w>.5&&!o.cut&&!o.snap)ath.snap(o.fade??.15);if(o.snap)o.cut=true;ath.mv={m,t:(o.at??-m.key/m.fps)+m.key/m.fps,rate:o.rate??1,w:ath.mv?ath.mv.w:0,fade:o.fade??.15,hold:o.hold,root:o.root??1,end:(o.end??1e9)+m.key/m.fps,out:false};if(o.cut||ath._from)ath.mv.w=1;return true},
@@ -308,8 +310,21 @@ export async function athlete(kit={}){
    [ath.mv,ath._gw,model.position.y]=k;ath._from=F;moves.bones.forEach((n,i)=>{if(q[i])bones[n].quaternion.copy(q[i])});bones.Hips.position.copy(h);model.updateMatrixWorld(true);return v},
   moveOut(fade=.25){if(ath.mv){ath.mv.out=true;ath.mv.fade=fade}},
   play(name,fade=.2){const a=acts[name];if(!a||cur===a)return;a.reset().setEffectiveWeight(1).fadeIn(fade).play();if(cur)cur.fadeOut(fade);cur=a},
+  // feet match the ground: a walk below a jog, then the run, each at the speed he is really moving
+  stride(s,back=false,fade=.14){if(s<.45){ath.play('idle',fade);mixer.timeScale=1;return}const w=ath._wk?s<2.7:s<2.2;ath._wk=w;ath.play(w?'walk':'run',fade);mixer.timeScale=(back?-1:1)*(w?clamp(s/1.45,.5,1.9):clamp(s/6.2,.42,1.5))},
   stopAnim(){if(cur){cur.fadeOut(.15);cur=null}},
-  update(dt){mixer.update(dt);
+  // momentum: he leans into a cut or a start and back against a stop, as far as it takes to stay over his feet (tan = a/g)
+  lean(dt){const M=ath._mo||(ath._mo={p:null,v:new THREE.Vector3(),a:new THREE.Vector3(),x:0,z:0,vx:0,vz:0});if(dt<=0)return;if(!M.p||M.p.distanceToSquared(obj.position)>1.2){M.p=obj.position.clone();M.v.set(0,0,0);M.a.set(0,0,0)}
+   _v1.copy(obj.position).sub(M.p).divideScalar(dt);_v1.y=0;M.p.copy(obj.position);const k=1-Math.exp(-dt*16);_v2.copy(M.v);M.v.lerp(_v1,k);_v2.subVectors(M.v,_v2).divideScalar(dt);M.a.lerp(_v2,1-Math.exp(-dt*9));
+   const on=ath.balance===false||ath.mv||ath.pose.ground===true?0:1,y=obj.rotation.y,c=Math.cos(y),s=Math.sin(y),af=M.a.x*s+M.a.z*c,al=M.a.x*c-M.a.z*s,sp=M.v.length();
+   // a spring carries the lean, so he overshoots a hair and settles, the way weight does
+   const tx=on*clamp(Math.atan(af/9.81)*.75+Math.min(.10,sp*.012)*(af>-2?1:0),-.26,.34),tz=on*clamp(-Math.atan(al/9.81)*.85,-.38,.38);const n=Math.max(1,Math.ceil(dt/.012)),h=dt/n;for(let q=0;q<n;q++){M.vx+=((tx-M.x)*130-M.vx*17)*h;M.x+=M.vx*h;M.vz+=((tz-M.z)*130-M.vz*17)*h;M.z+=M.vz*h}
+   model.rotation.x=M.x;model.rotation.z=M.z},
+  // eyes on the ball: his head and neck turn to ath.look (a point in the world) as far as a neck goes
+  gaze(dt){const L=ath.look,G=ath._gz||(ath._gz={y:0,p:0});const H=bones.Head,N=bones.Neck;if(!H||!N)return;let y=0,p=0;if(L){H.getWorldPosition(_v1);_v1.subVectors(L,_v1);const d=Math.hypot(_v1.x,_v1.z);if(d>.3){y=Math.atan2(_v1.x,_v1.z)-obj.rotation.y;y=Math.atan2(Math.sin(y),Math.cos(y));y=Math.abs(y)>2.3?0:clamp(y,-1.15,1.15);p=clamp(Math.atan2(_v1.y,d),-.6,.7)}}
+   const k=1-Math.exp(-dt*9);G.y+=(y-G.y)*k;G.p+=(p-G.p)*k;if(Math.abs(G.y)+Math.abs(G.p)<.01)return;obj.getWorldQuaternion(_ow);const rt=_v2.set(1,0,0).applyQuaternion(_ow);
+   for(const [B,f] of [[N,.4],[H,.6]]){B.getWorldQuaternion(_pq);_q.setFromAxisAngle(_up,G.y*f);_q2.setFromAxisAngle(_v3.copy(rt),-G.p*f);_pq.premultiply(_q2).premultiply(_q);B.parent.getWorldQuaternion(_q2);B.quaternion.copy(_q2.invert().multiply(_pq));B.updateMatrixWorld(true)}},
+  update(dt){ath.lean(dt);mixer.update(dt);
    // poses blend in and out smoothly (about a tenth of a second), so every move reads as motion, not a snap
    const k=1-Math.exp(-dt*(ath.rate||16));ath.drop+=(ath.tdrop-ath.drop)*k;model.position.y=ath.lift-ath.drop;
    ath.twH=(ath.twH||0)+(((ath.pose.twH||0)*ath.tw)-(ath.twH||0))*k;ath.twC=(ath.twC||0)+(((ath.pose.twC||0)*ath.tw)-(ath.twC||0))*k;
@@ -338,7 +353,7 @@ export async function athlete(kit={}){
     ath.pose[side+'Arm']=[ua.x,ua.y,ua.z];ath.pose[side+'ForeArm']=[uf.x,uf.y,uf.z]}
    // a held bat (or stick) can follow the pose's own direction for it, blended like everything else
    if(ath.pose.bat){const w=_a.set(...ath.pose.bat).normalize();if(!ath.batDir)ath.batDir=w.clone();else ath.batDir.lerp(w,k).normalize()}
-   aimBones(ath);playMove(dt);fromSnap(dt);hands(k);feet(dt);if(ath.gear.length)syncGear(ath)}};
+   aimBones(ath);playMove(dt);fromSnap(dt);hands(k);feet(dt);if(ath.look||ath._gz)ath.gaze(dt);if(ath.gear.length)syncGear(ath);if(ath.dyn&&obj.visible){if(ath._gw<.01)obj.updateMatrixWorld(true);M.swing(ath,dt)}}};
 
  // the recorded move, laid over whatever else he is doing
  const fromSnap=dt=>{const F=ath._from;if(!F)return;F.x=Math.min(1,F.x+dt/F.fade);const u=1-ease(F.x);if(u<=0){ath._from=null;return}model.updateMatrixWorld(true);const H=bones.Hips;frame.getWorldQuaternion(_m1).invert().multiply(F.r);
@@ -369,6 +384,7 @@ export async function athlete(kit={}){
    if(!mv)mn=Math.min(mn,ath.obj.worldToLocal(bones[s+'Leg'].getWorldPosition(_v1)).y-(ath.kneeR||.058))});
   // in a jump (a recorded one leaves the ground by itself) he is only ever lifted out of the floor, never pulled down to it
   const need=ath.lift-mn;ath.gy=mv>.5?Math.max(0,need):need;model.position.y+=ath.gy*ath._gw;ath.obj.updateMatrixWorld(true)};
+ if(kit.tall)obj.scale.setScalar(kit.tall);
  if(kit.gear)kit.gear.forEach(x=>wear(ath,x));
  obj.traverse(n=>{if(n.material)[].concat(n.material).forEach(m=>{m.userData.envMul??=4})});
  if(kit.mitt)for(const n in bones)if(/^LeftHand(Thumb|Index|Middle|Ring|Pinky)1$/.test(n))bones[n].scale.setScalar(.01);   // his fingers are inside the mitt
@@ -439,7 +455,7 @@ function numTex(num,name,fill,edge,front){return canvasTex(1024,512,(c,w,h)=>{c.
 // what each sport wears: main colour, trim, and the parts of the body that show
 export const TONES=[{t:'#5b3a28',f:[1,0,0],h:'#0d0a08',e:'#24140b'},{t:'#7b5038',f:[.8,0,.2],h:'#0f0b09',e:'#2a180d'},{t:'#9a6a4a',f:[.5,.1,.4],h:'#120d0a',e:'#331e10'},{t:'#b98660',f:[.15,.35,.5],h:'#17100b',e:'#3a2413'},{t:'#cf9f7c',f:[0,.1,.9],h:'#24170e',e:'#4a3420'},{t:'#dcb092',f:[0,0,1],h:'#3a2616',e:'#3f5a63'},{t:'#d3a47e',f:[0,.9,.1],h:'#0f0c0b',e:'#2b190e'}];
 export const SKIN=TONES.map(x=>x.t);
-export function kit(sport,col,trim,num='',name=''){const who=TONES[Math.floor(Math.random()*TONES.length)],W='#eef0f2',K='#14161a',st=M.STYLE[sport]||0,P=M.PART,dark=lum(col)<.45,edge=lum(trim)>.4&&dark?trim:(dark?W:K),fill=dark?W:K;
+export function kit(sport,col,trim,num='',name='',b={}){const dyn=M.dress(b);const who=TONES[Math.floor(Math.random()*TONES.length)],W='#eef0f2',K='#14161a',st=M.STYLE[sport]||0,P=M.PART,dark=lum(col)<.45,edge=lum(trim)>.4&&dark?trim:(dark?W:K),fill=dark?W:K;
  const j=Math.random,face=[0,1,2].map(i=>who.f[i]*.8+(j()-.5)*.45);const beard=j()<.35?rand(.6,.95):rand(.12,.4);
  const third={basketball:W,soccer:trim,keeper:W,football:W,baseball:W,pitcher:W,hockey:lum(trim)>.4?K:W,goalie:lum(trim)>.4?K:W}[sport]||W;
  const NP={basketball:{back:1.085,front:1.075,f:{y:250,px:230,word:name||'',wy:100,wpx:92}},soccer:{back:1.12,front:1.13,f:{y:260,px:120}},keeper:{back:1.12,front:1.13,f:{y:260,px:120}},football:{back:1.115,front:1.10,f:{y:250,px:300}},baseball:{back:1.13,front:1.12,f:{y:0}},pitcher:{back:1.13,front:1.12,f:{y:0}},hockey:{back:1.08,front:1.1,f:null},goalie:{back:1.08,front:1.1,f:null}}[sport]||{back:1.1,front:1.1,f:null};
@@ -455,5 +471,9 @@ export function kit(sport,col,trim,num='',name=''){const who=TONES[Math.floor(Ma
  else if(sport==='hockey')Object.assign(m,{pants:cloth('pants',K,trim),sock:cloth('sock',col),glove:cloth('glove',col,W),shoe:M.shoeMat(K,'#3a3d42','#1a1b1d',true),blade:M.steelMat(),helmet:M.shellMat(col,trim,W,1),visor:M.visorMat()});
  else if(sport==='goalie')Object.assign(m,{pants:cloth('pants',K,trim),sock:cloth('sock',W,col),glove:cloth('glove',col,W),shoe:M.shoeMat(K,'#3a3d42','#1a1b1d',true),blade:M.steelMat(),helmet:M.shellMat(W,col,trim,2),mask:M.steelMat('#cfd4da'),pad:M.padMat('#e9ebec',col),blocker:M.padMat('#e9ebec',col),mitt:M.leatherMat('#2a2320',col)});
  else Object.assign(m,{pants:cloth('pants',K),sock:cloth('sock',W),shoe:M.shoeMat(W,col,W)});
- return {mats:m,face,mitt:sport==='pitcher'||sport==='goalie',lift:/hockey|goalie/.test(sport)?.047:0}}
-export function player(sport,col,trim,num='',name='',build){return athlete({...kit(sport,col,trim,num,name),build:build||BUILD[sport]||'base'})}
+ // nobody has the same face: jaw, cheeks, nose, brow, length and lips each run a little either way
+ const r=k=>(j()+j()-1)*k;M.dress(null);return {mats:m,dyn,face:[...face,r(.9),.15+r(.9)-(b.weight||0)*.6,r(.8)+who.f[0]*.25,.15+r(.6),r(.8),r(.7)],mitt:sport==='pitcher'||sport==='goalie',lift:/hockey|goalie/.test(sport)?.047:0}}
+// how each sport builds a man: muscle, weight round the middle, neck and shoulders, limbs; a little different for everybody
+const SHAPE={basketball:[.55,0,.35,.05],soccer:[.42,0,.25,0],keeper:[.45,0,.3,.1],football:[.80,.10,.95,.35],hockey:[.6,.12,.6,.2],goalie:[.5,.12,.5,.2],baseball:[.62,.14,.6,.25],pitcher:[.5,.12,.5,.2]};
+export function shape(sport,o={}){const s=SHAPE[sport]||[.5,0,.5,0],j=k=>(Math.random()-.5)*k;return {muscle:clamp(s[0]+j(.4),0,1.2),weight:clamp(s[1]+j(.16),0,1.2),neck:clamp(s[2]+j(.3),0,1.3),limb:clamp(s[3]+j(.2),0,1),...o}}
+export function player(sport,col,trim,num='',name='',build,body){const b=shape(sport,body),k=kit(sport,col,trim,num,name,b);return athlete({...k,build:build||BUILD[sport]||'base',tall:b.tall})}

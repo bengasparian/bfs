@@ -1,13 +1,26 @@
-"""The pictures on the game cards: a real frame of each 3D game, without its buttons. python tests/covers.py [games] (server on port 8790)"""
+"""The pictures on the game cards: a real frame of each 3D game being played by the built-in player, without its buttons.
+python tests/covers.py [game ...]         saves the frame below for each game (server on port 8790)
+python tests/covers.py --sheet game       six frames of one game side by side in /tmp/bfs_tests/sheet_<game>.png, to pick a better one"""
 import sys, io
 from playwright.sync_api import sync_playwright
 from PIL import Image
-G = {"baseball": 7, "hoops": 5, "penalty": 5, "derby": 6, "football": 9, "fieldgoal": 5, "shootout": 6}
-W = [a for a in sys.argv[1:]] or list(G)
+S = "window.__bfs3dCur"
+# game: (address, when: a test on the stage, then seconds of game time after it)
+G = {"baseball": ("baseball&user=0&inn=9", f"{S}.state().phase=='pitch'", .5), "hoops": ("hoops&k=one&lv=2", f"{S}.t>1", 6.6), "penalty": ("penalty", f"{S}.state().phase=='run'", .2),
+     "derby": ("derby", f"{S}.t>4", .6), "football": ("football&lv=2", f"{S}.state().phase=='live'&&{S}.state().P.t>.5", .5), "fieldgoal": ("fieldgoal", f"{S}.t>2", 2), "shootout": ("shootout", f"{S}.t>2", 1.5)}
+sheet = "--sheet" in sys.argv; W = [a for a in sys.argv[1:] if a in G] or list(G); at = [float(a[3:]) for a in sys.argv if a.startswith("at=")]
 with sync_playwright() as p:
-    b = p.chromium.launch(args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
+    b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
     for g in W:
-        pg = b.new_page(viewport={"width": 960, "height": 540}); pg.goto(f"http://127.0.0.1:8790/tests/game.html?g={g}&user=0&q=2&inn=9")
-        pg.wait_for_function("window.__bfs3dCur", timeout=60000); pg.wait_for_timeout(G[g] * 1000)
-        pg.add_style_tag(content=".a3ui,.a3ui *{visibility:hidden!important}"); pg.wait_for_timeout(300)
-        im = Image.open(io.BytesIO(pg.screenshot(timeout=60000))).convert("RGB"); im.resize((640, 360), Image.LANCZOS).save(f"img/games/{g}.webp", quality=78, method=6); print(g, "ok", flush=True); pg.close()
+        adr, ready, wait = G[g]; wait = at[0] if at else wait
+        pg = b.new_page(viewport={"width": 960, "height": 540}); pg.goto(f"http://127.0.0.1:8790/tests/game.html?g={adr}&q=2&auto=1")
+        pg.wait_for_function(f"{S}&&{S}.state&&({ready})", timeout=90000); t = pg.evaluate(S + ".t")
+        pg.add_style_tag(content=".a3ui,.a3ui *,body>:not(#g):not(:has(canvas)){visibility:hidden!important}"); I = []
+        for k in range(6 if sheet else 1):
+            pg.wait_for_function(f"!{S}||{S}.t>{t + wait + k * .55}", timeout=90000); I.append(Image.open(io.BytesIO(pg.screenshot(timeout=60000))).convert("RGB"))
+        if sheet:
+            M = Image.new("RGB", (1440, 540))
+            for k, m in enumerate(I): M.paste(m.resize((480, 270), Image.LANCZOS), (k % 3 * 480, k // 3 * 270))
+            M.save(f"/tmp/bfs_tests/sheet_{g}.png")
+        else: I[0].resize((640, 360), Image.LANCZOS).save(f"img/games/{g}.webp", quality=80, method=6)
+        print(g, "ok", flush=True); pg.close()

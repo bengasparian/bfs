@@ -1304,6 +1304,42 @@ details.bfold>summary .lv{color:#ef4444}
 @media (max-height:520px) and (orientation:landscape){.m3box{width:min(760px,100%)!important}.m3box .m3ev{grid-template-columns:repeat(12,1fr)}.m3box .m3ev button{min-height:44px}.m3box .a3r{position:static}.m3box .a3lv{grid-template-columns:repeat(5,1fr)}.m3box h3{font-size:1.4rem}.m3goal{top:44px;left:calc(10px + env(safe-area-inset-left))}.m3res>b{font-size:1.5rem}.m3big .m3st{font-size:1.6rem}}
 @media (prefers-reduced-motion:reduce){.m3big .m3st i.on{animation:none}}
 
+/* ---------------------------------------------------------------- the broadcast layer over the games (web3d/hud.js) */
+.a3bug.bd{right:auto;max-width:calc(100% - 70px);border-radius:6px;background:rgba(7,11,24,.9);font:800 .8rem/1 "Barlow Condensed",Inter,system-ui,sans-serif;letter-spacing:.03em;height:34px;box-shadow:0 8px 26px rgba(0,0,0,.5);animation:bdin .5s cubic-bezier(.2,.9,.2,1)}
+@keyframes bdin{from{transform:translateY(-14px);opacity:0}}
+.a3bug.bd i{font-style:normal;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.a3bug.bd .tm{background:linear-gradient(180deg,color-mix(in srgb,var(--c) 88%,#fff),var(--c) 45%,color-mix(in srgb,var(--c) 72%,#000));color:#fff;padding-left:12px;overflow:hidden;min-width:0}
+.a3bug.bd .tm em{font-style:normal;font-weight:800;font-size:1rem;overflow:hidden;text-overflow:ellipsis;max-width:104px;line-height:1.3}
+.a3bug.bd .tm strong{display:grid;place-items:center;min-width:34px;height:100%;padding:0 8px;background:rgba(0,0,0,.42);font-weight:900;font-size:1.32rem;font-variant-numeric:tabular-nums}
+.a3bug.bd .tm strong.up{animation:bdup .7s ease-out}@keyframes bdup{0%{background:#fff;color:#05070f;transform:scale(1.25)}100%{transform:none}}
+.a3bug.bd .cl{padding:0 11px;font-size:.95rem;color:#cbd5e1;border-left:1px solid rgba(255,255,255,.1);overflow:hidden;text-overflow:ellipsis;min-width:0}
+.a3bug.bd .cl.hi{background:#f8fafc;color:#0b1020}.a3bug.bd .cl.gold{background:#facc15;color:#1a1400}.a3bug.bd .cl.hot{background:#e11d48;color:#fff}.a3bug.bd .clk{font-variant-numeric:tabular-nums;min-width:44px;justify-content:center;font-weight:900;color:#fde68a}.a3bug.bd .hot.clk{color:#fff;animation:bdhot .5s infinite alternate}@keyframes bdhot{to{background:#7f1030}}
+.a3bug.bd u{text-decoration:none;display:flex;gap:4px;padding:0 10px 0 2px}.a3bug.bd s{width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.65)}.a3bug.bd s.in{background:#4ade80;box-shadow:0 0 7px #4ade80}.a3bug.bd s.out{background:#ef4444;box-shadow:none}
+.a3tag{position:absolute;left:0;top:0;pointer-events:none;text-align:center;opacity:0;will-change:transform}.a3tag b{display:block;font:800 .82rem/1.25 "Barlow Condensed",Inter,sans-serif;letter-spacing:.05em;color:#fff;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.85);border-bottom:2px solid var(--c);padding:0 4px;white-space:nowrap}
+.a3tag i{display:block;height:4px;margin-top:3px;border-radius:3px;background:rgba(0,0,0,.55);overflow:hidden}.a3tag i s{display:block;height:100%;background:var(--c)}
+.a3arc{position:absolute;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .15s;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}.a3arc.show{opacity:1}.a3arc svg{width:100%;height:100%;overflow:visible}.a3arc path{fill:none;stroke-width:9}
+.a3arc .bk{stroke:rgba(4,8,18,.85);stroke-width:15;stroke-linecap:round}.a3arc .tr{stroke:rgba(255,255,255,.16)}.a3arc .fl{stroke:rgba(255,255,255,.72);stroke-width:4}.a3arc .nd{stroke:#fff;stroke-width:17}
+.a3arc .z.green{stroke:#22c55e}.a3arc .z.amber{stroke:#d9a514}.a3arc .z.red{stroke:#b4343d}.a3pow.hid{display:none!important}
+.a3read{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(108px + env(safe-area-inset-top));width:208px;padding:9px 12px 10px;border-radius:8px;border-left:4px solid var(--acc,#ff4fd8);background:linear-gradient(90deg,rgba(6,10,24,.93),rgba(10,16,36,.86));color:#e2e8f0;pointer-events:none;opacity:0;transform:translateX(24px);transition:opacity .25s,transform .35s cubic-bezier(.2,.9,.2,1)}
+.a3read.show{opacity:1;transform:none}.a3read h5{margin:0 0 6px;font:800 .8rem/1 "Barlow Condensed",Inter,sans-serif;letter-spacing:.05em;color:#94a3b8}
+.a3read dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font:600 .8rem/1.25 Inter,system-ui,sans-serif}.a3read dt{color:#94a3b8;white-space:nowrap}.a3read dd{margin:0;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}.a3read dd.good{color:#4ade80}.a3read dd.ok{color:#fbbf24}.a3read dd.bad{color:#f87171}
+.a3read .bar{position:relative;height:9px;border-radius:5px;margin:2px 0 19px;background:linear-gradient(90deg,#8f2f3c,#b98a1c calc(50% - var(--g)*48% - 9%),#22c55e calc(50% - var(--g)*48%),#22c55e calc(50% + var(--g)*48%),#b98a1c calc(50% + var(--g)*48% + 9%),#8f2f3c)}.a3read .bar i{position:absolute;top:-3px;width:4px;height:15px;margin-left:-2px;border-radius:2px;background:#fff;box-shadow:0 0 0 1.5px #05070f}.a3read .bar span{position:absolute;top:12px;font:600 .66rem Inter,sans-serif;color:#94a3b8}.a3read .bar span:nth-of-type(1){left:0}.a3read .bar span:nth-of-type(2){right:0}
+@media (min-width:900px) and (min-height:521px){.a3bug.bd.nfl{top:auto;bottom:16px;left:50%;transform:translateX(-50%);animation:none;height:40px}.a3wrap:has(.a3bug.nfl) .a3tip{bottom:auto;top:16px}.a3wrap:has(.a3bug.nfl) .a3pow{bottom:128px}.a3wrap:has(.a3bug.nfl) .m3plays{padding-bottom:68px}.a3tag b{font-size:.92rem}
+ .m3box{width:min(920px,100%)!important}.m3box:has(.m3l){display:grid!important;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;align-items:start}.m3box:has(.m3l) .m3how{margin-top:26px}}
+@media (min-width:1180px) and (min-height:521px){.a3bug.bd.nba{top:auto;bottom:16px;left:auto;right:16px;height:40px}}
+@media (max-width:640px) and (min-height:521px){.a3bug.bd .cl{padding:0 8px;font-size:.88rem}.a3bug.bd .tm em{max-width:74px}.a3read{width:176px;top:calc(100px + env(safe-area-inset-top));right:10px;padding:8px 10px}.a3read dl{font-size:.74rem}}
+@media (orientation:landscape) and (max-height:520px){.a3bug.bd{height:28px;max-width:min(62vw,520px)}.a3bug.bd .cl{font-size:.82rem;padding:0 8px}.a3bug.bd .tm strong{font-size:1.1rem}.a3read{top:50px;right:calc(66px + env(safe-area-inset-right));width:178px;padding:6px 10px}.a3read dl{font-size:.72rem;gap:2px 8px}}
+/* the start menu: pick a way to play, pick a level, play */
+.m3modes{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 10px}.m3modes button{flex:1 1 30%;min-height:52px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#fff;text-align:left;cursor:pointer;transition:background .15s,border-color .15s,transform .12s}
+.m3modes button:hover{background:rgba(255,255,255,.1)}.m3modes button:active{transform:scale(.97)}.m3modes b{display:block;font:800 .9rem/1.15 Inter,system-ui,sans-serif}.m3modes span{display:block;margin-top:3px;font:600 .72rem/1.2 Inter,system-ui,sans-serif;color:#a8b3c5}
+.m3modes .on{background:var(--acc,#ff4fd8);border-color:var(--acc,#ff4fd8);color:#05070f}.m3modes .on span{color:rgba(5,7,15,.78)}
+.m3dots{display:flex;gap:3px;height:6px}.m3dots s{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.4)}.a3lv .on .m3dots s{background:var(--acc,#ff4fd8)}
+.m3lvd{min-height:2.7em;margin:0 0 10px;color:#e2e8f0;font:600 .86rem/1.4 Inter,system-ui,sans-serif}.m3lvd em{font-style:normal;color:#94a3b8}
+.m3box .a3r .a3lv{margin-bottom:9px}.m3box .a3lv button{min-height:58px;transition:background .15s,border-color .15s}
+.m3go{position:sticky;bottom:0;z-index:2;padding:4px 0 10px;background:linear-gradient(rgba(5,8,20,0),rgba(5,8,20,.9) 40%)}
+@media (orientation:landscape) and (max-height:520px){.m3modes{gap:5px}.m3modes button{flex:1 1 92px;min-height:42px;padding:5px 8px}.m3box .a3lv button{min-height:46px;padding:5px 2px}.m3lvd{min-height:0;font-size:.78rem;margin-bottom:6px}}
+@media (prefers-reduced-motion:reduce){.a3bug.bd,.a3bug.bd .hot.clk,.a3bug.bd .tm strong.up{animation:none}.a3read{transition:none}}
+
 /* BFS Football: the play cards and the buttons over the receivers */
 .m3plays{position:absolute;left:0;right:0;bottom:0;padding:10px calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));background:linear-gradient(rgba(3,7,18,0),rgba(3,7,18,.86) 22%);pointer-events:auto;z-index:4}
 .m3pl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:860px;margin:0 auto}

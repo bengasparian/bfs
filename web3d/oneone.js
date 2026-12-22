@@ -6,11 +6,13 @@ import * as R from './street.js';
 const G9=9.81,RIM=3.048,V=(x,y,z)=>new THREE.Vector3(x,y,z),UP=V(0,1,0);
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export async function play({S,scene,camera,GM,me,ball,fans,goal,hud,step,physics}){
- const foe=await player('basketball','#b91c1c','#f8fafc',R.OPP[0].num,'');scene.add(foe.obj);
+ const BODY=[{tall:1.03,weight:.35,muscle:.4},{tall:1.05,weight:0,muscle:.4},{tall:1.04,muscle:.7},{tall:1.09,muscle:.8},{tall:1.13,muscle:1.1,neck:.8,limb:.35}];   // Ty is soft in the middle, the Champ is 6'8" and built
+ const foe=await player('basketball','#b91c1c','#f8fafc',R.OPP[0].num,'',undefined,BODY[0]);scene.add(foe.obj);
  const P=[{a:me,s:0,yaw:Math.PI},{a:foe,s:1,yaw:0}];for(const p of P){p.a.obj.position.y=0;p.a.play('idle');p.ph=0;p.sh=0}
  let k=0,g=null,phase='idle',wait=0,fly=null,ph=0,side=1,sideT=1,axis={x:0,y:0},meterOn=false,zt=0,camP=V(0,3.1,14),camL=V(0,1.5,2),said={},grab=null,held=null;
- const chg=S.charge({fill:.62,label:'RELEASE'}),D=GM.D,help=D<.15;
- const label=()=>{const o=R.OPP[k];hud(`${o.n} · ${g.s[0]}-${g.s[1]}`);S.bug(`${g.turn===0?'YOUR BALL':'DEFEND'} · ${Math.max(0,Math.ceil(g.clock))}`,`YOU ${g.s[0]} · ${o.n.toUpperCase()} ${g.s[1]}`);goal(k)};
+ const chg=S.charge({fill:.62,label:'RELEASE'}),D=GM.D,help=D<.15,_a=V(0,0,0),_b=V(0,0,0);S.arc(chg,()=>[_a.copy(me.obj.position),_b.copy(me.obj.position).setY(me.obj.position.y+1.98)]);
+ S.tag(()=>g&&phase!=='done'?_a.copy(me.obj.position).setY(0):null,{n:'30 CARTER',c:'#38bdf8'});S.tag(()=>g&&phase!=='done'?_b.copy(foe.obj.position).setY(0):null,{n:()=>`${R.OPP[k].num} ${R.OPP[k].n.replace(/^The /,'').toUpperCase()}`,c:'#f87171',ring:false});
+ const label=()=>{const o=R.OPP[k];hud(`${o.n} · ${g.s[0]}-${g.s[1]}`);S.board({style:'nba',t:[{n:'You',v:g.s[0],c:'#1d4ed8'},{n:o.n.replace(/^The /,''),v:g.s[1],c:'#b91c1c'}],c:[[g.turn===0?'Your ball':'Defend','hi'],[String(Math.max(0,Math.ceil(g.clock))),g.clock<4?'hot clk':'clk']]});goal(k)};
  const pads=()=>{const o=g.turn===0,sh=!!g.shot;S.pad('act',{label:o?'SHOOT':'JUMP',off:!!g.res});S.pad('act2',{label:o?(axis.y<-.5&&Math.abs(axis.x)<.6?'STEP BACK':Math.abs(axis.x)+Math.abs(axis.y)<.3?'FAKE':'CROSS'):'STEAL',off:!!g.res||sh&&!o})};
  const start=()=>{const o=R.OPP[k];g=R.match({opp:o,D,rnd:GM.rnd,up:GM.up,to:7});S.call(o.n.toUpperCase(),'gold',`${o.d} First to 7`);poss(true)};
  const poss=first=>{phase='live';fly=null;grab=null;held=null;meterOn=false;chg.hide();side=1;sideT=1;for(const p of P){const b=p.s===g.turn?g.A:g.B;p.a.moveOut(.15);p.a.mv=null;p.a._from=null;p.a.obj.position.set(b.x,0,b.z);p.yaw=p.s===g.turn?Math.PI:0;p.air=0;p.st='';p.a.rate=12;p.a.play('idle',.15)}
@@ -18,7 +20,7 @@ export async function play({S,scene,camera,GM,me,ball,fans,goal,hud,step,physics
   const T=g.turn===0?(said.o?'':S.touch?'Drag to dribble. MOVE beats him, SHOOT when the green is wide':'Arrows to dribble · Shift for a move · hold Space to shoot'):(said.d?'':S.touch?'Stay between him and the rim. JUMP when he shoots, STEAL when the ball dips':'Stay in front · Space to jump when he shoots · Shift to steal when the ball dips');said[g.turn===0?'o':'d']=1;S.tip(T);if(T)setTimeout(()=>S.alive&&S.tip(''),5200);label();pads()};
  // ---------------------------------------------------------------- your hands on it
  const zones=()=>{const q=g.shot;if(!q||q.done)return;const w=R.green(g,q.kind==='jumper'?q.d:1,R.cover(g.A,g.B,g.B.air>.05&&g.B.air<.62),q.kind)*(help?1.35:1);chg.zones([[.9-w,.9+w,'green'],[.9-w-.06,.9-w,'amber'],[.9+w,.9+w+.06,'amber'],[1.06,1.15,'red']])};
- const letGo=()=>{if(!meterOn)return;meterOn=false;const v=chg.stop();if(!g.shot||g.shot.done)return;const x=.9+(v-.9)/(help?1.35:1),q=R.release(g,x);if(!q)return;S.grade(g.shot.block?'BLOCKED':q.tier==='perfect'?(g.shot.kind==='dunk'?'SLAM':'EXCELLENT RELEASE'):q.tier==='good'?(q.e<0?'SLIGHTLY EARLY':'SLIGHTLY LATE'):q.e<0?'EARLY':'LATE',q.tier,q.c>.6?'Smothered':q.c>.3?'Contested':'Wide open')};
+ const letGo=()=>{if(!meterOn)return;meterOn=false;const v=chg.stop();if(!g.shot||g.shot.done)return;const x=.9+(v-.9)/(help?1.35:1),q=R.release(g,x);if(!q)return;if(g.shot.kind!=='dunk')S.read([['Timing',q.tier==='perfect'?'Excellent':q.tier==='good'?(q.e<0?'Slightly early':'Slightly late'):q.e<0?'Early':'Late',q.tier==='perfect'||q.tier==='good'?'good':'bad'],['Coverage',`${q.c>.6?'Smothered':q.c>.3?'Contested':q.c>.1?'Open':'Wide open'} ${Math.round(q.c*100)}%`,q.c>.6?'bad':q.c>.3?'ok':'good'],['Distance',`${Math.round((g.shot.d||0)*3.281)} ft`]],{title:'Shot',bar:q.e/.2});S.grade(g.shot.block?'BLOCKED':q.tier==='perfect'?(g.shot.kind==='dunk'?'SLAM':'EXCELLENT RELEASE'):q.tier==='good'?(q.e<0?'SLIGHTLY EARLY':'SLIGHTLY LATE'):q.e<0?'EARLY':'LATE',q.tier,q.c>.6?'Smothered':q.c>.3?'Contested':'Wide open')};
  S.act={down(){if(!g||g.res||phase!=='live')return;if(g.turn===0){if(R.shoot(g,g.A,g.B)){up(P[0]);if(g.shot.kind!=='dunk'){meterOn=true;chg.start();zones()}}}else if(R.jump(g.B))SND.tone(180,.05,.05)},up(){if(meterOn)letGo()}};
  S.act2={down(){if(!g||g.res||phase!=='live')return;if(g.turn===1){R.reach(g);return}const x=axis.x,y=axis.y;if(y<-.5&&Math.abs(x)<.6)R.stepBack(g,g.A);else if(Math.abs(x)+Math.abs(y)<.3){if(R.fake(g,g.A,g.B)){P[0].fk=.36}}else R.crossOver(g,g.A,g.B,Math.abs(x)>.3?Math.sign(x):-g.hand,0)}};
  S.pads([{a:'act',label:'SHOOT'},{a:'act2',label:'CROSS'}]);S.stick(true);
@@ -38,21 +40,21 @@ export async function play({S,scene,camera,GM,me,ball,fans,goal,hud,step,physics
   if(['steal','strip','poke'].includes(w))grab={t:0,who:mine?1:0,from:ball.position.clone()};P.forEach(p=>{if(p.s===(good?0:1)&&w==='made')p.cel=1});label()};
  const nextUp=()=>{P.forEach(p=>p.cel=0);if(!g.over){R.next(g);poss();return}
   if(g.s[0]>g.s[1]){k++;SND.cheer(1.3);S.confetti(V(0,3,2),140);if(k>=R.OPP.length){finish();return}foe_(k).then(()=>{if(S.alive)start()});phase='idle';S.call('YOU WIN','good',`${g.s[0]}-${g.s[1]}. ${R.OPP[k].n} is next`);return}finish()};
- const foe_=async n=>{const f=await player('basketball',['#b91c1c','#7c3aed','#0f766e','#c2410c','#111827'][n],['#f8fafc','#fde047','#f8fafc','#fef3c7','#facc15'][n],R.OPP[n].num,'');await new Promise(r=>setTimeout(r,1500));scene.remove(P[1].a.obj);P[1].a=f;scene.add(f.obj);f.play('idle');P[1].st=''};
+ const foe_=async n=>{const f=await player('basketball',['#b91c1c','#7c3aed','#0f766e','#c2410c','#111827'][n],['#f8fafc','#fde047','#f8fafc','#fef3c7','#facc15'][n],R.OPP[n].num,'',undefined,BODY[n]);await new Promise(r=>setTimeout(r,1500));scene.remove(P[1].a.obj);P[1].a=f;scene.add(f.obj);f.play('idle');P[1].st=''};
  const finish=()=>{if(phase==='done')return;phase='done';S.stick(false);setTimeout(()=>GM.finish(k,k>=R.OPP.length?'You beat all five. The court is yours.':`${k?`You beat ${R.OPP.slice(0,k).map(o=>o.n).join(', ')}. `:''}${R.OPP[k].n} took you ${g.s[1]}-${g.s[0]}.`),900)};
  // ---------------------------------------------------------------- bodies: legs from the recorded run, the rest posed by what he is doing
- const _w=V(0,0,0),_l=V(0,0,0),_r=V(0,0,0);
+ const HOOP=V(0,RIM,0);P.forEach(p=>p.lk=V(0,1,0));const _w=V(0,0,0),_l=V(0,0,0),_r=V(0,0,0);
  const man=(p,b,o,off,dt,t)=>{const a=p.a,sp=Math.hypot(b.vx,b.vz),s=g.shot,shooting=off&&s&&!g.res||off&&p.st;let want=off?(sp>1.1?Math.atan2(b.vx,b.vz):Math.atan2(-b.x,-b.z)):Math.atan2(o.x-b.x,o.z-b.z);
   // he keeps his chest toward the rim as he slides sideways, and never turns his back
   if(off){const rim=Math.atan2(-b.x,-b.z);want=rim+clamp(wrap(want-rim),-1.15,1.15);if(shooting)want=rim}
   p.yaw+=clamp(wrap(want-p.yaw),-dt*(off?8:10),dt*(off?8:10));a.obj.rotation.set(0,p.yaw,0);const fx=Math.sin(p.yaw),fz=Math.cos(p.yaw),fw=b.vx*fx+b.vz*fz,lt=b.vx*fz-b.vz*fx;   // speed ahead and to his left
   let y=0;p.x=b.x;p.z=b.z;
   if(off&&p.st==='jumper'){const M=a.mv;if(M&&s){const u=clamp(s.t/s.need,0,1);if(!s.done)M.t=M.m.key/M.m.fps+lerp(-.66,-.10,u<1?u*u*(3-2*u):1);else if(M.hold){M.hold=false;M.rate=1;M.end=M.m.key/M.m.fps+.62;M.fade=.22}setPose(a,{},0)}else if(!M)p.st=''}
-  else if(off&&(p.st==='layup'||p.st==='dunk')){const u=s?s.t:9,J=clamp((u-.16)/.72,0,1);y=(p.st==='dunk'?.98:.62)*4*J*(1-J);if(u>.95){p.st='';}a.play('run',.1);a.mixer.timeScale=.35;const hi=p.st==='dunk'?2.42:2.28;
+  else if(off&&(p.st==='layup'||p.st==='dunk')){const u=s?s.t:9,J=clamp((u-.16)/.72,0,1);y=(p.st==='dunk'?.84:.60)*4*J*(1-J);if(u>.95){p.st='';}a.play('run',.1);a.mixer.timeScale=.35;const hi=p.st==='dunk'?2.42:2.28;
    setPose(a,s&&!s.done||u<.62?{Spine:[0,1,.06],hR:[-.12,lerp(1.1,hi,clamp(u/.42,0,1)),.34],hL:u<.3?[.12,1.15,.36]:[.42,1.5,.28],eR:[-.7,-.4,.2],eL:[1,-.5,0],gR:.25,RightUpLeg:[-.08,-.35,1],RightLeg:[0,-1,-.35],LeftUpLeg:[.08,-1,-.12],LeftLeg:[0,-1,-.4]}:{Spine:[0,1,.1],hR:p.st==='dunk'?[-.16,2.1,.5]:[-.16,1.9,.45],hL:[.42,1.2,.28],eR:[-.7,-.4,.2],eL:[1,-.5,0]},1)}
   else if(!off&&b.air>=0){const J=clamp(b.air/.70,0,1);y=.52*4*J*(1-J);a.play('idle',.08);setPose(a,{Spine:[0,1,.08],hR:[-.12,2.3,.34],hL:[.34,1.75,.36],eR:[-1,.1,.2],eL:[1,.1,.2],upR:[0,.1,-1],upL:[0,.1,-1],gR:0,gL:0,RightUpLeg:[-.10,-1,.10],RightLeg:[0,-1,-.45],LeftUpLeg:[.10,-1,.02],LeftLeg:[0,-1,-.35]},1);a.rate=18}
   else{a.rate=14;const run=off?sp>1.1:fw>2.6&&Math.abs(lt)<fw;p.ph+=dt*(3+sp*2.1);const q=Math.sin(p.ph*1.6),c=Math.cos(p.ph*1.6),L={};
-   if(run){a.play('run',.14);a.mixer.timeScale=clamp(sp/5.2,.55,1.35)*(fw<-.4?-1:1)}
+   if(run)a.stride(sp,fw<-.4);
    else{a.play('idle',.16);a.mixer.timeScale=1;// a low stance, feet sliding: the lead foot reaches, the other catches up
     const m=clamp(sp/3,0,1),dirx=clamp(lt/3,-1,1),dz=clamp(fw/3,-1,1),w=off?.16:.33,bend=off?.42:.58;Object.assign(L,{RightUpLeg:[-w+(dirx*.30*q)*m,-1+Math.max(0,c)*.16*m,bend+dz*.35*q*m],RightLeg:[-.04,-1,-bend*.92+Math.max(0,c)*-.25*m],LeftUpLeg:[w-(-dirx*.30*q)*m*-1*1,-1+Math.max(0,-c)*.16*m,bend-dz*.35*q*m],LeftLeg:[.04,-1,-bend*.92+Math.max(0,-c)*-.25*m]})}
    if(p.cel&&!off||p.cel)setPose(a,'celebrate',1);
@@ -62,7 +64,7 @@ export async function play({S,scene,camera,GM,me,ball,fans,goal,hud,step,physics
     else setPose(a,{...L,Spine:[clamp(-lt*.05,-.25,.25)+shk,1,ln],[R_?'hR':'hL']:[(R_?-1:1)*.34,hy,.40],[R_?'hL':'hR']:[(R_?1:-1)*.40,1.08,.34],eR:[-1,-.6,-.35],eL:[1,-.6,-.35],[R_?'upR':'upL']:[0,1,.1],gR:.12,gL:.12},1)}
    else if(!off&&!g.res){const h=b.stun>0?1:0;setPose(a,h?{...L,Spine:[clamp(b.vx*.12,-.4,.4),1,.55],hR:[-.6,.95,.2],hL:[.6,1.05,.1],eR:[-1,-.4,-.4],eL:[1,-.4,-.4]}:{...L,Spine:[0,1,.40],Head:[0,1,.05],hR:[-.70,1.42,.30],hL:[.64,1.16,.46],eR:[-1,-.5,-.3],eL:[1,-.5,-.3],upR:[-.2,.3,-1],upL:[.2,.2,-1],gR:.08,gL:.08},1)}
    else setPose(a,{...L,Spine:[0,1,.12]},.8)}
-  a.obj.position.set(b.x,y,b.z);p.y=y;a.update(dt)};
+  a.obj.position.set(b.x,y,b.z);p.y=y;a.balance=y<.02;a.look=off?(s||g.res?HOOP:p.lk.set(o.x,1.5,o.z)):fly?ball.position:p.lk.set(o.x,1.25,o.z);a.update(dt)};
  // ---------------------------------------------------------------- the ball: dribbled, carried up, in flight
  const carry=(p,b,dt,t)=>{const a=p.a,s=g.shot,fx=Math.sin(p.yaw),fz=Math.cos(p.yaw);
   if(s&&!s.done||p.fk>0){a.bones.RightHandMiddle1.getWorldPosition(_r);a.bones.LeftHandMiddle1.getWorldPosition(_l);const two=s&&s.kind!=='jumper'&&s.t>.3;_w.copy(two?_r:_l.lerp(_r,.6));_w.y+=.10;_w.x+=fx*.05;_w.z+=fz*.05;ball.position.lerp(_w,1-Math.exp(-dt*30));return}

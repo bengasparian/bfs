@@ -50,7 +50,8 @@ export function newPlay(o){const {yl,bx=0,D=0,up={}}=o,rnd=o.rnd||Math.random,pl
  // the safeties: a disguised look at the higher levels shows two deep and rotates at the snap
  const dis=D>.55&&rnd()<(D-.45),deep=dis?(def.deep===1?2:1):def.deep;P.show=deep;
  A('D','FS','S',bx+(deep===2?8.5*f:0),yl+(def.deep===0&&!dis?7:13));A('D','SS','S',deep===2?bx-8.5*f:Y.x-1*f,yl+(deep===2?13:7));
- const Lg=P.lag=lerp(.27,.1,Math.min(1,D))-Math.max(0,D-1)*.1,V=1+Math.min(1.15,D)*.07;for(const p of P.P)if(p.s==='D')p.spd*=V;
+ const top=P.top=Math.max(0,Math.min(1.4,(D-.75)*4));   // the last level is a real step up: closer, quicker, and the rush gets home
+ const Lg=P.lag=lerp(.27,.1,Math.min(1,D))-Math.max(0,D-1)*.1-top*.03,V=1+Math.min(1.15,D)*.07+top*.02;for(const p of P.P)if(p.s==='D')p.spd*=V;
  const man=(k,t,q={})=>Object.assign(P[k],{job:'man',who:t,...q}),zone=(k,x,y,r,dp)=>Object.assign(P[k],{job:'zone',zx:clamp(x,-24,24),zy:yl+y,zr:r,deep:dp}),blitz=k=>P[k].job='rush';
  for(const k of ['D1','D2','D3','D4'])P[k].job='rush';
  const L=-1*f,Q=1*f;                                    // toward X's side, toward Z's side
@@ -60,15 +61,15 @@ export function newPlay(o){const {yl,bx=0,D=0,up={}}=o,rnd=o.rnd||Math.random,pl
  else if(c==='c4'){zone('CX',bx+L*18,16,9,1);zone('CZ',bx+Q*18,16,9,1);zone('FS',bx+Q*7,16,9,1);zone('SS',bx+L*7,16,9,1);zone('N',bx+Q*12,6,8);zone('M',bx+L*11,6,8);zone('W',bx,7,8)}
  else{zone('CX',bx+L*17,17,11,1);zone('CZ',bx+Q*17,17,11,1);zone('FS',bx,18,14,1);zone('N',bx+Q*13,7,8);zone('SS',bx+L*12,7,8);if(c==='zb'){blitz('W');zone('M',bx,8.5,9)}else{zone('M',bx+L*4,9,7);zone('W',bx+Q*5,9,7)}}
  // who blocks whom. How long a block lasts is set by the two of them before the snap (longer with a better line, shorter at higher levels)
- const rush=P.P.filter(p=>p.job==='rush'),hold=(a,b,t)=>{a.blk=b;b.by=a;b.free=t};const T=()=>lerp(3.3,2.05,Math.min(1,D))-Math.max(0,D-1)*.4+rnd()*1.3+P.up.line*.16;
+ const rush=P.P.filter(p=>p.job==='rush'),hold=(a,b,t)=>{a.blk=b;b.by=a;b.free=t};const T=()=>lerp(3.3,2.05,Math.min(1,D))-Math.max(0,D-1)*.4-P.top*.22+rnd()*1.3+P.up.line*.16;
  if(!pl.run){const dl=['D1','D2','D3','D4'].map(k=>P[k]);[['LT',0],['LG',1],['RG',2],['RT',3]].forEach(([k,i])=>hold(P[k],dl[i],T()));const bz=rush.filter(p=>p.pos!=='DL');
   if(bz.length){hold(P.C,bz[0],lerp(2.5,1.7,Math.min(1,D))+P.up.line*.14);if(bz[1]&&(pl.B==='block'||pl.B==='check')){hold(P.B,bz[1],lerp(2.3,1.6,Math.min(1,D))+P.up.line*.14);P.B.stay=1}}else{const k=rnd()<.5?1:2;dl[k].free+=.6;P.C.help=dl[k]}
   if(pl.Y==='block'){P.Y.stay=1;P.Y.help=dl[f>0?0:3];dl[f>0?0:3].free+=.5}if(pl.scr)rush.forEach(p=>p.free=Math.min(p.free,.95+(p.pos==='DL'?.2:0)))}
- else{const s=pl.hole>=0?f:-f,RT=(a,b)=>a+rnd()*(b-a)+P.up.line*.14,h=lerp(1.2,1.12,Math.min(1,D));P.dir=s;
+ else{const s=pl.hole>=0?f:-f,RT=(a,b)=>a+rnd()*(b-a)+P.up.line*.14,h=lerp(1.2,1.12,Math.min(1,D))-P.top*.07;P.dir=s;
   [['LT',0],['LG',1],['RG',2],['RT',3]].forEach(([k,i])=>hold(P[k],P['D'+(i+1)],RT(1.5,2.7)*h));
   const near=P.M.x*s>P.W.x*s?P.M:P.W,far=near===P.M?P.W:P.M;hold(P.C,far,RT(1.1,2)*h);if(pl.k==='power'){const g=s>0?P.LG:P.RG;const old=g.blk;old.by=null;old.free=0;hold(g,near,RT(1.2,2.1)*h);P.C.blk&&(P.C.blk.by=null,P.C.blk.free=0);hold(P.C,old,RT(1.4,2.2)*h);g.pull=1}
   hold(P.X,P.CX,RT(1.5,2.6)*h);hold(P.Z,P.CZ,RT(1.5,2.6)*h);hold(P.H,P.N,RT(1.3,2.3)*h);hold(P.Y,s<0||pl.k==='iz'?P.SS:P.M===far?P.SS:P.SS,RT(1.2,2)*h)}
- P.react=lerp(.3,.14,Math.min(1,D));P.brk=lerp(.55,.22,Math.min(1,D));P.leg_=lerp(.75,.32,Math.min(1,D))+P.up.legs*.03;return P}
+ P.react=lerp(.3,.14,Math.min(1,D))-P.top*.02;P.brk=lerp(.55,.22,Math.min(1,D));P.leg_=lerp(.75,.32,Math.min(1,D))+P.up.legs*.03;return P}
 const held=(d,t)=>d.by&&t<d.free&&hyp(d.x-d.by.x,d.y-d.by.y)<1.65;
 export const snap=P=>{if(P.phase!=='pre')return;P.phase='live';P.t=0;P.ball.by='QB';P.carrier=P.QB;P.C.sn=1;P.ev.push('snap')};
 // steering: speed changes at a limited rate, so a sharp cut costs time, and nobody turns on the spot

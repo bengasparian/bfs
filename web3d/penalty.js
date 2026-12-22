@@ -76,12 +76,12 @@ export async function start(el,done,hud,cfg){
  const K0=KEEPERS[EVT&&EVT.k!=null?EVT.k:Math.floor(GM.rnd()*KEEPERS.length)];
  // higher levels: the keeper reacts sooner, moves faster, reaches further and guesses more
  const K={...K0,react:K0.react-.04-D*.07,spd:K0.spd+.8+D*2.2,reach:K0.reach*(1.08+D*.12),guess:K0.guess+D*.12};
- let n=0,goals=0,phase='intro',shot=null,res=null,resT=0,hist=[],kp={dive:null},streak=0;
- const cnt=a=>a.filter(Boolean).length,dots_=a=>a.slice(-6).map(x=>x?'●':'○').join('')||'–';
+ let n=0,goals=0,phase='intro',shot=null,res=null,resT=0,hist=[],kp={dive:null},streak=0;const kicks_=[];
+ const cnt=a=>a.filter(Boolean).length;
  const score_=()=>KIND==='save'?saves:KIND==='duel'?0:goals;
- const tick=()=>{if(NET){hud(`${cnt(mine)}-${cnt(theirs)}`);S.bug(`YOU ${dots_(mine)} · ${NET.name.toUpperCase()} ${dots_(theirs)}`,`${cnt(mine)}-${cnt(theirs)}`);GM.say(cnt(mine));return}if(KIND==='duel'){hud(`${cnt(mine)}-${cnt(theirs)} v ${team}`);S.bug(`YOU ${dots_(mine)} · THEM ${dots_(theirs)}`,`${cnt(mine)}-${cnt(theirs)}`);return}
-  if(KIND==='save'){hud(`${saves} saved`);S.bug(MO==='keep'?`${3-against} GOAL${against===2?'':'S'} TO GIVE`:`SHOT ${Math.min(n+1,M)} OF ${M}`,SV(saves).toUpperCase());goal(saves);return}
-  hud(`Kick ${Math.min(n+1,M)}/${M} · ${CL?goals*20+' pts':GO(goals)}`);S.bug(`KICK ${Math.min(n+1,M)} OF ${M} · vs ${K.n.toUpperCase()}`,`${goals} GOAL${goals===1?'':'S'}`);goal(goals)};
+ const tick=()=>{if(NET){hud(`${cnt(mine)}-${cnt(theirs)}`);S.board({style:'fc',t:[{n:'You',v:cnt(mine),c:'#1d4ed8',k:mine},{n:NET.name,v:cnt(theirs),c:'#b91c1c',k:theirs}]});GM.say(cnt(mine));return}if(KIND==='duel'){hud(`${cnt(mine)}-${cnt(theirs)} v ${team}`);S.board({style:'fc',t:[{n:'BFS',v:cnt(mine),c:'#1d4ed8',k:mine},{n:team,v:cnt(theirs),c:'#b91c1c',k:theirs}]});return}
+  if(KIND==='save'){hud(`${saves} saved`);S.board({style:'fc',t:[{n:'BFS',v:saves,c:'#f97316'}],c:[['Saves','hi'],MO==='keep'?`${3-against} goal${against===2?'':'s'} to give`:`Shot ${Math.min(n+1,M)}/${M}`]});goal(saves);return}
+  hud(`Kick ${Math.min(n+1,M)}/${M} · ${CL?goals*20+' pts':GO(goals)}`);S.board({style:'fc',t:[{n:'BFS',v:goals,c:'#1d4ed8',k:kicks_,of:M}],c:[[`v ${K.n}`,'hi']]});goal(goals)};
  const reset=()=>{if(turn==='save'){resetSave();return}nm.opacity=1;led.visible=true;cast();if(KIND!=='kick')S.lens(34,34);ball.position.set(0,BR,SPOT);ball.rotation.set(0,0,0);kk.ready(new THREE.Vector3(0,0,SPOT),Math.PI);
   kp={dive:null,plan:null};kpos.set(0,0,.35);keeper.obj.position.copy(kpos);keeper.obj.rotation.set(0,0,0);keeper.play('idle',.1);keeper.rate=12;setPose(keeper,'gkSet',1,true);
   if(!S.frameShot(new THREE.Vector3(-.97,0,SPOT+2.35),[new THREE.Vector3(-3.66,2.44,0),new THREE.Vector3(3.66,2.44,0),new THREE.Vector3(0,.2,0)],{side:camera.aspect<.9?1.15:.6,look:.6,hmin:camera.aspect<.9?2.3:1.5,hmax:3.4,dmin:2.5})){camera.position.set(1.3,1.8,SPOT+5.4);camera.lookAt(-.1,1.45,0)}back.geometry.attributes.position.array.set(back0);back.geometry.attributes.position.needsUpdate=true;bulge=null;tick();const lean=hist.length>=2?hist.reduce((a,b)=>a+b,0)/hist.length:0;S.tip(Math.abs(lean)>.3&&!NET?`${K.n} has noticed you like the ${lean<0?'left':'right'}. Drag to aim, let go to lock it in`:'Drag to aim · let go to lock it in')};
@@ -115,7 +115,7 @@ export async function start(el,done,hud,cfg){
 const ring=new THREE.Mesh(new THREE.RingGeometry(.2,.27,40),new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.95,depthTest:false}));ring.position.set(0,1.1,.05);ring.visible=false;ring.renderOrder=9;scene.add(ring);
 const mark=new THREE.Mesh(new THREE.RingGeometry(.14,.2,32),new THREE.MeshBasicMaterial({color:'#facc15',transparent:true,opacity:.8,depthTest:false,side:THREE.DoubleSide}));mark.renderOrder=9;mark.visible=false;scene.add(mark);ring.material.side=THREE.DoubleSide;   // at the easier levels: where their shot is heading
 const dotM=new THREE.PointsMaterial({color:'#ffffff',size:.07,transparent:true,opacity:.8,depthWrite:false});const dotP=new Float32Array(30*3);const dots=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(dotP,3)),dotM);dots.frustumCulled=false;dots.visible=false;scene.add(dots);
-const GZ=[.76+D*.03-GM.up('plc')*.008+(SKY?.012:0),.9-D*.05+GM.up('plc')*.006-(SKY?.012:0)],PF=.028*(1-D*.4)*(1+GM.up('plc')*.1);const chg=S.charge({fill:.85-D*.15,label:'STRIKE'});chg.zones([[0,.32,'amber'],[GZ[0],GZ[1],'green'],[1.0,1.15,'red']]);
+const EZ=D<.15?.025:0,GZ=[.76+D*.03-GM.up('plc')*.008+(SKY?.012:0)-EZ,.9-D*.05+GM.up('plc')*.006-(SKY?.012:0)+EZ],PF=.028*(D<.15?1.35:1)*(1-D*.4)*(1+GM.up('plc')*.1);const chg=S.charge({fill:.85-D*.15,label:'STRIKE'});chg.zones([[0,.32,'amber'],[GZ[0],GZ[1],'green'],[1.0,1.15,'red']]);
 let aim=new THREE.Vector2(0,1.1),aim0=null,sw0=null,mode=null,held=0;
 const drawPath=()=>{const show=D<.5;dots.visible=show&&(phase==='set'||phase==='aimdrag');if(!dots.visible)return;
  for(let i=0;i<30;i++){const u=i/29,x=lerp(0,aim.x,u),z=lerp(SPOT,0,u),y=BR+(aim.y-BR)*u+Math.sin(u*Math.PI)*.55*(1-u*.3);dotP.set([x,y,z],i*3)}dots.geometry.attributes.position.needsUpdate=true;
@@ -129,8 +129,11 @@ S.onMove=p=>{if(!sw0)return;const dx=p.x-sw0.x,dy=p.y-sw0.y;if(turn==='save'){ai
 S.onUp=(p,path)=>{if(!sw0)return;const s0=sw0;sw0=null;if(turn==='save'){if(!S.touch||Math.hypot(p.x-s0.x,p.y-s0.y)>14)dive();return}
  if(mode==='aim'){mode=null;phase='set';drawPath();S.tip('Hold anywhere to strike · let go in the green');return}
  if(mode==='charge')strike()};
+// the reticle on the spot you picked closes as the power comes up and is smallest at the perfect strike
+const RP=new THREE.Vector3(),MID=(GZ[0]+GZ[1])/2;S.reticle(()=>turn==='kick'&&(phase==='set'||phase==='aimdrag')?{p:RP.set(ring.position.x,ring.position.y,.05),u:chg.on?Math.abs(chg.value-MID)/MID:.62+.12*Math.sin(S.t*3)}:null,{g:.11});
 const strike=()=>{mode=null;const v=chg.stop();dots.visible=false;ring.visible=false;
- const mid=(GZ[0]+GZ[1])/2,perfect=Math.abs(v-mid)<PF,good=v>=GZ[0]&&v<=GZ[1],over=v>GZ[1],chip=v<.32&&aim.y>1.15;
+ const mid=MID,perfect=Math.abs(v-mid)<PF,good=v>=GZ[0]&&v<=GZ[1],over=v>GZ[1],chip=v<.32&&aim.y>1.15;
+ S.read([['Timing',chip?'Chip':perfect?'Perfect':good?'Clean':over?'Too hard':'Too soft',perfect||good?'good':chip?'ok':'bad'],['Power',`${Math.round(Math.min(v,1.15)*100)}%`],['Placement',Math.abs(aim.x)>GW/2-.6?(aim.y>1.4?'Top corner':'Bottom corner'):Math.abs(aim.x)>1.2?'Side':'Middle',Math.abs(aim.x)>GW/2-.6?'good':Math.abs(aim.x)>1.2?'ok':'bad']],{title:'Strike',bar:(v-mid)/.3,lo:'Soft',hi:'Hard'});
  // where it actually goes, with no dice: a green strike goes exactly where you aimed; soft drifts in toward the keeper
  // (by how soft it was); overhit rises and drifts wide (by how much too hard)
  let tx=aim.x,ty=aim.y;if(!perfect&&!good&&!over&&!chip){const k=clamp((GZ[0]-v)/GZ[0],0,1);tx=aim.x*(1-.35*k);ty=aim.y-(aim.y-.6)*.4*k}
@@ -168,12 +171,12 @@ const strike=()=>{mode=null;const v=chg.stop();dots.visible=false;ring.visible=f
   const d=kp.dive,k=clamp(d.t/d.dur,0,1),dir=new THREE.Vector2(d.x-d.x0,d.y-.9+.001).normalize();const hx=o.x,hy=o.y+.9;
   const L=lerp(.6,1.25,k)*rc;return segD(x,y,hx-dir.x*.7,hy-dir.y*.7,hx+dir.x*L,hy+dir.y*L)<R+.12};
  S.focus=()=>turn==='save'?SPOT+camera.position.length()+4:camera.position.z+2.5;
- S.onFrame=(dt,t)=>{wx.tick(dt);if(NET){netTick(t);if(shot&&shot.net&&shot.net.dive&&!kp.dive&&shot.t>=shot.net.dive[3])diveTo(...shot.net.dive.slice(0,3))}keeper.update(dt);kicker.update(dt);if(turn==='save'){const a=S.axis();if(!kp.dive&&(a.x||a.y))aim.set(clamp(aim.x-a.x*dt*5.2,-GW/2+.12,GW/2-.12),clamp(aim.y+a.y*dt*3,.15,GH-.1));
+ S.onFrame=(dt,t)=>{wx.tick(dt);if(NET){netTick(t);if(shot&&shot.net&&shot.net.dive&&!kp.dive&&shot.t>=shot.net.dive[3])diveTo(...shot.net.dive.slice(0,3))}keeper.look=ball.position;keeper.update(dt);kicker.update(dt);if(turn==='save'){const a=S.axis();if(!kp.dive&&(a.x||a.y))aim.set(clamp(aim.x-a.x*dt*5.2,-GW/2+.12,GW/2-.12),clamp(aim.y+a.y*dt*3,.15,GH-.1));
    if(phase==='save'&&!shot&&foe&&t>foe.t0&&!S.ui.querySelector('.a3call.show.gold')){launch(foe.x,foe.y,.9,0,!!foe.chip);shot.T=foe.T;phase='save'}
    if(kp.early&&shot&&!shot.launched&&!shot.flip){shot.flip=1;if(Math.abs(aim.x)>.8&&Math.sign(aim.x)===Math.sign(shot.tx))shot.tx=-shot.tx*.95}
    if(window.__bfs3dAuto&&shot&&shot.launched&&!kp.dive){aim.set(clamp(shot.tx,-3.4,3.4),clamp(shot.ty,.15,2.2));dive()}}
   else{const a=S.axis();if((a.x||a.y)&&mode!=='charge'&&(phase==='aim'||phase==='set')){if(phase==='aim'){phase='set';S.tip((S.touch?'Hold STRIKE':'Hold space')+' · let go in the green')}aim.set(clamp(aim.x+a.x*dt*2.9,-GW/2+.12,GW/2-.12),clamp(aim.y+a.y*dt*1.7,.15,GH-.12));drawPath()}}
-  fans.update(t,dt);ledT.offset.x=(t*.04)%1;ring.position.x=lerp(ring.position.x,aim.x,Math.min(1,dt*16));ring.position.y=lerp(ring.position.y,aim.y,Math.min(1,dt*16));if(turn==='save'&&!kp.dive&&phase==='save'||phase==='set'||phase==='aimdrag'){ring.visible=true;ring.material.opacity=.7+.3*Math.sin(t*6)}
+  fans.update(t,dt);ledT.offset.x=(t*.04)%1;ring.position.x=lerp(ring.position.x,aim.x,Math.min(1,dt*16));ring.position.y=lerp(ring.position.y,aim.y,Math.min(1,dt*16));if(turn==='save'&&!kp.dive&&phase==='save'||phase==='set'||phase==='aimdrag'){ring.visible=turn==='save';ring.material.opacity=.7+.3*Math.sin(t*6)}
   if(window.__bfs3dAuto&&NET&&phase==='aim')netShot((rn%2?1:-1)*2.6,1.5,.84,false);
   if(window.__bfs3dAuto&&!NET&&phase==='aim'&&!shot)launch((n%2?1:-1)*2.9,1.9,.9,0);   // test hook
   if(turn==='kick'&&!NET&&!kp.plan&&!shot&&phase!=='done')kp.plan=decide();   // his plan for this kick (made fresh after every reset)
@@ -229,7 +232,7 @@ const strike=()=>{mode=null;const v=chg.stop();dots.visible=false;ring.visible=f
    if(decided()){const w=cnt(mine)>cnt(theirs);if(MO==='cup'&&w&&cupR<3){cupR++;S.call('YOU GO THROUGH','gold',`Next: ${CUP[cupR]}`);SND.cheer(1.4);fans.cheer(1);S.confetti(new THREE.Vector3(0,2,4),160);mine=[];theirs=[];saves=0;team=CUP[cupR];D2=Math.min(1.05,D+cupR*.14);K.react=Math.max(.14,K.react-.02);K.spd+=.35;turn='kick';phase='intro';setTimeout(()=>{if(S.alive){reset();phase='aim'}},1700);return}
     won=w?1:0;finish();return}
    turn=was==='kick'?'save':'kick';phase=turn==='save'?'save':'aim';reset();return}
-  if(!S.again(m)||KIND==='save')n++;if(KIND==='save'?(MO==='keep'?against>=3:n>=M):n>=M){finish();return}phase=turn==='save'?'save':'aim';reset()};
+  if(!S.again(m)||KIND==='save'){n++;kicks_.push(m?0:1)}if(KIND==='save'?(MO==='keep'?against>=3:n>=M):n>=M){finish();return}phase=turn==='save'?'save':'aim';reset()};
  const finish=()=>{phase='done';setPose(kicker,(turn==='kick'?goals>=M*.8:false)?'celebrate':'stand',1);setTimeout(()=>{const a=cnt(mine),b=cnt(theirs);
   if(NET){GM.finish(a,`${a>b?'You won':a<b?'You lost':'All square'} ${a}-${b} on penalties.`);return}
   if(KIND==='duel'){const line=`${won?'You beat':'You lost to'} ${team} ${a}-${b} on penalties.`;if(MO==='cup'){GM.finish(cupR+won,won?`You won the cup. ${line}`:line)}else GM.finish(won?1+(saves>1?1:0)+(saves>1&&mine.every(Boolean)?1:0):0,line);return}

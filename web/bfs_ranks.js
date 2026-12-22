@@ -81,6 +81,13 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  else if(d.prc)S.cmp=S.cmp.filter(x=>x!==d.prc);
  else if(d.prx==='clear')S.cmp=[];else if(d.prx==='more')S.n+=100;else if(d.prx==='reset')Object.assign(S,{g:'',q:'',tm:'',sort:null,n:50});
  redraw()});
+/* his page from BFS's own numbers alone, for when ESPN does not answer */
+B.prankCard=(s,{J,p},D,again)=>{const T=D&&D.teams&&D.teams[p.ti]||{},g=J.groups.find(x=>x.k===p.g)||{},C=J.cols.map((c,i)=>({...c,i})).filter(c=>p.st[c.i]!=null);
+ return `<div class="prcard" style="--tc:${T.c?'#'+String(T.c).replace('#',''):'var(--acc)'}"><header>${face(s,p)}<span><h2>${E(p.n)}</h2><small>${p.ti?`<a href="#team/${s}/${E(p.ti)}">${B.logo(T.logo,p.t)}${E(T.n||p.t)}</a>`:E(p.t||'')} · ${E(p.p||p.g)}${p.age?` · Age ${E(p.age)}`:''}${p.out?` · <b class="bxl">${E(p.out)}</b>`:''}</small></span></header>
+  <div class="bstat">${[['BFS rating now',p.o],['Overall rank',p.rk?'#'+p.rk:'–'],[(g.n||p.g)+' rank',p.rp?'#'+p.rp:'–'],['This season alone',p.s??'–']].map(x=>`<div><small>${E(x[0])}</small><b>${E(x[1])}</b></div>`).join('')}</div>
+  <h3>This season</h3><div class="bstat">${C.map(c=>`<div title="${E(c.t)}"><small>${E(c.n)}</small><b>${fmtv(p.st[c.i],c)}</b></div>`).join('')}</div>
+  <details class="bexp"><summary>What the numbers mean</summary><p>${C.map(c=>`<b>${E(c.n)}</b>: ${E(c.t)}`).join(' · ')}</p></details>
+  <p class="bmut">ESPN's page for him (news, game log, past seasons) did not load, so this is BFS's own data. ${again}</p></div>`};
 /* the player's place in these rankings, for his profile page */
 B.prankOf=async(s,id)=>{if(!HAS.includes(s)||s==='epl')return null;const J=await B.data('pr_'+s);if(!J)return null;const L=J.players.filter(p=>String(p.e)===String(id));return L.length?{J,p:L.sort((a,b)=>b.o-a.o)[0]}:null};
 

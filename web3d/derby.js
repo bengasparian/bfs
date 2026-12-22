@@ -4,6 +4,7 @@
 // them, and the ball flies with drag and backspin lift fitted to real carry (103 mph at 28 degrees goes about 405 feet).
 // Take a ball outside the zone and you get the pitch back. Three homers in a row earns a golden ball worth double.
 import {THREE,stage,lvD,player,setPose,SND,clamp,lerp,rand} from './core.js';
+import {pci as pciMark} from './hud.js';
 import {choose,goalBar,weather} from './modes.js';
 import {FT,fence,BR,ZONE} from './ballgame.js';
 import {park,ballAndZone,hitter,onMound,REL,SET,LOAD,SWING} from './ballpark.js';
@@ -36,7 +37,7 @@ export async function start(el,done,hud,cfg){
  let LV=1,D=0,GM={k:'classic',rand,rnd:Math.random,up:()=>0,round(){},say(){}},EVT=null,N=10,wx=null,goal=()=>{},outs=0,round=0,feet=0,zoneHR=0,rhr=0,n=0,hrs=0,pts=0,streak=0,longest=0,phase='intro',pitch=null,swing=null,hit=null,resT=0,res=null,takes=0,took=0,gold=false,waitT=0;
  const CL=()=>GM.k==='classic',val=()=>EVT&&EVT.kind==='ft'?feet:EVT&&EVT.zone!=null?zoneHR:hrs;
  const bug=()=>{const l=GM.k==='bracket'?`ROUND ${round+1}: ${rhr} vs ${RIV[round][0].toUpperCase()} ${RIV[round][1]}`:GM.k==='outs'?`${7-outs} OUT${outs===6?'':'S'} LEFT`:`PITCH ${Math.min(n+1,N)} OF ${N}${gold?' · GOLDEN BALL':''}`;
-  const rt=GM.k==='bracket'?`${6-outs} OUT${outs===5?'':'S'} LEFT`:CL()?`${hrs} HR · ${pts} PTS`:EVT&&EVT.kind==='ft'?`${feet} FT`:`${val()} HR`;S.bug(l,rt);hud(CL()?`Pitch ${Math.min(n+1,10)}/10 · ${hrs} HR · ${pts} pts`:`${val()} ${EVT&&EVT.kind==='ft'?'ft':'HR'}`);goal(val());if(CL())GM.say(Math.min(GM.on?200:100,pts))};
+  const rt=GM.k==='bracket'?`${6-outs} OUT${outs===5?'':'S'} LEFT`:CL()?`${pts} pts`:EVT&&EVT.kind==='ft'?`${feet} ft`:'';S.board({style:'mlb',t:GM.k==='bracket'?[{n:'You',v:rhr,c:'#1d4ed8'},{n:RIV[round][0],v:RIV[round][1],c:'#b91c1c'}]:[{n:'HR',v:hrs,c:'#1d4ed8'}],c:GM.k==='bracket'?[[`Round ${round+1}`,'hi'],rt.toLowerCase()]:[[l.replace(' · GOLDEN BALL','').toLowerCase(),'hi'],rt||null,gold?['Golden ball','gold']:null]});hud(CL()?`Pitch ${Math.min(n+1,10)}/10 · ${hrs} HR · ${pts} pts`:`${val()} ${EVT&&EVT.kind==='ft'?'ft':'HR'}`);goal(val());if(CL())GM.say(Math.min(GM.on?200:100,pts))};
  const camHome=()=>{if(camera.aspect<.9){camera.position.set(-.42,1.8,5.0);camera.lookAt(-.5,.9,-12)}else{camera.position.set(.2,1.72,4.3);camera.lookAt(-.2,1.0,-12)}};   // on a tall phone he stands further back and left, so the batter fits
 camHome();
  const newPitch=()=>{GM.round(n+':'+took);const rand=GM.rand,called=GM.on&&GM.on.pitches&&GM.on.pitches[n],lvl=Math.min(1,n/9);const nn=n+Math.round(D*6),types=EVT?EVT.types:nn<2?[0]:nn<4?[0,1]:nn<6?[0,1,2]:[0,1,2,3,4];const type=called?called[0]:types[Math.floor(GM.rnd()*types.length)];const P=PITCH[type];
@@ -50,7 +51,7 @@ camHome();
  const doSwing=p=>{if(phase!=='pitch'||swing||!pitch)return;swing={t:0,at:pitch.t+SWING,tap:p,b0:HT.bt};S.tip('');const sc=toScreen(ballAt(pitch.T)),off=clamp((p.y-sc.y)/(sc.h*.1),-2,2);if(p.w)aimBat(p);HT.swinging=true;HT.aim(ballAt(pitch.T).add(new THREE.Vector3(0,-off*.09,0)));SND.swish()};
  S.onDown=p=>doSwing(p);
  // on a keyboard: a marker you steer with the arrows shows where the barrel will go; the space bar swings through it
- const pci=new THREE.Mesh(new THREE.RingGeometry(.075,.092,36),new THREE.MeshBasicMaterial({color:'#facc15',transparent:true,opacity:.9,depthTest:false}));pci.renderOrder=9;pci.position.set(0,(ZONE.lo+ZONE.hi)/2,.01);pci.visible=!S.touch;scene.add(pci);
+ const pci=pciMark();pci.position.set(0,(ZONE.lo+ZONE.hi)/2,.01);pci.visible=!S.touch;scene.add(pci);
  const cue=new THREE.Mesh(new THREE.RingGeometry(.092,.101,40),new THREE.MeshBasicMaterial({color:'#f8fafc',transparent:true,opacity:0,depthTest:false}));cue.renderOrder=9;cue.visible=false;scene.add(cue);
  const aimBat=p=>{const w=S.onWall(p,0);pci.position.set(clamp(w.x,-.8,.8),clamp(w.y,.12,1.6),.01)};S.onHover=p=>{if(!swing&&!hit)aimBat(p)};S.cursor('crosshair');
  S.act={down:()=>{const sc=toScreen(pci.position);doSwing({x:sc.x,y:sc.y,h:sc.h})}};
@@ -64,13 +65,14 @@ camHome();
   if(f.p.y<BR){if(!f.landed)f.landed=true;f.p.y=BR;f.v.y*=-.35;f.v.x*=.6;f.v.z*=.6}};
  // the distance Statcast would report: where the flight would come down on the field
  const project=(ev,la,phi,from)=>{const f=fly(ev,la,phi,from);for(let i=0;i<4000&&f.p.y>0;i++){accel(f.v,.005);f.p.addScaledVector(f.v,.005)}return Math.hypot(f.p.x,f.p.z)/FT};
- const TW=()=>.13-D*.04+GM.up('eye')*.006,RW=()=>1.15-D*.25+GM.up('con')*.05;
+ const TW=()=>.13-D*.04+(D<.15?.025:0)+GM.up('eye')*.006,RW=()=>1.15-D*.25+(D<.15?.2:0)+GM.up('con')*.05;
  const result=(kind,big,sub)=>{res=kind;resT=S.t;S.call(big,kind==='hr'?'gold':kind==='ball'||kind==='take'?'good':'bad',sub)};
  const contact=()=>{const pb=ballAt(pitch.T),sc=toScreen(pb);const tap=swing.tap;const e=swing.at-pitch.T;        // e > 0: late
   // forgiving on a phone: your thumb only needs to land near the ball (a big target), and the timing window is a quarter second
   const dy=(tap.y-sc.y)/(sc.h*.1),dx=(tap.x-sc.x)/(sc.h*.16);const reach=Math.hypot(dx,dy*.8);
   const ms=Math.round(Math.abs(e)*1000);
-  if(Math.abs(e)>TW()||reach>RW()){S.grade(Math.abs(e)>TW()?(e<0?'WAY EARLY':'WAY LATE'):reach>RW()&&dy<0?'SWUNG OVER IT':'SWUNG UNDER IT','bad',Math.abs(e)>TW()?`${e<0?'Early':'Late'} by ${ms} ms`:'Tap right on the ball');return false}
+  const say=(ev,la,ft)=>S.read([['Timing',Math.abs(e)<.025?'Perfect':`${ms} ms ${e<0?'early':'late'}`,Math.abs(e)<.06?'good':Math.abs(e)<=TW()?'ok':'bad'],['Contact',ev?(Math.abs(dy)<.15?'Flush':dy>0?'Under it':'On top of it'):'Missed',ev?(Math.abs(dy)<.35?'good':'ok'):'bad'],...(ev?[['Exit velocity',`${ev} mph`,ev>=105?'good':ev>=95?'ok':''],['Launch angle',`${la}°`,la>=20&&la<=36?'good':''],['Distance',`${ft} ft`]]:[])],{title:'Swing',bar:e/TW(),green:.06/TW(),ms:4200});
+  if(Math.abs(e)>TW()||reach>RW()){say(0);S.grade(Math.abs(e)>TW()?(e<0?'WAY EARLY':'WAY LATE'):reach>RW()&&dy<0?'SWUNG OVER IT':'SWUNG UNDER IT','bad',Math.abs(e)>TW()?`${e<0?'Early':'Late'} by ${ms} ms`:'Tap right on the ball');return false}
   // contact quality: timing matters most, then how square you hit it. Tuned to derby hitters: a well-timed swing is 105-112 mph off
   // the bat, a perfect one up to 117, and the launch angle sits in the home-run window (24-34 degrees) when you tap the middle of the ball
   // chasing a pitch out of the zone: you can still hit it, but never square (a real hitter's discipline is part of the game)
@@ -80,7 +82,7 @@ camHome();
   const cq=sq>.82&&la>=20&&la<=36?'BARRELED':la>45?'GOT UNDER IT':la<8?'TOPPED IT':sq>.6?'SOLID CONTACT':'OFF THE END';
   if(chase&&cq!=='BARRELED'){S.grade('CHASED A BALL','ok',`Out of the zone · ${ev} mph off the bat. Let those go: a taken ball doesn't use a pitch`)}else
   S.grade(cq==='BARRELED'?'BARRELED!':tq,cq==='BARRELED'||(sq>.85&&Math.abs(e)<.025)?'perfect':sq>.55?'good':'ok',`${cq==='BARRELED'?tq.toLowerCase():cq.toLowerCase()} · ${ev} mph off the bat`);
-  hit=fly(ev,la,phi,pb);hit.ft=Math.round(project(ev,la,phi,pb));ball.visible=true;trailReset();SND.crack();S.shake(.05);
+  hit=fly(ev,la,phi,pb);hit.ft=Math.round(project(ev,la,phi,pb));say(ev,la,hit.ft);ball.visible=true;trailReset();SND.crack();S.shake(.05);
   if(sq>.8&&la>18&&la<40)S.slowmo(.35,.5);return true};
  const stance=()=>{HT.stance(.4);pitcher.move('pitch',{at:-1.3,rate:0,hold:true,fade:.5})};
  const nextPitch=()=>{n++;hit=null;pitch=null;bug();if(over()){finish();return}phase='wait';waitT=S.t;ball.visible=false;stance();swing=null;pitch=null;camHome();trail.visible=false};

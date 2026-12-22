@@ -156,7 +156,7 @@ B.showProfile=async(sp,id)=>{if(!SP[sp]||!SP[sp].e){B.ov('<div class="panel">No 
  B.ov('<div class="bload">Loading the player…</div>','team');
  const ADS=['nba','wnba','nfl','nhl'].includes(sp);
  const [a0,ov,D,L,fh,AD,PR]=await Promise.all([J(API(sp,id)),J(API(sp,id,'/overview')),SP[sp].team?B.data(sp):null,B.data('leaders'),fantasyHref(sp,id),ADS?B.data('adv_'+sp):null,B.prankOf(sp,id)]);
- const a=a0&&a0.athlete;if(!a){B.ov(`<div class="panel">ESPN did not return this player's page right now. <button class="ghost" type="button" onclick="BFS.showProfile('${E(sp)}','${E(id)}')">Try again</button></div>`,'team');return}
+ const a=a0&&a0.athlete;if(!a){const again=`<button class="ghost" type="button" onclick="BFS.showProfile('${E(sp)}','${E(id)}')">Try again</button>`;B.ov(PR&&B.prankCard?B.prankCard(sp,PR,D,again):`<div class="panel">ESPN did not return this player's page right now. ${again}</div>`,'team');return}
  const t=a.team||{},tk=teamKey(sp,t),T=D&&D.teams&&tk&&D.teams[tk],col=T&&T.c?'#'+T.c:t.color?'#'+t.color:'';
  const inj=(a.injuries||[])[0],st=a.status&&a.status.type!=='active'?a.status.name:'';
  const bio=[a.age?`Age ${a.age}`:'',a.displayHeight,a.displayWeight,a.displayBirthPlace?`Born ${a.displayBirthPlace}`:'',a.citizenship&&!a.displayBirthPlace?a.citizenship:'',a.college&&a.college.name?`College: ${a.college.name}`:'',a.displayDraft?`Draft: ${a.displayDraft}`:'',a.displayExperience,a.hand&&a.hand.displayValue&&sp==='nhl'?`Shoots ${a.hand.displayValue.toLowerCase()}`:''].filter(Boolean);
