@@ -65,7 +65,7 @@ void main(){vec3 c=uC*(.42+.95*vY)*(.75+.55*fract(vN*13.))*mix(vec3(1.),vec3(1.2
 // kind 'wood' or 'ice'. The reflection (S.mirror) is drawn only at full quality; below that the floor keeps its shine from the lights.
 export function floorMat(map,kind,M){const ice=kind==='ice';return hook(new THREE.MeshStandardMaterial({map,roughness:ice?.22:.34}),'bfs-floor-'+kind,`
 vec4 mp=texture2D(map,vMapUv);col*=mp.rgb;ao=1.;vec3 w=vW;float fr=length(fwidth(w.xz)),near=1.-smoothstep(.002,.012,fr),mid=1.-smoothstep(.01,.06,fr);`+(ice?`
-float sc=0.;for(int i=0;i<4;i++){float a=float(i)*1.9+.4;vec2 q=mat2(cos(a),-sin(a),sin(a),cos(a))*w.xz;float r=vn(vec3(q.x*1.3,q.y*.35,float(i)));sc+=smoothstep(.012,.0,abs(fract(q.x*2.3+r*2.6)-.5)-.004)*step(.5,vn(vec3(q*vec2(.8,.5),float(i)+9.)));}
+float sc=0.;for(int i=0;i<4;i++){float a=float(i)*1.9+.4;vec2 q=mat2(cos(a),-sin(a),sin(a),cos(a))*w.xz;float r=vn(vec3(q.x*1.3,q.y*.35,float(i)));float v_=q.x*2.3+r*2.6,g_=max(length(vec2(dFdx(v_),dFdy(v_)))/max(fr*.7,1e-5),.6);sc+=smoothstep(.007+fr*.5,.001,abs(fract(v_)-.5)/g_)*smoothstep(.45,.62,vn(vec3(q*vec2(.8,.5),float(i)+9.)));}
 float snow=smoothstep(.5,.9,fbm(vec3(w.x*3.,w.z*3.,2.)));col=mix(col,vec3(.93,.96,1.),clamp(sc*.5*mid+snow*.14,0.,1.));rgh=.16+.35*clamp(sc*mid+snow*.6,0.,1.);hgt=(fbm(vec3(w.x*5.,w.z*5.,1.))-.5)*.0022-sc*.0006*near;`:`
 float gn=vn(vec3(w.x*170.,w.z*5.,1.))*.6+vn(vec3(w.x*420.,w.z*11.,2.))*.4;col*=mix(1.,.84+.32*gn,mid*.8);float sm=fbm(vec3(w.x*1.7,w.z*1.7,4.));rgh=.24+.22*sm;hgt=(fbm(vec3(w.x*2.2,w.z*1.1,6.))-.5)*.0016;`),
  {uMir:{value:M?M.texture:null},uMM:{value:M?M.matrix:new THREE.Matrix4()},uOn:M?M.on:{value:0}},{pars:'varying vec3 vW;uniform sampler2D uMir;uniform mat4 uMM;uniform float uOn;',vpars:'varying vec3 vW;',vert:WP.vert,
@@ -95,3 +95,16 @@ vec2 g=vec2(atan(d.x,d.z)*70.,d.y*90.);float s=h1(floor(g));col+=vec3(.55,.6,.7)
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`});const s=new THREE.Mesh(new THREE.SphereGeometry(o.r||400,32,16),m);s.renderOrder=-9;scene.add(s);return s}
+// ------------------------------------------------------------------ the soccer ball: 12 pentagons and 20 hexagons, worked out exactly (which
+// face each point of the ball lies on), with the seams pressed in. Drawn once and wrapped round a sphere
+export function soccerBall(R,dark='#15181d'){const f=(1+Math.sqrt(5))/2,V=[];for(const a of [-1,1])for(const b of [-f,f]){V.push([0,a,b],[a,b,0],[b,0,a])}const n=v=>{const l=Math.hypot(...v);return v.map(x=>x/l)},P5=V.map(n),P6=[];
+ for(let i=0;i<12;i++)for(let j=i+1;j<12;j++)for(let k=j+1;k<12;k++){const d=(a,b)=>P5[a][0]*P5[b][0]+P5[a][1]*P5[b][1]+P5[a][2]*P5[b][2];if(d(i,j)>.4&&d(j,k)>.4&&d(i,k)>.4)P6.push(n([0,1,2].map(q=>P5[i][q]+P5[j][q]+P5[k][q])))}
+ const W=768,H=384,mk=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c},c1=mk(),c2=mk(),x1=c1.getContext('2d'),x2=c2.getContext('2d'),A=x1.createImageData(W,H),B=x2.createImageData(W,H),D=new THREE.Color(dark),dk=[D.r,D.g,D.b].map(v=>Math.pow(v,1/2.2)*255);
+ for(let y=0;y<H;y++){const t=(y+.5)/H*Math.PI,st=Math.sin(t),ct=Math.cos(t);for(let x=0;x<W;x++){const p=(x+.5)/W*Math.PI*2,X=-Math.cos(p)*st,Y=ct,Z=Math.sin(p)*st;let a=-9,b=-9,five=false;
+  for(let k=0;k<32;k++){const c=k<12?P5[k]:P6[k-12],d=(X*c[0]+Y*c[1]+Z*c[2])/(k<12?2.32744:2.26728);if(d>a){b=a;a=d;five=k<12}else if(d>b)b=d}
+  const s=Math.min(1,(a-b)/.0042),i=(y*W+x)*4,g=.965+Math.random()*.035;for(let q=0;q<3;q++)A.data[i+q]=(five?dk[q]:[240,241,238][q])*g*(.55+.45*s);A.data[i+3]=255;const h=255*Math.min(1,(a-b)/.008);B.data[i]=B.data[i+1]=B.data[i+2]=h;B.data[i+3]=255}}
+ x1.putImageData(A,0,0);x2.putImageData(B,0,0);const t1=new THREE.CanvasTexture(c1);t1.colorSpace=THREE.SRGBColorSpace;t1.anisotropy=8;const t2=new THREE.CanvasTexture(c2);
+ const m=new THREE.Mesh(new THREE.SphereGeometry(R,48,32),new THREE.MeshPhysicalMaterial({map:t1,bumpMap:t2,bumpScale:1.6,roughness:.42,clearcoat:.35,clearcoatRoughness:.35}));m.castShadow=true;return m}
+// a goal net: a mesh of cords, drawn as a picture fine enough to read as string
+export function netTexture(rx,ry,dia=false){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.lineWidth=5;x.lineCap='round';for(let i=0;i<=4;i++){const p=i*64;for(const [a,b,d,e] of dia?[[p,0,p+256,256],[p-256,0,p,256],[p,0,p-256,256],[p+256,0,p,256]]:[[p,0,p,256],[0,p,256,p]]){x.strokeStyle='rgba(120,126,134,.9)';x.beginPath();x.moveTo(a+1.5,b+1.5);x.lineTo(d+1.5,e+1.5);x.stroke();x.strokeStyle='rgba(244,246,248,1)';x.lineWidth=3.6;x.beginPath();x.moveTo(a,b);x.lineTo(d,e);x.stroke();x.lineWidth=5}}
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=8;return t}

@@ -12,8 +12,8 @@ import {RenderPass} from '../vendor/three/examples/jsm/postprocessing/RenderPass
 import {UnrealBloomPass} from '../vendor/three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from '../vendor/three/examples/jsm/postprocessing/OutputPass.js';
 import * as M from './cloth.js';
-import {crowd,seatMat,turfMat,blades,floorMat,mirror,surroundings,glare,nightSky} from './venue.js';
-export {crowd,seatMat,turfMat,blades,floorMat,glare,nightSky};
+import {crowd,seatMat,turfMat,blades,floorMat,mirror,surroundings,glare,nightSky,soccerBall,netTexture} from './venue.js';
+export {crowd,seatMat,turfMat,blades,floorMat,glare,nightSky,soccerBall,netTexture};
 import {RoomEnvironment} from '../vendor/three/examples/jsm/environments/RoomEnvironment.js';
 export {THREE};
 
@@ -229,7 +229,9 @@ function aimBones(ath){const C=ath.cur;let any=false;for(const n in C)if(C[n].w>
  for(const n of CHAIN){const e=C[n];if(!e||e.w<=.002)continue;const b=ath.bones[n],c=ath.bones[CHILD[n]];if(!b||!c)continue;
   b.getWorldPosition(_a);c.getWorldPosition(_b);const cur=_b.sub(_a).normalize();const want=_a.copy(e.d).applyQuaternion(_ow);
   _q.setFromUnitVectors(cur,want);_q2.copy(_id).slerp(_q,clamp(e.w,0,1));
-  b.getWorldQuaternion(_pq);_pq.premultiply(_q2);b.parent.getWorldQuaternion(_q);b.quaternion.copy(_q.invert().multiply(_pq));b.updateMatrixWorld(true)}}
+  b.getWorldQuaternion(_pq);_pq.premultiply(_q2);b.parent.getWorldQuaternion(_q);b.quaternion.copy(_q.invert().multiply(_pq));b.updateMatrixWorld(true);
+  const F=ath.pose[n+'F'],kf=n+'F_w';if(F||ath[kf]>.01){ath[kf]=(ath[kf]||0)+((F?ath.tw:0)-(ath[kf]||0))*.25;const f0=ath[n+'F_']||(ath[n+'F_']=new THREE.Vector3());if(F)f0.set(...F);b.getWorldQuaternion(_pq);const ax=c.getWorldPosition(new THREE.Vector3()).sub(b.getWorldPosition(_a)).normalize(),fr=new THREE.Vector3(0,0,1).applyQuaternion(_q.copy(ath.T0[n]).invert()).applyQuaternion(_pq),w=f0.clone().applyQuaternion(_ow);
+   fr.addScaledVector(ax,-fr.dot(ax));w.addScaledVector(ax,-w.dot(ax));if(fr.lengthSq()>.001&&w.lengthSq()>.01){fr.normalize();w.normalize();_q2.setFromAxisAngle(ax,Math.atan2(_b.crossVectors(fr,w).dot(ax),fr.dot(w))*ath[kf]);_pq.premultiply(_q2);b.parent.getWorldQuaternion(_q);b.quaternion.copy(_q.invert().multiply(_pq));b.updateMatrixWorld(true)}}}}
 // real recorded moves (assets3d/moves.json, research/moves_build.py): how far each bone has turned from the T-pose, 40 times a second
 let MV=null;const loadMoves=()=>MV||(MV=fetch(new URL('../assets3d/moves.json',import.meta.url)).then(r=>r.json()).then(j=>{const nb=j.bones.length;for(const k in j.moves){const m=j.moves[k],b=atob(m.d),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
  const a=new Int16Array(u.buffer);m.q=Float32Array.from(a.subarray(0,m.n*nb*4),x=>x/32767);m.h=Float32Array.from(a.subarray(m.n*nb*4),x=>x/4096);m.d=null}return j}).catch(()=>({bones:[],moves:{}})));
@@ -247,13 +249,17 @@ export async function athlete(kit={}){
  const FING=[];for(const sd of ['Left','Right'])for(const f of ['Thumb','Index','Middle','Ring','Pinky'])for(const k of [1,2,3]){const n=sd+'Hand'+f+k,b=bones[n];if(!b)continue;const L=sd==='Left';
   const ax=f==='Thumb'?new THREE.Vector3(.75,L?.35:-.35,L?-.4:.4).normalize():new THREE.Vector3(0,0,L?-1:1);FING.push({b,sd:L?'L':'R',base:L0[n],ax:ax.applyQuaternion(T0[n].clone().invert()),a:f==='Thumb'?[.25,.5,.5][k-1]:[1.25,1.6,1.1][k-1]*(f==='Index'?.93:f==='Pinky'?1.08:1)})}
  const mixer=new THREE.AnimationMixer(model);const acts={};for(const c of g.animations)acts[c.name]=mixer.clipAction(c);let cur=null;
- const ath={obj,model,bones,mixer,parts,pose:{},cur:{},w:0,tw:0,drop:0,tdrop:0,gear:[],lift:kit.lift||0,grip:{L:.22,R:.22},_grip:{L:.22,R:.22},
+ const ath={obj,model,bones,mixer,parts,T0,pose:{},cur:{},w:0,tw:0,drop:0,tdrop:0,gear:[],lift:kit.lift||0,grip:{L:.22,R:.22},_grip:{L:.22,R:.22},
   // play a recorded move. o.at: where in it to start (seconds before its key moment: the release, the contact, the strike), o.rate:
   // speed, o.hold: stay on the last frame, o.root: how much of his travel to keep (0..1), o.fade: seconds to blend in
-  move(name,o={}){const m=moves.moves[name];if(!m){ath.mv=null;return false}const from=ath.mv&&ath.mv.w>.5&&!o.cut?{q:moves.bones.map(n=>bones[n]&&bones[n].quaternion.clone()),h:bones.Hips.position.clone(),x:0}:null;ath.mv={m,t:(o.at??-m.key/m.fps)+m.key/m.fps,rate:o.rate??1,w:ath.mv?ath.mv.w:0,fade:o.fade??.15,hold:o.hold,root:o.root??1,end:(o.end??1e9)+m.key/m.fps,out:false,from};if(o.cut)ath.mv.w=1;return true},
+  move(name,o={}){const m=moves.moves[name];if(!m){ath.mv=null;return false}if(ath.mv&&ath.mv.w>.5&&!o.cut&&!o.snap)ath.snap(o.fade??.15);if(o.snap)o.cut=true;ath.mv={m,t:(o.at??-m.key/m.fps)+m.key/m.fps,rate:o.rate??1,w:ath.mv?ath.mv.w:0,fade:o.fade??.15,hold:o.hold,root:o.root??1,end:(o.end??1e9)+m.key/m.fps,out:false};if(o.cut||ath._from)ath.mv.w=1;return true},
+  // remember exactly how and where he is now; whatever he does next grows out of it over fade seconds, even if obj is moved in between
+  snap(fade=.25){obj.updateMatrixWorld(true);ath._from={q:moves.bones.map(n=>bones[n]&&bones[n].quaternion.clone()),h:bones.Hips.getWorldPosition(new THREE.Vector3()),r:bones.Hips.getWorldQuaternion(new THREE.Quaternion()),x:0,fade}},
+  // the recorded move is over: he stands where it left him and goes on from there
+  settle(fade=.4){if(!ath.mv)return;ath.snap(fade);const h=ath._from.h;ath.mv=null;obj.position.x=h.x;obj.position.z=h.z},
   // where one of his bones will be at a moment of a recorded move, in the world, as he stands now (the release point, the contact)
-  at(name,t,bone){const k=[ath.mv,ath._gw,model.position.y],q=moves.bones.map(n=>bones[n]&&bones[n].quaternion.clone()),h=bones.Hips.position.clone();ath.mv=null;ath.move(name,{at:t,rate:0,hold:true,cut:true});model.position.y=ath.lift;playMove(0);const v=bones[bone].getWorldPosition(new THREE.Vector3());
-   [ath.mv,ath._gw,model.position.y]=k;moves.bones.forEach((n,i)=>{if(q[i])bones[n].quaternion.copy(q[i])});bones.Hips.position.copy(h);model.updateMatrixWorld(true);return v},
+  at(name,t,bone){const k=[ath.mv,ath._gw,model.position.y],F=ath._from,q=moves.bones.map(n=>bones[n]&&bones[n].quaternion.clone()),h=bones.Hips.position.clone();ath.mv=null;ath.move(name,{at:t,rate:0,hold:true,cut:true});model.position.y=ath.lift;playMove(0);const v=bones[bone].getWorldPosition(new THREE.Vector3());
+   [ath.mv,ath._gw,model.position.y]=k;ath._from=F;moves.bones.forEach((n,i)=>{if(q[i])bones[n].quaternion.copy(q[i])});bones.Hips.position.copy(h);model.updateMatrixWorld(true);return v},
   moveOut(fade=.25){if(ath.mv){ath.mv.out=true;ath.mv.fade=fade}},
   play(name,fade=.2){const a=acts[name];if(!a||cur===a)return;a.reset().setEffectiveWeight(1).fadeIn(fade).play();if(cur)cur.fadeOut(fade);cur=a},
   stopAnim(){if(cur){cur.fadeOut(.15);cur=null}},
@@ -286,15 +292,16 @@ export async function athlete(kit={}){
     ath.pose[side+'Arm']=[ua.x,ua.y,ua.z];ath.pose[side+'ForeArm']=[uf.x,uf.y,uf.z]}
    // a held bat (or stick) can follow the pose's own direction for it, blended like everything else
    if(ath.pose.bat){const w=_a.set(...ath.pose.bat).normalize();if(!ath.batDir)ath.batDir=w.clone();else ath.batDir.lerp(w,k).normalize()}
-   aimBones(ath);playMove(dt);hands(k);feet(dt);if(ath.gear.length)syncGear(ath)}};
+   aimBones(ath);playMove(dt);fromSnap(dt);hands(k);feet(dt);if(ath.gear.length)syncGear(ath)}};
 
  // the recorded move, laid over whatever else he is doing
+ const fromSnap=dt=>{const F=ath._from;if(!F)return;F.x=Math.min(1,F.x+dt/F.fade);const u=1-ease(F.x);if(u<=0){ath._from=null;return}model.updateMatrixWorld(true);const H=bones.Hips;frame.getWorldQuaternion(_m1).invert().multiply(F.r);
+  moves.bones.forEach((n,b)=>{if(F.q[b])bones[n].quaternion.slerp(n==='Hips'?_m1:F.q[b],u)});H.position.lerp(frame.worldToLocal(_v1.copy(F.h)),u);model.updateMatrixWorld(true)};
  const playMove=dt=>{const V=ath.mv;if(!V)return;const m=V.m,nb=moves.bones.length;V.t+=dt*V.rate;const end=Math.min((m.n-1)/m.fps,V.end);if(V.t>=end&&!V.hold)V.out=true;
   V.w=clamp(V.w+(V.out?-1:1)*dt/V.fade,0,1);if(V.out&&V.w<=0){ath.mv=null;return}const w=ease(V.w),x=clamp(V.t,0,end)*m.fps,i=Math.min(m.n-1,Math.floor(x)),j=Math.min(m.n-1,i+1),f=x-i;const W={};
   for(let b=0;b<nb;b++){const n=moves.bones[b],B=bones[n];if(!B)continue;_m1.fromArray(m.q,(i*nb+b)*4);_m2.fromArray(m.q,(j*nb+b)*4);_m1.slerp(_m2,f).normalize();const q=(W[n]=new THREE.Quaternion()).copy(_m1).multiply(T0[n]);
    const pn=B.parent.name.replace(/^mixamorig:?/,'');_m3.copy(W[pn]||T0[pn]||frame._q0||(frame._q0=frame.getWorldQuaternion(new THREE.Quaternion()).premultiply(model.getWorldQuaternion(new THREE.Quaternion()).invert()))).invert().multiply(q);B.quaternion.slerp(_m3,w)}
   const h=k=>lerp(m.h[i*3+k],m.h[j*3+k],f);_v1.set(h(0)*V.root,h(1),h(2)*V.root);ath.mvPos=_v1.clone();model.updateMatrixWorld(true);model.localToWorld(_v1);frame.worldToLocal(_v1);bones.Hips.position.lerp(_v1,w);
-  if(V.from){V.from.x=Math.min(1,V.from.x+dt/V.fade);const u=1-ease(V.from.x);if(u>0){moves.bones.forEach((n,b)=>{if(V.from.q[b])bones[n].quaternion.slerp(V.from.q[b],u)});bones.Hips.position.lerp(V.from.h,u)}else V.from=null}
   if(!V.keepDrop)model.position.y=lerp(model.position.y,ath.lift,w);model.updateMatrixWorld(true)};
  // the hands close round what they hold, and turn at the wrist (pose.upR / upL: where the back of the hand looks)
  const hands=k=>{for(const s of ['L','R'])ath._grip[s]+=((ath.pose['g'+s]??ath.grip[s])-ath._grip[s])*k;for(const F of FING){_m1.setFromAxisAngle(F.ax,F.a*ath._grip[F.sd]);F.b.quaternion.copy(F.base).multiply(_m1)}
@@ -336,6 +343,15 @@ export const POSES={
  kickThrough:{twH:.3,twC:.16,Spine:[.05,1,-.24],RightUpLeg:[-.06,-.38,.92],RightLeg:[0,-.15,1],LeftUpLeg:[.1,-1,-.12],LeftLeg:[0,-1,-.12],LeftArm:[.92,.25,-.25],LeftForeArm:[.7,.3,-.3],RightArm:[-.6,-.25,.75],RightForeArm:[-.3,-.1,.95],drop:.04},
  keeperReady:{Spine:[0,1,.35],RightArm:[-.7,-.4,.6],RightForeArm:[-.2,.2,1],LeftArm:[.7,-.4,.6],LeftForeArm:[.2,.2,1],RightUpLeg:[-.3,-1,.6],RightLeg:[0,-1,-.4],LeftUpLeg:[.3,-1,.6],LeftLeg:[0,-1,-.4],drop:.12},
  dive:{RightArm:[-.3,1,.2],RightForeArm:[-.2,1,.1],LeftArm:[.3,1,.2],LeftForeArm:[.2,1,.1],RightUpLeg:[-.1,-1,0],RightLeg:[0,-1,0],LeftUpLeg:[.1,-1,0],LeftLeg:[0,-1,0]},
+ stand:{Spine:[0,1,.03],RightArm:[-.17,-1,.02],RightForeArm:[-.07,-1,.22],LeftArm:[.17,-1,.02],LeftForeArm:[.07,-1,.22],RightUpLeg:[-.07,-1,.03],RightLeg:[-.01,-1,-.05],LeftUpLeg:[.10,-1,.07],LeftLeg:[.02,-1,-.07],gR:.3,gL:.3},
+ despair:{Spine:[0,1,.10],hR:[-.09,1.78,.06],hL:[.09,1.78,.06],eR:[-1,.15,.35],eL:[1,.15,.35],RightUpLeg:[-.10,-1,.05],RightLeg:[0,-1,-.08],LeftUpLeg:[.12,-1,.05],LeftLeg:[0,-1,-.08]},
+ gkSet:{Spine:[0,1,.30],hR:[-.44,.98,.40],hL:[.44,.98,.40],eR:[-1,-.5,-.4],eL:[1,-.5,-.4],upR:[-.25,.2,-1],upL:[.25,.2,-1],gR:.12,gL:.12,RightUpLeg:[-.30,-1,.52],RightLeg:[-.06,-1,-.42],LeftUpLeg:[.30,-1,.52],LeftLeg:[.06,-1,-.42]},
+ threePoint:{Spine:[0,.42,1],hR:[-.12,.10,.86],hL:[.34,.62,.42],eR:[-1,.1,-.2],eL:[1,-.1,-.3],gR:.55,gL:.7,Head:[0,.75,.8],RightUpLeg:[-.26,-.62,.72],RightLeg:[-.05,-.85,-.62],LeftUpLeg:[.26,-.72,.62],LeftLeg:[.05,-.9,-.42]},
+ block:{Spine:[0,1,.34],hR:[-.22,1.28,.48],hL:[.22,1.28,.48],eR:[-1,-.6,-.2],eL:[1,-.6,-.2],upR:[-.3,.4,-1],upL:[.3,.4,-1],gR:.2,gL:.2,RightUpLeg:[-.34,-1,.50],RightLeg:[-.06,-1,-.42],LeftUpLeg:[.34,-1,.50],LeftLeg:[.06,-1,-.42]},
+ rush:{Spine:[0,1,.62],hR:[-.2,1.18,.62],hL:[.2,1.18,.62],eR:[-1,-.5,-.2],eL:[1,-.5,-.2],gR:.3,gL:.3,RightUpLeg:[-.16,-.8,.75],RightLeg:[0,-1,-.4],LeftUpLeg:[.18,-1,-.3],LeftLeg:[.02,-.8,-.7]},
+ leap:{Spine:[0,1,-.02],hR:[-.16,2.22,.16],hL:[.16,2.22,.16],eR:[-1,.1,.2],eL:[1,.1,.2],upR:[0,.1,-1],upL:[0,.1,-1],gR:0,gL:0,RightUpLeg:[-.10,-1,.10],RightLeg:[0,-1,-.45],LeftUpLeg:[.10,-1,.02],LeftLeg:[0,-1,-.35]},
+ goalie:{Spine:[0,1,.58],Head:[0,1,.10],hL:[.56,.80,.40],hR:[-.50,.70,.40],eL:[1,-.5,-.4],eR:[-1,-.5,-.4],upL:[.1,.25,-1],upR:[-.1,.15,1],gL:.2,gR:.8,RightUpLeg:[-.34,-1,.74],RightLeg:[-.10,-1,-.62],LeftUpLeg:[.34,-1,.74],LeftLeg:[.10,-1,-.62],LeftLegF:[.1,0,1],RightLegF:[-.1,0,1]},
+ splits:{Spine:[0,1,.30],Head:[0,1,.12],hL:[.58,.62,.36],hR:[-.52,.50,.38],eL:[1,-.4,-.4],eR:[-1,-.4,-.4],upL:[.1,.25,-1],upR:[-.1,.15,1],gL:.2,gR:.8,RightUpLeg:[-.42,-.80,.42],RightLeg:[-1,-.16,-.12],LeftUpLeg:[.42,-.80,.42],LeftLeg:[1,-.16,-.12],LeftLegF:[0,.05,1],RightLegF:[0,.05,1],LeftFoot:[.6,-.1,.8],RightFoot:[-.6,-.1,.8]},
  celebrate:{RightArm:[-.5,.85,0],RightForeArm:[-.4,.9,0],LeftArm:[.5,.85,0],LeftForeArm:[.4,.9,0]},
  kneel:{Spine:[0,1,.25],RightUpLeg:[-.12,0,1],RightLeg:[0,-1,0],LeftUpLeg:[.12,-.9,-.1],LeftLeg:[0,-.1,-1],RightArm:[-.3,-.6,.7],RightForeArm:[.2,-.5,.8],LeftArm:[.3,-.6,.7],LeftForeArm:[-.2,-.5,.8],drop:.46},
  batStance:{Spine:[-.06,1,.2],hR:[-.1,1.5,.2],hL:[-.06,1.43,.21],eR:[-.5,-1,-.2],eL:[.2,-1,.1],bat:[-.42,.88,-.2],RightUpLeg:[-.36,-1,.06],RightLeg:[-.05,-1,-.22],LeftUpLeg:[.36,-1,.06],LeftLeg:[.05,-1,-.22],twC:-.15,drop:.1},
@@ -349,6 +365,13 @@ export const POSES={
  butterfly:{Spine:[0,1,.2],RightUpLeg:[-.25,-.6,.75],RightLeg:[-.9,-.35,-.25],LeftUpLeg:[.25,-.6,.75],LeftLeg:[.9,-.35,-.25],RightArm:[-.7,-.3,.6],RightForeArm:[-.2,.1,1],LeftArm:[.8,-.1,.6],LeftForeArm:[.3,.3,.9],drop:.42},
  stickReady:{Spine:[0,1,.75],RightArm:[-.3,-.7,.6],RightForeArm:[.2,-.6,.8],LeftArm:[.4,-.4,.8],LeftForeArm:[-.4,-.4,.8],RightUpLeg:[-.2,-1,.7],RightLeg:[0,-1,-.45],LeftUpLeg:[.2,-1,.7],LeftLeg:[0,-1,-.45],drop:.14},
  stickShoot:{Spine:[.2,1,.5],RightArm:[.1,-.5,.85],RightForeArm:[.4,-.3,.85],LeftArm:[.6,0,.8],LeftForeArm:[.5,.3,.8],RightUpLeg:[-.2,-1,.5],RightLeg:[0,-1,-.3],LeftUpLeg:[.2,-1,.6],LeftLeg:[0,-1,-.35],drop:.1}};
+// a right-footed kick, recorded from a real one: he waits a few steps behind and to the left of the ball, runs up, plants, strikes at
+// t = 0 and lands. ready(ball, yaw) puts him there (yaw: the way he will kick), go() starts him, at(t) sets the moment
+export function kicking(ath){const HIT=new THREE.Vector3(-.55,0,.13),GO=new THREE.Vector3(.42,0,-2.2),LEAD=1.1,RATE=1.2,A=new THREE.Vector3();let on=false,st=false;
+ return {lead:LEAD/RATE,ready(ball,yaw){on=st=false;ath.mv=null;ath._from=null;A.copy(HIT).applyAxisAngle(_up,yaw).multiplyScalar(-1).add(ball);A.y=0;ath.obj.rotation.set(0,yaw,0);ath.obj.position.copy(GO).applyAxisAngle(_up,yaw).add(A);ath.rate=8;setPose(ath,'stand',1,true);ath.play('idle')},
+  go(){ath.snap(.28);ath.obj.position.copy(A);ath.move('kick',{at:-LEAD,rate:0,hold:true,snap:true});setPose(ath,{},0);on=true},
+  at(t){if(!on||!ath.mv)return;const m=ath.mv.m,x=t<0?t*RATE:t;ath.mv.t=Math.max(0,m.key/m.fps+x);if(t>1.05&&!st){st=true;on=false;ath.settle(.45);ath.rate=8;setPose(ath,'stand',1,true)}},
+  get done(){return st}}}
 export function setPose(ath,p,w=1,snap=false){const P=typeof p==='string'?POSES[p]:p;ath.pose=P?{...P}:{};/* a copy: IK writes into it */ath.tw=P&&Object.keys(P).length?clamp(w,0,1):0;ath.w=ath.tw;ath.tdrop=(P&&P.drop||0)*clamp(w,0,1);
  if(snap){ath.drop=ath.tdrop;for(const n of CHAIN){const t=ath.pose[n];if(t)ath.cur[n]={d:new THREE.Vector3(...t).normalize(),w:ath.tw};else delete ath.cur[n]}}}
 
