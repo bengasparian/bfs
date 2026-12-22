@@ -1228,3 +1228,10 @@ details.bfold>summary .lv{color:#ef4444}
 .bxt:not([data-nosort]) thead th{cursor:pointer}
 .bxt th[aria-sort=descending]:not(.prs)::after{content:" ▾"}.bxt th[aria-sort=ascending]:not(.prs)::after{content:" ▴"}
 @media (max-width:760px){.prbest{display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:4px}.prb1{flex:0 0 215px;scroll-snap-align:start}.prw .bface{width:30px;height:30px}.prp b{white-space:normal;max-width:38vw}.prpos{flex-wrap:nowrap;overflow-x:auto;max-width:100%}.prpos button{flex:none}}
+
+/* award races: win chances */
+.lbar{display:block;height:5px;border-radius:3px;background:var(--line);margin:5px 0 2px;overflow:hidden}.lbar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--acc),var(--acc2,var(--acc)))}
+.lawl li .lbar i{font-size:0}.lawl li .lwhy{font-size:.76rem;opacity:.9}
+.ltr svg{width:100%;height:auto;max-height:150px}.ltr polyline{fill:none;stroke-width:2.4;stroke-linejoin:round}
+.ltr polyline.lt0{stroke:#2f9e6e}.ltr polyline.lt1{stroke:#e0a030}.ltr polyline.lt2{stroke:#5b8def}.ltr circle.lt0,.ltk.lt0{fill:#2f9e6e;background:#2f9e6e}.ltr circle.lt1,.ltk.lt1{fill:#e0a030;background:#e0a030}.ltr circle.lt2,.ltk.lt2{fill:#5b8def;background:#5b8def}
+.ltk{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}

@@ -149,14 +149,24 @@ def awards(sport, LD, story, NOW):
     if not A: return None
     a = A[NOW.date().toordinal() % len(A)]; R = a["rows"][:5]; key = f"{sport}-awards-{a['k']}-{NOW.date()}"
     name = re.sub(r"\s*\([^)]*\)", "", a["n"]).replace(" ladder", "").replace(" race", "")
-    lede = pick(key, f"If the voting were today, **{R[0]['n']}** ({R[0]['tm']}) would be the pick for {name}. The case: {R[0].get('line', '')}.",
-                f"**{R[0]['n']}** ({R[0]['tm']}) sits at No. 1 on the BFS {name} ladder today. The numbers: {R[0].get('line', '')}.",
-                f"The {name} race runs through **{R[0]['n']}** ({R[0]['tm']}) right now: {R[0].get('line', '')}.")
-    rest = "; ".join(f"**{r['n']}** ({r['tm']}): {r.get('line', '')}" for r in R[1:5])
-    blocks = [{"p": lede}, {"p": f"The rest of the top five: {rest}."},
-              {"p": "This one is simply the statistical leader, updated every hour." if re.search(r"art ross|rocket richard|scoring|golden boot|batting title", a["n"], re.I) else
-                    "The ladder is BFS's own blend of production and team success, updated every hour; it's how we'd vote today, not a prediction of who will win."}]
-    title = pick(key + "t", f"{name} watch: {R[0]['n']} on top", f"{LEAGUE.get(sport, sport.upper())} {name} ladder: where it stands today", f"Who wins {name} if the season ended today?")
+    if "Trophy" in name: name = "the " + name
+    ch = R[0].get("p") is not None; dv = R[0].get("dv"); why = R[0].get("why") or []; gap = ch and R[0]["p"] - (R[1].get("p") or 0)
+    case = f" What sets this case apart: {', '.join(why[:2])}." if why else ""
+    if a.get("final"): return None
+    if ch:
+        mood = "It would take a collapse to lose it from here." if gap > .5 else "There is daylight behind, but not enough to relax." if gap > .2 else "Nobody has run away with it."
+        lede = pick(key, f"**{R[0]['n']}** ({R[0]['tm']}) has a {dv} chance to win {name}, by BFS's numbers. {mood} The season so far: {R[0].get('line', '')}.",
+                    f"Right now {name} belongs to **{R[0]['n']}** ({R[0]['tm']}), at {dv}. {mood} The line: {R[0].get('line', '')}.",
+                    f"BFS makes **{R[0]['n']}** ({R[0]['tm']}) the {name} favorite at {dv}. {mood} The numbers: {R[0].get('line', '')}.") + case
+        rest = " ".join(f"**{r['n']}** ({r['tm']}) is at {r['dv']}: {r.get('line', '')}." for r in R[1:4])
+        mv = [r for r in a["rows"][:6] if len(r.get("h") or []) > 2]; mv = sorted(mv, key=lambda r: -abs(r["h"][-1][1] - r["h"][-3][1]))[:1]
+        extra = [{"p": f"The biggest mover lately is **{r['n']}**, from {r['h'][-3][1] * 100:.0f}% to {r['h'][-1][1] * 100:.0f}%."} for r in mv if abs(r["h"][-1][1] - r["h"][-3][1]) >= .05]
+        blocks = [{"p": lede}, {"p": rest}, *extra, {"p": f"Where the odds come from: BFS learned from every past vote it has data for which numbers separate a winner from the field. {a.get('acc') or ''}"}]
+    else:
+        lede = f"**{R[0]['n']}** ({R[0]['tm']}) leads the {name} race with {R[0].get('dv')}. {R[0].get('line', '')}."
+        blocks = [{"p": lede}, {"p": "Chasing: " + "; ".join(f"**{r['n']}** ({r['tm']}), {r.get('dv')}" for r in R[1:5]) + "."}]
+    title = (pick(key + "t", f"{name} race: {R[0]['n']} leads at {dv}", f"Who wins {name}? {R[0]['n']} is the favorite at {dv}", f"{R[0]['n']} is out in front for {name}" if gap > .2 else f"The {name} race is wide open") if ch
+             else f"{name} race: {R[0]['n']} sets the pace")
     return story(key, sport, "season", title, f"The top five in the {name} race and the case for each.", blocks, players=[r["id"] for r in R if r.get("id")])
 
 def season_stories(load, story, NOW, ET):
