@@ -115,7 +115,7 @@ def key_players(sport, D, S_, F, ADV):
     ok = [p for p in P if p not in out]; line = ""
     if sport in ("nba", "wnba") and ok:
         a = max(ok, key=lambda p: p["season"].get("PTS") or 0); s = a["season"]; b = ((ADV or {}).get("players") or {}).get(str(a["id"]), {}).get("s", {}).get("ts")
-        line = f"{a['n']} leads the way at {n1(s['PTS'])} points, {n1(s.get('REB', 0))} rebounds and {n1(s.get('AST', 0))} assists a game" + (f" on {pc(b[0], 1)} true shooting" if b else "")
+        top_ = max(P, key=lambda p: p["season"].get("PTS") or 0); line = (f"with {top_['n']} out, {a['n']} is the top scorer available, at" if top_ in out else f"{a['n']} leads the way at") + f" {n1(s['PTS'])} points, {n1(s.get('REB', 0))} rebounds and {n1(s.get('AST', 0))} assists a game" + (f" on {pc(b[0], 1)} true shooting" if b else "")
         h = [p for p in ok if p is not a and p.get("fp_l15") and p.get("fp_s") and (p.get("own") or 0) >= 40 and p["fp_l15"] - p["fp_s"] >= 5]
         if h: x = max(h, key=lambda p: p["fp_l15"] - p["fp_s"]); line += f", and {x['n']} has been the hot hand over the last two weeks"
     elif sport == "nhl":
@@ -177,7 +177,7 @@ def preview(sport, D, story, BX=None, four=None, F=None, ADV=None):
     leader = H if gap >= 0 else A; U = lambda x: f"{n1(abs(x), d2)} {u}"
     t1 = f"On {PLACE[sport]}, BFS would make {leader.name} about {U(gap)} better." if abs(gap) >= .5 * 10 ** (1 - d2) else f"On {PLACE[sport]}, BFS would call this even."
     if neu: t1 += " This one is at a neutral site, so that's the whole edge."
-    elif h_: t1 += f" {MOTIVE[sport]} is worth about {n1(h_, 2)} to {H.name}, " + (f"which takes it to {U(tot)}." if gap >= .5 * 10 ** (1 - d2) else "and that's the edge." if abs(gap) < .5 * 10 ** (1 - d2) else f"which trims it to {U(tot)}." if tot < 0 else "which is enough to flip it.")
+    elif h_: t1 += f" {MOTIVE[sport]} is worth about {U(h_) if d2 > 1 or f"{h_:.1f}"[-1] != "0" else f"{h_:.0f} " + (u if round(h_) != 1 else u.rstrip("s"))} to {H.name}, " + (f"which takes it to {U(tot)}." if gap >= .5 * 10 ** (1 - d2) else "and that's the edge." if abs(gap) < .5 * 10 ** (1 - d2) else f"which trims it to {U(tot)}." if tot < 0 else "which is enough to flip it.")
     ko = g.get("out") or {}; koA, koH = ko.get("a") or [], ko.get("h") or []
     if koA or koH: t1 += " The chance also counts who's newly missing: " + "; ".join(f"{S_.name} without {names(L[:4])}" for S_, L in ((A, koA), (H, koH)) if L) + ". (Players who have been out a while are already reflected in the rating.)"
     if (tot > 0) != (g["p"] > .5) and abs(g["p"] - .5) > .01: t1 += f" With {'injuries and rest' if koA or koH else 'rest'} counted, {fav.name} {fav.v('comes', 'come')} out ahead."

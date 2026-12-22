@@ -285,7 +285,7 @@ def write(sport, pid, heads, D, story, NOW, S_):
     if sport == "nfl": line = (f"has {line} this season" if line else "")
     elif line and not line.startswith(("averaged", "hit", "had")): line = "has " + line + " this season"
     elif line and sport != "mlb": line += " this season" + (", his two teams combined" if done else "")
-    bl.append({"p": (f"{name} ({who.get('pos') or ''}{', ' + team if tm else ''}) " + (line or "is on the roster") + (f" in {who['gp']} games" if who.get('gp') and line else "") + ". "
+    bl.append({"p": (f"{name} ({who.get('pos') or ''}{', ' + re.sub('^the ', '', team) if tm else ''}) " + (line or "is on the team's roster") + (f" in {who['gp']} games" if who.get('gp') and line else "") + ". "
                      + (f"He's been averaging {who['fpg']:.1f} fantasy points a game" + (f" as the team's {who['role']}" if who.get("role") else "") + ". " if who.get("fpg") else "")
                      + (f"His current status on the official injury report: {who['inj'].replace('_', ' ').lower()}." if who.get("inj") else ""))})
     if who.get("cmp"): bl.append({"p": who["cmp"]})

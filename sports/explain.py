@@ -113,6 +113,7 @@ def how_bars(c, s, D):
         hi = [b for b in B if b.get("hi")]
         if c.get("of"):
             f = sg if l["v"] < 0 else plain
+            if all(float(b["v"]).is_integer() for b in B): f = lambda v, n=0: f"{v:,.0f}"
             return [f"Each bar is one {c['of']}, and its height is {yl or 'the number in the title'}." + (" Bars above the zero line are better than average and bars below are worse." if l["v"] < 0 < w["v"] and "average" in yl else
                     " Bars above the zero line went up and bars below went down." if l["v"] < 0 < w["v"] else "") + (" The highlighted bars are the ones the story is about." if 0 < len(hi) < len(B) else ""),
                     f"Worked example: {w['x']} has the tallest bar at {f(w['v'], 2 if abs(w['v']) < 2 else 1)}; {l['x']} has the shortest at {f(l['v'], 2 if abs(l['v']) < 2 else 1)}. Hover or tap a bar for the details."] + ([c["note"]] if c.get("note") else [])

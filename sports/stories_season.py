@@ -128,7 +128,7 @@ def race(sport, LD, story, NOW, D=None, PR=None):
     if not cats: return None
     cats = [c for c in cats[:8] if not ran(f"{sport}-race-{c['k']}", NOW.date())]
     if not cats: return None
-    c = cats[NOW.date().toordinal() % len(cats)]; c = {**c, "n": re.sub(r"free throws percentage", "Free Throw Percentage", re.sub(r"3 points field goal percentage", "3-Point Percentage", c["n"], flags=re.I), flags=re.I)}; R = c["rows"][:8]; key = f"{sport}-race-{c['k']}-{NOW.date()}"
+    c = cats[NOW.date().toordinal() % len(cats)]; c = {**c, "n": re.sub(r"free throws percentage", "Free Throw Percentage", re.sub(r"3 points field goal percentage", "3-Point Percentage", c["n"], flags=re.I), flags=re.I)}; c["n"] = re.sub(r"\b(Per|Game|A|Of|In|And|On|Goals|Percentage|Average|Shot|Saves|Yards|Touchdowns|Runs|Batted|Wins|Losses|Allowed|Against)\b", lambda m: m[0].lower() if m.start() else m[0], c["n"]); R = c["rows"][:8]; key = f"{sport}-race-{c['k']}-{NOW.date()}"
     for r in R:
         if r.get("dv") and str(r["dv"]).isdigit() and len(str(r["dv"])) >= 4: r["dv"] = f"{int(r['dv']):,}"
     for r in R:      # what the page shows must tell two players apart: .484 as 48.4, a rating of 125.86 as 125.9
@@ -145,7 +145,7 @@ def race(sport, LD, story, NOW, D=None, PR=None):
     try:
         if tie: raise ValueError
         gap = float(a["v"]) - float(b["v"]); rel = gap / max(1e-9, abs(float(b["v"])))
-        if float(b["v"]) < 12 and float(a["v"]) == int(float(a["v"])):   # small counts: say how many, not a percentage
+        if float(b["v"]) < 20 and float(a["v"]) == int(float(a["v"])):   # small counts: say how many, not a percentage
             g_ = int(round(gap)); lede += " " + (f"A lead of {g_} is thin: one good day changes it." if g_ <= 2 else f"That's a {g_}-{c['n'].lower().split()[0].rstrip('s')} cushion."); raise ValueError
         lede += " " + (f"That's a gap of {abs(rel) * 100:.0f}%, a big one." if rel > .12 else
                        f"That's close enough that one good day could flip it." if rel < .04 else f"That's a gap of {abs(rel) * 100:.0f}%: a real lead, but one that can go.")

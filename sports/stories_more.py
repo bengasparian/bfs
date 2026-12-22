@@ -368,7 +368,7 @@ def sched_story(sport, D, story, now):
     blocks = [{"p": pick(sid + "l", f"Not all remaining schedules are equal. For every {LG(sport, D)} team, BFS averaged the Power of the opponents still to come and turned the difference into wins: how many more (or fewer) the team should expect than against a league-average slate with the same home games.",
                          f"The standings say where teams are. The schedule says where they are going. Here is the road ahead for every {LG(sport, D)} team, measured in wins.")},
               {"chart": {"type": "cbar", "title": "Wins gained or lost to the remaining schedule", "d": 1,
-                         "rows": [{"k": nm(D, r[0]), "v": round(r[3], 2)} for r in sorted(easy + hard, key=lambda r: -r[3])],
+                         "rows": [{"k": nm(D, r[0]), "v": float(f"{r[3]:.1f}")} for r in sorted(easy + hard, key=lambda r: -r[3])],
                          "note": "Expected wins against the real opponents minus expected wins against average ones. Right of the line: an easier road."}},
               {"p": "Toughest roads: " + "; ".join(f"**{nm(D, r[0], False)}** ({r[4]} games left, opponents average {f1(r[1])}, {pct(r[2])} at home: {f1(r[3])} wins)" for r in hard) + "."},
               {"p": "Easiest roads: " + "; ".join(f"**{nm(D, r[0], False)}** ({r[4]} left, opponents {f1(r[1])}: {f1(r[3])} wins)" for r in easy) + ". "

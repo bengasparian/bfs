@@ -403,6 +403,12 @@ def upset_story(sport, D, BX=None):
               {"chart": {"type": "odds", "title": "BFS win chances before the game", "rows": [{"k": nm(D, w), "v": round(pw, 3), "c": "#" + (T.get(w, {}).get("c") or "888888")},
                                                                                              {"k": nm(D, l), "v": round(1 - pw, 3), "c": "#" + (T.get(l, {}).get("c") or "888888")}]}},
               ]
+    if w in T and l in T and T[w]["rk"] < T[l]["rk"]:      # the better-ranked team was the underdog: say why
+        M_ = D["model"]; base = X.winp(M_, T[h]["P"], T[a]["P"], neu); base = base if w == h else 1 - base; adj = (w == a and not neu)
+        t_ = f"Why was the higher-ranked team the underdog? By today's ratings alone it would have had about a {pct(base, 0)} chance" + (f" on the road" if adj else "") + ". "
+        if base - pw >= .05: t_ += "The rest came from what BFS knew that day: who was hurt or sitting out, how rested each team was" + (", who was starting on the mound" if sport == "mlb" else ", who was in net" if sport == "nhl" else ", who was playing quarterback" if sport == "nfl" else "") + ", and what the ratings were before this game."
+        else: t_ += "Home advantage covers most of the gap." if adj else "The ratings have moved since."
+        blocks.append({"p": t_})
     blocks += _how_it_happened(sport, D, BX, g, w, l)
     # where it ranks, and what it means for both teams
     allw = sorted(winp(x) for x in D["games"] if x[6] is not None and x[4] is not None and x[4] != x[5]); rk_ = 1 + sum(p_ < pw for p_ in allw)
@@ -501,8 +507,8 @@ def player_stories(sport, F):
                                                                                          {"k": "ESPN projection", "v": p.get("fp_e")}, {"k": "BFS projection", "v": p["fp"]}],
                              "note": "BFS projection = rest of season, per game."}},
                   {"p": f"Should you trust it? Mostly not. In BFS's tests on past seasons, the last 15 days deserved only about "
-                        f"{round(100 * r)}% of the weight, and the season so far was blended with ESPN's projection as if that projection were worth "
-                        f"{k:.0f} more games. That gives **{p['fp']:.1f}** a game from here" + (f", or about **{p['ros']:.0f}** points over his team's {p['left']} remaining games "
+                        + (f"{round(100 * F['model']['rm'])}% of the weight for how much he plays and less for what he does with it. ESPN's projection counted as much as {F['model']['k1']:.0f} games of the season for his play per minute, and {F['model']['k2']:.0f} for his minutes. " if F["model"].get("k1") else
+                           f"{round(100 * r)}% of the weight, and the season so far was blended with ESPN's projection as if that projection were worth {k:.0f} more games. ") + f"That gives **{p['fp']:.1f}** a game from here" + (f", or about **{p['ros']:.0f}** points over his team's {p['left']} remaining games "
                         f"(adjusted for how often he has played)" if p.get("ros") else "") + "."
                         + (f" Status: {p['inj'].replace('_', ' ').lower()}." if p.get("inj") else "")}]
         ms_ = (p.get("season") or {}).get("MIN")
