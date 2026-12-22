@@ -5,6 +5,7 @@ For each award BFS builds the list of serious candidates in every past season it
 The model is a conditional logit (each season is one contest with one winner):
     strength = sum of weight x (how many standard deviations the candidate is above the other candidates)
     chance   = exp(strength) / sum of exp(strength) over all candidates
+Where the full vote is known (sports/award_votes.json) the model also learns from second to sixth place: who came next among those left.
 Weights are held toward zero (there are only 10 to 27 past votes per award), a stat can never count against a player when
 more of it is better, and recent votes can count more. research/awards_fit.py chooses those settings on the older votes and
 tests on the newer ones, always learning only from seasons before the one it is asked about; the results are in
@@ -152,26 +153,31 @@ def nfl(sp, y, frac=1.0, now=False, G=None):
 OFFP = {"QB", "RB", "WR", "TE", "FB", "HB"}
 
 
-def nfl_cands(sp, k, y, T, P, seen, frac, old=False):
-    T = T.copy(); off = T.pos.isin(OFFP); reg = T.gp >= .58 * T.tg; isq = (T.pos == "QB")
+def nfl_cands(sp, k, y, T, P, seen, frac, old=False, P2=None):
+    """P: last season, P2: the one before. "hist" features count only what lies beyond an ordinary great season on a 17-game pace
+    (1,500 receiving or 1,800 rushing-back scrimmage yards, 15 touchdowns; 13 sacks, 6 interceptions), so a historic year reads as one"""
+    T = T.copy(); G = np.maximum(T.tg, 1) / 17; over = lambda x, a, b: np.clip((x / G.reindex(x.index) - a) / b, 0, None); off = T.pos.isin(OFFP); reg = T.gp >= .58 * T.tg; isq = (T.pos == "QB")
     if k in ("mvp", "opoy"):
         T["last"] = P.epa.reindex(T.index).fillna(0) if P is not None else 0.0
         for a, b in (("ry", "lr"), ("cy", "lc"), ("py", "lp")): T[b] = T[a] / max(1, T[a].max())
         T["lead"] = np.where(isq, T.lp, T[["lr", "lc"]].max(axis=1)); q = T[reg & off]
         c = q.loc[q.epa.nlargest(25).index.union(q.scr.nlargest(15).index).union(q.lead.nlargest(12).index)].copy(); Q = (c.pos == "QB").astype(float); nq = c.pos != "QB"
         zz = lambda s, m: pd.Series(np.where(m, z(s.where(m)).fillna(0), 0.0), c.index)
-        F = {"qepa": zz(c.epa, Q > 0), "qtd": zz(c.td, Q > 0), "qyd": zz(c.yds, Q > 0), "nyd": zz(c.scr, nq), "ntd": zz(c.td, nq), "nlead": zz(c.lead, nq), "qb": Q, "win": z(c.win), "top": (c.win >= np.sort(T.drop_duplicates("tm").win)[-4]).astype(float), "last": z(c["last"])}
+        wr = c.pos.isin(["WR", "TE"]); hist = {"histw": over(c.scr, 1500, 300).where(wr, 0), "histr": over(c.scr, 1800, 300).where(nq & ~wr, 0), "htd": over(c.td, 15, 5).where(nq, 0)}
+        F = {"qepa": zz(c.epa, Q > 0), "qtd": zz(c.td, Q > 0), "nyd": zz(c.scr, nq), "ntd": zz(c.td, nq), **hist, "qb": Q, "win": z(c.win), "last": z(c["last"]), "era": Q * (y >= 2019), "lead1": (nq & ((c.lr >= .999) | (c.lc >= .999))).astype(float)}      # since 2019 voters keep the offensive award for everyone but quarterbacks
+        if k == "opoy": F.pop("lead1"); F |= {"qyd": zz(c.yds, Q > 0), "nlead": zz(c.lead, nq), "nepa": zz(c.epa, nq), "top": (c.win >= np.sort(T.drop_duplicates("tm").win)[-4]).astype(float)}
     elif k == "dpoy":
         c = T[reg & ~T.pos.isin(OFFP | {"K", "P", "LS"})].copy()
         if old: r = RES("results_nfl_opoy_dpoy.json")["dpoy"]; w = r["wts"]; return c, pd.DataFrame({"idx": w["sk"] * z(c.sk) + w["qbh"] * z(c.qbh) + w["int"] * z(c.di) + w["pd"] * z(c.pd) + w["tfl"] * z(c.tfl) + r["w"] * z(c.win)}, index=c.index)
-        c["last"] = (P.sk + P.tfl * .5 + P.di).reindex(c.index).fillna(0) if P is not None else 0.0
-        c["s"] = z(c.sk) + z(c.tfl) * .5 + z(c.di) * .7 + z(c.pd) * .4 + z(c.tk) * .3 + z(c.dtd) * .3; c = c.nlargest(60, "s"); F = {"sk": z(c.sk), "qbh": z(c.qbh), "tfl": z(c.tfl), "di": z(c.di), "pd": z(c.pd), "ff": z(c.ff), "tk": z(c.tk), "win": z(c.win), "last": z(c["last"])}
+        v = lambda Q: (Q.sk + Q.tfl * .5 + Q.di * 1.5 + Q.pd * .25 + Q.ff * .7).reindex(c.index).fillna(0) if Q is not None else pd.Series(0.0, c.index)
+        c["last"] = np.maximum(v(P), .7 * v(P2))                               # his name with voters: the better of his last two seasons
+        c["s"] = z(c.sk) + z(c.tfl) * .5 + z(c.di) * .7 + z(c.pd) * .4 + z(c.tk) * .3 + z(c.dtd) * .3; c = c.nlargest(60, "s"); F = {"sk": z(c.sk), "qbh": z(c.qbh), "tfl": z(c.tfl), "di": z(c.di), "pd": z(c.pd), "ff": z(c.ff), "win": z(c.win), "last": z(c["last"]), "hsk": over(c.sk, 13, 4), "hint": over(c.di, 6, 2)}
     elif k == "oroy":
         c = T[T.rook & off & (T.gp >= .35 * T.tg)].copy(); c["s"] = z(c.yds) + z(c.epa) + z(c.td); c = c.nlargest(20, "s"); F = {"epa": z(c.epa), "yds": z(c.yds), "td": z(c.td), "scr": z(c.scr), "qb": (c.pos == "QB").astype(float), "pick": z(-np.log(c.pick)), "win": z(c.win)}
     elif k == "droy":
         c = T[T.rook & ~off & ~T.pos.isin({"K", "P", "LS"}) & (T.gp >= .35 * T.tg)].copy(); c["s"] = z(c.tk) + z(c.sk) + z(c.di) + z(c.pd) * .5 + z(c.tfl) * .5; c = c.nlargest(25, "s")
-        F = {"tk": z(c.tk), "sk": z(c.sk), "di": z(c.di), "pd": z(c.pd), "tfl": z(c.tfl), "qbh": z(c.qbh), "ff": z(c.ff), "pick": z(-np.log(c.pick)), "win": z(c.win)}
-    if k in ("mvp", "opoy", "dpoy"): F["prev"] = won_before(sp, k, y, c.n)
+        F = {"big": z(c.sk + c.tfl * .5 + c.di * 2 + c.pd * .4 + c.tk * .12 + c.ff * .7), "tk": z(c.tk), "sk": z(c.sk), "di": z(c.di), "pick": z(-np.log(c.pick))}
+    if k == "opoy": F["prev"] = won_before(sp, k, y, c.n)
     return c, pd.DataFrame(F, index=c.index)
 
 
@@ -196,7 +202,9 @@ def nhl(sp, y, frac=1.0, now=False, G=None):
 
 
 def ikey(n):
-    p = str(n).replace(".", ". ").split() if "." in str(n).split(" ")[0] else str(n).split(" "); return key(p[0])[:1] + "|" + key(" ".join(p[1:]))
+    p = str(n).replace(".", ". ").split() if "." in str(n).split(" ")[0] else str(n).split(" ")
+    while len(p) > 2 and len(p[1]) == 2 and p[1][1] == ".": p.pop(1)      # P.K. Subban is "P. Subban" in the older files
+    return key(p[0])[:1] + "|" + key(" ".join(p[1:]))
 
 
 def nhl_cands(sp, k, y, T, P, seen, frac):
@@ -298,11 +306,11 @@ def cfb_cands(sp, k, y, T, P, seen, frac):
     T = T[(T.gp >= .6 * T.tg) & T.srs.notna()].copy(); T["last"] = (P.yds * np.where(P.qb > 0, .4, 1)).reindex(T.index).fillna(0) if P is not None else 0.0; q = T.qb > 0; T["s"] = 0.0
     T.loc[q, "s"] = z(T.yds[q]) + z(T.eff[q]) + z(T.srs[q]) * .5; T.loc[~q, "s"] = z(T.scr[~q]) + z(T.td[~q]) * .7 + z(T.srs[~q]) * .3 + z(T.di[~q]) * .2; c = pd.concat([T[q].nlargest(35, "s"), T[~q].nlargest(35, "s")]); g = c.qb > 0
     zz = lambda s, m: pd.Series(np.where(m, z(s.where(m)).fillna(0), 0.0), c.index)
-    return c, pd.DataFrame({"qyd": zz(c.yds, g), "qtd": zz(c.td, g), "qry": zz(c.ry, g), "eff": zz(c.eff, g), "nyd": zz(c.scr, ~g), "ntd": zz(c.td, ~g), "qb": g.astype(float), "win": z(c.win), "srs": z(c.srs), "last": z(c["last"])}, index=c.index)
+    return c, pd.DataFrame({"qyd": zz(c.yds, g), "qtd": zz(c.td, g), "qry": zz(c.ry, g), "eff": zz(c.eff, g), "nyd": zz(c.scr, ~g), "ntd": zz(c.td, ~g), "wr": (c.pos == "WR").astype(float), "poslead": zz(c.scr / c.groupby("pos").scr.transform("max").clip(lower=1), ~g), "qb": g.astype(float), "srs": z(c.srs), "last": z(c["last"])}, index=c.index)
 
 
 # ---------------------------------------------------------------------------------------------------------- the model
-FREE = {"qb", "goalie", "dman", "prev", "pit", "hit"}                        # everything else can only help a candidate
+FREE = {"qb", "era", "goalie", "dman", "prev", "pit", "hit"}                        # everything else can only help a candidate
 TABLE = {"nba": bball, "wnba": bball, "ncaam": bball, "nfl": nfl, "nhl": nhl, "mlb": mlb, "ncaaf": cfb}
 CANDS = {"nba": bball_cands, "wnba": bball_cands, "ncaam": bball_cands, "nfl": nfl_cands, "nhl": nhl_cands, "mlb": mlb_cands, "ncaaf": cfb_cands}
 

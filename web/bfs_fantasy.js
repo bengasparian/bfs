@@ -159,7 +159,7 @@ B.render.flearn=async sport=>{const F=await B.data(sport+'_fantasy');if(!F)retur
  <li><b>Start / Sit:</b> points a game × games in the next 7 days, with each opponent's BFS defense rating.</li><li><b>Waivers:</b> who is under-owned, hot, schedule-friendly this week, or a category specialist.</li>
  <li><b>Trades:</b> rest-of-season value (points a game × games left) and the category trade-off.</li><li><b>Draft:</b> BFS's board against ESPN's ADP, and a mock draft against AI drafters.</li><li><b>My League:</b> load your ESPN league, Sleeper (NBA) or paste a Yahoo roster.</li></ul></div>`};
 
-// ---------------------------------------------------------------- Leaders & Awards (data/leaders.json: ESPN's leaders, BFS's award ladders)
+// ---------------------------------------------------------------- Leaders & Awards (data/leaders.json: ESPN's leaders, BFS's award races)
 B.render.leaders=async sport=>{const [L,F]=await Promise.all([B.data('leaders'),['nba','nhl','mlb'].includes(sport)?B.data(sport+'_fantasy'):null]);
  const X=L&&L.sports&&L.sports[sport];if(!X||!(X.cats||[]).length&&!(X.awards||[]).length)return `<div class="panel">Leaders for the ${E(SP[sport].n)} are not available right now.</div>`;
  const FI=new Set(F?F.players.map(p=>String(p.id)):[]);let NF=null;if(sport==='nfl'&&typeof PI!=='undefined'){NF={};Object.values(PI).forEach(p=>{if(p&&p.eid)NF[String(p.eid)]=p.id})}

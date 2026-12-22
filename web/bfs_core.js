@@ -244,7 +244,7 @@ function aiFacts(q){const lo=' '+String(q||'').toLowerCase()+' ',out=[];const f=
    return `${SP[k].n} (${D.slabel}${D.state==='off'?', season over':''}): ${m.n}, BFS Power rank ${m.rk} of ${D.order.length}, Power ${f(m.P)} ${u} vs an average team (offense ${f(m.off)}, defense ${f(m.def)}), record ${m.rec}, last 10 ${m.l10||'n/a'}, streak ${m.strk||'n/a'}, margin per game ${f(m.mov)}, schedule faced ${f(m.sos)}.${g}`};
   hit.forEach(t=>out.push(line(t)));
   if(!hit.length&&SPW[k]&&SPW[k].test(lo))out.push(`${SP[k].n} BFS Power Rankings (${D.slabel}): `+D.order.slice(0,10).map(t=>`${T[t].rk}. ${T[t].n} (${T[t].rec}, ${f(T[t].P)})`).join('; ')+(D.acc&&D.acc.all&&D.acc.all.n?`. BFS picked ${D.acc.all.right} of ${D.acc.all.n} games right this season.`:''))});
- // players in any sport: fantasy pools (NBA, NHL, MLB) and the leaders and award ladders (every sport)
+ // players in any sport: fantasy pools (NBA, NHL, MLB) and the leaders and award races (every sport)
  const nm=n=>{const w=String(n||'').toLowerCase();if(w.length<5)return false;if(lo.includes(' '+w+' ')||lo.includes(' '+w+"'")||lo.includes(' '+w+'?')||lo.includes(' '+w+'.')||lo.includes(' '+w+','))return true;const last=w.split(' ').slice(1).join(' ');return last.length>4&&new RegExp('[ ]'+last.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+"(?=[ ?.,']|$)").test(lo)};
  const M=st.D.mma;if(M){const F=Object.values(M.fighters||{}).filter(x=>x.n&&nm(x.n)).slice(0,3);
   F.forEach(x=>out.push(`UFC: ${x.n}, record ${x.rec||'n/a'}, BFS rating ${Math.round(x.elo)}, UFC record ${x.w}-${x.l}, ${x.wc||''}, last fight ${x.last||'n/a'}.`));
@@ -254,7 +254,7 @@ function aiFacts(q){const lo=' '+String(q||'').toLowerCase()+' ',out=[];const f=
  const LD=st.D.leaders;if(LD&&LD.sports){const awq=/mvp|award|race|trophy|rookie|roy|dpoy|defensive player|sixth|most improved|hart|vezina|norris|calder|art ross|richard|golden boot|top scorer|heisman|cy young|player of the year|leader|leads|leading/i.test(lo);
   const AWS={ncaaf:/heisman|maxwell|biletnikoff/,mlb:/cy young|al mvp|nl mvp/,nhl:/hart|art ross|rocket richard|vezina|norris|calder/,ncaam:/naismith|wooden|college basketball player of the year/,epl:/golden boot/};
   Object.entries(LD.sports).forEach(([k,X])=>{const sw=SPW[k]&&SPW[k].test(lo)||AWS[k]&&AWS[k].test(lo);(X.awards||[]).forEach(a=>{const rows=a.rows||[],hit=rows.findIndex(r=>nm(r.n));
-   if(hit>=0)out.push(`${(SP[k]||{}).n||k} ${a.n} (${a.season||''}${a.final?', final':''}): ${rows[hit].n} is No. ${hit+1}, ${rows[hit].line||''}, score ${rows[hit].dv}.`);
+   if(hit>=0)out.push(`${(SP[k]||{}).n||k} ${a.n} (${a.season||''}${a.final?', final':''}): ${rows[hit].n} is No. ${hit+1}, ${rows[hit].line||''}, ${rows[hit].p!=null?'chance to win ':''}${rows[hit].dv}.`);
    if(awq&&sw){if(a.winners)out.push(`${(SP[k]||{}).n||k} ${a.n}: `+a.winners.map(w=>`${w.n}: ${w.w} (${w.tm})${w.line?', '+w.line:''}`).join('; '));
     else out.push(`${(SP[k]||{}).n||k} ${a.n} (${a.season||''}${a.final?', final':''}${a.won?', won by '+a.won.w:''}): `+rows.slice(0,5).map((r,i)=>`${i+1}. ${r.n} (${r.tm||''}) ${r.line||''}, ${a.score||'score'} ${r.dv}`).join('; ')+(a.acc?' '+a.acc:''))}});
    if(sw&&/leader|leads|leading|most |top /.test(lo))(X.cats||[]).slice(0,8).forEach(c=>out.push(`${(SP[k]||{}).n||k} leaders, ${c.n}: `+c.rows.slice(0,3).map((r,i)=>`${i+1}. ${r.n} (${r.tm||''}) ${r.dv||r.v}`).join('; ')));

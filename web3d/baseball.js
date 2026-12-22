@@ -188,7 +188,7 @@ export async function start(el,done,hud,cfg){
    else{if(!pt.thrown){pt.thrown=true;ball.visible=true;SND.tone(160,.06,.15);if(!batting()){spot.position.set(pt.x,pt.y,.22)}}
     ball.position.copy(ballAt(Math.min(pt.t,pt.T+.12)));ball.rotation.x+=dt*40;
     if(!batting()&&!pt.f){pt.f=1;const b=g.half,h=T[b].hit[g.up[b]],a=lvlAdj();const o=B.face(g,who(1-b,'P'),Object.assign({},pt.p,{x:pt.x,y:pt.y}),{...h,con:clamp(h.con+a,5,99),pow:clamp(h.pow+a*.5,5,99)},{},mem);pt.o=o;if(o.swing||window.__bfs3dHit){const e=o.s?o.s.e:0;sw={t:0,at:pt.T+clamp(e,-.09,.09),cpu:1,b0:0,wait:1}}}
-    if(batting()&&window.__bfs3dAuto&&!pt.f){pt.f=1;const b=g.half,h=T[b].hit[g.up[b]];pt.o=B.face(g,who(1-b,'P'),Object.assign({},pt.p,{x:pt.x,y:pt.y}),h,{},mem);if(window.__bfs3dHit)sw={t:0,at:pt.T,cpu:1,wait:1};else if(pt.o.swing)sw={t:0,at:pt.T+clamp(pt.o.s.e,-.09,.09),cpu:1,wait:1}}
+    if(batting()&&window.__bfs3dAuto&&!pt.f){pt.f=1;const b=g.half,h=T[b].hit[g.up[b]];pt.o=B.face(g,who(1-b,'P'),Object.assign({},pt.p,{x:pt.x,y:pt.y}),h,{},mem);if(window.__bfs3dHit)sw={t:0,at:pt.T,b0:HT.bt,cpu:1,wait:1};else if(pt.o.swing)sw={t:0,at:pt.T+clamp(pt.o.s.e,-.09,.09),cpu:1,wait:1}}
     if(sw&&sw.cpu&&sw.wait){sw.t=0;if(pt.t>=sw.at-SWING){sw.wait=0;sw.b0=HT.bt=LOAD;HT.swinging=true;HT.aim(ballAt(pt.T));SND.swish()}else HT.bt=clamp(pt.t-pt.T,SET,LOAD)}
     if(sw&&!sw.done&&!sw.wait&&pt.t>=sw.at){sw.done=true;const b=g.half,h=T[b].hit[g.up[b]];let c;
      /* test hook */if(window.__bfs3dHit)c=window.__bfs3dHit;else if(sw.cpu)c=pt.o.hit||pt.o.tip||null;else{const e=sw.at-pt.T;c=B.contact(e,sw.dx,sw.dy,h,sw.m,1-D);const ms=Math.round(Math.abs(e)*1000),tq=Math.abs(e)<.022?'PERFECT TIMING':Math.abs(e)<.055?'ON TIME':e<0?'EARLY':'LATE';

@@ -2572,7 +2572,7 @@ function botStandings(lo,T){const dm=/\b(afc|nfc)\s+(east|north|south|west)\b/i.
  const L_=worst?all.slice().reverse().slice(0,6):all.slice(0,cf?7:8);
  return{html:`<p><b>${worst?'Worst':'Best'} records${cf?` in the ${cf}`:''}</b> (through the games played):</p><ol>${L_.map(row).join('')}</ol>${cf?'':`<p class="m">Division leaders: ${Object.keys(DIVS).map(k=>{const b=DIVS[k].map(recOf).sort(srt)[0];return `${k} ${b.t} (${b.s})`}).join(' · ')}.</p>`}`,ok:true,intent:'standings'}}
 function botAwards(lo){const rook=/rookie/i.test(lo),q=rook?null:'QB',L_=P.filter(p=>p.g>=3&&p.fpg!=null&&(rook?(p.bio||{}).exp===0:p.p===q)).sort((a,b)=>rook?b.fpg*b.g-a.fpg*a.g:b.fpg-a.fpg).slice(0,6);
- return{html:`<p>BFS does not track award odds. ${rook?'Top rookies by fantasy points this season':'The MVP has gone to a quarterback in almost every recent season; the top quarterbacks by fantasy points a game this season'}:</p><ul>${L_.map(p=>`<li>${bchip(p)} ${p.p} · ${esc(p.t)} · ${f1(adj(p,p.fpg))} a game over ${p.g} games</li>`).join('')}</ul>`,ok:true,intent:'awards'}}
+ return{html:`<p>BFS's own award chances are on the <a href="#s/nfl/leaders">NFL Leaders & Awards page</a>. ${rook?'Top rookies by fantasy points this season':'Top quarterbacks by fantasy points a game this season'}:</p><ul>${L_.map(p=>`<li>${bchip(p)} ${p.p} · ${esc(p.t)} · ${f1(adj(p,p.fpg))} a game over ${p.g} games</li>`).join('')}</ul>`,ok:true,intent:'awards'}}
 // Super Bowls I-XXXIII (1966-1998 seasons; the schedule data covers 1999 on). Source: Wikipedia, List of Super Bowl champions.
 // [season, 'SB', winner (franchise code), loser, winner points, loser points, stadium, date, winner name then, loser name then]
 const SBOLD=[[1966,'GB','KC',35,10,'Los Angeles Memorial Coliseum','1967-01-15','Green Bay Packers','Kansas City Chiefs'],[1967,'GB','LV',33,14,'Miami Orange Bowl','1968-01-14','Green Bay Packers','Oakland Raiders'],
@@ -3247,9 +3247,10 @@ document.addEventListener('change',e=>{if(e.target.matches('[data-aiclassic]')){
  if(e.target.matches('[data-aithink]'))ls('ff_aithink',e.target.value);
  if(e.target.matches('[data-aisz]')){const s=e.target.value;ls('ff_aisz',s);if(AIM.dev||AIM.loading)aiDevLoad(s).catch(()=>{});else{AIM.size=null;aiPaint()}}});
 document.addEventListener('click',e=>{if(e.target.closest('[data-aiopen]')){e.preventDefault();const d=g('aiopt');if(d){d.open=true;aiPaint();d.scrollIntoView({block:'nearest'})}}});
-function botSend(q){q=String(q||'').trim();if(!q||BOT.busy)return;g('botin').value='';g('botsug').hidden=true;botAdd('me',esc(q));
+async function botSend(q){q=String(q||'').trim();if(!q||BOT.busy)return;g('botin').value='';g('botsug').hidden=true;botAdd('me',esc(q));
  {const Lq=botPlayers(q).L;if(Lq.length)BOT.ctx.ids=Lq.map(p=>p.id)}
- const r=botVoice(brainAnswer(q),q);
+ let qa=null;if(window.BFS&&BFS.quickAnswer){BOT.busy=true;try{qa=await BFS.quickAnswer(q)}catch(e){}BOT.busy=false}   // award races and player ratings, any sport
+ const r=qa||botVoice(brainAnswer(q),q);
  if(r.intent&&r.intent!=='clarify')BOT.ctx.it=r.intent;
  if(aiOn()&&AIM.dev&&r.intent!=='clarify'){botAI(q,r);return}
  if(aiSrvOn()){botAI(q,r);return}

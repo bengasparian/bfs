@@ -25,7 +25,8 @@ LAB = {"gs": "all-round box score", "pts": "scoring", "pm": "plus-minus", "win":
        "nyd": "yards from scrimmage", "ntd": "touchdowns", "nlead": "leading the league", "qb": "quarterback", "top": "top-four team", "sk": "sacks", "qbh": "QB hits", "tfl": "tackles for loss", "di": "interceptions", "pd": "passes defended",
        "ff": "forced fumbles", "tk": "tackles", "epa": "expected points added", "yds": "yards", "td": "touchdowns", "scr": "yards from scrimmage", "pick": "draft position", "g": "goals", "gsaa": "goals saved", "goalie": "goalie",
        "svp": "save percentage", "w": "wins", "t": "ice time", "dman": "defenseman", "war": "total value", "bat": "hitting value", "hr": "home runs", "rbi": "runs batted in", "avg": "batting average", "pit": "run prevention",
-       "ra": "runs allowed", "fip": "strikeouts, walks and homers", "ip": "innings", "k": "strikeouts", "gw": "team wins in his starts", "hit": "hitter", "qry": "rushing", "eff": "passing efficiency", "def": "defense", "idx": "overall case"}
+       "ra": "runs allowed", "fip": "strikeouts, walks and homers", "ip": "innings", "k": "strikeouts", "gw": "team wins in his starts", "hit": "hitter", "qry": "rushing", "eff": "passing efficiency", "def": "defense", "idx": "overall case", "histw": "historic receiving pace", "histr": "historic rushing and receiving pace",
+       "htd": "historic touchdown pace", "lead1": "leading the league in yards", "poslead": "yards against the best at his position", "wr": "wide receiver", "nepa": "value per play added up", "hsk": "historic sack pace", "hint": "historic interception pace", "big": "all-round impact plays"}
 MAB = {108: "LAA", 109: "ARI", 110: "BAL", 111: "BOS", 112: "CHC", 113: "CIN", 114: "CLE", 115: "COL", 116: "DET", 117: "HOU", 118: "KC", 119: "LAD", 120: "WSH", 121: "NYM", 133: "ATH", 134: "PIT", 135: "SD", 136: "SEA", 137: "SF",
        138: "STL", 139: "TB", 140: "TEX", 141: "TOR", 142: "MIN", 143: "PHI", 144: "ATL", 145: "CHW", 146: "MIA", 147: "NYY", 158: "MIL"}
 NHLA = {"LAK": "LA", "NJD": "NJ", "SJS": "SJ", "TBL": "TB"}
@@ -129,7 +130,7 @@ def line(sp, k, r):
         if k == "mip": return f"{r.pts:.1f} pts a game, {'up' if r.pts >= r.pts0 else 'down'} from {r.pts0:.1f} last season · team {r.rec}"
         return f"{r.pts:.1f} pts, {r.reb:.1f} reb, {r.ast:.1f} ast in {int(r.gp)} games · team {r.rec}"
     if sp == "nfl":
-        if k in ("dpoy", "droy"): b = [f"{n(r.tk)} tackles", f"{r.sk:g} sacks", f"{n(r.tfl)} TFL"] + ([f"{n(r.di)} INT"] if r.di else []) + ([f"{n(r.ff)} FF"] if r.ff else [])
+        if k in ("dpoy", "droy"): b = [f"{n(r.tk)} tackles"] + ([f"{r.sk:g} sack{'' if r.sk == 1 else 's'}"] if r.sk else []) + [f"{n(r.tfl)} TFL"] + ([f"{n(r.di)} INT"] if r.di else []) + ([f"{n(r.ff)} FF"] if r.ff else [])
         else:
             b = [f"{n(r.py)} pass yds, {n(r.ptd)} TD, {n(r.int)} INT"] if r.py >= 300 else []
             if r.ry >= 150 or r.pos == "RB": b.append(f"{n(r.ry)} rush yds, {n(r.rtd)} TD")
@@ -166,10 +167,11 @@ def who(sp):
 
 
 def how(sp, k, m, M, fr):
-    w = M["w"]["1.0"]; top = sorted((c for c in w if w[c] > .05 and c in LAB and c not in R.FREE), key=lambda c: -w[c])[:5]; a, b = M["votes"]
+    w = M["w"]["1.0"]; top = list(dict.fromkeys(LAB[c] for c in sorted((c for c in w if w[c] > .05 and c in LAB and c not in R.FREE), key=lambda c: -w[c])))[:5]; a, b = M["votes"]
+    full = f", using the full finishing order of {M['ballots']} of them" if M.get("ballots") and M.get("al") else ""
     if M["use"] == "old": s = "BFS's older formula still did better than the new one here, so it sets the order; the win chances come from how often its leader really won."
-    else: s = f"BFS studied every vote from {slab(sp, a)} to {slab(sp, b)} and measured what set the winner apart from the other candidates. What counts most at the end of a season: " + ", ".join(LAB[c] for c in top) + "."
-    x = {"dpoy": " Box scores see little of shutdown defense, so a corner or a stopper without big numbers can rank too low." if sp in ("nfl", "nba", "wnba") else "", "heisman": " This is the hardest race to call: voters also weigh big moments and storylines no stat sees.",
+    else: s = f"BFS studied every vote from {slab(sp, a)} to {slab(sp, b)} and measured what set the winner apart from the other candidates{full}. What counts most at the end of a season: " + ", ".join(top) + "."
+    x = {"dpoy": " Box scores see little of shutdown defense, so a corner or a stopper without big numbers can rank too low." if sp in ("nfl", "nba", "wnba") else "", "heisman": " This is the hardest race to call: voters also weigh big moments and storylines no stat sees. BFS settled which stats to use after seeing these seasons, so expect a little less than the test shows.",
          "roy": " Rookie status comes from the games BFS has on file." if sp in ("nba", "wnba", "mlb") else "", "calder": " The NHL also requires rookies to be under 26 on Sept. 15, which BFS does not check."}.get(m, "")
     return s + " A win chance is a player's share of all the candidates' strength, and it already includes how much can still change this season." + x + sure(fr)
 
@@ -187,7 +189,7 @@ def races(sp, W):
     if fr < .1:                                                                  # the new season has barely started: last season's final ladders stay
         y -= 1; T = R.TABLE[sp](sp, y); over = True
         if T is None: return []
-    fr = 1.0 if over else min(1.0, fr); P = past(sp, y - 1); seen = newcomers(sp, y) if any(m in ("roy", "calder") for _, m, _ in AWARDS[sp]) else set()
+    fr = 1.0 if over else min(1.0, fr); P = past(sp, y - 1); P2 = past(sp, y - 2) if sp == "nfl" else None; seen = newcomers(sp, y) if any(m in ("roy", "calder") for _, m, _ in AWARDS[sp]) else set()
     if sp == "mlb":
         from .pranks import mlb_names
         big = T.index[(T.pa > 60) | (T.ip > 15)]; N = mlb_names(list(big)); T = T[T.index.isin(big)].assign(n=lambda t: t.index.map(lambda i: N.get(str(i), "")))
@@ -205,7 +207,7 @@ def races(sp, W):
         def cands(t, f):
             t = t.copy()
             if sp == "mlb": t["prev"] = R.won_before(sp, k, y, t.n)
-            c, F = R.CANDS[sp](sp, k, y, t, P, seen, f, **({"old": True} if M["use"] == "old" else {}))
+            c, F = R.CANDS[sp](sp, k, y, t, P, seen, f, **({"old": True} if M["use"] == "old" else {}), **({"P2": P2} if sp == "nfl" else {}))
             if c is None or len(c) < 5: return None, None, None, None
             p, w = R.chances(F.fillna(0), M, f, MODEL.get("cal")); return c, F.fillna(0), p, w
         try:
@@ -213,7 +215,7 @@ def races(sp, W):
             if c is None: continue
             past_p = [(f, x[2]) for f, x in ((f, cands(t, f)) for f, t in hist) if x[2] is not None]; early = fr < .2; rows = []
             for i in p.sort_values(ascending=False).index[:10]:
-                r = c.loc[i]; q = float(p[i]); parts = sorted(((LAB.get(a, a), float(F.at[i, a] * w[a])) for a in F.columns if a not in ("idx", "qb", "goalie", "dman", "pit", "hit")), key=lambda x: -x[1])
+                r = c.loc[i]; q = float(p[i]); parts = sorted(((LAB.get(a, a), float(F.at[i, a] * w[a])) for a in F.columns if a not in ("idx", "qb", "goalie", "dman", "pit", "hit", "era")), key=lambda x: -x[1])
                 x = {**ident(i, r), "gp": int(r.gp if "gp" in c else r.gb or r.pg), "line": line(sp, k, r), "dv": "early" if early else ("99%+" if q >= .99 else f"{q * 100:.0f}%" if q >= .01 else "<1%"), "why": [a for a, v in parts[:3] if v > .25]}
                 if not early: x["p"] = round(q, 4); x["h"] = [[round(f, 2), round(float(pp.get(i, 0)), 3)] for f, pp in past_p] + [[round(fr, 2), round(q, 3)]]
                 rows.append(x)
