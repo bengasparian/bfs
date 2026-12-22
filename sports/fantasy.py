@@ -5,6 +5,7 @@ own default scoring (points leagues) and categories, read fresh every run so the
 
 Projection (per game, every stat), tested in research/fantasy_bt.py on seasons it was not fit on:
     rate = (1 - r) * (n*S + k*Pr) / (n + k) + r * L
+    and the same split into what a player does per minute and how many minutes he plays, where minutes are known (blend2)
     S = this season per game (n games), L = last 15 days, Pr = ESPN's projection (last season's rate if ESPN has none)
 Points leagues rank by projected points per game and rest-of-season points; category leagues rank by the standard
 z-score method: each category's value against the rostered player pool, percentages weighted by attempts (so a 60%
@@ -93,6 +94,13 @@ def blend(S_, n, L, Pr, k, r):
     return (1 - r) * base + r * (L if L is not None else S_)
 
 
+def blend2(S_, n, L, Pr, mS, mL, mP, t):
+    """the same with playing time split off: what he does per minute (changes slowly: last season counts for k1 games) times his minutes (change
+    fast: k2 games, and the last 15 days get rm of the weight). Better than blend() in 6 of 6 seasons it was not fitted on"""
+    per = (n * S_ + t["k1"] * Pr) / max(n * mS + t["k1"] * mP, 1e-9); m = (1 - t["rm"]) * (n * mS + t["k2"] * mP) / (n + t["k2"]) + t["rm"] * (mL if mL else mS)
+    return (1 - t["r1"]) * per * m + t["r1"] * (L if L is not None else S_)
+
+
 def points_of(rate, items):
     return float(sum(rate.get(sid, 0.0) * pts for sid, pts, _ in items))
 
@@ -135,6 +143,9 @@ def build_inseason(sport, season, players, settings, tg):
             if sport == "nhl" and gname == "g": ids |= {3, 4, 6}
             rate = {}; srate = {}
             AVG = {19, 20, 21} if sport == "nba" else {27, 10, 11}      # stats ESPN keeps as averages, not totals
+            mid = {"nba": 40, "nhl": 27}[sport]; per = lambda d, g: (d.get(mid, 0.0) if mid in AVG else d.get(mid, 0.0) / g) if g else 0.0      # minutes a game
+            mS, mL, mP = per(cur, gp), per(l15, gl) if gl >= 2 else None, (per(proj, gpj) if gpj >= 1 else 0) or (per(last, gpl) if gpl >= 10 else per(cur, gp) * .85)
+            mins = gname != "g" and "k1" in TUNE[sport] and min(mS, mP) > 0
             for sid in ids:
                 avg = sid in AVG
                 S_ = (cur.get(sid, 0.0) if avg else cur.get(sid, 0.0) / gp) if gp else 0.0
@@ -143,7 +154,7 @@ def build_inseason(sport, season, players, settings, tg):
                 elif gpl >= 10: Pr = last.get(sid, 0.0) if avg else last.get(sid, 0.0) / gpl
                 else: Pr = None
                 if Pr is None: Pr = S_ * 0.85        # no history: a newcomer's start is usually above his true level
-                rate[sid] = blend(S_, gp, L, Pr, k, rr)
+                rate[sid] = blend2(S_, gp, L, Pr, mS, mL, mP, TUNE[sport]) if mins and not avg else blend(S_, gp, L, Pr, k, rr)
                 srate[sid] = S_
             if sport == "nhl" and gname == "g":
                 rate["toi"] = 1.0                    # per game played (GAA = goals against per 60 minutes, ~per game for starters)

@@ -39,7 +39,7 @@ LEAGUES = {
     "bund":   dict(code="ger.1", of="de.1", n="Bundesliga", s="Bundesliga", top=4, rel=2, po=1, eu=True),
     "seriea": dict(code="ita.1", of="it.1", n="Serie A", s="Serie A", top=4, rel=3, po=0, eu=True),
     "ligue1": dict(code="fra.1", of="fr.1", n="Ligue 1", s="Ligue 1", top=3, rel=2, po=1, eu=True),
-    "mls":    dict(code="usa.1", of=None, n="MLS", s="MLS", top=0, rel=0, po=0, eu=False, playoff=9),
+    "mls":    dict(code="usa.1", of=None, n="MLS", s="MLS", top=0, rel=0, po=0, eu=False, playoff=9, trust=.7),      # trust: MLS teams are closer together than the ratings say (research/mls_trust.py)
 }
 OF_FIRST = 2011                     # first season (by the year it ends) read from openfootball
 MLS_FIRST = 2023                    # MLS history from ESPN (Elo and last season's carry-over)
@@ -410,7 +410,7 @@ def build(lg, ES, today):
     stn = standings(lg)
     if len(stn) >= 10: ranked = [t for t in ranked if t in stn]        # the league's own table decides who is in it
     # ---- ratings
-    bp = PRM["bfs"]; ep = PRM["elo"]; a_, b_, c_ = PRM["coef"]; sc = bp["scale"]
+    bp = PRM["bfs"]; ep = PRM["elo"]; a_, b_, c_ = PRM["coef"]; sc = bp["scale"]; tr_ = L.get("trust", 1.0)
     p = {k: bp[k] for k in ("cap", "win_w", "half", "carry", "lam")}
     teams_all = sorted(set(gd.home) | set(gd.away))
     asof = tnow + 0.01 if in_season else float(gd.t.max()) + 0.01
@@ -419,7 +419,7 @@ def build(lg, ES, today):
     E_now = elo_for(ER, Elast, EH, None, season, ep["revert"])
     def power_from(R, Ed):
         mR = np.mean([R.get(t, 0.0) for t in ranked]); mE = np.mean([Ed.get(t, 1450.0) for t in ranked])
-        return {t: (a_ * (R.get(t, 0.0) - mR) + b_ * (Ed.get(t, 1450.0) - mE) / 25.0) / sc for t in ranked}
+        return {t: tr_ * (a_ * (R.get(t, 0.0) - mR) + b_ * (Ed.get(t, 1450.0) - mE) / 25.0) / sc for t in ranked}
     P = power_from(Rr, E_now)
     hfa_g = (a_ * hfaR + b_ * ep["home"] / 25.0) / sc
     def p3(h, a, neu=False, Pw=None, hf=None):
@@ -434,7 +434,7 @@ def build(lg, ES, today):
         rows_d = cs[cs.t.floordiv(1) == day]
         for i, r in rows_d.iterrows():
             xe = XE[gi[i]]
-            z = a_ * (R_d.get(r.home, 0.0) - R_d.get(r.away, 0.0) + (0 if r.neutral else h_d)) + b_ * xe / 25.0
+            he = 0 if r.neutral else ep["home"]; z = tr_ * (a_ * (R_d.get(r.home, 0.0) - R_d.get(r.away, 0.0)) + b_ * (xe - he) / 25.0) + (0 if r.neutral else a_ * h_d) + b_ * he / 25.0
             pr = probs([z], c_)[0]; o = outcome(r.margin)
             Pw_all.append(pr); Ow.append(o)
             games.append([str(r.id), r1(r.t, 3), r.home, r.away, int(r.hs), int(r.as_), r1(pr[0], 3), r1(pr[1], 3), r1(pr[2], 3), int(bool(r.post)), int(bool(r.neutral))])
@@ -511,7 +511,7 @@ def build(lg, ES, today):
     rest_out = [[r1(t, 3) if t is not None else None, h, a] for (t, h, a) in sorted(rest, key=lambda x: (x[0] is None, x[0] or 0))]
     out = {"sport": lg, "label": L["n"], "short": L["s"], "unit": "goals", "soccer": 1, "season": season, "slabel": slabel(lg, season),
            "state": "in" if in_season else "off", "at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes"), "asof": r1(asof, 3),
-           "model": {"s": sc, "c": c_, "hfa": r1(hfa_g, 3), "w": {"a": a_, "b": b_}, "rp": p, "elo": ep, "test": PRM.get("test"), "mls": not L["eu"]},
+           "model": {"s": sc, "c": c_, "hfa": r1(hfa_g, 3), "w": {"a": a_, "b": b_}, "rp": p, "elo": ep, "test": PRM.get("test"), "mls": not L["eu"], "trust": tr_},
            "rules": {"top": L["top"], "rel": L["rel"], "po": L["po"], "playoff": L.get("playoff", 0)},
            "teams": TT, "order": order, "games": games, "next": nxt, "rest": rest_out, "acc": acc, "sim": {"n": SIMS if sim else 0},
            "src": {"espn_matches": src["espn"], "openfootball_seasons": src["openfootball"], "openfootball_matches": src["of_rows"],
