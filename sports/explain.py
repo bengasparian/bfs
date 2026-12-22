@@ -446,11 +446,14 @@ def c_upset(s, D):
 
 def c_preview(s, D):
     sp = s["sport"]; u = unit(sp)
-    P = [f"BFS's chance for a {game(sp)} comes from three things: each team's BFS Power, the home edge, and a formula fitted on past seasons that turns a Power gap into a probability.",
+    also = {"nba": " It also counts who is on the floor: each regular's level, his minutes, and who is listed as out.", "wnba": " It also counts who is on the floor: each regular's level, her minutes, and who is listed as out.",
+            "ncaam": " It also counts the roster: each player's level from past seasons, weighted by his minutes.", "mlb": " It also counts the lineup, the bullpen and, once they are named, the two starting pitchers.",
+            "ncaaf": " When the game has a betting line, the line goes in too.", "nfl": " When the game has a betting line, the line goes in too.", "nhl": " Regulars listed as out count against their team."}.get(sp, "")
+    P = [f"BFS's chance for a {game(sp)} comes from three things: each team's BFS Power, the home edge, and a formula fitted on past seasons that turns a Power gap into a probability." + also,
          f"The comparison chart puts the two teams side by side on the same {u}-based scales: overall Power, offense and defense. The bigger the gaps, the more one-sided the chance.",
          "How to read a betting line: a point spread like 'DET −8.5' means Detroit is favored by 8.5 and has to win by 9 or more to 'cover'. A moneyline like '−115' means you would "
          "risk $115 to win $100, so the bet breaks even at a 53.5% chance (115 ÷ 215); the bookmaker's cut is built into that, so the fair chance is a little lower. '+150' means "
-         "$100 wins $150, a 40% break-even (100 ÷ 250). BFS shows the line only for comparison; nothing here is betting advice (21+, for entertainment)." if sp not in SOC else
+         "$100 wins $150, a 40% break-even (100 ÷ 250). Nothing here is betting advice (21+, for entertainment)." if sp not in SOC else
          "Soccer has three results, not two, so BFS gives a chance for the home win, the draw and the away win; they add up to 100%." + draws(D),
          "Recent form (the last ten games) is shown for context, but BFS Power already includes it: recent games count more. Form alone is a noisy guide."]
     return P, [["Spread", "how many points the favorite is expected to win by"], ["Moneyline", "betting odds written as how much you risk or win per $100"],

@@ -77,6 +77,17 @@ def level(D, cols, Y, dec, reg, prior=None, only=False):
     return pd.DataFrame(o)
 
 
+def prior_values(sp, L, m):
+    """({player: his level going into a season}, the level of someone with no past seasons), from level()"""
+    v = sum(L[c] * k for c, k in m["w"].items()); return {k: round(float(x), 3) for k, x in v.items() if x == x}, round(float(sum(m["prior"][c] * k for c, k in m["w"].items())), 3)
+
+
+def save_prior(sp, D, cur):
+    """for the team ratings (sports/strength.py): what past seasons alone say about every player in this one"""
+    m = MODEL[sp]; v, mu = prior_values(sp, level(D, list(m["w"]), cur - 1, m["dec"], m["reg"], m["prior"]), m); now = set(D[D.season == cur].pid)
+    json.dump({"season": cur, "mu": mu, "v": {k: x for k, x in v.items() if k in now or sp != "ncaam"}}, open(os.path.join(OUT, f"prior_{sp}.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+
+
 def ovr(z): return 72 + 26 * math.tanh(z / 3.2)
 
 
@@ -155,7 +166,7 @@ def bball_table(sp):
 def bball(sp, cur):
     M = MODEL[sp]
 
-    D = seasons(sp, cur, bball_table(sp)); D["grp"] = "ALL"; L = {"nba": 82 * 48, "wnba": 44 * 40}[sp]
+    D = seasons(sp, cur, bball_table(sp)); D["grp"] = "ALL"; save_prior(sp, D, cur); L = {"nba": 82 * 48, "wnba": 44 * 40}[sp]
     m = {"ALL": {"w": M["w"], "dec": M["dec"], "reg": M["reg"], "prior": M["prior"], "acc": M["acc"]}}
     R, info = rate(D, cur, m, {"ALL": 210 if sp == "nba" else 90})
     c = D[D.season == cur].set_index("pid"); a = D.sort_values("season").drop_duplicates("pid", keep="last").set_index("pid"); T = R.join(a.drop(columns=["grp", "den", "season"]), on="pid")
@@ -193,7 +204,7 @@ def ncaam_table(y, now):
 def ncaam(cur):
     M = MODEL["ncaam"]
 
-    D = seasons("ncaam", cur, ncaam_table); m = {"ALL": {"w": M["w"], "dec": M["dec"], "reg": M["reg"], "prior": M["prior"], "acc": M["acc"]}}
+    D = seasons("ncaam", cur, ncaam_table); save_prior("ncaam", D, cur); m = {"ALL": {"w": M["w"], "dec": M["dec"], "reg": M["reg"], "prior": M["prior"], "acc": M["acc"]}}
     R, info = rate(D, cur, m, {"ALL": 1800}); c = D[D.season == cur].set_index("pid"); T = R.join(c.drop(columns=["grp", "den", "season"]), on="pid", how="inner"); T["bpm_"] = T.bpm / T.den
     T["n"] = T.nm; T["espn"] = T.pid; p = T.pos.astype(str).str[-1:]; T["grp"] = p.where(p.isin(["G", "F", "C"]), "F"); mid = c.den.nlargest(1500).median(); T["ok"] = T.den >= .4 * mid; T["sq"] = T.ok
     T = T.sort_values("z", ascending=False).head(600)

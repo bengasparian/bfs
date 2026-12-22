@@ -96,7 +96,8 @@ def parse_event(e):
             rank = (x.get("curatedRank") or {}).get("current")
             return {"id": str(t.get("id") or x.get("id")), "ab": t.get("abbreviation"), "n": t.get("displayName"), "s": t.get("shortDisplayName"),
                     "c": t.get("color"), "c2": t.get("alternateColor"), "logo": t.get("logo"), "score": _num(x.get("score")),
-                    "winner": x.get("winner"), "rec": rec, "rank": rank if rank and rank < 99 else None, "conf": t.get("conferenceId")}
+                    "winner": x.get("winner"), "rec": rec, "rank": rank if rank and rank < 99 else None, "conf": t.get("conferenceId"),
+                    "sp": next((((q.get("athlete") or {}).get("displayName")) for q in (x.get("probables") or []) if q.get("name") in (None, "probableStartingPitcher")), None)}
         odds = (c.get("odds") or [{}])[0] if c.get("odds") else {}
         return {"id": str(e.get("id")), "date": e.get("date"), "season": (e.get("season") or {}).get("year"), "stype": (e.get("season") or {}).get("type"),
                 "state": ty.get("state"), "done": bool(ty.get("completed")), "detail": ty.get("shortDetail") or ty.get("detail"),
@@ -107,6 +108,15 @@ def parse_event(e):
                 "home": side(h), "away": side(a)}
     except Exception:
         return None
+
+
+def injuries(sport):
+    """ESPN's injury report: names of the players listed as out, by team id ({} when it can't be read)"""
+    if OFFLINE: return {}
+    try:
+        return {str(t.get("id")): [(i.get("athlete") or {}).get("displayName") for i in t.get("injuries") or [] if str(i.get("status") or "").lower() in ("out", "injured reserve", "suspension")]
+                for t in get_json(f"{SITE}{PATH[sport]}/injuries", timeout=45).get("injuries") or []}
+    except Exception as e: STATS["fail"].append(f"{sport} injuries: {e}"); return {}
 
 
 def espn_day(sport, day):

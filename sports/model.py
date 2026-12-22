@@ -17,6 +17,10 @@
   showed it helps (NHL: shots on goal; NFL: the betting market's closing spreads; k = 0 elsewhere). Then
   P(home) = 1 / (1 + exp(-(s * (Power_home - Power_away + home edge) + c . situation))), the same number: the home edge is
   the ratings' own home edges plus d/s, and it is zero at a neutral site.
+
+  NBA, WNBA, men's college basketball and MLB also use a roster rating (sports/strength.py, tested in research/bt_roster.py):
+  a game's chance adds r * (roster gap) and, where known, who is out that night or which pitchers start. In the rankings
+  themselves it counts only where that made them better at saying who wins the rest of the season (WNBA and MLB).
 """
 import os, json, math
 import numpy as np
@@ -81,8 +85,8 @@ def elo_at(H, t_cut, season_start, revert):
 class Model:
     """the fitted model for one sport. BFS Power is in points-equivalents: (a*R + b*(Elo-1500)/25) / s, where s is the slope
     of the ridge ratings alone, so 1 point of Power moves the odds as much as 1 point of rating would on its own."""
-    def __init__(self, sport):
-        self.sport = sport; P = PARAMS[sport]
+    def __init__(self, sport, roster=True):
+        self.sport = sport; P = PARAMS[sport]; self.ro = P.get("roster") if roster else None
         self.p = P["bfs"]; self.e = P["elo"]; c = P["coef"]
         # a third rating, where testing showed it adds accuracy (research/nhl_shots.py, research/nfl_market.py):
         #   NHL: a shot rating (the same ridge regression on shots-on-goal margins), NFL: a market rating (on earlier
@@ -90,8 +94,9 @@ class Model:
         self.aux = None; self.aux_kind = None; self.k = 0.0; self.line = None
         if sport == "nhl" and P.get("shots"): self.aux, self.aux_kind, c = P["shots"]["rating"], "shots", P["shots"]["coef"]
         elif sport == "nfl" and P.get("market"): self.aux, self.aux_kind, c = P["market"]["rating"], "market", P["market"]["with_rating"]
-        if sport == "nfl" and P.get("market"): self.line = P["market"]["with_spread"]     # a game with a betting line
-        if self.aux: self.a, self.b = c[0], c[1]; self.c = c[2:-2]; self.k = c[-2]; self.d = c[-1]
+        elif self.ro and self.ro["rank"]: self.aux_kind, c = "roster", self.ro["coef"]
+        if P.get("market"): self.line = P["market"]["with_spread"]     # football, a game with a betting line
+        if self.aux_kind: self.a, self.b = c[0], c[1]; self.c = c[2:-2]; self.k = c[-2]; self.d = c[-1]
         else: self.a, self.b = c[0], c[1]; self.c = c[2:-1]; self.d = c[-1]
         self.s = float(self.p["scale"]); self.d2 = float(P.get("home_early", 0.0)); self.minor = P.get("minor_win")
 
@@ -122,9 +127,16 @@ class Model:
         z = self.a * X + self.b * Xe / 25.0 + self.k * Xa + float(np.dot(self.c, situ_row(self.sport, rest_h, rest_a))) + (0.0 if neutral else self.d + self.early(n))
         return 1.0 / (1.0 + math.exp(-z))
 
+    def prob_roster(self, X, Xe, rest_h, rest_a, A, D=0.0, neutral=False, n=0):
+        """with the roster gap A and tonight's part D (regulars out, or the starting pitchers)"""
+        c = self.ro["coef"]
+        z = c[0] * X + c[1] * Xe / 25.0 + float(np.dot(c[2:4], situ_row(self.sport, rest_h, rest_a))) + c[4] * A + self.ro.get("out", 0.0) * D + (0.0 if neutral else c[5] + self.ro.get("home_early", 0.0) / (max(n, 0) + 3.0))
+        return 1.0 / (1.0 + math.exp(-z))
+
     def prob_line(self, X, Xe, rest_h, rest_a, spread, neutral=False):
-        """NFL, a game with a betting line: BFS's ratings plus the line (spread > 0 = home favored by that many points).
-        Tested on 2019-2025: log loss 0.610 against 0.636 for the ratings alone and 0.608 for the line alone."""
+        """football, a game with a betting line: BFS's ratings plus the line (spread > 0 = home favored by that many points).
+        NFL, tested on 2019-2025: log loss 0.610 against 0.636 for the ratings alone and 0.608 for the line alone.
+        College (research/cfb_market.py), 2025-2026: 0.464 against 0.480 for the ratings alone and 0.466 for the line alone."""
         L = self.line
         z = L[0] * X + L[1] * Xe / 25.0 + float(np.dot(L[2:3], situ_row(self.sport, rest_h, rest_a))) + L[3] * spread + (0.0 if neutral else L[4])
         return 1.0 / (1.0 + math.exp(-z))
