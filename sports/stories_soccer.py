@@ -92,8 +92,8 @@ def race_story(lg, D, story, NOW, ET):
     fav = max(O, key=lambda t: T[t].get("p1") or 0); pf = T[fav]["p1"]
     contenders = [t for t in sorted(O, key=lambda t: -(T[t].get("p1") or 0)) if (T[t].get("p1") or 0) >= 0.02][:6]
     title = (pick(sid + "t", f"{lgn(D, True)} title race: {nm(D, fav)} are {pc(pf)} favorites", f"Can anyone catch {nm(D, fav)}? {lgn(D, True)} race in numbers",
-                  f"{lgn(D, True)} run-in: {nm(D, fav)} {pc(pf)} to win it") if eu else
-             pick(sid + "t", f"MLS projection: {nm(D, fav)} lead the Supporters' Shield race", f"MLS run-in: who makes the playoffs"))
+                  (f"{lgn(D, True)} run-in: {nm(D, fav)} {pc(pf)} to win it" if left < .3 * max(1, left + len(D.get("games") or [])) else f"{lgn(D, True)} title odds: {nm(D, fav)} at {pc(pf)}")) if eu else
+             pick(sid + "t", f"MLS projection: {nm(D, fav)} lead the Supporters' Shield race", f"MLS: who makes the playoffs"))
     blocks = [{"p": f"BFS played out the {left} {D['label']} matches still to come 10,000 times, each one with its win, draw and loss chances from BFS Power. "
                     + (f"**{nm(D, fav)}** win the league in **{pc(pf)}** of those seasons" if eu else f"**{nm(D, fav)}** finish with the best record in **{pc(pf)}**")
                     + (f", ahead of " + ", ".join(f"{nm(D, t)} ({pc(T[t]['p1'])})" for t in contenders[1:4]) if len(contenders) > 1 else "") + "."}]

@@ -106,14 +106,14 @@ def race(sport, LD, story, NOW):
         gap = float(a["v"]) - float(b["v"]); rel = gap / max(1e-9, abs(float(b["v"])))
         if float(b["v"]) < 12 and float(a["v"]) == int(float(a["v"])):   # small counts: say how many, not a percentage
             g_ = int(round(gap)); lede += " " + (f"A lead of {g_} is nothing this early; one good week changes it." if g_ <= 2 else f"That's a {g_}-{c['n'].lower().split()[0].rstrip('s')} cushion."); raise ValueError
-        lede += " " + (f"That's a gap of {abs(rel) * 100:.0f}%, which is about as safe as a lead gets." if rel > .12 else
-                       f"That's close enough that one big week could flip it." if rel < .04 else f"Not a runaway, but a cushion.")
+        lede += " " + (f"That's a gap of {abs(rel) * 100:.0f}%, a big one." if rel > .12 else
+                       f"That's close enough that one big week could flip it." if rel < .04 else f"That's a gap of {abs(rel) * 100:.0f}%: a real lead, but one that can go.")
     except Exception: pass
     blocks = [{"p": lede},
               {"p": f"Behind them: " + "; ".join(f"**{r['n']}** ({r['tm']}) {r['dv']}" for r in R[2:6]) + "."},
               {"chart": {"type": "bars", "title": f"{c['n']}, {LD.get('season', '')}", "y": c.get("ab") or c["n"], "of": "player",
                          "bars": [{"x": r["n"].split()[-1], "v": round(float(r["v"]), 3), "hi": i == 0, "tip": f"{r['n']} ({r['tm']}) {r['dv']}"} for i, r in enumerate(R)],
-                         "note": "The league's own leaderboard (players who qualify)."}}]
+                         "note": "The league's own leaderboard (only players who qualify)."}}]
     title = f"{c['n']} race: {a['n']} and {b['n']} in a dead heat" if tie else pick(key + "t", f"{c['n']} race: {a['n']} out front", f"Who leads {the_lg(sport)} in {c['n'].lower()}? {a['n']}, for now",
                  f"Chasing {a['n']}: the {c['n'].lower()} leaderboard")
     return story(key, sport, "season", title, f"The top of the {c['n'].lower()} leaderboard and how close the chase is.", blocks, players=[r["id"] for r in R[:5] if r.get("id")])

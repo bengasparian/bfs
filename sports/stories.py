@@ -50,7 +50,7 @@ def day(t):
 
 def nm(D, t, short=True):
     m = D["teams"].get(t) or {}
-    return (m.get("s") if short else m.get("n")) or m.get("n") or m.get("ab") or str(t)
+    return (m.get("s") if short else m.get("n")) or m.get("n") or m.get("ab") or ("a smaller school" if str(t).lstrip("-").isdigit() else str(t))
 
 
 def full(D, t, sport):
@@ -84,7 +84,7 @@ START = {"nba": "tip-off", "wnba": "tip-off", "ncaam": "tip-off", "nhl": "puck d
 
 
 def story(sid, sport, kind, title, dek, blocks, **kw):
-    return {"id": sid, "sport": sport, "kind": kind, "at": NOW.isoformat(timespec="minutes"), "title": title, "dek": dek, "blocks": blocks, **kw}
+    return {"id": sid, "sport": sport, "kind": kind, "at": NOW.isoformat(timespec="minutes"), "title": title, "dek": dek, "blocks": blocks, "v": 2, **kw}
 
 
 def team_games(D, t):
@@ -244,15 +244,15 @@ def streak_story(sport, D, BX, t, hot):
     title = (pick(sid0 + "t", f"Is {poss(full(D, t, sport))} {k}-game win streak real?", f"{k} straight for {full(D, t, sport)}: real, or a mirage?", f"{cap1(the(sport) + nm(D, t))} {'have' if the(sport) else 'has'} won {k} in a row. Should you buy it?")
              if hot else pick(sid0 + "t", f"What is behind {poss(full(D, t, sport))} {k}-game skid?", f"{cap1(the(sport) + nm(D, t))} {'have' if the(sport) else 'has'} lost {k} straight. How worried should {'they' if the(sport) else 'it'} be?", f"{k} losses in a row for {full(D, t, sport)}: bad luck or a bad team?"))
     blocks = [{"p": f"{cap1(bold(full(D, t, sport)))} ({m['rec']}) {'has' if full(D, t, sport)[:4] != 'the ' else 'have'} {'won' if hot else 'lost'} {k} straight. During the run they "
-                    f"{'outscored' if mg > 0 else 'were outscored by'} opponents by **{abs(mg):.1f} {u} a game**"
+                    f"{'outscored opponents' if mg > 0 else 'were outscored'} by **{abs(mg):.1f} {u} a game**"
                     + (f" (before it: {mg0:+.1f})" if mg0 is not None else "") + f", {home} of the {k} games {'was' if home == 1 else 'were'} at home, and the opponents averaged "
                     f"**{f1(opp)}** in BFS Power" + (" (better than average)." if opp > 0 else " (worse than average).")}]
     if ps:
         blocks.append({"p": f"Before each game BFS gave its own win chance. Added up, it expected **{exp:.1f} {'wins' if hot else 'losses'}** in these {k} games. "
                             f"The chance of {'winning' if hot else 'losing'} all {k}, from those numbers, was **{pct(chance, 1 if chance >= .01 else 2)}**. "
                             + (f"{close} of the {k} {'was' if close == 1 else 'were'} decided by {CLOSE[sport]} {u if CLOSE[sport] > 1 else u[:-1]} or fewer: close games swing on bounces, "
-                               f"so a run full of them says less about a team than a run of blowouts." if close else
-                               f"Not one was close ({CLOSE[sport]} {u if CLOSE[sport] > 1 else u[:-1]} or fewer), which points to a real {'edge' if hot else 'problem'}.")})
+                               f"so they say less about a team than blowouts do." if close else
+                               f"Not one was close ({CLOSE[sport]} {u if CLOSE[sport] > 1 else u[:-1]} or fewer), so it wasn't decided by a bounce here or there.")})
     # chart: every game's margin this season, the streak highlighted
     blocks.append({"chart": {"type": "bars", "title": f"{nm(D, t)}: margin in every game this season", "y": f"{u} (won by +, lost by −)",
                              "bars": [{"x": day(g["t"]).strftime("%b %-d"), "v": g["m"], "hi": i >= len(G) - k, "tip": f"{'vs' if g['home'] else 'at'} {nm(D, g['opp'])} {int(g['ms'])}-{int(g['ts'])}"} for i, g in enumerate(G)],
@@ -274,7 +274,7 @@ def streak_story(sport, D, BX, t, hot):
                                  "series": [{"name": "Actual", "color": "#" + (m.get("c") or "22c55e"), "pts": act}, {"name": "Expected", "color": "#9aa4b2", "pts": expd}],
                                  "note": "Expected adds up BFS's pregame win chance for each game (a 70% favorite adds 0.7). When the actual line pulls away, the team is winning more (or less) than its play before each game suggested."}})
         blocks.append({"p": f"Over the season {'it has' if sport == 'ncaaf' else 'they have'} **{cw:g}** win{'' if cw == 1 else 's'} where BFS's pregame numbers added up to **{ce:.1f}**, "
-                            + (f"so they're about where they should be." if abs(cw - ce) < 1.5 else f"so they're running {abs(cw - ce):.1f} wins {'ahead of' if cw > ce else 'behind'} expectations.")})
+                            + (f"so {'it is' if sport == 'ncaaf' else 'they are'} about where {'it' if sport == 'ncaaf' else 'they'} should be." if abs(cw - ce) < 1.5 else f"so {'it is' if sport == 'ncaaf' else 'they are'} running {abs(cw - ce):.1f} wins {'ahead of' if cw > ce else 'behind'} expectations.")})
     verdict = None
     if BX is not None and sport in ("nba", "ncaam", "wnba"):
         mine = BX[BX.team == str(t)]
@@ -327,10 +327,10 @@ def streak_story(sport, D, BX, t, hot):
                    f"They took **{pct(fa['Shot share'])}** of the shots (before the run: {pct(fb['Shot share'])}). ")
             if bounce and not process: txt += (f"A PDO that far from 100 rarely lasts, and the shot share says they were not really {'controlling' if hot else 'losing'} games, "
                                                f"so expect this to {'cool off' if hot else 'turn around'}.")
-            elif bounce and process: txt += (f"Both things are true: the PDO is far from 100 and will drift back, but they also {'out-shot' if hot else 'were out-shot by'} "
+            elif bounce and process: txt += (f"So it's some of each: the PDO is far from 100 and will probably drift back, but they also {'out-shot' if hot else 'were out-shot by'} "
                                              f"their opponents, which is the part that tends to last.")
-            elif process: txt += ("Out-shooting opponents is the sustainable part of winning, and the PDO is not extreme, so this run has a solid base." if hot else
-                                  "Getting out-shot is the part that has to change; the bounces are not the main cause.")
+            elif process: txt += ("Out-shooting opponents is the part of winning that carries over best, and the PDO isn't extreme, so there's something under this run." if hot else
+                                  "They're getting out-shot, so this isn't mainly about bounces.")
             else: txt += ("The shots were not in their favor, so the results came from finishing and goaltending, which are harder to keep up." if hot else
                           "They held their own on shots, so the results should improve as the bounces even out.")
             blocks.append({"p": txt})
@@ -478,7 +478,7 @@ def poll_story(sport, D):
 def player_stories(sport, F):
     if not F or F.get("mode") != "in": return []
     out = []
-    ps = [p for p in F["players"] if (p.get("own") or 0) >= 40 and p.get("fp_s") and p.get("fp_l15") is not None and (p.get("gp") or 0) >= 8]
+    ps = [p for p in F["players"] if (p.get("own") or 0) >= 40 and p.get("fp_s") and p.get("fp_l15") is not None and (p.get("gp") or 0) >= 8 and (p.get("gl") is None or p["gl"] >= (2 if p.get("grp") == "g" else 4))]
     if len(ps) < 10: return []
     sd = np.std([p["fp_l15"] - p["fp_s"] for p in ps]) or 1.0
     hot = max(ps, key=lambda p: (p["fp_l15"] - p["fp_s"]) / max(p["fp_s"], 5) ** .5)
@@ -489,17 +489,23 @@ def player_stories(sport, F):
         if (d > 0) != isHot: continue
         z = d / sd
         k, r = F["model"].get("k"), F["model"].get("r")
-        blocks = [{"p": f"**{p['n']}** ({p.get('tm') or ''} {p['pos']}) is averaging **{p['fp_l15']:.1f}** fantasy points a game over the last 15 days "
-                        f"(ESPN's default points scoring), against **{p['fp_s']:.1f}** for the season: {d:+.1f}. A normal two-week swing for a rostered player is about {sd:.1f}, "
-                        f"so this one is {'far outside' if abs(z) >= 3 else 'well outside' if abs(z) >= 2 else 'bigger than'} the usual noise."},
+        blocks = [{"p": f"**{p['n']}** ({p.get('tm') or ''} {p['pos']}) is averaging **{p['fp_l15']:.1f}** fantasy points a game over the last 15 days{f" ({p['gl']} games)" if p.get("gl") else ""} "
+                        f"(ESPN's default points scoring), against **{p['fp_s']:.1f}** for the season. That's {abs(d):.1f} {'more' if d > 0 else 'fewer'}. A normal two-week swing for a rostered player is about {sd:.1f}, "
+                        f"so this one is {'far bigger' if abs(z) >= 3 else 'much bigger' if abs(z) >= 2 else 'bigger'} than usual."},
                   {"chart": {"type": "odds2", "title": "Fantasy points per game", "rows": [{"k": "Season", "v": p["fp_s"]}, {"k": "Last 15 days", "v": p["fp_l15"]},
                                                                                          {"k": "ESPN projection", "v": p.get("fp_e")}, {"k": "BFS projection", "v": p["fp"]}],
                              "note": "BFS projection = rest of season, per game."}},
-                  {"p": f"Should you trust it? Short hot and cold spells mostly fade: in BFS's tests on past seasons, the last 15 days deserved only about "
+                  {"p": f"Should you trust it? Mostly not. In BFS's tests on past seasons, the last 15 days deserved only about "
                         f"{round(100 * r)}% of the weight, and the season so far was blended with ESPN's projection as if that projection were worth "
                         f"{k:.0f} more games. That gives **{p['fp']:.1f}** a game from here" + (f", or about **{p['ros']:.0f}** points over his team's {p['left']} remaining games "
                         f"(adjusted for how often he has played)" if p.get("ros") else "") + "."
                         + (f" Status: {p['inj'].replace('_', ' ').lower()}." if p.get("inj") else "")}]
+        ms_ = (p.get("season") or {}).get("MIN")
+        if p.get("ml") and ms_:                 # did his role change, or only his shooting?
+            dm = p["ml"] - ms_
+            blocks.append({"p": f"Check the minutes before anything else. He's played {p['ml']:.1f} a game in that stretch, against {ms_:.1f} for the season" + (
+                f", so {'more' if isHot else 'less'} playing time is a big part of it, and that lasts only as long as the role does." if abs(dm) >= 4 and (dm > 0) == isHot else
+                ". His role hasn't changed much, so this is mostly about how the shots fell." if abs(dm) < 4 else f", so he's doing it in {'fewer' if isHot else 'more'} minutes.")})
         pool = [q for q in F["players"] if (q.get("own") or 0) >= 40 and q.get("grp") == p.get("grp")]
         zs = {k: v for k, v in (p.get("z") or {}).items() if v is not None}
         if zs and len(pool) >= 30:
@@ -512,7 +518,7 @@ def player_stories(sport, F):
                   "AVG": "batting average", "SV": "saves", "K": "strikeouts", "ERA": "ERA", "WHIP": "WHIP"}
             good = [r for r in rows if r["k"] != "TO"] or rows
             hi_ = max(good, key=lambda r: r["v"]); lo_ = min(rows, key=lambda r: r["v"])
-            blocks.append({"p": f"In category leagues his calling card is **{CN.get(hi_['k'], hi_['k'])}** ({ordinal(round(hi_['v']))} percentile); the weak spot is {CN.get(lo_['k'], lo_['k'])} ({ordinal(round(lo_['v']))})."})
+            blocks.append({"p": f"In category leagues he helps most in **{CN.get(hi_['k'], hi_['k'])}** ({ordinal(round(hi_['v']))} percentile) and least in {CN.get(lo_['k'], lo_['k'])} ({ordinal(round(lo_['v']))}). Those are his rest-of-season projections against other rostered players at his position."})
         sid = f"{sport}-form-{'hot' if isHot else 'cold'}-{p['id']}-{NOW.strftime('%Y%W')}"
         out.append(story(sid, sport, "player", pick(sid + "t", f"{'Heating up' if isHot else 'Cooling off'}: {p['n']}", f"{p['n']} is {'on fire' if isHot else 'in a slump'}. Should fantasy managers {'buy' if isHot else 'worry'}?",
                                                      f"{'Hot' if isHot else 'Cold'} streak check: {p['n']}") , f"{d:+.1f} fantasy points a game over two weeks. Is it real?",
@@ -744,6 +750,9 @@ def build():
     etd = lambda s: datetime.datetime.fromisoformat(s.get("first", s["at"])).astimezone(ET).date()
     sday = {(s["sport"], etd(s)) for s in new if s["kind"] == "season"}
     kept = [s for s in kept if not (s["kind"] == "season" and (s["sport"], etd(s)) in sday)]
+    # deep dives and hockey game stories written before version 2 are retired: hockey goals against left out empty-net goals, and the "will it
+    # last" sections made claims that BFS's own measurements (sports/lasts.json) later contradicted. New ones take their place every day.
+    kept = [s for s in kept if s.get("v", 1) >= 2 or not (s["kind"] == "deep" or (s["kind"] == "perf" and s["sport"] == "nhl"))]
     # a deep dive that would fail the checks (a missing number, too short) is dropped here rather than failing the whole file
     try:
         from .deep_check import deep_problem

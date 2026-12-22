@@ -13,8 +13,23 @@ From the open NHL box scores (sportsdataverse team, skater and goalie box scores
 import math, re, datetime
 import numpy as np, pandas as pd
 from .teams import NHL_ABBR
-from .stories_deep import (n1, sg, pc, ordn, rec, plural, cap, fl, nice_date, table, pick, rk_txt, poss_, surname, next_games)
+from .stories_deep import (sg, pc, ordn, rec, plural, cap, fl, nice_date, table, pick, rk_txt, poss_, surname, next_games)
+from .stories_deep import n1 as _n1
+from .lasts import r as LR, f2, seasons as LN, L as LASTS, shuffle_p, chance
 
+
+
+def n1(x, d=1):
+    """numbers as the league prints them: a save percentage is .905, not 0.905"""
+    s = _n1(x, d); return s[1:] if d == 3 and s.startswith("0.") else s
+
+
+def ends(cs):
+    """the best and the worst of the four parts of a team's goal margin, in a sentence that stays true when all four are good (or bad)"""
+    hi, lo = cs[-1], cs[0]
+    a = f"The best part of their game is {hi[0].lower()} ({sg(hi[1], 2)} goals a game against an average team" + (", still below average)" if hi[1] < 0 else ")")
+    b = f"the weakest is {lo[0].lower()} ({sg(lo[1], 2)}" + (", still better than average)" if lo[1] > 0 else ")")
+    return f"{a}; {b}."
 
 
 def _min(s):
@@ -42,6 +57,7 @@ def load(season, sdv):
                       "fo": tb.faceoff_win_pctg})
     O = T.drop(columns=["date", "home"]).rename(columns=lambda c: c if c == "gid" else "o_" + c)
     T = T.merge(O, on="gid"); T = T[T.team != T.o_team].rename(columns={"o_team": "opp"}).dropna(subset=["team", "opp"])
+    T["ga"] = T.o_g                    # the box score's own goals_against leaves out empty-net goals (one game in five), so use what the other team scored
     T["gs"] = T.sog - T.o_sv; T["gas"] = T.o_sog - T.sv          # goals on shots, for and against (no shootout goals)
     T["m"] = T.g - T.ga
     S = pd.DataFrame({"gid": sk.game_id.astype(str), "team": sk.team_abbrev.map(NHL_ABBR), "pid": sk.player_id.astype(str), "name": sk.player_name.astype(str),
@@ -67,9 +83,11 @@ def factors(g):
     return r
 
 
-def league(T, teams):
-    TT = T[T.team.isin(teams)]
-    return factors(TT), {t: f for t, g in TT.groupby("team") if (f := factors(g))}
+def league(T, teams, Gd=None):
+    TT = T[T.team.isin(teams)]; L = factors(TT)
+    # what an average goalie stops, from the goalies' own lines: the team number counts empty-net goals as shots nobody stopped
+    if L: L["gsvp"] = float(Gd.sv.sum() / max(Gd.sa.sum(), 1)) if Gd is not None else L["svp"]
+    return L, {t: f for t, g in TT.groupby("team") if (f := factors(g))}
 
 
 def components(f, L):
@@ -191,7 +209,7 @@ def comp_text(k, f, L, per, t):
     if k == "Shot volume (for)": return f"they take {n1(f['sf'])} shots a game (league average {n1(L['sf'])}; {ordn(rank(per, t, 'sf')[0])} of {len(per)})"
     if k == "Shot volume (against)": return f"they allow {n1(f['sa'])} shots a game (league average {n1(L['sa'])}; {ordn(rank(per, t, 'sa', False)[0])} of {len(per)})"
     if k == "Finishing (shooting %)": return f"they score on {pc(f['sh'])} of their shots (league {pc(L['sh'])}; {ordn(rank(per, t, 'sh')[0])} of {len(per)})"
-    return f"their goalies stop {pc(f['svp'])} of shots (league {pc(L['svp'])}; {ordn(rank(per, t, 'svp')[0])} of {len(per)})"
+    return f"{pc(f['svp'])} of the shots against them are stopped, counting empty nets (league {pc(L['svp'])}; {ordn(rank(per, t, 'svp')[0])} of {len(per)})"
 
 
 # ------------------------------------------------------------------------------------------------ 1. without
@@ -214,19 +232,20 @@ def without_story(D, T, S, Gd, per, L, t, a, names, story, NOW, FAN):
     bl.append({"p": f"{name} hasn't played since {nice_date(last)}" + (f", and he is {status}" if status else "") + ". "
                     f"In {plural(len(w_rows), 'game')} with him, {tm['full']} won {fw['w']} and scored {n1(fw['gf'], 2)} goals a game while allowing {n1(fw['ga'], 2)}. "
                     f"In the {plural(missed, 'game')} since, they've won {fx['w']}, with {n1(fx['gf'], 2)} goals for and {n1(fx['ga'], 2)} against a game."})
-    bl.append({"p": pick(sid + "h", "In hockey, one player rarely swings a team this much, which is exactly why it's worth a closer look." if worse else
-                         "The standings say they've coped. The underlying numbers tell a more detailed story.",
-                         "Let's go past the record and into the shots, the percentages and the ice time.")})
-    bl.append({"stats": [["With him", f"{fw['w']} wins in {len(w_rows)}", f"{sg(fw['m'], 2)} goals a game"], ["Without", f"{fx['w']} wins in {len(x_rows)}", f"{sg(fx['m'], 2)} a game"],
+    pv = shuffle_p([r.m + opp_power(D, r.opp) for r in w_rows.itertuples()], [r.m + opp_power(D, r.opp) for r in x_rows.itertuples()])
+    bl.append({"p": pick(sid + "h", "A skater plays a third of the game at most, so when a whole team changes after one leaves, he's only ever part of the reason. How big a part?" if not is_g else
+                         "A goalie touches more of a hockey game than anybody. That makes this one easier to measure than most absences.",
+                         "Wins and losses over a stretch this short can say almost anything. Shots, percentages and ice time say a bit more.")})
+    bl.append({"stats": [["With him", f"{plural(fw['w'], 'win')} in {len(w_rows)}", f"{sg(fw['m'], 2)} goals a game"], ["Without", f"{plural(fx['w'], 'win')} in {len(x_rows)}", f"{sg(fx['m'], 2)} a game"],
                          ["Shot share", f"{pc(fw['share'])} → {pc(fx['share'])}", ""], ["Save %", f"{n1(fw['svp'], 3)} → {n1(fx['svp'], 3)}", ""]]})
     if is_g:
-        gw = goalies(Gd, t, L["svp"], names, set(w_rows.gid)); me = gw[gw.pid == pid]
+        gw = goalies(Gd, t, L["gsvp"], names, set(w_rows.gid)); me = gw[gw.pid == pid]
         if not len(me): return None
         me = me.iloc[0]
         bl.append({"h": f"What {sur} gives them"})
         bl.append({"p": f"{sur} started {plural(int(me.gs), 'game')} before the absence, with a {n1(me.svp, 3)} save percentage on {int(me.sa)} shots. That's {sg(me.gsaa)} goals saved above average: "
-                        + ("one of the better marks among regular starters." if me.gsaa > 4 else "roughly average." if me.gsaa > -3 else "below average, which makes the drop without him more about the skaters.")})
-        gx = goalies(Gd, t, L["svp"], names, set(x_rows.gid))
+                        + ("one of the better marks among regular starters." if me.gsaa > 4 else "roughly average." if me.gsaa > -3 else "below average, so losing him shouldn't have cost much by itself.")})
+        gx = goalies(Gd, t, L["gsvp"], names, set(x_rows.gid))
         if len(gx):
             r0 = gx.iloc[0]
             bl.append({"p": f"Without him, {r0['name']} has started {plural(int(r0.gs), 'game')} with a {n1(r0.svp, 3)} save percentage ({sg(r0.gsaa)} goals saved above average). "
@@ -242,9 +261,11 @@ def without_story(D, T, S, Gd, per, L, t, a, names, story, NOW, FAN):
     bl.append({"h": "How big is the drop, really?" if worse else "Have they really been fine without him?"})
     oppw = float(np.mean([opp_power(D, o) for o in w_rows.opp])); oppx = float(np.mean([opp_power(D, o) for o in x_rows.opp]))
     bl.append({"p": f"Their opponents without him have averaged {sg(oppx, 2)} goals a game better than average in BFS Power, against {sg(oppw, 2)} before. Adjusted for that, their goal margin went from "
-                    f"{sg(aw, 2)} to {sg(ax, 2)} a game, a swing of {sg(swing, 2)}. In hockey terms, that's {'a big' if abs(swing) >= .6 else 'a meaningful' if abs(swing) >= .3 else 'a modest'} change: "
-                    f"by the usual rule of thumb (about six goals is a win), every tenth of a goal a game is worth a win and change over a full season."
-                    + (f" {plural(missed, 'game')} is a small sample in a sport where one bounce decides a lot of nights, so treat the size as a rough estimate." if missed < 8 else "")})
+                    f"{sg(aw, 2)} to {sg(ax, 2)} a game, a swing of {sg(swing, 2)}. " + (f"Kept up for a full season, that would be worth about {plural(round(abs(swing) * 82 / 6), 'loss' if worse else 'win', 'losses' if worse else 'wins')} (roughly six goals to a win)." if abs(swing) < .7 else
+                       f"For scale, the distance between the best and worst team in hockey this season is {n1(max(v['m'] for v in per.values()) - min(v['m'] for v in per.values()))} goals a game, so no team stays this different from itself for long.")})
+    if pv: bl.append({"p": f"Could that just be hockey being hockey? We took all {len(w_rows) + missed} of those games, shuffled them, and dealt out random groups of {missed} thousands of times. A gap this big turned up {chance(pv)}. "
+                           + (f"That's rare enough to take seriously, though it can't tell you {sur} is the cause." if pv < .05 else "That leans toward something real without proving it." if pv < .15 else
+                              f"So on results alone, there's no good evidence that {tm['short']} are a different team without {sur}.")})
     bl.append({"h": "The games"})
     bl.append(table(["Date", "Opponent", "Result", "Shots"], [[nice_date(r.date), ("vs " if r.home else "at ") + D["teams"].get(r.opp, {}).get("s", "-"), f"{'W' if r.m > 0 else 'L'} {int(r.g)}-{int(r.ga)}",
                                                                f"{int(r.sog)}-{int(r.o_sog)}"] for r in x_rows.itertuples()]))
@@ -259,10 +280,11 @@ def without_story(D, T, S, Gd, per, L, t, a, names, story, NOW, FAN):
             "Finishing (shooting %)": f"They're scoring on {pc(fx['sh'])} of their shots without him, against {pc(fw['sh'])} with him. Shooting percentage swings a lot over a few games, so some of this is noise.",
             "Goaltending (save %)": f"The save percentage behind them is {n1(fx['svp'], 3)} without him, against {n1(fw['svp'], 3)} with him."}
     if is_g and not k.startswith("Goaltending") and abs(dict(ch)["Goaltending (save %)"]) < abs(v) / 2:
-        bl.append({"p": f"Here's the twist: the goaltending has barely changed (worth {sg(dict(ch)['Goaltending (save %)'], 2)} goals a game). The drop is somewhere else entirely, which means it isn't really about {sur} at all."})
+        bl.append({"p": f"Here's the twist: the goaltending has barely changed (worth {sg(dict(ch)['Goaltending (save %)'], 2)} goals a game). {'The drop' if worse else 'The change'} is somewhere else, so it's hard to pin on {sur}."})
+    if is_g and k.startswith("Goaltending") and worse: bl.append({"p": f"No mystery here. The goaltending got worse when the goalie changed."})
     bl.append({"p": f"The biggest change is **{k.lower()}**, worth {sg(v, 2)} goals a game. {expl[k]}"
-                    + (" That's the process part of the game, the part that tends to last, so it's the most telling number here." if "volume" in k else
-                       " Percentages are the noisy part of hockey, so this is the part most likely to bounce back." if not is_g else "")})
+                    + (" Shot counts carry over from month to month far better than percentages do, so of everything here this is the change to take most seriously." if "volume" in k else
+                       " That can swing back as fast as it came." if not is_g else "")})
     k2, v2 = ch[1] if worse else ch[-2]
     if abs(v2) >= .1: bl.append({"p": f"Next: {k2.lower()} ({sg(v2, 2)}). {expl[k2]}"})
     bl.append({"p": f"Special teams: {n1(fx['ppg'], 2)} power-play goals a game without him (against {n1(fw['ppg'], 2)}), and {n1(fx['o_ppg'], 2)} allowed on the penalty kill (against {n1(fw['o_ppg'], 2)})."
@@ -278,37 +300,54 @@ def without_story(D, T, S, Gd, per, L, t, a, names, story, NOW, FAN):
                             [[r.name_w, f"{n1(r.toi_w)} → {n1(r.toi_x)}", f"{n1(r.ppgm_w, 2)} → {n1(r.ppgm_x, 2)}", f"{sg(r.pm_w / r.gp_w, 2)} → {sg(r.pm_x / r.gp_x, 2)}"] for r in top.itertuples()]))
             up = top.iloc[0]
             bl.append({"p": f"{up.name_w} has absorbed the most, up {n1(up.dtoi)} minutes a night, with {n1(up.ppgm_x, 2)} points a game in the bigger role (from {n1(up.ppgm_w, 2)}). "
-                            + ("He's handled it." if up.ppgm_x >= up.ppgm_w else "The production hasn't come with the minutes yet.")})
+                            + ("The points have come with it." if up.ppgm_x >= up.ppgm_w else "The points haven't come with the minutes.")})
+    ds = fx["share"] - fw["share"]
     bl.append({"h": "How they play now"})
-    bl.append({"p": f"Without him: {n1(fx['sf'])} shots a game for (from {n1(fw['sf'])}), {n1(fx['sa'])} against (from {n1(fw['sa'])}), {n1(fx['hits'])} hits (from {n1(fw['hits'])}) and "
-                    f"{n1(fx['pim'])} penalty minutes (from {n1(fw['pim'])}). Shot share has gone from {pc(fw['share'])} to {pc(fx['share'])}"
-                    + (": the process has held up, so this is mostly about the percentages." if abs(fx["share"] - fw["share"]) < .02 else ": the process has changed, which is the part that tends to last.")})
+    bl.append({"p": (f"Their share of the shots has hardly moved: {pc(fw['share'])} with him, {pc(fx['share'])} without. " if abs(ds) < .02 else
+                     f"Their share of the shots has {'gone up' if ds > 0 else 'dropped'}, from {pc(fw['share'])} to {pc(fx['share'])}. ")
+                    + f"They average {n1(fx['hits'])} hits a game now ({n1(fw['hits'])} before) and {n1(fx['pim'])} penalty minutes ({n1(fw['pim'])} before)."})
     cs = sorted(components(per[t], L).items(), key=lambda r: r[1])
-    bl.append({"p": f"For the full picture: {tm['short']} are {D['teams'][t]['rec']} and {ordn(D['teams'][t]['rk'])} in BFS Power. Over the season their biggest strength is {cs[-1][0].lower()} "
-                    f"({sg(cs[-1][1], 2)} goals a game against an average team) and their biggest weakness is {cs[0][0].lower()} ({sg(cs[0][1], 2)})."})
+    bl.append({"p": f"For the full picture: {tm['short']} are {D['teams'][t]['rec']} and {ordn(D['teams'][t]['rk'])} in BFS Power. " + ends(cs)})
     bl.append({"h": "The good news and the bad news"})
     if worse:
-        good_ = ("the drop is in the percentages more than the shots, and percentages tend to bounce back" if "%" in ch[0][0] else
-                 "the problem is specific (shot volume), which a coaching staff can target with line changes and systems")
-        bad_ = f"at {D['teams'][t]['rec']}, every point matters, and the underlying numbers say this isn't just bad luck" if "volume" in ch[0][0] else "until he's back, they need the bounces to go their way"
+        good_ = ("the drop is in the percentages more than the shots, and percentages are the first thing to come back" if "%" in ch[0][0] and not (is_g and ch[0][0].startswith("Goal")) else
+                 "it's one position, and it's fixed the day he returns" if is_g and ch[0][0].startswith("Goal") else
+                 (f"{ch[-1][0].lower()} has improved while he's been out ({sg(ch[-1][1], 2)} goals a game)" if ch[-1][1] > .1 else f"the drop is small enough that a couple of good weeks would erase it" if abs(swing) < .4 else "nothing else has fallen apart with it"))
+        bad_ = f"at {D['teams'][t]['rec']}, they {'can’t give' if D['teams'][t]['P'] < .3 else 'still have to be careful about giving'} points away while they wait" if "volume" not in ch[0][0] else f"shots don't lie for long, and theirs have {'dried up' if '(for)' in ch[0][0] else 'gone the wrong way'}"
     else:
-        good_ = "the team has proven it can hold up without him, which says something about the depth and the system"
-        bad_ = "some of that is probably percentages, which don't last; his return should still help"
+        good_ = (f"they're still outshooting teams without him ({pc(fx['share'])} of the shots)" if fx["share"] > .505 else "the points are in the bank, however they got there")
+        bad_ = (f"they've been outshot in that stretch ({pc(fx['share'])} of the shots), and results usually follow the shots" if fx["share"] < .495 else "a good stretch without him doesn't mean they're better off without him")
     bl.append({"p": f"**The good:** {good_}."}); bl.append({"p": f"**The bad:** {bad_}."})
     nl = nxt(D, t)
-    if nl: bl.append({"h": "What comes next"}); bl.append({"p": (f"{name} is {status}. " if status else "") + nl})
+    if nl: bl.append({"h": "What comes next"}); bl.append({"p": nl})
     bl.append({"h": "Bottom line"})
-    bl.append({"p": (f"Without {sur}, {tm['short']} have gone from {sg(aw, 2)} to {sg(ax, 2)} goals a game after schedule, and the biggest piece is {ch[0][0].lower()}. "
-                     + ("That's the kind of drop that shows up in the standings if it lasts." if abs(swing) >= .4 else "It's real, but survivable.")) if worse else
-                    f"{tm['Short']} have held up without {sur}: {sg(aw, 2)} to {sg(ax, 2)} goals a game after schedule. The depth has done its job; the question is how long it can."})
+    bl.append({"p": ((f"They've been worse without {sur}, mostly because of {ch[0][0].lower()}. " if pv is None or pv < .15 else f"They've been worse without {sur}, but not by enough to say he's the reason. ")
+                     + ("If it keeps up, it will cost them in the standings." if abs(swing) >= .4 else "It's a small drop.")) if worse else
+                    f"{tm['Short']} have held up without {sur}." + (" The shots back it up." if fx["share"] >= fw["share"] - .01 and fx["share"] > .49 else " The shots are less convincing than the results.")})
     bl.append(learn())
-    title = (pick(sid + "t", f"{tm['Short']} without {name}: where the goals went", f"What {poss_(name)} absence has done to {tm['short']}") if worse else
+    title = (pick(sid + "t", f"{tm['Short']} without {name}: where the goals went", f"What's changed for {tm['short']} since {name} went out") if worse else
              pick(sid + "t", f"{tm['Short']} have held up without {name}. Here's how", f"How {tm['short']} have survived without {name}"))
     dek = f"{fw['w']} wins in {len(w_rows)} games with him, {fx['w']} in {len(x_rows)} without. Shots, finishing, goaltending, special teams and who's taken his minutes."
     s = story(sid, "nhl", "deep", title, dek, bl, team=t, sub="without")
     imp = (me.svp * 0 + 2.0) if is_g else (me.toi / 20) * (1 + me.ppgm)
     s["score"] = abs(swing) * min(1, missed / 6) ** .5 * imp * 3 * (1 if worse else (.6 if missed >= 6 else 0))
     return s
+
+
+def pdo_txt(k):
+    """what became of past teams with a PDO this far from 100 after 35 games (research/what_lasts.py)"""
+    q = (LASTS.get("nhl") or {}).get("after35")
+    if not q: return ""
+    g = q[k]
+    return (f"There's a track record for this: {g[0]} teams since 2011-12 had a PDO {'above 101.2' if k == 'hi' else 'below 98.8'} after 35 games. They averaged {g[1]} to that point and {g[2]} the rest of the way, and their goal margin went from {sg(g[3], 2)} a game to {sg(g[4], 2)}.")
+
+
+def shots_txt(k):
+    """what became of past teams whose results ran ahead of (or behind) their shots after 35 games"""
+    q = (LASTS.get("nhl") or {}).get("after35")
+    if not q: return ""
+    g = q[k]
+    return (f"We looked for teams like this in the past: {g[0]} since 2011-12 were getting much {'better' if k == 'over' else 'worse'} results than their shots deserved after 35 games. Their goal margin was {sg(g[3], 2)} a game at that point and {sg(g[4], 2)} the rest of the way.")
 
 
 # ------------------------------------------------------------------------------------------------ 2. diagnosis
@@ -320,10 +359,10 @@ def diagnosis_story(D, T, S, Gd, per, L, t, names, story, NOW, mode):
     l10 = factors(G.tail(10))
     rgf = rank(per, t, "gf")[0]; rga = rank(per, t, "ga", False)[0]; rsh = rank(per, t, "share")[0]
     bl = [{"p": f"{tm['Full']} are {m['rec']} (wins, losses, overtime losses), {sg(m['mov'], 2)} goals a game, and {ordn(m['rk'])} in BFS Power. Their last ten: {m['l10']}."},
-          {"p": pick(sid + "h", (f"Hockey is the sport where luck hides best, so let's be careful. We'll separate what {tm['short']} control (shots, chances, discipline) from what they mostly don't "
-                                 "(shooting and save percentages over a few months), then look at the goalies, the skaters and the coaching, and put a number on each.") if not good else
-                                (f"Plenty of hockey teams look great for two months on hot goaltending and then fade. Let's find out whether {tm['short']} are that, or the real thing."),
-                     "Here's the full breakdown, from shots to goalies to coaching, with a verdict at the end.")},
+          {"p": pick(sid + "h", (f"A hockey team can play badly and win for two months, or play well and lose, so the record isn't much of a starting point. The better one is to separate what {tm['short']} control, mostly shots and penalties, "
+                                 "from what swings on its own, mostly shooting and save percentages.") if not good else
+                                (f"Plenty of hockey teams look great for two months on hot goaltending and then fade. Are {tm['short']} one of them?"),
+                     f"{len(G)} games in, there's enough to sort {'the bad luck from the bad hockey' if not good else 'the good luck from the good hockey'}.")},
           {"stats": [["Goals for", n1(f["gf"], 2), f"{ordn(rgf)} of {N}"], ["Goals against", n1(f["ga"], 2), f"{ordn(rga)} of {N}"], ["Shot share", pc(f["share"]), f"{ordn(rsh)} of {N}"],
                      ["PDO", n1(f["pdo"]), "luck gauge (100 is average)"]]}]
     hist = m.get("hist") or []
@@ -343,17 +382,17 @@ def diagnosis_story(D, T, S, Gd, per, L, t, names, story, NOW, mode):
                          "rows": [{"k": k, "v": round(float(v), 2)} for k, v in comp.items()], "note": "Shots for and against are the process; finishing and goaltending are the percentages. Positive helps."}})
     proc = comp["Shot volume (for)"] + comp["Shot volume (against)"]; perc = comp["Finishing (shooting %)"] + comp["Goaltending (save %)"]
     bl.append({"p": f"Add the four up and you get {sg(proc + perc, 2)} goals a game against an average team: {sg(proc, 2)} from shots (the process) and {sg(perc, 2)} from percentages. "
-                    + (("That's the bad version of a bad team: they're losing the shot battle, and the percentages aren't bailing them out." if proc < 0 and perc < 0 else
-                        "The process is fine; it's the percentages that are killing them, which is the most fixable kind of bad (and partly just bad luck)." if proc >= 0 and perc < 0 else
-                        "The percentages are actually helping; the real problem is that they're getting outshot, which is the hardest kind of bad to fix." if proc < 0 else
-                        "Both are positive on the season, so the problem is recent form rather than the foundation.") if not good else
-                       ("They win with process and percentages: the most complete kind of good." if proc > 0 and perc > 0 else
+                    + (("They lose the shot battle and the percentages too, so there's no hidden good team in here." if proc < 0 and perc < 0 else
+                        "The shots are fine. The percentages are what's sinking them, and those tend to come back on their own." if proc >= 0 and perc < 0 else
+                        "The percentages are actually helping. They're losing because they get outshot, and that's the kind of problem that stays." if proc < 0 else
+                        "Both are positive for the season, so whatever is wrong is recent.") if not good else
+                       ("They're ahead on both, which is what the best teams look like." if proc > 0 and perc > 0 else
                         "They win the shot battle, and that's the part that lasts." if proc > perc else
-                        "The percentages are doing most of the work, which is the part that tends not to last."))})
+                        "The percentages are doing most of the work, and those are harder to keep."))})
     for k, v in (srt[:2] if not good else srt[::-1][:2]):
         if abs(v) >= .08: bl.append({"p": f"**{k}** ({sg(v, 2)} a game): {comp_text(k, f, L, per, t)}."})
     # goalies
-    gg = goalies(Gd, t, L["svp"], names)
+    gg = goalies(Gd, t, L["gsvp"], names)
     if len(gg):
         bl.append({"h": "Is it the goalie?" if not good else "How much is the goalie?"})
         bl.append(table(["Goalie", "Starts", "Record", "Save %", "Even-strength SV%", "Saved above avg"],
@@ -362,7 +401,7 @@ def diagnosis_story(D, T, S, Gd, per, L, t, names, story, NOW, mode):
         lg_es = Gd.es_sv.sum() / max(Gd.es_sa.sum(), 1)
         bl.append({"p": f"{g0['name']} has carried most of the load. His {n1(g0.svp, 3)} save percentage is {sg(g0.gsaa)} goals against an average goalie on the same shots"
                         + (f", and at even strength, where special teams don't muddy it, he's at {n1(g0.es_sv / g0.es_sa, 3)} against a league average of {n1(lg_es, 3)}." if g0.es_sa else ".")
-                        + (" That's a goalie stealing games." if g0.gsaa >= 6 else " That's a goalie who isn't giving them enough." if g0.gsaa <= -6 else " That's about what you'd expect from an average starter, so the goalie is neither the problem nor the solution.")})
+                        + (" He has won them games." if g0.gsaa >= 6 else " He has cost them games." if g0.gsaa <= -6 else " That's an average starter's season, so he's not the story either way.")})
     # skaters
     sk = skaters(S, t, names=names)
     reg = sk[(sk.gp >= max(6, .4 * len(G))) & (sk.toi >= 12)]
@@ -375,14 +414,14 @@ def diagnosis_story(D, T, S, Gd, per, L, t, names, story, NOW, mode):
         txt = f"The scoring leader is {top.iloc[0]['name']} with {int(top.iloc[0].pts)} points in {int(top.iloc[0].gp)} games. "
         if len(hot):
             c0, h0 = hot.iloc[0], hot.iloc[-1]
-            if c0.shp < lg_sh - .03: txt += f"{c0['name']} is shooting {pc(c0.shp)} on {int(c0.sog)} shots, well under the league's {pc(lg_sh)}; at an average rate he'd have about {round(c0.sog * lg_sh - c0.g)} more goals, and that's the kind of slump that usually ends on its own. "
+            if c0.shp < lg_sh - .03: txt += f"{c0['name']} is shooting {pc(c0.shp)} on {int(c0.sog)} shots, well under the league's {pc(lg_sh)}; at an average rate he'd have about {round(c0.sog * lg_sh - c0.g)} more goals, and slumps like that usually end on their own. "
             if h0.shp > lg_sh + .06: txt += f"{h0['name']} is shooting {pc(h0.shp)} on {int(h0.sog)} shots, a pace that rarely holds. "
         bl.append({"p": txt.strip()})
         heavy = reg[reg.toi >= 17]
         if len(heavy) >= 3:
             lo = heavy.sort_values("pm").iloc[0]; hi_ = heavy.sort_values("pm").iloc[-1]
             bl.append({"p": f"Among the heavy-minute players, {hi_['name']} has the best plus-minus ({sg(hi_.pm, 0)}) and {lo['name']} the worst ({sg(lo.pm, 0)}). "
-                            "Plus-minus leans heavily on linemates and the goalie, so read it as a clue, not a verdict" + (", but a gap this wide over this many minutes is worth noticing." if hi_.pm - lo.pm >= 15 else ".")})
+                            "Plus-minus depends on linemates and the goalie as much as the player, so don't hang anyone on it" + (", though a gap this wide is hard to ignore." if hi_.pm - lo.pm >= 15 else ".")})
     # coach
     bl.append({"h": "Is it the coach?" if not good else "How much credit does the coach get?"})
     flags, fine = [], []
@@ -393,21 +432,21 @@ def diagnosis_story(D, T, S, Gd, per, L, t, names, story, NOW, mode):
     elif rpp <= N * .25: fine.append(f"the power play is productive ({n1(f['ppg'], 2)} goals a game, {ordn(rpp)} of {N})")
     if rpk > N * .75: flags.append(f"the penalty kill allows {n1(f['o_ppg'], 2)} power-play goals a game ({ordn(rpk)} of {N})")
     elif rpk <= N * .25: fine.append(f"the penalty kill is stingy ({ordn(rpk)} of {N})")
-    if rsh > N * .75: flags.append(f"they're {ordn(rsh)} of {N} in shot share, and the system is the biggest single driver of that")
-    elif rsh <= N * .25: fine.append(f"they control the shot count ({ordn(rsh)} of {N}), which is usually a sign of a well-built system")
+    if rsh > N * .75: flags.append(f"they're {ordn(rsh)} of {N} in shot share")
+    elif rsh <= N * .25: fine.append(f"they control the shot count ({ordn(rsh)} of {N})")
     one = G[G.m.abs() == 1]; ow = int((one.m > 0).sum())
-    bl.append({"p": "A box score can't show line matchups, systems or what's said between periods. It can show the parts of the game a staff owns most: discipline, special teams (which are drilled and designed), "
-                    "and whether the team controls the shot count. " + ("The red flags: " + "; ".join(flags) + ". " if flags else "") + (("In the staff's favor: " if flags else "The evidence is good: ") + "; ".join(fine) + ". " if fine else "")
+    bl.append({"p": "Nobody can grade line matchups from a box score. What it does show is the part of the game coaches spend the most practice time on: special teams, staying out of the box, "
+                    "and whether the team gets more shots than it gives up. " + ("The red flags: " + "; ".join(flags) + ". " if flags else "") + (("In the staff's favor: " if flags else "The evidence is good: ") + "; ".join(fine) + ". " if fine else "")
                     + f"They're {rec(ow, len(one) - ow)} in one-goal games, which is mostly luck in hockey."})
-    v_ = ("there's a real case, especially in the parts of the game that are designed and drilled." if len(flags) >= 2 else "a partial case." if flags else "not the main problem.") if not good else \
-         ("they deserve real credit; this team wins the coached parts of the game." if len(fine) >= 2 else "solid, nothing holding the roster back.")
+    v_ = ("there's a case against them, since these are the parts of the game that get coached the most." if len(flags) >= 2 else "a partial case." if flags else "not the main problem.") if not good else \
+         ("they deserve credit. This team wins the parts of the game that get coached the most." if len(fine) >= 2 else "solid. Nothing here is holding the roster back.")
     bl.append({"p": "Verdict on the staff: " + v_})
     # health + luck
     gl = games_lost(T, S, t); tot = sum(x[2] for x in gl)
     bl.append({"h": "Health and luck"})
     txt = (f"Regulars have missed {plural(tot, 'game')}; the biggest absences are " + "; ".join(f"{names.get(x[0], x[1])} ({plural(x[2], 'game')}, {n1(x[3])} minutes a night)" for x in gl[:3]) + ". " if gl else "Their regulars have barely missed a game. ")
-    txt += f"Their PDO is {n1(f['pdo'])}: " + ("well below 100, which means they've been unlucky and should see some of it come back." if f["pdo"] < 98.8 else
-                                                 "well above 100, which means the bounces have been going their way and probably won't keep doing so." if f["pdo"] > 101.2 else "close to 100, so luck isn't the story.")
+    txt += f"Their PDO is {n1(f['pdo'])}: " + ("well below 100, so they've been unlucky, and some of it should come back. " + pdo_txt("lo") if f["pdo"] < 98.8 else
+                                                 "well above 100, so the bounces have been going their way. " + pdo_txt("hi") if f["pdo"] > 101.2 else "close to 100, so luck isn't the story.")
     bl.append({"p": txt})
     bl.append({"h": "What's working" if not good else "What isn't"})
     oth = []
@@ -418,11 +457,11 @@ def diagnosis_story(D, T, S, Gd, per, L, t, names, story, NOW, mode):
             oth.append(f"{best['name']} is producing {n1(best.ppgm, 2)} points a game")
         if f["pdo"] < 98.8: oth.append("the percentages should turn their way")
         if rpp <= N / 3: oth.append(f"the power play is {ordn(rpp)} of {N}")
-        bl.append({"p": ("Not everything is broken: " + "; ".join(oth) + "." if oth else "Honestly, not much. This needs more than a hot streak.")})
+        bl.append({"p": ("Not everything is broken: " + "; ".join(oth) + "." if oth else "Not much, on these numbers.")})
         bl.append({"h": "What would change things"})
         fx_ = [f"fix {srt[0][0].lower()}, the biggest leak at {sg(srt[0][1], 2)} goals a game"]
         if len(gg) > 1 and gg.iloc[0].gsaa < -4 and gg.iloc[1].gs >= 3 and gg.iloc[1].svp > gg.iloc[0].svp: fx_.append(f"give {gg.iloc[1]['name']} more starts ({n1(gg.iloc[1].svp, 3)} against {n1(gg.iloc[0].svp, 3)})")
-        if rpk > N * .75: fx_.append("rebuild the penalty kill, the most coachable fix on the list")
+        if rpk > N * .75: fx_.append("fix the penalty kill")
         if rp > N * .75: fx_.append("take fewer penalties")
         if tot >= 20: fx_.append("get healthy")
         bl.append({"p": "In order of impact: " + "; ".join(f"**{i + 1}.** {x}" for i, x in enumerate(fx_[:4])) + "."})
@@ -430,7 +469,7 @@ def diagnosis_story(D, T, S, Gd, per, L, t, names, story, NOW, mode):
         if srt[0][1] < -.08: oth.append(f"{srt[0][0].lower()} is a weakness ({sg(srt[0][1], 2)} goals a game)")
         if rpk > N * .6: oth.append(f"the penalty kill is only {ordn(rpk)} of {N}")
         if rp > N * .6: oth.append(f"they take a lot of penalties ({ordn(rp)} of {N})")
-        bl.append({"p": ("Even good teams have holes. Here: " + "; ".join(oth) + "." if oth else "Very little: this is as complete a profile as you'll find.")})
+        bl.append({"p": ("Even good teams have holes. Here: " + "; ".join(oth) + "." if oth else "Very little. No weak unit, no weak percentage.")})
     # verdict
     bl.append({"h": "The verdict" if not good else "So, how real is it?"})
     if not good:
@@ -438,16 +477,16 @@ def diagnosis_story(D, T, S, Gd, per, L, t, names, story, NOW, mode):
         if tot >= 20: parts.append(("injuries", min(tot / 40, .5), f"{tot} games lost"))
         if len(flags) >= 2: parts.append(("coaching and structure", .2, "; ".join(x.split(" (")[0] for x in flags[:2])))
         parts.sort(key=lambda r: -r[1])
-        bl.append({"p": "If I had to split the blame, in order: " + "; ".join(f"**{cap(p[0])}** ({p[2]})" for p in parts[:4]) + "." if parts else "There's no single big culprit; it's a lot of small things."})
-        bl.append({"p": ("The encouraging part: the biggest problem is finishing, and shooting percentage comes back toward average. The team is better than its record." if srt[0][0].startswith("Finishing") else
+        bl.append({"p": "Splitting the blame, biggest share first: " + "; ".join(f"**{cap(p[0])}** ({p[2]})" for p in parts[:4]) + "." if parts else "There's no single big culprit; it's a lot of small things."})
+        bl.append({"p": ("The good sign is that the biggest problem is finishing, and shooting percentage tends to come back toward average. The team is probably better than its record." if srt[0][0].startswith("Finishing") else
                          "The biggest problem is in net. Save percentage is part skill and part luck, so some of it should come back on its own, but a goalie problem is also the one a team can fix with a single move." if srt[0][0].startswith("Goaltending") else
-                         "The worrying part: the biggest problem is the shot count, and that doesn't fix itself. It takes changes to the system or the roster.")})
+                         "The biggest problem is the shot count, and that one doesn’t fix itself.")})
     else:
         risks = []
         if f["pdo"] > 101.2: risks.append(f"a {n1(f['pdo'])} PDO says the bounces have helped")
         if len(gg) and gg.iloc[0].gsaa >= 8: risks.append(f"they lean on {gg.iloc[0]['name']}'s {sg(gg.iloc[0].gsaa)} goals saved above average")
         if rsh > N / 2: risks.append(f"they're only {ordn(rsh)} in shot share")
-        bl.append({"p": ("What could derail it: " + "; ".join(risks) + "." if risks else "There's no obvious soft spot: they win the shot battle and the percentages are sustainable.")})
+        bl.append({"p": ("What could derail it: " + "; ".join(risks) + "." if risks else "None of the usual warning signs are here. They win the shot battle, and the percentages aren't inflated.")})
     nl = nxt(D, t)
     if nl: bl.append({"p": nl})
     bl.append(learn())
@@ -466,25 +505,27 @@ def shooters(S, t, L, names, n=2):
     return list(sk.sort_values("d", ascending=False).head(n).itertuples()), list(sk.sort_values("d").head(n).itertuples())
 
 
-def hidden_story(D, T, S, Gd, per, L, names, story, NOW, used):
+def hidden_story(D, T, S, Gd, per, L, names, story, NOW, used, skip=()):
     """the most extreme of: PDO (luck), a goalie's goals saved above average, shot share against the standings, the power play, the penalty kill"""
     cands = []
     def zs(key, kind, high_only=False):
         v = np.array([p[key] for p in per.values()]); mu, sd = v.mean(), v.std()
         for t, p in per.items():
-            if D["teams"].get(t, {}).get("gp", 0) < 12: continue
+            if t in skip or D["teams"].get(t, {}).get("gp", 0) < 12: continue
             z = (p[key] - mu) / sd if sd else 0
             cands.append((abs(z), kind, t, p[key], mu, sd, z > 0))
     zs("pdo", "pdo"); zs("ppg", "pp"); zs("o_ppg", "pk")
     ptp = {t: (D["teams"][t]["w"] * 2 + D["teams"][t].get("otl", 0)) / max(2 * D["teams"][t]["gp"], 1) for t in per if t in D["teams"]}
     xs = np.array([per[t]["share"] for t in ptp]); ys = np.array([ptp[t] for t in ptp]); b = np.polyfit(xs, ys, 1)
     res = {t: ptp[t] - (b[0] * per[t]["share"] + b[1]) for t in ptp}; rs = float(np.std(list(res.values())))
-    for t, r in res.items(): cands.append((abs(r) / rs, "mismatch", t, r, 0.0, rs, r > 0))
-    gs = pd.concat([goalies(Gd, t, L["svp"], names).assign(team=t) for t in per], ignore_index=True)
+    for t, r in res.items():
+        if t not in skip: cands.append((abs(r) / rs, "mismatch", t, r, 0.0, rs, r > 0))
+    gs = pd.concat([goalies(Gd, t, L["gsvp"], names).assign(team=t) for t in per], ignore_index=True)
     gs = gs[gs.gs >= 10]
     if len(gs) > 5:
         mu, sd = gs.gsaa.mean(), gs.gsaa.std()
-        for r in gs.itertuples(): cands.append((abs(r.gsaa - mu) / sd, "goalie", r.team, r.gsaa, mu, sd, r.gsaa > mu, r))
+        for r in gs.itertuples():
+            if r.team not in skip: cands.append((abs(r.gsaa - mu) / sd, "goalie", r.team, r.gsaa, mu, sd, r.gsaa > mu, r))
     kinds_recent = {u[:-2] for u in used if u.endswith("-k")}
     cands = [c for c in cands if f"{c[1]}-{c[2]}" not in used and c[1] not in kinds_recent]
     if not cands: return None
@@ -500,15 +541,11 @@ def hidden_story(D, T, S, Gd, per, L, names, story, NOW, used):
         if kind == "pdo":
             bl.append({"p": f"{tm['Full']} have a PDO of {n1(x)}, {'the highest' if hi and rank(per, t, 'pdo')[0] == 1 else 'the lowest' if not hi and rank(per, t, 'pdo', False)[0] == 1 else 'one of the most extreme'} in the league. "
                             f"They're {m['rec']}."})
-            bl.append({"p": "PDO is hockey's luck gauge: a team's shooting percentage plus its save percentage. Over a full season almost every team ends up close to 100, because both numbers are driven "
-                            "heavily by randomness over a few months. A team far above 100 has been getting the bounces; far below, it's been snakebitten. Nobody talks about it because it doesn't "
-                            "show up in a highlight, but it explains more of the standings in December than almost anything else."})
+            bl.append({"p": "PDO is shooting percentage plus save percentage, and it works as a luck gauge. Every goal helps one team's number and hurts another's, so the league as a whole always averages 100, and most teams drift back toward it. " + pdo_txt("hi" if hi else "lo")})
         else:
             bl.append({"p": f"{tm['Full']} have {pc(f['share'])} of the shots in their games ({ordn(shp())} of {N}) and a {m['rec']} record. Based on how shot share and points line up across the league this season, "
-                            f"that's about {n1(100 * abs(x), 0)} percentage points of points percentage {'better' if hi else 'worse'} than a team that shoots like this usually gets, "
-                            f"{'the biggest overachievement' if hi else 'the biggest underachievement'} in the league."})
-            bl.append({"p": "Shot share is the most stable team number in hockey; points percentage over a few months is much noisier. When the two disagree, the shots usually win in the end: teams that outshoot "
-                            "opponents but lose tend to start winning, and teams that win while getting outshot tend to slide."})
+                            f"that's about {n1(100 * abs(x), 0)} percentage points of points percentage {'better' if hi else 'worse'} than a team that shoots like this usually gets."})
+            bl.append({"p": f"Which one should you believe? Shot share holds up better than anything else we've tested in hockey: over {LN('nhl') or 12} seasons, a team's first half and second half have a correlation of {f2(LR('nhl', 'share') or 0)}, against {f2(LR('nhl', 'pdo') or 0)} for PDO. " + shots_txt("over" if hi else "under")})
         bl.append({"stats": [["Shooting %", pc(f["sh"]), f"league {pc(L['sh'])}"], ["Save %", n1(f["svp"], 3), f"league {n1(L['svp'], 3)}"], ["Shot share", pc(f["share"]), f"{ordn(shp())} of {N}"],
                              ["PDO", n1(f["pdo"]), "100 is average"]]})
         gx = (f["sh"] - L["sh"]) * f["sf"] + (f["svp"] - L["svp"]) * f["sa"]
@@ -517,45 +554,44 @@ def hidden_story(D, T, S, Gd, per, L, names, story, NOW, used):
                         f"Over {m['gp']} games that's about {round(abs(gx) * m['gp'])} goals, and at roughly six goals a win, around {round(abs(gx) * m['gp'] / 6)} wins {'they owe to the bounces' if gx > 0 else 'the bounces have cost them'}."})
         sh_part = (f["sh"] - L["sh"]) * f["sf"]; sv_part = (f["svp"] - L["svp"]) * f["sa"]
         bl.append({"p": f"Split in two: {sg(sh_part, 2)} goals a game from shooting and {sg(sv_part, 2)} from goaltending. "
-                        + ("Most of it is at the shooting end, which is the most random part of the game." if abs(sh_part) > abs(sv_part) else
-                           "Most of it is in net, which is part goalie skill and part luck, so it's the half more likely to stick.")})
+                        + ("Most of it is at the shooting end." if abs(sh_part) > abs(sv_part) else
+                           "Most of it is in net, which is part goalie and part luck.")})
         hot, cold = shooters(S, t, L, names)
         if hot or cold:
             bl.append({"h": "Who's running hot and cold"})
             txt = []
             if hot and hot[0].d > 2: txt.append("Running hot: " + "; ".join(f"{r.name} ({int(r.g)} goals on {int(r.sog)} shots, {pc(r.shp)}; an average shooter would have about {round(r.xg)})" for r in hot if r.d > 2))
             if cold and cold[0].d < -2: txt.append("Running cold: " + "; ".join(f"{r.name} ({int(r.g)} goals on {int(r.sog)} shots, {pc(r.shp)}; an average shooter would have about {round(r.xg)})" for r in cold if r.d < -2))
-            if txt: bl.append({"p": ". ".join(txt) + ". Individual shooting percentages are even noisier than team ones, so expect these to drift back."})
-        gg = goalies(Gd, t, L["svp"], names)
+            if txt: bl.append({"p": ". ".join(txt) + ". One player's shooting percentage swings even more than a team's, so expect these to drift back" + (", though the best finishers stay above average every year." if hot and hot[0].d > 8 else ".")})
+        gg = goalies(Gd, t, L["gsvp"], names)
         if len(gg):
             g0 = gg.iloc[0]
             bl.append({"p": f"In net, {g0['name']} has a {n1(g0.svp, 3)} save percentage over {int(g0.gs)} starts ({sg(g0.gsaa)} goals saved above average)."})
         bl.append({"h": "The part that isn't luck"})
-        bl.append({"p": f"The shot count is the number to trust: {pc(f['share'])}, {ordn(shp())} of {N}. They take {n1(f['sf'])} shots a game and allow {n1(f['sa'])}. "
+        bl.append({"p": f"The shot count is what to trust: {pc(f['share'])}, {ordn(shp())} of {N}. They take {n1(f['sf'])} shots a game and allow {n1(f['sa'])}. "
                         + ("They control play too, so even after the luck fades they should stay good." if f["share"] > .51 and gx > 0 else
                            "They're getting outshot, so when the luck fades, so will the results." if gx > 0 else
                            "They control play, so they're better than their record, and the results should follow." if f["share"] > .5 else
                            "They're also getting outshot, so the bad luck is only part of the story.")})
         cr = float(np.corrcoef([per[k]["pdo"] for k in ptp], [ptp[k] for k in ptp])[0, 1])
         bl.append({"h": "Does it matter?"})
-        bl.append({"p": f"This season, PDO's correlation with points percentage across the league is {n1(cr, 2)}: over a few months, luck moves the standings a lot. Over a full season and beyond, shot share takes over."})
+        bl.append({"p": f"This season, PDO's correlation with points percentage across the league is {n1(cr, 2)}: over a few months, luck moves the standings a lot."})
     elif kind == "goalie":
         r = c[7]
         bl.append({"p": f"{r.name} has saved {sg(r.gsaa)} goals compared with what an average goalie would have on the same {int(r.sa)} shots. That's {'the most' if hi else 'the fewest'} among the league's regular starters."})
-        bl.append({"p": ("No position in team sports swings results like a hot goalie, and most fans know it. What they don't always see is how much. " if hi else
-                         "When a goalie struggles, a whole team's numbers look worse than its play, and the skaters get blamed for goals they didn't really allow. ")
-                        + f"In {int(r.gs)} starts his record is {r.w}-{r.l}-{r.o} with a {n1(r.svp, 3)} save percentage; the league is at {n1(L['svp'], 3)}."})
+        bl.append({"p": ("Everyone knows a hot goalie wins games. Here's a way to count how many. " if hi else "When a goalie struggles, everyone in front of him looks worse than he's played. ")
+                        + f"In {int(r.gs)} starts his record is {r.w}-{r.l}-{r.o} with a {n1(r.svp, 3)} save percentage; the league is at {n1(L['gsvp'], 3)}."})
         es = r.es_sv / r.es_sa if r.es_sa else float("nan"); lg_es = Gd.es_sv.sum() / max(Gd.es_sa.sum(), 1)
         pk = r.pk_sv / r.pk_sa if r.pk_sa else float("nan"); lg_pk = Gd.pk_sv.sum() / max(Gd.pk_sa.sum(), 1)
-        bl.append({"stats": [["Save %", n1(r.svp, 3), f"league {n1(L['svp'], 3)}"], ["Even strength", n1(es, 3), f"league {n1(lg_es, 3)}"], ["On the penalty kill", n1(pk, 3), f"league {n1(lg_pk, 3)}"],
+        bl.append({"stats": [["Save %", n1(r.svp, 3), f"league {n1(L['gsvp'], 3)}"], ["Even strength", n1(es, 3), f"league {n1(lg_es, 3)}"], ["On the penalty kill", n1(pk, 3), f"league {n1(lg_pk, 3)}"],
                              ["Saved above avg", sg(r.gsaa), f"{int(r.sa)} shots"]]})
-        bl.append({"p": "The even-strength number is the purest read on a goalie, because power-play shots are harder and teams face different numbers of them. "
+        bl.append({"p": "Even strength is the fairest comparison between goalies, because power-play shots are harder to stop and some teams face far more of them. "
                         + (f"His {n1(es, 3)} at even strength is {'above' if es > lg_es else 'below'} the league's {n1(lg_es, 3)}, " if not math.isnan(es) else "")
-                        + ("so the save percentage isn't just a special-teams quirk." if (es > lg_es) == hi else "which suggests special teams explain part of the overall number.")})
+                        + ("so this isn't only about special teams." if (es > lg_es) == hi else "which suggests special teams explain part of the overall number.")})
         st = Gd[(Gd.pid == r.pid) & Gd.start].sort_values("date")
         if len(st) >= 6:
             st = st.assign(svp=st.sv / st.sa.where(st.sa > 0))
-            qs = int(((st.svp >= L["svp"]) | ((st.sa <= 20) & (st.svp >= .885))).sum())
+            qs = int(((st.svp >= L["gsvp"]) | ((st.sa <= 20) & (st.svp >= .885))).sum())
             bl.append({"h": "Start by start"})
             bl.append({"p": f"{qs} of his {len(st)} starts have been quality starts (a save percentage at or above the league average, or .885 on a light night of 20 shots or fewer). "
                             f"His best: {int(st.svp.idxmax() == st.svp.idxmax()) and int(st.loc[st.svp.idxmax(), 'sv'])} saves on {int(st.loc[st.svp.idxmax(), 'sa'])} shots on {nice_date(st.loc[st.svp.idxmax(), 'date'])}. "
@@ -569,7 +605,7 @@ def hidden_story(D, T, S, Gd, per, L, names, story, NOW, used):
                            "a light workload, so the team defense is doing its part." if hi else
                            "a heavy workload, which makes his job harder, though even-strength save percentage accounts for some of that." if rank(per, t, 'sa', False)[0] > N / 2 else
                            "not many, so the struggles aren't about volume.")})
-        bk = goalies(Gd, t, L["svp"], names); bk = bk[bk.pid != r.pid]
+        bk = goalies(Gd, t, L["gsvp"], names); bk = bk[bk.pid != r.pid]
         if len(bk) and bk.iloc[0].gs >= 3:
             b0 = bk.iloc[0]
             bl.append({"p": f"His backup, {b0['name']}, is at {n1(b0.svp, 3)} in {int(b0.gs)} starts ({sg(b0.gsaa)} saved above average)" + (", so the gap between them is real." if abs(b0.svp - r.svp) > .015 else ", which suggests the team in front matters as much as the goalie.")})
@@ -580,8 +616,8 @@ def hidden_story(D, T, S, Gd, per, L, names, story, NOW, used):
         rr = rk_ if good else N + 1 - rk_
         bl.append({"p": (f"{tm['Full']} score {n1(x, 2)} power-play goals a game" if kind == "pp" else f"{tm['Full']} allow {n1(x, 2)} power-play goals a game")
                         + f", {('the best' if good else 'the worst') if rr == 1 else ordn(rr) + ('-best' if good else '-worst')} in the league (average {n1(mu, 2)})."})
-        bl.append({"p": "Special teams are the most coached part of hockey: set plays, drilled rotations, specific personnel. They're also where a lot of games are decided: this season, "
-                        f"{pc(L['ppg'] / L['gf'], 0)} of all goals have come on the power play. A great power play can carry an average team; a bad penalty kill can sink a good one."})
+        bl.append({"p": f"Across the league, {pc(L['ppg'] / L['gf'], 0)} of all goals this season have come on the power play. That's enough for special teams to decide a season, and it's also a number to be careful with: over {LN('nhl') or 12} seasons, the correlation between a team's first half and second half "
+                        f"is only {f2(LR('nhl', 'ppg' if kind == 'pp' else 'o_ppg') or 0)} for power-play goals {'scored' if kind == 'pp' else 'allowed'}."})
         # shots with the man advantage (from the goalies' shorthanded shots faced)
         opp_pk = Gd[Gd.gid.isin(set(G.gid)) & (Gd.team != t)].pk_sa.sum() / len(G); own_pk = Gd[Gd.gid.isin(set(G.gid)) & (Gd.team == t)].pk_sa.sum() / len(G)
         lg_pk_sa = Gd.pk_sa.sum() / max(Gd.gid.nunique() * 2, 1)
@@ -589,7 +625,7 @@ def hidden_story(D, T, S, Gd, per, L, names, story, NOW, used):
                          f"{pc(G.ppg.sum() / max(opp_pk * len(G), 1))} of them." if kind == "pp" else
                          f"Volume or goaltending? They allow {n1(own_pk)} shots a game while shorthanded (league average {n1(lg_pk_sa)}), and opponents score on "
                          f"{pc(G.o_ppg.sum() / max(own_pk * len(G), 1))} of them.")
-                        + (" The volume is the bigger part of it, which points at structure." if (kind == "pp" and abs(opp_pk - lg_pk_sa) > .8) or (kind == "pk" and abs(own_pk - lg_pk_sa) > .8) else " It's more about finishing than volume, which can swing.")})
+                        + (" The number of shots is the bigger part of it." if (kind == "pp" and abs(opp_pk - lg_pk_sa) > .8) or (kind == "pk" and abs(own_pk - lg_pk_sa) > .8) else " So it's about finishing more than the number of shots, and finishing swings.")})
         l10 = G.tail(10)
         bl.append({"p": f"Over their last ten games: {int(l10.ppg.sum())} power-play goals scored and {int(l10.o_ppg.sum())} allowed, against {int(G.ppg.sum())} and {int(G.o_ppg.sum())} over all {len(G)}."})
         sk = skaters(S, t, names=names)
@@ -597,11 +633,11 @@ def hidden_story(D, T, S, Gd, per, L, names, story, NOW, used):
             ppl = sk.sort_values("ppg", ascending=False).head(3)
             bl.append({"p": "The power-play goal scorers: " + "; ".join(f"{q.name} ({int(q.ppg)})" for q in ppl.itertuples()) + f". As a team they've scored {int(G.ppg.sum())} power-play goals in {len(G)} games."})
         if kind == "pk":
-            gg = goalies(Gd, t, L["svp"], names); lg_pk = Gd.pk_sv.sum() / max(Gd.pk_sa.sum(), 1)
+            gg = goalies(Gd, t, L["gsvp"], names); lg_pk = Gd.pk_sv.sum() / max(Gd.pk_sa.sum(), 1)
             if len(gg):
                 g0 = gg.iloc[0]
                 bl.append({"p": f"Shorthanded, {g0['name']} has stopped {n1(g0.pk_sv / g0.pk_sa, 3) if g0.pk_sa else '-'} of the shots he's faced (league {n1(lg_pk, 3)}), so "
-                                + ("the goalie is part of the problem." if g0.pk_sa and g0.pk_sv / g0.pk_sa < lg_pk - .02 else "the goalie isn't the main problem; the shots getting through are.")})
+                                + (("the goalie is part of the problem." if g0.pk_sa and g0.pk_sv / g0.pk_sa < lg_pk - .02 else "the goalie isn't the main problem.") if hi else ("the goalie is a big part of why it works." if g0.pk_sa and g0.pk_sv / g0.pk_sa > lg_pk + .015 else "it isn't just the goalie."))})
         bl.append({"p": f"The other side of special teams is discipline: they take {n1(f['pim'])} penalty minutes a game ({ordn(rank(per, t, 'pim', False)[0])} of {N}), and draw {n1(f['o_pim'])}."
                         + (" Fewer penalties means fewer chances for the opponent's power play, and that's on the players and the staff." if kind == "pk" and f["pim"] > L["pim"] else "")})
         sw = (f["ppg"] - f["o_ppg"]) - (L["ppg"] - L["o_ppg"])
@@ -614,43 +650,42 @@ def hidden_story(D, T, S, Gd, per, L, names, story, NOW, used):
                         + ("It's one of the clearer links between a single area and winning." if abs(cr) >= .4 else "It matters, but plenty of teams win in spite of their special teams.")})
     comp = components(f, L); cs = sorted(comp.items(), key=lambda r: r[1])
     bl.append({"p": f"For the full picture: {tm['short']} are {m['rec']}, {ordn(m['rk'])} in BFS Power, scoring {n1(f['gf'], 2)} goals a game ({ordn(rank(per, t, 'gf')[0])} of {N}) and allowing {n1(f['ga'], 2)} "
-                    f"({ordn(rank(per, t, 'ga', False)[0])} of {N}). Their biggest strength is {cs[-1][0].lower()} ({sg(cs[-1][1], 2)} goals a game against an average team) and their biggest weakness is "
-                    f"{cs[0][0].lower()} ({sg(cs[0][1], 2)})."})
+                    f"({ordn(rank(per, t, 'ga', False)[0])} of {N}). " + ends(cs)})
     bl.append({"h": "How it compares"})
     if kind == "goalie":
         top = gs.sort_values("gsaa", ascending=not hi).head(5)
         bl.append(table(["Rank", "Goalie", "Team", "Saved above avg"], [[str(i + 1), q.name, D["teams"][q.team]["ab"], sg(q.gsaa)] for i, q in enumerate(top.itertuples())]))
     else:
-        key_ = {"pdo": "pdo", "mismatch": "share", "pp": "ppg", "pk": "o_ppg"}[kind]
-        rows = sorted(per.items(), key=lambda kv: -kv[1][key_] if hi else kv[1][key_])[:5]
-        fmt = {"pdo": lambda v: n1(v), "share": lambda v: pc(v), "ppg": lambda v: n1(v, 2), "o_ppg": lambda v: n1(v, 2)}[key_]
-        bl.append(table(["Rank", "Team", "Value"], [[str(i + 1), D["teams"][k]["s"], fmt(v[key_])] for i, (k, v) in enumerate(rows)]))
-    bl.append({"p": f"That's {n1(z)} standard deviations from the middle of the league."})
+        key_ = "res" if kind == "mismatch" else {"pdo": "pdo", "pp": "ppg", "pk": "o_ppg"}[kind]
+        rows = sorted(({k: {"res": v} for k, v in res.items()} if kind == "mismatch" else per).items(), key=lambda kv: -kv[1][key_] if hi else kv[1][key_])[:5]
+        fmt = {"pdo": lambda v: n1(v), "res": lambda v: sg(100 * v), "ppg": lambda v: n1(v, 2), "o_ppg": lambda v: n1(v, 2)}[key_]
+        bl.append(table(["", "Team", {"pdo": "PDO", "res": "Points % vs their shots", "ppg": "Power-play goals a game", "o_ppg": "Allowed a game"}[key_]], [[str(i + 1), D["teams"][k]["s"], fmt(v[key_])] for i, (k, v) in enumerate(rows)]))
+    bl.append({"p": f"That's {n1(z)} standard deviations from the middle of the league. With {N} teams, the most extreme one is usually a little over 2 away just by chance."})
     bl.append({"h": "Will it last?"})
-    bl.append({"p": {"pdo": "Almost certainly not at this level. PDO is the most regression-prone number in hockey. The shot share is the better guide to where this team is headed.",
-                     "goalie": "Partly. Elite goalies do stay above average, but almost nobody holds a save percentage this far from the league for a full season. Expect it to cool (or warm), just not all the way.",
-                     "mismatch": "History says the shots win. Expect the standings to move toward what the shot share says.",
-                     "pp": "Mostly. Power plays depend on personnel and design, which are stable, though shooting percentage on the power play swings too.",
-                     "pk": "Partly. Penalty kills are about structure and goaltending; the structure part sticks, the goaltending part can swing."}[kind]})
-    gb_ = {"pdo": (("they've banked points that count forever", "the process doesn't match the record") if hi else ("better luck is coming", "points lost now don't come back")),
-           "goalie": (("he can win them any game", "a team leaning this hard on its goalie is one cold stretch from trouble") if hi else ("there's real room to improve without changing a skater", "until he turns it around, every mistake in front of him ends up in the net")),
-           "mismatch": (("the record is better than the process", "regression is coming") if hi else ("the process is good, so the results should follow", "points lost now don't come back")),
-           "pp": (("it's a weapon every night, especially against undisciplined teams", "teams that lean on the power play can struggle at even strength in the playoffs, where fewer penalties are called") if hi else ("the fix is concrete: personnel and structure", "it's costing them goals every week")),
-           "pk": (("it takes away one of the opponent's best weapons", "some of it may be goaltending luck") if not hi else ("it's fixable with structure and discipline", "it's handing opponents goals"))}[kind]
+    bl.append({"p": {"pdo": "Almost certainly not at this level. The shot share is the better guide to where this team is headed.",
+                     "goalie": f"Partly. Team save percentage has a first-half to second-half correlation of {f2(LR('nhl', 'svp') or 0)} over {LN('nhl') or 12} seasons, so there's some skill in it and a lot of noise. Expect him to land between here and average.",
+                     "mismatch": "Probably not all of it. Expect the results to move toward the shots, without getting all the way there.",
+                     "pp": "Less than you'd think. Expect them to stay on this side of average, but a good deal closer to it.",
+                     "pk": "Less than you'd think. Expect them to stay on this side of average, but a good deal closer to it."}[kind]})
+    gb_ = {"pdo": (("nobody takes the points back", "the next few months probably won't look like the last few") if hi else ("better luck is coming", "points lost now don't come back")),
+           "goalie": (("he can win them any game", "a team leaning this hard on its goalie is one cold stretch from trouble") if hi else ("the skaters in front of him may be better than the goals against suggest", "until he turns it around, every mistake in front of him ends up in the net")),
+           "mismatch": (("the points are already in the bank", "the results are running ahead of the shots") if hi else ("the shots are good, so the results should follow", "points lost now don't come back")),
+           "pp": (("it's a weapon every night, especially against undisciplined teams", "teams that lean on the power play can struggle at even strength in the playoffs, where fewer penalties are called") if hi else ("goals should be easier to find than this, even without changing a thing", "it's costing them goals every week")),
+           "pk": (("it takes away one of the opponent's best weapons", "some of it may be goaltending luck") if not hi else ("part of it should fix itself", "every penalty costs them more than it costs anyone else"))}[kind]
     bl.append({"h": "The good and the bad"})
     bl.append({"p": f"**The good:** {gb_[0]}."}); bl.append({"p": f"**The bad:** {gb_[1]}."})
     nl = nxt(D, t)
     if nl: bl.append({"p": nl})
     bl.append(learn())
     gname = c[7].name if kind == "goalie" else ""
-    title = {"pdo": f"{tm['Short']} have been the {'luckiest' if hi else 'unluckiest'} team in hockey. Here's the proof",
-             "goalie": (f"{gname} is carrying {tm['short']}, and here's how much" if hi else f"{gname} and the goaltending problem holding back {tm['short']}"),
-             "mismatch": f"{tm['Short']}' record and their shots don't match. Here's which one to believe",
-             "pp": f"{tm['Short']}' power play is {'a weapon' if hi else 'a problem'}. Here's what it's worth",
-             "pk": f"{tm['Short']}' penalty kill is {'leaking goals' if hi else 'a wall'}. Here's what it's worth"}[kind]
+    title = {"pdo": f"{tm['Short']} have been the {'luckiest' if hi else 'unluckiest'} team in hockey. What happens next?",
+             "goalie": (f"{gname} is carrying {tm['short']}, and here's how much" if hi else f"{gname} is having a rough year. Here's what it has cost {tm['short']}"),
+             "mismatch": f"{poss_(tm['Short'])} record and their shots don't match. Here's which one to believe",
+             "pp": f"{poss_(tm['Short'])} power play is {'a weapon' if hi else 'a problem'}. Here's what it's worth",
+             "pk": f"{poss_(tm['Short'])} penalty kill is {'leaking goals' if hi else 'a wall'}. Here's what it's worth"}[kind]
     dek = {"pdo": f"A {n1(x)} PDO. What it's worth in goals and wins, who's running hot or cold, and what happens next.",
            "goalie": f"{sg(x)} goals saved above average. Start by start, what he's meant for the team, and whether it lasts.",
-           "mismatch": f"{pc(f['share'])} of the shots, a {m['rec']} record. Why the shots usually win.",
+           "mismatch": f"{pc(f['share'])} of the shots, a {m['rec']} record. What happened to teams like this before.",
            "pp": f"{n1(x, 2)} power-play goals a game. Who scores them, what it's worth, and whether it lasts.",
            "pk": f"{n1(x, 2)} power-play goals allowed a game. Where it comes from and what it costs."}[kind]
     return story(sid, "nhl", "deep", title, dek, bl, team=t, sub="hidden", fact=f"{kind}-{t}")
@@ -667,9 +702,8 @@ def unit_story(D, T, S, Gd, per, L, t, names, story, NOW, side, best):
     comp = components(f, L)
     a, b = ("Shot volume (for)", "Finishing (shooting %)") if off else ("Shot volume (against)", "Goaltending (save %)")
     bl = [{"p": f"{tm['Full']} {'score' if off else 'allow'} {n1(f[key], 2)} goals a game, {ordn(r)} of {N} (league average {n1(L[key], 2)})."},
-          {"p": pick(sid + "h", (f"In hockey, a team's {'scoring' if off else 'goals against'} comes from two places: how many shots it {'takes' if off else 'allows'}, and how many of them go in. "
-                                 "The first is mostly skill and system and it lasts; the second swings with luck and goaltending. Let's split " + tm["short"] + " into the two, then look at special teams and the players."),
-                     f"Here's the full breakdown of the {word}: volume, percentages, special teams and the players.")},
+          {"p": pick(sid + "h", (f"Two things decide that number: how many shots they {'take' if off else 'allow'}, and how many go in. The first one carries over from month to month. The second mostly doesn't, so it matters which one is doing the work."),
+                     f"Is it the number of shots, or how many go in? For {tm['short']}, the answer says a lot about the rest of the season.")},
           {"stats": [["Goals " + ("for" if off else "against"), n1(f[key], 2), f"{ordn(r)} of {N}"], ["Shots " + ("for" if off else "against"), n1(f["sf" if off else "sa"]), "a game"],
                      ["Shooting %" if off else "Save %", pc(f["sh"]) if off else n1(f["svp"], 3), "league " + (pc(L["sh"]) if off else n1(L["svp"], 3))],
                      ["Power play" if off else "Penalty kill", n1(f["ppg" if off else "o_ppg"], 2), "goals a game " + ("scored" if off else "allowed")]]}]
@@ -678,9 +712,9 @@ def unit_story(D, T, S, Gd, per, L, t, names, story, NOW, side, best):
                          "note": "Shot volume is the repeatable part; the percentage is the part that swings."}})
     va, vb = comp[a], comp[b]
     bl.append({"p": f"**{a}** ({sg(va, 2)} goals a game): {comp_text(a, f, L, per, t)}. **{b}** ({sg(vb, 2)}): {comp_text(b, f, L, per, t)}. "
-                    + (("It's built on both, which is rare: the volume will last, and the percentages may cool a little." if min(va, vb) > .25 and abs(va - vb) < .15 else
-                        "It's built on volume, the sustainable kind of good." if va > vb else "It's built on the percentages, the kind that tends not to last.") if best else
-                       ("The volume is the problem, which takes real changes to fix." if va < vb else "The percentages are the problem, which often fixes itself."))})
+                    + (("It's built on both. The volume should last, and the percentages may cool a little." if min(va, vb) > .25 and abs(va - vb) < .15 else
+                        "It's built on volume, which is the part that lasts." if va > vb else "It's built on the percentages, which are harder to keep.") if best else
+                       ("The volume is the problem, and that doesn't fix itself." if va < vb else "The percentages are the problem, and those usually improve on their own."))})
     bl.append({"h": "Special teams"})
     if off:
         bl.append({"p": f"The power play scores {n1(f['ppg'], 2)} goals a game ({ordn(rank(per, t, 'ppg')[0])} of {N}), {pc(G.ppg.sum() / max(G.g.sum(), 1), 0)} of their goals. "
@@ -696,7 +730,7 @@ def unit_story(D, T, S, Gd, per, L, t, names, story, NOW, side, best):
         hot, cold = shooters(S, t, L, names)
         txt = f"{top.iloc[0]['name']} leads with {int(top.iloc[0].pts)} points. "
         if hot and hot[0].d > 2: txt += f"{hot[0].name} is shooting {pc(hot[0].shp)}, well above the league's {pc(L['sh'])}: about {round(hot[0].d)} goals more than an average shooter would have. "
-        if cold and cold[0].d < -2: txt += f"{cold[0].name} is at {pc(cold[0].shp)}, about {round(-cold[0].d)} goals below average, the kind of slump that usually ends."
+        if cold and cold[0].d < -2: txt += f"{cold[0].name} is at {pc(cold[0].shp)}, about {round(-cold[0].d)} goals fewer than an average shooter would have on the same shots."
         bl.append({"p": txt.strip()})
         # depth: how top-heavy the scoring is, against the league
         def top3(tt):
@@ -705,12 +739,12 @@ def unit_story(D, T, S, Gd, per, L, t, names, story, NOW, side, best):
         five = int((reg.g >= 5).sum())
         bl.append({"h": "Depth"})
         bl.append({"p": f"Their top three goal scorers have {pc(sh3, 0)} of the team's goals (league average {pc(lg3, 0)}), and {plural(five, 'skater')} {'has' if five == 1 else 'have'} five or more. "
-                        + (("The scoring is top-heavy: shut down the top line and the goals dry up." if sh3 > lg3 + .05 else "The scoring comes from everywhere, which is hard to game-plan against." if sh3 < lg3 - .05 else "The scoring is spread about like an average team's.") if best else
-                           ("The top line is carrying what little there is; the depth isn't scoring." if sh3 > lg3 + .05 else "Nobody is carrying it: there's no go-to scorer." if sh3 < lg3 - .05 else "It's not one line's fault; the whole lineup is quiet."))})
+                        + (("The scoring is top-heavy." if sh3 > lg3 + .05 else "The scoring comes from everywhere." if sh3 < lg3 - .05 else "The scoring is spread about like an average team's.") if best else
+                           ("The depth isn't scoring." if sh3 > lg3 + .05 else "There's no go-to scorer." if sh3 < lg3 - .05 else "It's not one line's fault; the whole lineup is quiet."))})
         ppl = reg.sort_values("ppg", ascending=False).head(3)
         if len(ppl) and ppl.ppg.sum() > 0: bl.append({"p": "Power-play goals: " + "; ".join(f"{q.name} ({int(q.ppg)})" for q in ppl.itertuples()) + f", out of {int(G.ppg.sum())} for the team."})
     else:
-        gg = goalies(Gd, t, L["svp"], names)
+        gg = goalies(Gd, t, L["gsvp"], names)
         if len(gg):
             bl.append(table(["Goalie", "Starts", "Save %", "Saved above avg"], [[q.name, int(q.gs), n1(q.svp, 3), sg(q.gsaa)] for q in gg.head(3).itertuples()]))
         dmen = sk[(sk.pos == "D") & (sk.gp >= 6)].sort_values("toi", ascending=False).head(4)
@@ -732,21 +766,21 @@ def unit_story(D, T, S, Gd, per, L, t, names, story, NOW, side, best):
     if fh and fr: txt += f"At home {n1(fh[key], 2)}, on the road {n1(fr[key], 2)}."
     if txt: bl.append({"p": txt})
     bl.append({"h": "What lasts"})
-    bl.append({"p": (f"The shot count is the part to trust: {'taking' if off else 'allowing'} {n1(f['sf' if off else 'sa'])} shots a game is a skill and a system, and it tends to hold all season. "
-                     f"The {'shooting' if off else 'save'} percentage ({pc(f['sh']) if off else n1(f['svp'], 3)}) is the part that swings: over a few months it moves a lot, and it tends to drift toward the league's "
-                     f"{pc(L['sh']) if off else n1(L['svp'], 3)}." + (" A goalie this good does keep some of it." if not off and len(goalies(Gd, t, L['svp'], names)) and goalies(Gd, t, L['svp'], names).iloc[0].gsaa > 8 else ""))})
+    bl.append({"p": (f"We split each of {LN('nhl') or 12} past seasons in half and asked how well the first half predicted the second (1 is perfectly, 0 is not at all). Shots {'for' if off else 'against'} came out at {f2(LR('nhl', 'sf' if off else 'sa') or 0)}, "
+                     f"{'shooting' if off else 'save'} percentage at {f2(LR('nhl', 'sh' if off else 'svp') or 0)}. So count on {tm['short']} to keep {'taking' if off else 'allowing'} about {n1(f['sf' if off else 'sa'])} shots a game, "
+                     f"and expect their {'shooting' if off else 'save'} percentage ({pc(f['sh']) if off else n1(f['svp'], 3)}) to move toward the league's {pc(L['sh']) if off else n1(L['svp'], 3)}." + (" A goalie having a year like this usually keeps some of it." if not off and len(goalies(Gd, t, L['gsvp'], names)) and goalies(Gd, t, L['gsvp'], names).iloc[0].gsaa > 8 else ""))})
     bl.append({"h": "How it compares"})
     top5 = sorted(per.items(), key=lambda kv: -kv[1][key] if (off == best) else kv[1][key])[:5]
-    bl.append(table(["Rank", "Team", "Goals a game"], [[str(i + 1), D["teams"][k]["s"], n1(v[key], 2)] for i, (k, v) in enumerate(top5)]))
+    bl.append(table(["Rank", "Team", "Goals a game"], [[str(i + 1 if best else N - i), D["teams"][k]["s"], n1(v[key], 2)] for i, (k, v) in enumerate(top5)]))
     l10 = factors(G.tail(10))
     bl.append({"p": f"Over the last ten games: {n1(l10[key], 2)} goals {'for' if off else 'against'} a game, against {n1(f[key], 2)} for the season." })
     bl.append({"h": "What it means"})
-    bl.append({"p": f"At about six goals a win, a {word} {n1(abs(f[key] - L[key]), 2)} goals a game {'better' if (f[key] > L[key]) == off else 'worse'} than average is worth roughly {round(abs(f[key] - L[key]) * 82 / 6)} wins over a full season. "
+    bl.append({"p": f"At about six goals a win, a {word} {n1(abs(f[key] - L[key]), 2)} goals a game {'better' if (f[key] > L[key]) == off else 'worse'} than average {'is worth' if best else 'costs'} roughly {round(abs(f[key] - L[key]) * 82 / 6)} wins over a full season. "
                     f"{tm['Short']} are {m['rec']} and {ordn(m['rk'])} in BFS Power."})
     nl = nxt(D, t)
     if nl: bl.append({"p": nl})
     bl.append(learn())
-    title = (f"How {tm['short']} built {'the best' if r == 1 else 'one of the best'} {word}{'s' if r != 1 else ''} in hockey" if best else f"What's broken in {tm['short']}' {word}")
+    title = (f"How {tm['short']} built {'the best' if r == 1 else 'one of the best'} {word}{'s' if r != 1 else ''} in hockey" if best else f"What's broken in {poss_(tm['short'])} {word}")
     dek = f"{n1(f[key], 2)} goals a game {'for' if off else 'against'}, {ordn(r)} of {N}. Volume vs percentages, special teams, the players and what it's worth."
     return story(sid, "nhl", "deep", title, dek, bl, team=t, sub="unit", fact=f"{side}-{t}")
 
@@ -755,7 +789,7 @@ def nhl_deep(D, story, NOW, sdv, old, FAN=None):
     X = load(D["season"], sdv)
     if X is None: return []
     T, S, Gd = X
-    L, per = league(T, set(D["teams"]))
+    L, per = league(T, set(D["teams"]), Gd)
     if not per: return []
     names = full_names(S, FAN); names.update(full_names(Gd.assign(pos="G"), FAN))
     def age(s): return (NOW - datetime.datetime.fromisoformat(s.get("first", s["at"]))).total_seconds() / 86400
@@ -798,7 +832,7 @@ def nhl_deep(D, story, NOW, sdv, old, FAN=None):
     th = today.get("hidden")
     used = {s.get("fact") for s in recent if s.get("sub") == "hidden" and not now_(s) and age(s) < 30} | {str(s.get("fact", "")).split("-")[0] + "-k" for s in recent if s.get("sub") == "hidden" and not now_(s) and age(s) < 6}
     try:
-        s = hidden_story(D, T, S, Gd, {k: v for k, v in per.items() if k not in taken or th}, L, names, story, NOW, used if not th else set())
+        s = hidden_story(D, T, S, Gd, per, L, names, story, NOW, used if not th else set(), skip=() if th else taken)
         if s and (not th or s.get("fact") == th.get("fact")): out.append(s)
     except Exception:
         import traceback; traceback.print_exc()

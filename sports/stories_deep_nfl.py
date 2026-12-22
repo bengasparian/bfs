@@ -20,6 +20,7 @@
 import math, os, datetime
 import numpy as np, pandas as pd
 from .stories_deep import (n1, sg, pc, ordn, rec, plural, cap, nice_date, table, pick, poss_, surname, next_games)
+from .lasts import r as LR, word as lw, f2, seasons as LN
 
 NFL_AB = {}   # data/nfl.json uses nflverse abbreviations (LA, WAS), so none are needed
 
@@ -85,7 +86,7 @@ def team_tables(P):
     # early-down pass rate over expected, neutral situations
     neu = pl[pl.down.isin([1, 2]) & pl.wp.between(.2, .8) & (pl.qtr <= 3) & pl.pass_oe.notna()]
     O["proe"] = neu.groupby("posteam").pass_oe.mean()
-    # fourth-and-short decisions in go territory
+    # fourth-and-short decisions past their own 40
     f4 = P[(P.down == 4) & (P.ydstogo <= 2) & (P.yardline_100 <= 60) & P.posteam.notna() & P.play_type.isin(["pass", "run", "punt", "field_goal"])].copy()
     f4["go"] = f4.play_type.isin(["pass", "run"])
     O["go4"] = f4.groupby("posteam").go.mean(); O["go4_n"] = f4.groupby("posteam").go.size(); O["go4_k"] = f4.groupby("posteam").go.sum()
@@ -139,9 +140,14 @@ def learn():
         "**Success rate** is the share of plays with positive EPA: how often a team stays on schedule.",
         "**Dropbacks** are passes, sacks and quarterback scrambles. **CPOE** (completion percentage over expected) is how much more often a quarterback completes passes than an average passer would on the same throws.",
         "**Early-down pass rate over expected** compares how often a team passes on 1st and 2nd down, with the game still in the balance, against what an average team does in the same spots. "
-        "The numbers have favored passing on early downs for years, so it's one of the clearest windows into a coaching staff.",
-        "**Fourth-and-short decisions**: on 4th-and-2 or shorter at the opponent's 40 or closer (well, the 40 from your own end through the end zone), going for it is almost always worth more than kicking. How often a team goes is a coaching fingerprint.",
+        "Nothing about the game situation forces the call, so it shows what a staff prefers.",
+        "**Fourth-and-short decisions**: 4th-and-2 or shorter, anywhere from a team's own 40-yard line to the other end zone. Those are the spots where going for it is usually worth more than kicking.",
         "**Fumble luck**: recovering a loose ball is close to a coin flip, so teams that recover far more (or fewer) than half of all fumbles in their games have been lucky (or unlucky)."]}}
+
+
+def close3(D):
+    m = [abs(g[4] - g[5]) for g in D["games"] if g[4] is not None]
+    return f"{sum(x <= 3 for x in m)} of the {len(m)}"
 
 
 def oname(D, o): return "the " + D["teams"][o]["s"] if o in D["teams"] else o
@@ -161,6 +167,13 @@ def nxt(D, t):
     return ("Next up, with BFS's win chance: " + "; ".join(f"{'vs' if h else 'at'} {oname(D, o)} ({pc(p, 0)})" for o, h, p in nx) + ".") if nx else ""
 
 
+def trend(rows, short):
+    """the last four games against the ones before, for each side of the ball (only a change big enough to notice is called one)"""
+    a, b = rows[:-4], rows[-4:]; o0, o1 = np.mean([r[2] for r in a]), np.mean([r[2] for r in b]); d0, d1 = np.mean([r[3] for r in a]), np.mean([r[3] for r in b])
+    w = lambda x0, x1, off: "about where it was" if abs(x1 - x0) < .05 else ("better" if (x1 > x0) == off else "worse")
+    return (f"Lately (the last four games) the offense has been {w(o0, o1, True)}, {sg(o1, 2)} a play against {sg(o0, 2)} before that, and the defense {w(d0, d1, False)}, {sg(d1, 2)} allowed against {sg(d0, 2)}.")
+
+
 # ------------------------------------------------------------------------------------------------ diagnosis
 def diagnosis_story(D, P, O, Dd, LO, LD, t, nm, story, NOW, mode):
     m = D["teams"][t]; good = mode == "good"; full, short = m["n"], m["s"]
@@ -169,10 +182,10 @@ def diagnosis_story(D, P, O, Dd, LO, LD, t, nm, story, NOW, mode):
     sid = f"deep-nfl-diag-{t}-{NOW.strftime('%Y%m%d')}"
     GG = team_games(D, t)
     bl = [{"p": f"{Tf} are {m['rec']}, scoring {n1(m['pf'])} points a game and allowing {n1(m['pa'])}, and they're {ordn(m['rk'])} in BFS Power."},
-          {"p": pick(sid + "h", (f"An NFL season is only 17 games, so every week of losing feels like a crisis. Let's slow down and go snap by snap: is it the quarterback, the line, the defense, "
-                                 "the play-calling or the bounces? The play-by-play has a pretty clear answer.") if not good else
-                                (f"Seventeen games is a small sample, and plenty of teams look great in December and fold in January. Let's go snap by snap and find out what's real about {Ts}."),
-                     "Here's the full breakdown, from EPA to fourth downs, with a verdict at the end.")},
+          {"p": pick(sid + "h", (f"A record like that can come from the quarterback, the line, the defense, the play-calling or plain bad luck, and usually it's more than one. The play-by-play from all {len(GG)} games "
+                                 "lets us put a size on each.") if not good else
+                                (f"{len(GG)} games is a small sample, and every winter somebody looks great in December and folds in January. So: how much of what {Ts} have done should you believe?"),
+                     f"Every snap of {poss_(Ts)} season, sorted into what it was worth. The verdict is at the end.")},
           {"stats": [["Offense EPA/play", sg(o.epa, 3), f"{ordn(rk(O, t, 'epa')[0])} of {N}"], ["Defense EPA/play", sg(d.epa, 3), f"{ordn(rk(Dd, t, 'epa', False)[0])} of {N}"],
                      ["Success rate", pc(o.succ), f"offense, {ordn(rk(O, t, 'succ')[0])}"], ["Turnovers", str(int(o.ints + o.fl)), f"forced {int(d.ints + d.fl)}"]]}]
     # how they got here: every game, with the offense's and defense's EPA per play that day
@@ -192,7 +205,7 @@ def diagnosis_story(D, P, O, Dd, LO, LD, t, nm, story, NOW, mode):
                           sg(a_, 2), sg(b_, 2)] for wk, g, a_, b_ in rows]))
         bestw = max(rows, key=lambda r: r[2] - r[3]); worstw = min(rows, key=lambda r: r[2] - r[3])
         bl.append({"p": f"Their best game by efficiency was week {bestw[0]} against {oname(D, bestw[1]['opp'])} ({sg(bestw[2], 2)} EPA per play on offense, {sg(bestw[3], 2)} allowed); their worst, week {worstw[0]} against "
-                        f"{oname(D, worstw[1]['opp'])} ({sg(worstw[2], 2)} and {sg(worstw[3], 2)}). " + (f"Over the last four games the offense is at {sg(np.mean([r[2] for r in rows[-4:]]), 3)} per play and the defense at {sg(np.mean([r[3] for r in rows[-4:]]), 3)}." if len(rows) >= 6 else "")})
+                        f"{oname(D, worstw[1]['opp'])} ({sg(worstw[2], 2)} and {sg(worstw[3], 2)}). " + (trend(rows, short) if len(rows) >= 8 else "")})
     # offense or defense
     bl.append({"h": "Offense or defense?"})
     oc = {"Passing offense": (o.pass_epa - LO["pass_epa"]) * o.pass_n / o.games, "Rushing offense": (o.rush_epa - LO["rush_epa"]) * o.rush_n / o.games,
@@ -221,17 +234,17 @@ def diagnosis_story(D, P, O, Dd, LO, LD, t, nm, story, NOW, mode):
         rq = (A.index[A.qb == q0.qb][0] + 1) if (A.qb == q0.qb).any() else None
         txt = f"{q0['name']} has taken {plural(int(q0.n), 'dropback')} at {sg(q0.epa, 3)} EPA each"
         txt += (f", {ordn(rq)} of {len(A)} quarterbacks with 150 or more." if rq else ".")
-        if not math.isnan(q0.cpoe): txt += f" He's completing passes at {sg(q0.cpoe)} points over what an average passer would on the same throws. "
-        if rq and rq > len(A) * .7: txt += "That's bottom-tier quarterback play, and in today's NFL there's no hiding it. "; blame.append(("qb", q0["name"], 3))
-        elif rq and rq <= len(A) * .25: txt += "That's top-tier quarterback play, the most valuable thing a team can have. "
-        if len(q) > 1 and q.iloc[1].n >= 60: txt += f"{q.iloc[1]['name']} has also played ({int(q.iloc[1].n)} dropbacks, {sg(q.iloc[1].epa, 3)} EPA each), so quarterback instability is part of this story."
+        if not math.isnan(q0.cpoe): txt += f" His completion rate is {n1(abs(q0.cpoe))} points {'better' if q0.cpoe > 0 else 'worse'} than an average passer's would be on the same throws. " if abs(q0.cpoe) >= .5 else " He completes about as many as an average passer would on the same throws. "
+        if rq and rq > len(A) * .7: txt += "That's near the bottom of the league, and no position moves a team's results more. "; blame.append(("qb", q0["name"], 3))
+        elif rq and rq <= len(A) * .25: txt += "That's near the top of the league, at the position that moves results most. "
+        if len(q) > 1 and q.iloc[1].n >= 60: txt += f"{q.iloc[1]['name']} has also played ({int(q.iloc[1].n)} dropbacks, {sg(q.iloc[1].epa, 3)} EPA each), so this offense has had two different seasons, depending on who was taking the snaps."
         bl.append({"p": txt.strip()})
     # line + weapons
     bl.append({"h": "The line and the weapons"})
     tg = targets(P, t, nm)
     txt = (f"Up front, they've allowed a sack on {pc(o.sack)} of dropbacks ({ordn(rk(O, t, 'sack', False)[0])} of {N}) and {pc(o.stuff)} of runs are stopped at or behind the line ({ordn(rk(O, t, 'stuff', False)[0])}). "
            + ("Both are problems, and they point at the offensive line." if rk(O, t, 'sack', False)[0] > N * .7 and rk(O, t, 'stuff', False)[0] > N * .7 else
-              "The pass protection is a problem; sacks are partly on the quarterback too (holding the ball), but this many is a line issue." if rk(O, t, 'sack', False)[0] > N * .75 else
+              "The pass protection is a problem; some sacks belong to a quarterback who holds the ball, so don't put all of it on the line." if rk(O, t, 'sack', False)[0] > N * .75 else
               "The line is holding up its end." if rk(O, t, 'sack', False)[0] <= N / 2 and rk(O, t, 'stuff', False)[0] <= N / 2 else ""))
     if rk(O, t, 'sack', False)[0] > N * .75 and not good: blame.append(("line", None, 2))
     if len(tg):
@@ -242,30 +255,30 @@ def diagnosis_story(D, P, O, Dd, LO, LD, t, nm, story, NOW, mode):
     flags, fine = [], []
     pr = o.proe; r_pr = rk(O, t, "proe")[0]
     if not math.isnan(pr):
-        if pr < -4: flags.append(f"they pass {n1(-pr)} percentage points less than expected on early downs in neutral situations ({ordn(r_pr)} of {N}), which the numbers have long said costs points")
+        if pr < -4: flags.append(f"they pass {n1(-pr)} percentage points less than expected on early downs in neutral situations ({ordn(r_pr)} of {N})")
         elif pr > 4: fine.append(f"they pass {n1(pr)} points more than expected on early downs in neutral situations ({ordn(r_pr)} of {N}), the aggressive approach the numbers favor")
     if o.go4_n >= 4:
         lg4 = O.go4_k.sum() / O.go4_n.sum()
-        if o.go4 < lg4 - .2: flags.append(f"they went for it on just {int(o.go4_k)} of {int(o.go4_n)} fourth-and-shorts in go territory (league {pc(lg4, 0)})")
-        elif o.go4 > lg4 + .15: fine.append(f"they went for it on {int(o.go4_k)} of {int(o.go4_n)} fourth-and-shorts in go territory (league {pc(lg4, 0)})")
+        if o.go4 < lg4 - .2: flags.append(f"they went for it on just {int(o.go4_k)} of {int(o.go4_n)} fourth-and-shorts past their own 40 (league {pc(lg4, 0)})")
+        elif o.go4 > lg4 + .15: fine.append(f"they went for it on {int(o.go4_k)} of {int(o.go4_n)} fourth-and-shorts past their own 40 (league {pc(lg4, 0)})")
     rp = rk(O, t, "pen_g", False)[0]
     if rp > N * .8: flags.append(f"they're {ordn(rp)} of {N} in penalties ({n1(o.pen_g)} a game, {n1(o.pen_yds_g)} yards)")
     elif rp <= N * .2: fine.append(f"they're one of the least penalized teams ({n1(o.pen_g)} a game)")
     one = [g for g in GG if abs(g["m"]) <= 8]; ow = sum(1 for g in one if g["m"] > 0)
-    bl.append({"p": "Play-by-play can't show a game plan or a locker room. It can show the decisions a staff makes every week: how often it passes when it doesn't have to, whether it goes for it on fourth-and-short, "
-                    "and how disciplined the team is. " + ("The red flags: " + "; ".join(flags) + ". " if flags else "") + (("In the staff's favor: " if flags else "On those, the evidence is good: ") + "; ".join(fine) + ". " if fine else "")
+    bl.append({"p": "Nobody outside the building knows the game plan. What the play-by-play does record is the staff's choices: how often they pass when they don't have to, whether they go for it on fourth-and-short, "
+                    "and how often the team gets flagged. " + ("The red flags: " + "; ".join(flags) + ". " if flags else "") + (("In the staff's favor: " if flags else "On those, the evidence is good: ") + "; ".join(fine) + ". " if fine else "")
                     + (f"They're {rec(ow, len(one) - ow)} in one-score games." if one else "")})
-    bl.append({"p": "Verdict on the staff: " + (("there's a real case; these are choices, not bad luck." if len(flags) >= 2 else "a partial case; one habit stands out, but it's not the main story." if flags else "not the main problem.") if not good else
-                                                ("real credit: they make the choices the numbers favor." if len(fine) >= 2 else "solid; nothing holding the roster back."))})
+    bl.append({"p": "Verdict on the staff: " + (("there's a case against them. These are choices, not bounces." if len(flags) >= 2 else "one habit costs them, but it isn't the main reason for the record." if flags else "nothing here says coaching is the main problem.") if not good else
+                                                ("they deserve credit. They keep making the choices the numbers favor." if len(fine) >= 2 else "solid. Nothing in the decisions is holding the roster back."))})
     if len(flags) >= 2: blame.append(("coach", None, 1.5))
     # luck
     bl.append({"h": "Luck"})
     lk = m.get("luck") or 0
     txt = f"By point differential, a team like this would usually have about {round(m['w'] - lk)} wins; they have {m['w']}. "
     if not math.isnan(o.fum_rec) and o.fum_n >= 8:
-        txt += f"They've recovered {pc(o.fum_rec, 0)} of the {int(o.fum_n)} fumbles in their games. " + ("That's well above the coin-flip 50%, a bounce that won't last." if o.fum_rec > .6 else "That's well below 50%, the kind of bad luck that evens out." if o.fum_rec < .4 else "")
+        txt += f"They've recovered {pc(o.fum_rec, 0)} of the {int(o.fum_n)} fumbles in their games. " + ("That's well above half, and across the last ten seasons a team's recovery rate in the first half of a year has told you nothing about the second." if o.fum_rec > .6 else "That's well below half, and across the last ten seasons a team's recovery rate in the first half of a year has told you nothing about the second." if o.fum_rec < .4 else "")
     gap = o.third - LO["third"] - (o.early_succ - LO["early_succ"]) * 1.5
-    if abs(gap) > .05: txt += f" Their third-down rate ({pc(o.third)}) is {'better' if gap > 0 else 'worse'} than their early-down play would predict; third downs are notoriously streaky, so expect that to move."
+    if abs(gap) > .05: txt += f" Their third-down rate ({pc(o.third)}) is {'better' if gap > 0 else 'worse'} than their early-down play would predict; a gap like that usually narrows, because both numbers get pulled back toward average."
     bl.append({"p": txt.strip()})
     if not good:
         bl.append({"h": "What's working"})
@@ -274,12 +287,12 @@ def diagnosis_story(D, P, O, Dd, LO, LD, t, nm, story, NOW, mode):
         if len(tg) and tg.iloc[0].epa / tg.iloc[0].tg > .15: ok.append(f"{tg.iloc[0]['name']} has been productive ({sg(tg.iloc[0].epa / tg.iloc[0].tg, 2)} EPA a target)")
         if d.sacks >= Dd.sacks.quantile(.7): ok.append(f"the pass rush has {int(d.sacks)} sacks")
         if lk <= -1: ok.append("they've been unlucky in close games, and that tends to turn")
-        bl.append({"p": ("Not everything is broken: " + "; ".join(ok) + "." if ok else "Honestly, not much. This is a rebuild, not a tune-up.")})
+        bl.append({"p": ("Not everything is broken: " + "; ".join(ok) + "." if ok else "Not much, on these numbers. No unit is above average.")})
         bl.append({"h": "What would change things"})
-        fx_ = [f"fix the {srt[0][0].lower()}, the biggest leak at {sg(srt[0][1])} expected points a game"]
+        fx_ = [f"fix the {srt[0][0].lower()}, the biggest leak: {n1(abs(srt[0][1]))} expected points a game worse than average"]
         if any(b_[0] == "qb" for b_ in blame): fx_.append("find a quarterback; nothing else on this list matters as much in the long run")
-        if any(b_[0] == "line" for b_ in blame): fx_.append("protect the passer: a sack rate this high wrecks drives no matter who's throwing")
-        if not math.isnan(pr) and pr < -4: fx_.append("pass more on early downs, the cheapest fix there is")
+        if any(b_[0] == "line" for b_ in blame): fx_.append("protect the passer (or get the ball out faster), because a sack ends most drives")
+        if not math.isnan(pr) and pr < -4: fx_.append("pass more on early downs, which costs nothing")
         if o.go4_n >= 4 and o.go4 < O.go4_k.sum() / O.go4_n.sum() - .2: fx_.append("go for it on fourth-and-short")
         if rp > N * .8: fx_.append("clean up the penalties")
         bl.append({"p": "In order of impact: " + "; ".join(f"**{i + 1}.** {x}" for i, x in enumerate(fx_[:4])) + "."})
@@ -293,13 +306,15 @@ def diagnosis_story(D, P, O, Dd, LO, LD, t, nm, story, NOW, mode):
             if kd == "coach": parts.append(("the play-calling and decisions", w, "early downs, fourth downs, penalties"))
         if lk <= -1: parts.append(("close-game luck", -lk, f"about {round(-lk)} wins below their margin"))
         parts.sort(key=lambda r: -r[1]); seen = set(); parts = [p for p in parts if not (p[0] in seen or seen.add(p[0]))]
-        bl.append({"p": "If I had to split the blame, in order: " + "; ".join(f"**{cap(p[0])}** ({p[2]})" for p in parts[:4]) + "." if parts else "No single culprit stands out; it's a lot of small things."})
+        bl.append({"p": "Splitting the blame, biggest share first: " + "; ".join(f"**{cap(p[0])}** ({p[2]})" for p in parts[:4]) + "." if parts else "No single culprit stands out; it's a lot of small things."})
     else:
         risks = []
         if lk >= 1: risks.append(f"they've won about {round(lk)} more games than their margin suggests")
         if not math.isnan(o.fum_rec) and o.fum_rec > .6 and o.fum_n >= 8: risks.append(f"they've recovered {pc(o.fum_rec, 0)} of fumbles")
-        if srt[0][1] < -1: risks.append(f"their {srt[0][0].lower()} is a weakness ({sg(srt[0][1])} a game)")
-        bl.append({"p": ("What could derail it: " + "; ".join(risks) + "." if risks else "There's no obvious soft spot: the efficiency backs up the record.")})
+        if srt[0][1] < -1: risks.append(f"their {srt[0][0].lower()} is a weakness ({n1(abs(srt[0][1]))} expected points a game worse than average)")
+        if o.ints + o.fl >= (O.ints + O.fl).quantile(.75): risks.append(f"they've given the ball away {int(o.ints + o.fl)} times, more than most teams")
+        if d.ints >= Dd.ints.quantile(.85): risks.append(f"the defense has {int(d.ints)} interceptions, and interceptions carry over from one half of a season to the next less than almost anything else (r = {f2(LR('nfl', 'd_int') or 0)})")
+        bl.append({"p": ("What could derail it: " + "; ".join(risks) + "." if risks else "None of the usual warning signs are here: no weak unit, no fumble luck, no string of close wins.")})
     nl = nxt(D, t)
     if nl: bl.append({"p": nl})
     bl.append(learn())
@@ -308,6 +323,21 @@ def diagnosis_story(D, P, O, Dd, LO, LD, t, nm, story, NOW, mode):
     dek = ("EPA by unit, the quarterback, the line and the weapons, the coaching decisions, luck, and a verdict on who's to blame." if not good else
            "EPA by unit, the quarterback, the coaching decisions, and the risks.")
     return story(sid, "nfl", "deep", title, dek, bl, team=t, sub="diagnosis")
+
+
+def early_txt(P):
+    n = P[P.down.isin([1, 2]) & P.wp.between(.2, .8) & (P.qtr <= 3) & P.play_type.isin(["pass", "run"]) & P.epa.notna()]
+    a, b = n[n.qb_dropback == 1].epa.mean(), n[n.qb_dropback != 1].epa.mean()
+    return (f"Early downs with the score close are when a staff shows its hand, because nothing is forcing it to throw. League-wide this season those dropbacks have been worth {sg(a, 3)} expected points each and those runs {sg(b, 3)}, "
+            + ("so the average team gives something up every time it hands off. That doesn't mean never run. It means a team needs a good reason to run more than most." if a > b else "so this year the usual edge for passing hasn't been there."))
+
+
+def go_txt(P):
+    """what going for it and kicking have been worth across the league this season, on the same fourth-and-shorts"""
+    f = P[(P.down == 4) & (P.ydstogo <= 2) & (P.yardline_100 <= 60) & P.epa.notna()]
+    go, k = f[f.play_type.isin(["pass", "run"])], f[f.play_type.isin(["punt", "field_goal"])]
+    return (f"The whole league is a decent test of that choice. On these fourth-and-shorts this season, teams that went for it converted {pc(go.fourth_down_converted.fillna(0).mean(), 0)} of the time and averaged {sg(go.epa.mean(), 2)} expected points a try. "
+            f"Teams that kicked averaged {sg(k.epa.mean(), 2)}. Coaches pick their spots, so that isn't a clean experiment, but going for it also came out ahead in every season from 2016 to 2025. The call belongs to one person, the head coach.")
 
 
 # ------------------------------------------------------------------------------------------------ hidden
@@ -335,20 +365,18 @@ def hidden_story(D, P, O, Dd, LO, LD, nm, story, NOW, used, skip=()):
     lk = m.get("luck") or 0
     if kind == "fumble":
         bl.append({"p": f"There have been {int(o.fum_n)} fumbles in {poss_(Ts)} games this season, theirs and their opponents'. They've recovered {pc(x, 0)} of them. The league average is {pc(mu, 0)}."})
-        bl.append({"p": "Here's why that matters: who recovers a loose ball is close to a coin flip. Teams don't have a repeatable skill for it, and year to year, fumble recovery rates bounce around 50% at random. "
-                        "Forcing fumbles is a skill; falling on them mostly isn't. So a team far from 50% has either been gifted possessions or robbed of them."})
+        bl.append({"p": f"Who falls on a loose ball is close to a coin flip. We checked it on the last {LN('nfl') or 10} seasons: the correlation between a team's recovery rate in the first half of a year and in the second half "
+                        f"is {f2(LR('nfl', 'o_fum_rec') or 0)}, which is to say none. Forcing fumbles may be a skill. Landing on them isn't, so a team this far from half has been handed possessions, or robbed of them."})
         swing = (x - .5) * o.fum_n
         bl.append({"stats": [["Fumbles in their games", str(int(o.fum_n)), ""], ["Recovered", pc(x, 0), f"league {pc(mu, 0)}"], ["Extra possessions", sg(swing, 0), "vs a coin flip"]]})
         bl.append({"h": "What it's worth"})
         bl.append({"p": f"Compared with a coin flip, that's about {abs(round(swing))} possessions {'gained' if swing > 0 else 'lost'}. A turnover is worth roughly four to five points in expected points, so that's on the order of "
-                        f"{round(abs(swing) * 4.5)} points over the season, about {n1(abs(swing) * 4.5 / max(o.games, 1))} a game. In a league where a third of games are decided by a field goal or less, that's real."})
-        bl.append({"p": f"For the full picture: {Ts} are {m['rec']} with a point differential of {sg(m['mov'])} a game. "
-                        + (f"Their record is about {round(abs(lk))} wins {'better' if lk > 0 else 'worse'} than their margin suggests, and the loose balls are part of why." if abs(lk) >= 1 else "")})
+                        f"{round(abs(swing) * 4.5)} points over the season, about {n1(abs(swing) * 4.5 / max(o.games, 1))} a game. {close3(D)} NFL games this season have been decided by a field goal or less, so that's enough to flip one."})
+        if abs(lk) >= 1 and (lk > 0) == (swing > 0): bl.append({"p": f"Their record is about {round(abs(lk))} win{'s' if round(abs(lk)) > 1 else ''} {'better' if lk > 0 else 'worse'} than their point margin suggests, and the loose balls are probably part of why."})
     elif kind == "fourth":
         lg4 = O.go4_k.sum() / O.go4_n.sum()
-        bl.append({"p": f"On fourth-and-2 or shorter at the 40 or closer, {Ts} have gone for it {int(o.go4_k)} times out of {int(o.go4_n)}: {pc(x, 0)}. The league as a whole goes {pc(lg4, 0)} of the time."})
-        bl.append({"p": "This is the decision analytics settled years ago. In that part of the field, a team converts fourth-and-short a little better than half the time, and the points gained from keeping the drive alive "
-                        "outweigh the points from a field goal or the field position from a punt. Teams have gotten much more aggressive, but there's still a wide range, and it comes down to one person: the head coach."})
+        bl.append({"p": f"On fourth-and-2 or shorter, anywhere past their own 40, {Ts} have gone for it {int(o.go4_k)} times out of {int(o.go4_n)}: {pc(x, 0)}. The league as a whole goes {pc(lg4, 0)} of the time."})
+        bl.append({"p": go_txt(P)})
         f4 = P[(P.posteam == t) & (P.down == 4) & (P.ydstogo <= 2) & (P.yardline_100 <= 60) & P.play_type.isin(["pass", "run"])]
         conv = f4.fourth_down_converted.fillna(0).sum()
         bl.append({"stats": [["Went for it", f"{int(o.go4_k)} of {int(o.go4_n)}", f"league {pc(lg4, 0)}"], ["Converted", f"{int(conv)} of {len(f4)}", ""], ["Their rank", f"{ordn(rk(O, t, 'go4')[0])} of {N}", "in aggressiveness"]]})
@@ -356,14 +384,13 @@ def hidden_story(D, P, O, Dd, LO, LD, nm, story, NOW, used, skip=()):
         if len(kicks):
             bl.append({"p": f"The times they didn't go: {plural(int((kicks.play_type == 'punt').sum()), 'punt')} and {plural(int((kicks.play_type == 'field_goal').sum()), 'field goal attempt')} on fourth-and-short in that part of the field"
                             + (f", including a punt from the opponent's {int(kicks[kicks.play_type == 'punt'].yardline_100.min())}." if (kicks.play_type == 'punt').any() and kicks[kicks.play_type == 'punt'].yardline_100.min() <= 45 else ".")})
-        bl.append({"p": ("Being this aggressive is worth something like half a win to a win over a season by most estimates, and it also shapes the whole offense: a team that knows it has four downs can call plays differently on third." if hi else
-                         "Being this conservative costs real points over a season, by most estimates somewhere around half a win to a win. It's one of the few choices that's entirely in the staff's hands.")})
+        bl.append({"p": ("It changes third down too. A team that knows it has a fourth down in its pocket can run on 3rd-and-4." if hi else
+                         "Few things in football are this much in a staff's own hands. Nobody has to get faster or healthier for this number to change.")})
     elif kind == "proe":
         rr = rk(O, t, 'proe')[0] if hi else N + 1 - rk(O, t, 'proe')[0]
         bl.append({"p": f"On first and second down, with the game still in the balance, {Ts} pass {n1(abs(x))} percentage points {'more' if x > 0 else 'less'} often than an average team would in the same situations. "
                         f"That's {('the most' if hi else 'the least') if rr == 1 else ordn(rr) + ('-most' if hi else '-least')} pass-heavy approach in the league."})
-        bl.append({"p": "This is the play-calling fingerprint analysts watch most. For years the numbers have shown that passing on early downs produces more expected points than running, on average, across the league. "
-                        "Teams that 'establish the run' on first down tend to put themselves in third-and-long. That doesn't mean every team should pass every down; it means the default should lean pass."})
+        bl.append({"p": early_txt(P)})
         bl.append({"stats": [["Pass EPA", sg(o.pass_epa, 3), f"{ordn(rk(O, t, 'pass_epa')[0])} of {N}"], ["Rush EPA", sg(o.rush_epa, 3), f"{ordn(rk(O, t, 'rush_epa')[0])} of {N}"], ["Early-down success", pc(o.early_succ), ""]]})
         bl.append({"p": (f"Is it working? Their passes produce {sg(o.pass_epa, 3)} EPA per dropback and their runs {sg(o.rush_epa, 3)} per carry. " +
                          ("The passing game is clearly the better option, so leaning on it is the right call." if o.pass_epa > o.rush_epa + .05 and hi else
@@ -374,36 +401,48 @@ def hidden_story(D, P, O, Dd, LO, LD, nm, story, NOW, used, skip=()):
         if len(nd):
             pe = nd[nd.qb_dropback == 1].epa.mean(); re_ = nd[nd.qb_dropback != 1].epa.mean()
             bl.append({"p": f"In exactly those situations (early downs, game in the balance), their dropbacks have averaged {sg(pe, 3)} EPA and their runs {sg(re_, 3)}. "
-                            f"Each early-down play moved from a run to a pass has been worth about {sg(pe - re_, 3)} expected points for this offense."})
+                            f"That's a gap of {n1(abs(pe - re_), 3)} a play in favor of {'throwing' if pe > re_ else 'running'} (more passing would also mean defenses expecting it, so don't read it as free points)."})
     elif kind == "redzone":
         bl.append({"p": f"{Tf} score touchdowns on {pc(x)} of their trips inside the 20. The league average is {pc(mu)}. Over {int(o.rz_n)} red-zone trips, that's "
                         f"about {abs(round((x - mu) * o.rz_n))} touchdowns {'more' if hi else 'fewer'} than an average team would have."})
-        bl.append({"p": "Every red-zone trip that ends in a field goal instead of a touchdown costs four points. Red-zone efficiency is the difference between a good offense and a scoring offense, but it's also "
-                        "streakier than people think: the sample is small, and it tends to move toward how well a team moves the ball everywhere else."})
+        bl.append({"p": f"Settling for three instead of seven costs four points every time. It's also one of the least reliable numbers in football. Over the last {LN('nfl') or 10} seasons, a team's touchdown rate in the first half of a year had a correlation "
+                        f"of only {f2(LR('nfl', 'o_rz') or 0)} with its rate in the second half. How well it moved the ball everywhere else did a better job of predicting it ({f2(LR('nfl', 'o_epa_to_rz') or 0)})."})
         bl.append({"p": f"Everywhere else, their offense is at {sg(o.epa, 3)} EPA per play ({ordn(rk(O, t, 'epa')[0])} of {N}). "
                         + ("So the red zone is running ahead of the rest of the offense, which usually means it cools off." if hi and rk(O, t, 'epa')[0] > N / 3 else
                            "So the red zone is lagging behind the rest of the offense, which usually means it improves." if not hi and rk(O, t, 'epa')[0] < 2 * N / 3 else
-                           "The red zone matches the rest of the offense, so this is probably who they are.")})
+                           "That fits the rest of the offense, so some of this is real, even if the exact number isn't.")})
         bl.append({"p": f"In points: about {abs(round((x - mu) * o.rz_n * 4))} over the season, roughly {n1(abs((x - mu) * o.rz_n * 4) / o.games)} a game."})
+        z20 = P[(P.posteam == t) & (P.yardline_100 <= 20) & P.play_type.isin(["pass", "run"]) & P.epa.notna()]; al = P[(P.yardline_100 <= 20) & P.play_type.isin(["pass", "run"]) & P.epa.notna()]
+        if len(z20) >= 40:
+            td = z20[z20.touchdown.fillna(0) == 1]; who = pd.concat([td[td.pass_touchdown == 1].receiver_player_id, td[td.rush_touchdown == 1].rusher_player_id]).dropna().value_counts().head(3)
+            bl.append({"p": f"Inside the 20 they throw on {pc((z20.qb_dropback == 1).mean(), 0)} of plays (league {pc((al.qb_dropback == 1).mean(), 0)}) and average {sg(z20[z20.qb_dropback == 1].epa.mean(), 2)} EPA when they do, {sg(z20[z20.qb_dropback != 1].epa.mean(), 2)} when they run."
+                            + (" The most touchdowns from there: " + "; ".join(f"{nm.get(str(i), '')} ({int(v)})" for i, v in who.items() if nm.get(str(i))) + "." if len(who) else "")})
     elif kind == "penalty":
         bl.append({"p": f"{Tf} are flagged {n1(x)} times a game for {n1(o.pen_yds_g)} yards, {'the most' if hi and rk(O, t, 'pen_g')[0] == 1 else 'the fewest' if not hi and rk(O, t, 'pen_g', False)[0] == 1 else 'among the most' if hi else 'among the fewest'} in the league (average {n1(mu)})."})
-        bl.append({"p": "Penalties are the most direct measure of discipline, and they're expensive: a holding call wipes out a gain and puts the offense behind schedule; a defensive pass interference can be a 40-yard gift. "
-                        "Some penalties come with an aggressive style (a pass rush that jumps the snap, corners who play tight), but year over year, the most-penalized teams tend to be the less disciplined ones."})
+        bl.append({"p": f"A hold wipes out a gain and leaves the offense 20 yards from the sticks. A pass interference call can hand over 40 yards at once. How much of it is a team's character? Some: over the last {LN('nfl') or 10} seasons, "
+                        f"flags per game in the first half of a year had a correlation of {f2(LR('nfl', 'o_pen_g') or 0)} with the second half. There's a habit in there, with a lot of officiating and luck on top."})
         pen = P[(P.penalty == 1) & (P.penalty_team == t)]
         if "penalty_type" in P.columns and len(pen):
             top = pen.penalty_type.value_counts().head(3)
-            bl.append({"p": "The most common flags: " + "; ".join(f"{k.lower()} ({v})" for k, v in top.items()) + "."})
+            ex = pen.epa.where(pen.posteam == t, -pen.epa).dropna(); al = P[(P.penalty == 1) & P.penalty_team.notna() & P.epa.notna()]; ae = al.epa.where(al.posteam == al.penalty_team, -al.epa)
+            bl.append({"p": "The most common flags: " + "; ".join(f"{k.lower()} ({v})" for k, v in top.items()) + f". On average, a play with a flag on them has cost {n1(-ex.mean(), 2)} expected points (league {n1(-ae.mean(), 2)}). "
+                            f"Add up all {len(pen)} and it comes to {n1(-ex.sum() / o.games)} points a game, against {n1(-ae.sum() / O.games.sum())} for the average team."})
     elif kind == "third":
         bl.append({"p": f"{Tf} convert {pc(o.third)} of their third downs ({ordn(rk(O, t, 'third')[0])} of {N}). On first and second down, their success rate is {pc(o.early_succ)} ({ordn(rk(O, t, 'early_succ')[0])}). "
                         f"Those two numbers usually travel together, and for {Ts} they don't."})
-        bl.append({"p": "Analysts noticed years ago that third-down performance is much less stable than early-down performance. An offense that's good on first and second down tends to stay good; an offense that's living "
-                        "on third-down conversions tends to come back to earth, and vice versa. So when the two disagree, the early downs are the better guide."})
-        bl.append({"p": ("Their third-down rate is running ahead of their early downs, which means some of their success is likely to fade." if hi else
-                         "Their third-down rate is lagging behind their early downs, which means better days are likely ahead on the money down.")})
+        bl.append({"p": f"So which one should you believe? Both, about equally. Over the last {LN('nfl') or 10} seasons, a team's third-down rate in the second half of the year was predicted just as well by its early-down success in the first half "
+                        f"(a correlation of {f2(LR('nfl', 'o_early_to_third') or 0)}) as by its own third-down rate ({f2(LR('nfl', 'o_third') or 0)}). When the two disagree, the best guess is somewhere in between."})
+        bl.append({"p": ("Their third-down rate is running ahead of their early downs, so some of it should fade." if hi else
+                         "Their third-down rate is lagging behind their early downs, so it should pick up.")})
+        td3 = P[(P.down == 3) & P.play_type.isin(["pass", "run"])]; mine = td3[td3.posteam == t]
+        bk = lambda d: [d[d.ydstogo <= 3], d[d.ydstogo.between(4, 7)], d[d.ydstogo >= 8]]
+        cv = lambda d: d.third_down_converted.fillna(0).mean()
+        if len(mine) >= 60:
+            bl.append(table(["Third down and...", "Tries", "Converted", "League"], [[lab, str(len(a)), pc(cv(a), 0) if len(a) else "-", pc(cv(b), 0)] for lab, a, b in zip(("3 or less", "4 to 7", "8 or more"), bk(mine), bk(td3))]))
+            bl.append({"p": f"Distance is the first thing to check, because third-and-2 and third-and-11 are different jobs. Their average third down is {n1(mine.ydstogo.mean())} yards to go; the league's is {n1(td3.ydstogo.mean())}."})
     elif kind == "explosive_d":
         bl.append({"p": f"{pc(x)} of the plays run against {poss_(Ts)} defense go for big gains (passes of 20+ yards, runs of 10+). The league average is {pc(mu)}."})
-        bl.append({"p": "Explosive plays are where games swing. A defense can win most snaps and still lose the game if it gives up three or four chunk plays; a defense that never gives up the big one forces offenses "
-                        "to string together long drives, and long drives stall."})
+        bl.append({"p": "A defense can win most snaps and still lose if it gives up three or four of these. A defense that doesn't give them up makes the offense go 75 yards the slow way, and there are a lot of places to stall on the way."})
         bl.append({"p": f"Overall they allow {sg(d.epa, 3)} EPA per play ({ordn(rk(Dd, t, 'epa', False)[0])} of {N}); {sg(d.pass_epa, 3)} per dropback and {sg(d.rush_epa, 3)} per run."})
     # the rest of the picture, whether it matters, what to watch
     q = qbs(P, t, nm)
@@ -416,14 +455,14 @@ def hidden_story(D, P, O, Dd, LO, LD, nm, story, NOW, used, skip=()):
         cr = float(np.corrcoef(vv, marg.reindex(vv.index))[0, 1])
         bl.append({"h": "Does it matter for winning?"})
         bl.append({"p": f"Across the league this season, this number's correlation with point differential is {n1(cr, 2)} (1 would mean it moves perfectly with winning margin, 0 not at all). "
-                        + ("That's a strong link: it's one of the things separating good teams from bad ones." if abs(cr) >= .5 else "That's a real but partial link." if abs(cr) >= .25 else
-                           "That's a weak link this season, which is exactly why it flies under the radar; for a team this far from the pack, it still adds up.")})
+                        + ("That's a strong link." if abs(cr) >= .5 else "That's a real but partial link." if abs(cr) >= .25 else
+                           "That's next to nothing. Plenty of teams win without it, so this describes how they play more than why they win or lose." if abs(cr) < .1 else "That's a weak link. Plenty of teams win without it, so treat this as one piece of a team and not the explanation for its record.")})
     watch = {"fumble": "Watch the loose balls. If they start recovering closer to half, the turnover margin (and maybe the record) moves with it.",
-             "fourth": "Watch the next fourth-and-short in plus territory. It's one decision a week, and over a season those decisions add up to a win or more.",
+             "fourth": "Watch the next fourth-and-short past midfield. It comes up about once a week.",
              "proe": f"Watch first down. Their early-down success rate is {pc(o.early_succ)}; if it slips while they keep {'passing' if hi else 'running'} at this rate, the play-calling will draw questions.",
              "redzone": f"Watch the red-zone trips. A touchdown rate of {pc(x)} on {int(o.rz_n)} trips can move a lot in a few games.",
              "penalty": "Watch the pre-snap flags (false starts, offsides, delay of game): they're the purest discipline penalties, and the easiest to fix.",
-             "third": "Watch third-and-medium. That's where the gap between their early downs and their third downs will close, one way or the other.",
+             "third": "Watch third-and-medium, where there's the most room for the rate to move.",
              "explosive_d": "Watch the deep shots against them. Two or three big plays a game is the difference between a good defense and a leaky one."}[kind]
     bl.append({"h": "What to watch"}); bl.append({"p": watch})
     # compare + last
@@ -432,22 +471,26 @@ def hidden_story(D, P, O, Dd, LO, LD, nm, story, NOW, used, skip=()):
            "penalty": (O, "pen_g", lambda v: n1(v)), "third": (O, "gap3", lambda v: sg(100 * v)), "explosive_d": (Dd, "expl", lambda v: pc(v))}[kind]
     Sx, kk, fmt = key
     top = Sx[kk].dropna().sort_values(ascending=not hi).head(5)
-    bl.append(table(["Rank", "Team", "Value"], [[str(i + 1), D["teams"][k]["s"] if k in D["teams"] else k, fmt(v)] for i, (k, v) in enumerate(top.items())]))
-    bl.append({"p": f"That's {n1(zz)} standard deviations from the middle of the league."})
+    bl.append(table(["", "Team", "Value"], [[str(i + 1), D["teams"][k]["s"] if k in D["teams"] else k, fmt(v)] for i, (k, v) in enumerate(top.items())]))
+    full_ = Sx[kk].dropna().sort_values(ascending=not hi); pct_ = kind in ("fumble", "fourth", "redzone", "third", "explosive_d")
+    bl.append({"chart": {"type": "bars", "title": {"fumble": "Share of fumbles recovered", "fourth": "How often teams go for it on fourth-and-short", "proe": "Early-down passing against expectation", "redzone": "Red-zone trips that end in a touchdown", "penalty": "Penalties a game",
+                                                   "third": "Third downs against what early downs predict", "explosive_d": "Big plays allowed"}[kind] + ", all " + str(len(full_)) + " teams", "y": "percentage points" if kind in ("proe", "third") else "percent" if pct_ else "a game", "of": "team",
+                         "bars": [{"x": k, "v": round(float(v) * (100 if pct_ else 1), 1), "hi": k == t, "tip": f"{D['teams'][k]['s'] if k in D['teams'] else k}: {fmt(v)}"} for k, v in full_.items()]}})
+    bl.append({"p": f"That's {n1(abs(x - mu) / sd)} standard deviations from the middle of the league. In a group of 32, you'd expect the most extreme team to be a little over 2 away just by chance, so {'this is a real outlier' if abs(x - mu) / sd >= 2.6 else 'keep that in mind before reading too much into it'}."})
     bl.append({"h": "Will it last?"})
-    bl.append({"p": {"fumble": "No. Fumble recovery is about as close to pure luck as football gets. Expect it to drift toward 50%.",
-                     "fourth": "Yes, as long as the same coach is making the calls. It's a philosophy, not a streak.",
-                     "proe": "Yes: play-calling tendencies are among the most stable things in football.",
-                     "redzone": "Partly. Red-zone rates swing a lot in small samples and tend to move toward how well a team moves the ball elsewhere.",
-                     "penalty": "Mostly. Discipline (or the lack of it) carries from week to week.",
-                     "third": "History says the gap closes: third-down rates move toward what the early downs say.",
-                     "explosive_d": "Partly. Explosive plays are streaky, but scheme and speed in the secondary are stable."}[kind]})
+    bl.append({"p": {"fumble": "No. Expect the next loose balls to split about evenly, whatever happened to the last ones.",
+                     "fourth": "Less surely than you'd think. These spots come up about once a game, so the rate jumps around: " + (f"the correlation between a team's first half and second half of a season is {f2(LR('nfl', 'o_go4') or 0)}. The coach's preference is real, the exact percentage isn't settled."),
+                     "proe": f"Mostly. Of everything we've tested, few football numbers hold up as well from one half of a season to the next (a correlation of {f2(LR('nfl', 'o_proe') or 0)} over the last {LN('nfl') or 10} years).",
+                     "redzone": "Probably not at this level. The offense everywhere else on the field is the better guide.",
+                     "penalty": "Some of it. Expect them to stay on the same side of average, but closer to it.",
+                     "third": "The gap, probably not. Expect the third-down rate and the early-down rate to meet somewhere in the middle.",
+                     "explosive_d": f"Partly. The correlation between a defense's first and second half on this number is {f2(LR('nfl', 'd_expl') or 0)} over the last {LN('nfl') or 10} seasons: a real tendency with a lot of noise."}[kind]})
     good_side = {"fumble": hi, "fourth": hi, "proe": hi, "redzone": hi, "penalty": not hi, "third": hi, "explosive_d": not hi}[kind]
     bl.append({"h": "The good and the bad"})
-    bl.append({"p": "**The good:** " + {"fumble": ("those possessions are banked" if hi else "the bounces should start going their way"), "fourth": ("they're squeezing extra points out of every game" if hi else "it's the easiest fix in football: just go for it"),
-                                         "proe": ("they're playing the percentages" if hi else "there's an easy fix sitting in the play sheet"), "redzone": ("they're cashing in their chances" if hi else "the offense moves the ball; the finishing should follow"),
+    bl.append({"p": "**The good:** " + {"fumble": ("those possessions are banked" if hi else "the bounces should start going their way"), "fourth": ("every extra down is another chance to score" if hi else "it can change this Sunday, with no roster move at all"),
+                                         "proe": ("they're playing the percentages" if hi else "nothing about the roster has to change to fix it"), "redzone": ("they're cashing in their chances" if hi else "the offense moves the ball; the finishing should follow"),
                                          "penalty": ("they don't beat themselves" if not hi else "it's fixable without changing a single player"), "third": ("they've converted when it counted" if hi else "better third-down luck is likely ahead"),
-                                         "explosive_d": ("offenses have to earn every yard" if not hi else "it's a specific problem, and specific problems can be schemed around")}[kind] + "."})
+                                         "explosive_d": ("offenses have to earn every yard" if not hi else "the rest of the defense may be better than the points allowed suggest")}[kind] + "."})
     bl.append({"p": "**The bad:** " + {"fumble": ("luck runs out" if hi else "those lost possessions don't come back"), "fourth": ("variance: a couple of failed tries in big spots will draw criticism" if hi else "they're leaving points on the field every week"),
                                         "proe": ("predictability can be exploited if the passing game isn't good enough" if hi else "they're making life harder than it needs to be"), "redzone": ("it probably won't hold" if hi else "it's costing them four points at a time"),
                                         "penalty": ("it's a habit, and habits are hard to break mid-season" if hi else "discipline alone doesn't win games"), "third": ("it's the part of their game most likely to slip" if hi else "it's been costing them drives"),
@@ -458,15 +501,34 @@ def hidden_story(D, P, O, Dd, LO, LD, nm, story, NOW, used, skip=()):
     title = {"fumble": f"{cap(Ts)} have been the {'luckiest' if hi else 'unluckiest'} team in the NFL with loose balls",
              "fourth": f"{cap(Ts)} are the NFL's {'most aggressive' if hi else 'most cautious'} fourth-down team. Here's what it's worth",
              "proe": f"{cap(Ts)} {'pass' if hi else 'run'} more on early downs than almost anyone. Is it working?",
-             "redzone": f"The red-zone number that explains {Ts}",
-             "penalty": f"{cap(Ts)} and the penalty problem nobody's talking about" if hi else f"{cap(Ts)} are the NFL's most disciplined team. Here's what it's worth",
-             "third": f"{poss_(cap(Ts))} third downs are {'too good' if hi else 'too bad'} to last. Here's why",
+             "redzone": f"{cap(Ts)} in the red zone: {pc(x, 0)} touchdowns, and why that number moves",
+             "penalty": f"{cap(Ts)} keep getting flagged. Here's what it's costing" if hi else f"{cap(Ts)} are the NFL's most disciplined team. Here's what it's worth",
+             "third": f"{poss_(cap(Ts))} third downs don't match the rest of their offense. Which one is real?",
              "explosive_d": f"{poss_(cap(Ts))} defense {'gives up' if hi else 'never gives up'} the big play. Here's what it means"}[kind]
-    dek = {"fumble": f"{pc(x, 0)} of fumbles recovered. Why that's mostly luck, and what it's worth.", "fourth": f"{int(o.go4_k)} of {int(o.go4_n)} on fourth-and-short in go territory. The coaching decision that settles games.",
+    dek = {"fumble": f"{pc(x, 0)} of fumbles recovered. Why that's mostly luck, and what it's worth.", "fourth": f"{int(o.go4_k)} of {int(o.go4_n)} on fourth-and-short past their own 40. What going for it has been worth this season.",
            "proe": f"{sg(x)} points of early-down pass rate over expected. The play-calling fingerprint, and whether it works.", "redzone": f"Touchdowns on {pc(x)} of red-zone trips. What it's worth, and whether it lasts.",
-           "penalty": f"{n1(x)} flags a game. What it costs.", "third": "Third-down conversions against early-down success: why the gap closes.", "explosive_d": f"{pc(x)} of plays against them go for big gains."}[kind]
+           "penalty": f"{n1(x)} flags a game. What it costs.", "third": "Third-down conversions against early-down success: which one to believe.", "explosive_d": f"{pc(x)} of plays against them go for big gains."}[kind]
     return story(sid, "nfl", "deep", title, dek, bl, team=t, sub="hidden", fact=f"{kind}-{t}")
 
+
+
+def lasting(off):
+    """what an offense or a defense keeps from one half of a season to the next, measured"""
+    k = "o_" if off else "d_"; v = lambda q: LR("nfl", k + q) or 0; n = LN("nfl") or 10
+    if off: return (f"We split each of the last {n} seasons in half and asked how well the first half predicted the second (1 is perfectly, 0 is not at all). EPA per play came out at {f2(v('epa'))}, success rate {f2(v('succ'))}, passing {f2(v('pass_epa'))}, "
+                    f"rushing {f2(v('rush_epa'))}, third downs {f2(v('third'))}, red-zone touchdowns {f2(v('rz'))} and interceptions {f2(v('int'))}. An offense mostly keeps being what it was. Its red-zone rate and its interceptions are close to starting over.")
+    return (f"Less than you'd expect. We split each of the last {n} seasons in half and asked how well the first half predicted the second (1 is perfectly, 0 is not at all). For defenses, success rate came out at {f2(v('succ'))}, EPA per play {f2(v('epa'))}, pass defense {f2(v('pass_epa'))}, "
+            f"run defense {f2(v('rush_epa'))}, sack rate {f2(v('sack'))}, third downs {f2(v('third'))} and interceptions {f2(v('int'))}. Offense carries over better than any of them ({f2(LR('nfl', 'o_epa') or 0)}).")
+
+
+def passrun(off, pe, ru):
+    """which half of a unit is doing the work (or the damage), from the two parts in points a game against average"""
+    a, b = ("passing game", "run game") if off else ("pass defense", "run defense"); hi, lo = ((a, pe), (b, ru)) if pe >= ru else ((b, ru), (a, pe))
+    if hi[1] > .7 and lo[1] > .7: return f"Both halves are better than average, with the {hi[0]} worth more."
+    if hi[1] < -.7 and lo[1] < -.7: return f"Both halves are worse than average, and the {lo[0]} is costing more."
+    if hi[1] > .7: return f"The {hi[0]} is carrying this. The {lo[0]} is {'a problem' if lo[1] < -.7 else 'about average'}."
+    if lo[1] < -.7: return f"The damage is in the {lo[0]}. The {hi[0]} is about average."
+    return "Neither half is far from average."
 
 
 # ------------------------------------------------------------------------------------------------ a unit: the offense or the defense
@@ -476,10 +538,10 @@ def unit_story(D, P, O, Dd, LO, LD, t, nm, story, NOW, side, best):
     r = rk(X, t, "epa", high=off)[0]; word = "offense" if off else "defense"
     sid = f"deep-nfl-unit-{side}-{t}-{NOW.strftime('%Y%m%d')}"
     per_g = (x.epa - LX["epa"]) * x.plays / x.games * (1 if off else -1)
-    bl = [{"p": f"{Tf} {'gain' if off else 'allow'} {sg(x.epa, 3)} expected points per play, {ordn(r)} of {N} {'offenses' if off else 'defenses'}. Against an average {word}, that's worth {sg(per_g)} points a game."},
-          {"p": pick(sid + "h", (f"Points and yards can lie; expected points per play doesn't, because it accounts for down, distance and field position on every snap. Let's take {poss_(Ts)} {word} apart: the passing game, "
-                                 "the run game, the big plays, the money downs, the players and what lasts."),
-                     f"Here's the full breakdown of the {word}, snap by snap.")},
+    bl = [{"p": f"{Tf} {'gain' if off else 'allow'} {sg(x.epa, 3)} expected points per play, {ordn(r)} of {N} {'offenses' if off else 'defenses'}. That's {n1(abs(per_g))} points a game {'better' if per_g > 0 else 'worse'} than an average {word}."},
+          {"p": pick(sid + "h", (f"That number already accounts for down, distance and field position, so a 40-yard drive that ends in a punt doesn't get credit it didn't earn. Here's where {poss_(Ts)} {word} {'makes' if best == off else 'loses' if off else 'saves' if best else 'gives up'} its points: "
+                                 "through the air, on the ground, on big plays and on third down."),
+                     f"Where does it come from, and how much of it should carry over? {N} teams have been through the same math, so most of the numbers below come with a rank.")},
           {"stats": [["EPA per play", sg(x.epa, 3), f"{ordn(r)} of {N}"], ["Success rate", pc(x.succ), f"{ordn(rk(X, t, 'succ', high=off)[0])}"],
                      ["Explosive plays", pc(x.expl), f"{ordn(rk(X, t, 'expl', high=off)[0])}"], ["Third down", pc(x.third), f"{ordn(rk(X, t, 'third', high=off)[0])}"]]}]
     bl.append({"h": "Pass or run?"})
@@ -488,11 +550,10 @@ def unit_story(D, P, O, Dd, LO, LD, t, nm, story, NOW, side, best):
                          "note": "Positive helps the team. Sacks, scrambles and interceptions count in the passing numbers."}})
     bl.append({"p": f"{'Through the air' if off else 'Against the pass'}: {sg(x.pass_epa, 3)} EPA per dropback ({ordn(rk(X, t, 'pass_epa', high=off)[0])}), sacks on {pc(x.sack)} of dropbacks, interceptions on {pc(x.int)}. "
                     f"{'On the ground' if off else 'Against the run'}: {sg(x.rush_epa, 3)} EPA per run ({ordn(rk(X, t, 'rush_epa', high=off)[0])}), {pc(x.stuff)} of runs stopped at or behind the line. "
-                    + ("The passing game is the engine, which is how modern offenses win." if off and pe > re_ + 1 else "The run game is unusually valuable, which is rarer than people think." if off and re_ > pe else
-                       "Stopping the pass is the foundation, and that's the half of defense that matters most." if not off and pe > re_ + 1 else "It's built on stopping the run." if not off else "")})
+                    + passrun(off, pe, re_)})
     bl.append({"h": "Big plays and the money downs"})
     bl.append({"p": f"{pc(x.expl)} of plays {'go' if off else 'against them go'} for big gains (passes of 20+, runs of 10+; league {pc(LX['expl'])}). On third down {'they convert' if off else 'opponents convert'} {pc(x.third)} (league {pc(LX['third'])}), "
-                    f"and in the red zone {'they score touchdowns' if off else 'opponents score touchdowns'} on {pc(x.rz)} of trips. " + (f"Third-down rates are streaky; early-down success ({pc(x.early_succ)}) is the steadier read." )})
+                    f"and in the red zone {'they score touchdowns' if off else 'opponents score touchdowns'} on {pc(x.rz)} of trips. " + (f"On first and second down {'they succeed' if off else 'offenses succeed'} on {pc(x.early_succ)} of plays." )})
     ds, dl = drive_stats(P, "posteam" if off else "defteam")
     if t in ds.index:
         q_ = ds.loc[t]
@@ -505,8 +566,8 @@ def unit_story(D, P, O, Dd, LO, LD, t, nm, story, NOW, side, best):
     close_ = half[half.score_differential.abs() <= 8].epa.mean() if "score_differential" in half else float("nan")
     bl.append({"h": "First half, second half"})
     bl.append({"p": f"Before halftime the {word} is at {sg(h1, 3)} EPA per play; after it, {sg(h2, 3)}. "
-                    + ((("It gets better after halftime, a sign of a staff that adjusts well." if h2 > h1 + .04 else "It fades after halftime, which usually points at adjustments or depth." if h2 < h1 - .04 else "It's about the same in both halves.")) if off else
-                       ("It tightens up after halftime, a sign of good adjustments." if h2 < h1 - .04 else "It wears down after halftime." if h2 > h1 + .04 else "It's about the same in both halves."))
+                    + ((("It gets better after halftime." if h2 > h1 + .04 else "It fades after halftime." if h2 < h1 - .04 else "It's about the same in both halves.")) if off else
+                       ("It tightens up after halftime." if h2 < h1 - .04 else "It wears down after halftime." if h2 > h1 + .04 else "It's about the same in both halves."))
                     + (f" With the game within one score, it's {sg(close_, 3)} per play." if not math.isnan(close_) else "")})
     bl.append({"h": "The players"})
     if off:
@@ -517,7 +578,7 @@ def unit_story(D, P, O, Dd, LO, LD, t, nm, story, NOW, side, best):
         if len(ru):
             r0 = ru.iloc[0]; nm0 = nm.get(str(r0.rusher_player_id), r0["name"])
             bl.append({"p": f"The lead back, {nm0}, has {int(r0.n)} carries for {int(r0.yds)} yards at {sg(r0.epa, 3)} EPA per carry."
-                            + (f" At quarterback, {q.iloc[0]['name']} is the key: {sg(q.iloc[0].epa, 3)} EPA per dropback." if len(q) else "")})
+                            + (f" {q.iloc[0]['name']} has been worth {sg(q.iloc[0].epa, 3)} per dropback." if len(q) else "")})
     else:
         dd = P[(P.defteam == t)]
         full = lambda ser_id, ser_nm: pd.Series([nm.get(str(i), n_) for i, n_ in zip(ser_id, ser_nm)], dtype=object)
@@ -527,7 +588,7 @@ def unit_story(D, P, O, Dd, LO, LD, t, nm, story, NOW, side, best):
         hits = full(pd.concat([dd.qb_hit_1_player_id.dropna(), dd.qb_hit_2_player_id.dropna()]), pd.concat([dd.qb_hit_1_player_name.dropna(), dd.qb_hit_2_player_name.dropna()])).value_counts()
         txt = ""
         if len(sacks): txt += "The pass rush: " + "; ".join(f"{k} ({n1(v, 1).rstrip('0').rstrip('.')} sacks{', ' + str(int(hits.get(k, 0))) + ' QB hits' if hits.get(k, 0) else ''})" for k, v in sacks.head(3).items()) + ". "
-        if len(ints): txt += "The ball hawks: " + "; ".join(f"{k} ({v} INT{'s' if v > 1 else ''})" for k, v in ints.head(3).items()) + ". "
+        if len(ints): txt += "Interceptions: " + "; ".join(f"{k} ({v})" for k, v in ints.head(3).items()) + ". "
         txt += f"As a team: {int(x.sacks)} sacks and {int(x.ints + x.fl)} takeaways."
         bl.append({"p": txt})
     # game by game
@@ -541,13 +602,11 @@ def unit_story(D, P, O, Dd, LO, LD, t, nm, story, NOW, side, best):
         bl.append({"p": f"Better than an average {word} in {gd} of {len(gg)} games. Last three: {', '.join(sg(v, 2) for v in gg.epa.tail(3))} EPA per play."})
     bl.append({"h": "How it compares"})
     top5 = X.epa.sort_values(ascending=not (off == best)).head(5)
-    bl.append(table(["Rank", "Team", "EPA per play"], [[str(i + 1), D["teams"].get(k, {}).get("s", k), sg(v, 3)] for i, (k, v) in enumerate(top5.items())]))
+    bl.append(table(["Rank", "Team", "EPA per play"], [[str(i + 1 if best else N - i), D["teams"].get(k, {}).get("s", k), sg(v, 3)] for i, (k, v) in enumerate(top5.items())]))
     bl.append({"h": "What lasts"})
-    bl.append({"p": ("Passing efficiency is the most stable thing an offense does, and it follows the quarterback. Turnovers, red-zone rates and third downs swing the most. " if off else
-                     "Pass defense varies more from year to year than people expect, and turnovers swing the most of all; pressure and run defense are steadier. ")
-                    + f"For {Ts}, the parts to trust most: success rate ({pc(x.succ)}) and EPA per {'dropback' if off else 'dropback allowed'} ({sg(x.pass_epa, 3)})."})
+    bl.append({"p": lasting(off) + f" For {Ts}, that makes {'EPA per play' if off else 'success rate'} ({sg(x.epa, 3) if off else pc(x.succ)}, {ordn(r if off else rk(X, t, 'succ', high=off)[0])}) the number to hold on to."})
     bl.append({"h": "What it means"})
-    bl.append({"p": f"{sg(per_g)} points a game against an average {word} is worth roughly {n1(abs(per_g) * 17 / 35, 1)} wins over a 17-game season (about 35 points of margin is a win). {cap(Ts)} are {m['rec']} and {ordn(m['rk'])} in BFS Power."})
+    bl.append({"p": f"Being {n1(abs(per_g))} points a game {'better' if per_g > 0 else 'worse'} than an average {word} is worth about {n1(abs(per_g) * 17 / 35, 1)} {'wins' if per_g > 0 else 'losses'} over a 17-game season, at roughly 35 points of margin to a win. {cap(Ts)} are {m['rec']} and {ordn(m['rk'])} in BFS Power."})
     nl = nxt(D, t)
     if nl: bl.append({"p": nl})
     bl.append(learn())

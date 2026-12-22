@@ -529,6 +529,7 @@ main .pane{scroll-margin-top:100vh}
 .flbig{font-size:2.2rem}.thsw{display:flex;gap:4px}.thsw i{width:20px;height:44px;border-radius:6px}
 .lbx{list-style:none;padding:0;margin:10px 0;max-width:640px}.lbx li{display:grid;grid-template-columns:2.4em 1fr auto;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line)}
 .lbx li i{font:800 italic 1.1rem var(--cond);color:var(--mute);font-style:normal}.lbx li b{font:800 1.05rem var(--cond)}.lbx li.me{background:color-mix(in srgb,var(--acc) 10%,transparent);border-radius:10px}
+.lbyou{margin:10px 0 0;font-weight:600}.lbhow{max-width:640px;margin-top:14px;padding:14px 16px;border:1px solid var(--line);border-radius:12px}.lbhow h4{margin:0 0 6px;font:800 1.05rem var(--cond)}.lbhow p{margin:0 0 10px}.lbhow p:last-child{margin:0}.lbrec{width:100%;max-width:760px;margin-top:10px;border-collapse:collapse}.lbrec th,.lbrec td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}.lbrec small{color:var(--mute)}
 .lbx li:nth-child(1) i{color:#facc15}.lbx li:nth-child(2) i{color:#cbd5e1}.lbx li:nth-child(3) i{color:#d97706}
 .lbsel{margin-left:8px;background:var(--bg2);color:var(--ink);border:1px solid var(--line2);border-radius:10px;padding:5px 8px}
 .ptsb{display:inline-flex;align-items:baseline;gap:3px;border:1px solid var(--line2);border-radius:999px;padding:4px 10px;color:var(--ink);margin-right:6px}.ptsb b{font:800 italic 1rem var(--cond);color:var(--acc)}.ptsb small{color:var(--mute);font-size:.7rem}

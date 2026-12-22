@@ -36,6 +36,9 @@ def load(sport, season, sdv):
     pb = sdv(PLAYERBOX[sport], f"player_box_{season}", refresh=True)
     if tb is None or pb is None or not len(tb) or not len(pb): return None, None
     tb = tb[tb.season_type.isin([2, 3])].copy(); pb = pb[pb.season_type.isin([2, 3])].copy()
+    # a row without a game, team or player id (it happens in some seasons' files) can't be used, and must not stop the rest
+    tb = tb[pd.to_numeric(tb.game_id, errors="coerce").notna() & pd.to_numeric(tb.team_id, errors="coerce").notna() & pd.to_numeric(tb.opponent_team_id, errors="coerce").notna()].copy()
+    pb = pb[pd.to_numeric(pb.game_id, errors="coerce").notna() & pd.to_numeric(pb.team_id, errors="coerce").notna() & pd.to_numeric(pb.athlete_id, errors="coerce").notna()].copy()
     T = pd.DataFrame({"gid": tb.game_id.astype("int64").astype(str), "team": tb.team_id.astype("int64").astype(str),
                       "opp": tb.opponent_team_id.astype("int64").astype(str), "date": pd.to_datetime(tb.game_date),
                       "home": tb.team_home_away.astype(str).eq("home")})
@@ -46,6 +49,14 @@ def load(sport, season, sdv):
                  ("steals", "stl"), ("blocks", "blk")):
         T[k] = _n(tb, c).values
     if "total_turnovers" not in tb.columns: T["tov"] = _n(tb, "turnovers").values
+    # ESPN's "turnover points" are the points a team GAVE UP off its own turnovers in every season checked (2016-2027: they follow its own
+    # turnovers, r = 0.7, and not its opponents', r = 0.0). Here ptov means points a team SCORED off the other side's, so the two are swapped,
+    # but only while the data still says so.
+    if len(T) >= 60 and T.ptov.abs().sum() > 0:
+        q = T[["gid", "team", "tov", "ptov"]].merge(T[["gid", "team", "tov", "ptov"]], on="gid", suffixes=("", "_o")); q = q[q.team != q.team_o]
+        if q.ptov.corr(q.tov) > q.ptov.corr(q.tov_o):
+            m_ = q.drop_duplicates(["gid", "team"]).set_index(["gid", "team"]).ptov_o
+            T["ptov"] = [m_.get(k, 0.0) for k in zip(T.gid, T.team)]
     O = T.drop(columns=["opp", "date", "home"]).rename(columns=lambda c: c if c == "gid" else "o_" + c)
     T = T.merge(O, on="gid"); T = T[T.team != T.o_team].drop(columns=["o_team"])
     T = T[(T.pts > 0) & (T.o_pts > 0) & (T.fga > 0)].drop_duplicates(["gid", "team"])

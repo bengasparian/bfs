@@ -55,7 +55,7 @@ def log(D, t):
 FF = {  # factor: (own number, the opponent's side of it, is more better for the offense, how the offense reads, how the defense reads)
     "eFG%": ("shooting", True, "{O} {shoot} {ov} (effective field-goal percentage, {or_} in {lg})", "{D} let opponents shoot {dv} ({dr} at stopping it)"),
     "TOV%": ("ball security", False, "{O} {turn} it over on {ov} of possessions ({or_} in {lg})", "{D} {force} a turnover on {dv} ({dr})"),
-    "ORB%": ("the offensive glass", True, "{O} {get} back {ov} of their own misses ({or_} in {lg})", "{D} {give} up an offensive rebound on {dv} of opponents' misses ({dr} at preventing them)"),
+    "ORB%": ("the offensive glass", True, "{O} {get} back {ov} of {its} own misses ({or_} in {lg})", "{D} {give} up an offensive rebound on {dv} of opponents' misses ({dr} at preventing them)"),
     "FT/FGA": ("the foul line", True, "{O} {make} {ov} free throws per shot attempt ({or_} in {lg})", "{D} {allow} {dv} ({dr} at keeping teams off the line)"),
 }
 
@@ -84,7 +84,7 @@ def factor_edges(FT, o, d):
 
 def factor_line(FT, k, O, Dd, lg):
     ov, or_, _ = FT[(O.t, "o", k)]; dv, dr, _ = FT[(Dd.t, "d", k)]; w = FF[k]
-    f = dict(O=O.name, D=Dd.name, ov=fmt(k, ov), dv=fmt(k, dv), or_=ordn(or_), dr=ordn(dr), lg=lg, shoot=O.v("shoots", "shoot"), turn=O.v("turns", "turn"), force=Dd.v("forces", "force"),
+    f = dict(its=O.v("its", "their"), O=O.name, D=Dd.name, ov=fmt(k, ov), dv=fmt(k, dv), or_=ordn(or_), dr=ordn(dr), lg=lg, shoot=O.v("shoots", "shoot"), turn=O.v("turns", "turn"), force=Dd.v("forces", "force"),
              get=O.v("gets", "get"), give=Dd.v("gives", "give"), make=O.v("makes", "make"), allow=Dd.v("allows", "allow"))
     return cap(w[2].format(**f)) + "; " + w[3].format(**f).replace(" let ", Dd.v(" lets ", " let ")) + "."
 
@@ -251,7 +251,8 @@ def preview(sport, D, story, BX=None, four=None, F=None, ADV=None):
     lo, hi = 1 - pf - .05, 1 - pf + .05; X_ = [(min(x[6], 1 - x[6]), (x[4] > x[5]) == (x[6] < .5)) for x in D["games"] if x[6] is not None and x[4] is not None and x[4] != x[5]]
     X_ = [w for p_, w in X_ if lo <= p_ <= hi]
     B.append({"h": "How it could go the other way"})
-    x = f"A {pc(1 - pf)} chance is not a small one: it comes in about once every {n1(1 / (1 - pf))} games." if pf < .8 else f"{pc(1 - pf)} is a long shot, about one in {n1(1 / (1 - pf), 0)}."
+    pu = f"{100 - int(rnd(100 * pf, 0))}%"          # so the two chances add up to 100 as printed
+    x = f"A {pu} chance isn't a small one: it comes in about once every {n1(1 / (1 - pf))} games." if pf < .8 else f"{pu} is a long shot, about one in {n1(1 / (1 - pf), 0)}."
     if len(X_) >= 15: x += f" BFS has rated {len(X_)} underdogs within five points of that this season, and {sum(X_)} of them won ({pc(np.mean(X_))})."
     if path: x += f" For {dog.name}, the likeliest way there is to {path}."
     B.append({"p": x})

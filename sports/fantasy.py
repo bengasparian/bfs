@@ -154,7 +154,7 @@ def build_inseason(sport, season, players, settings, tg):
                          "pos": posmap.get(pl.get("defaultPositionId"), "?"), "el": sorted({slotmap[s] for s in pl.get("eligibleSlots", []) if s in slotmap}, key=list(slotmap.values()).index),
                          "inj": None if pl.get("injuryStatus") in (None, "ACTIVE", "NORMAL") else pl.get("injuryStatus"),
                          "own": r2((pl.get("ownership") or {}).get("percentOwned"), 1), "adp": r2((pl.get("ownership") or {}).get("averageDraftPosition"), 1),
-                         "gp": int(gp), **({"fo": [int(cur.get(NHL_FO[0], 0)), int(cur.get(NHL_FO[1], 0))]} if sport == "nhl" and cur.get(NHL_FO[0], 0) + cur.get(NHL_FO[1], 0) > 0 else {}), "grp": gname, "rate": rate, "fp": fp, "fp_s": points_of(srate, pts_items) if gp else None,
+                         "gp": int(gp), **({"gl": int(gl), "ml": r2(l15.get(40, 0.0) / gl, 1)} if sport == "nba" and gl >= 1 else {"gl": int(gl)} if gl >= 1 else {}), **({"fo": [int(cur.get(NHL_FO[0], 0)), int(cur.get(NHL_FO[1], 0))]} if sport == "nhl" and cur.get(NHL_FO[0], 0) + cur.get(NHL_FO[1], 0) > 0 else {}), "grp": gname, "rate": rate, "fp": fp, "fp_s": points_of(srate, pts_items) if gp else None,
                          "fp_l15": points_of({sid: (l15.get(sid, 0.0) / gl if sid not in AVG else l15.get(sid, 0.0)) for sid in ids}, pts_items) if gl >= 2 else None,
                          "fp_e": points_of({sid: proj.get(sid, 0.0) / gpj for sid in ids}, pts_items) if gpj >= 1 else None,
                          "ros": fp * tm.get("left", 0) * min(avail, 1.0) if tm else None, "left": tm.get("left"),

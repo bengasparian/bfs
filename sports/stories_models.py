@@ -201,7 +201,7 @@ def regress_story(sport, D, story, NOW):
     u = UNIT[sport]; wk = NOW.isocalendar()[1]
     big = max(pts, key=lambda p: p[1])
     P = [{"x": round(p[1], 2), "y": round(p[2], 2), "label": D["teams"][p[0]].get("ab") or nm(D, p[0]), "hi": p[0] in up + down, "id": p[0]} for p in pts]
-    ex = 10 if u == "points" else 1; the_l = ("" if sport in ("ncaam", "ncaaf") else "the ") + LEAGUE[sport]
+    ex = (10 if big[1] >= 10 else 5) if u == "points" else 1 if big[1] >= 1 else .5; the_l = ("" if sport in ("ncaam", "ncaaf") else "the ") + LEAGUE[sport]
     # how sure is that slope, and is it normal? (past seasons at the same half length: research/bt_carry.py)
     bse = se / math.sqrt(((x - x.mean()) ** 2).sum()); lo, hi = b1 - 2 * bse, b1 + 2 * bse; half = float(np.mean([p[3] // 2 for p in pts])); hist_ = []; odd = 0
     if CARRY.get(sport):

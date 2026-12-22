@@ -92,6 +92,13 @@ Fantasy projections (`sports/fantasy.py`) blend the season so far, the last 15 d
 fit on past seasons (`research/fantasy_bt.py`); MLB before its season uses a Marcel-style projection. UFC ratings
 (`sports/mma.py`) are Elo ratings tuned on 2014–2020 bouts and tested on 2021 onward.
 
+## What the articles are allowed to say
+When an article says a number tends to last, or tends to fade, that comes from a measurement. `research/what_lasts.py` splits
+every season since 2016 in half and asks how well each stat in the first half predicts the second (hockey, football and
+basketball); the results are in `sports/lasts.json`, and `sports/lasts.py` turns them into words. Streaks, turning points and
+"with and without him" pieces are run against shuffled seasons and dropped when chance explains them. Nothing here needs
+running again for the site to keep updating; rerun it after a season ends if you want that season counted.
+
 ## Setting up the community and the AI (one time)
 - **Community rules**: `firestore.rules` is published in Firebase (Firestore Database > Rules). Publish it again after
   changing it.
@@ -124,6 +131,10 @@ broken number.
 | [Tesseract.js](https://github.com/naptha/tesseract.js) 6.0.1 | reading league screenshots in the browser | Apache 2.0 |
 | BFS's AI: [GLM-4.7-Flash](https://huggingface.co/zai-org) (MIT) on Cloudflare Workers AI, or [WebLLM](https://github.com/mlc-ai/web-llm) + Qwen3.5 on the visitor's device | Ask BFS | Apache 2.0 models |
 | [Google Fonts](https://fonts.google.com) | the page's typefaces | open font licenses |
+| [MakeHuman](https://static.makehumancommunity.org/about/license.html) | the bodies, faces and skin of the players in the 3D games (`research/athlete_build.py` dresses them) | CC0 1.0 |
+| [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) | many of the players' movements (`research/mocap.py`, `moves_build.py`) | The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. BVH conversion by B. Hahne (cgspeed.com) |
+| [Mixamo](https://www.mixamo.com/) | the players' skeleton and their idle, walk and run | free to use in projects |
+| [three.js](https://threejs.org/) | draws the 3D games | MIT |
 | Firebase (optional) | accounts | Google's terms; your own free project |
 
 BFS is not affiliated with the NFL, ESPN, Sleeper, FantasyPros or any team; their names and logos belong to their owners.

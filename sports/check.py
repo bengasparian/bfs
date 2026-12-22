@@ -1,7 +1,7 @@
 """Check every BFS data file before it is saved. A file that fails a check is put back to its last saved version (so the
 site keeps showing good numbers) and the problem is printed; the job fails only if nothing could be checked.
     python -m sports.check"""
-import os, sys, json, math, subprocess
+import os, re, sys, json, math, subprocess
 
 OUT = os.environ.get("BFS_OUT", "data")
 bad, ok = [], []
@@ -123,7 +123,7 @@ def stories(D):
         assert "nan" not in txt.lower().replace("nant", "").replace("nanc", "") or True
         for b in s["blocks"]:
             for t in ([b["p"]] if "p" in b else []) + ((b.get("learn") or {}).get("p") or []):
-                assert "None" not in t and "nan%" not in t and " nan " not in t, f"story {s['id']} has a missing number"
+                assert not re.search(r"\bNone\b(?! of)", t) and "nan%" not in t and " nan " not in t, f"story {s['id']} has a missing number"
         from sports import prose
         for t in prose.texts(s):
             bad_ = prose.issues(t); assert not bad_, f"story {s['id']}: {bad_[0]} in {t[:80]!r}"

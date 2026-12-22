@@ -235,15 +235,28 @@ B.render.shop=async()=>{const [w,tpi]=await Promise.all([wallet().catch(()=>null
 function tpHtml(ids,own,isOn,w,pts){if(!ids.length)return '';const bySp={};ids.forEach(id=>{(bySp[ITEM[id].sp]=bySp[ITEM[id].sp]||[]).push(id)});
  return `<section class="psec" id="shop-tp"><div class="bsech"><h3>Team pennants</h3><span class="bmut">Rep your team: wear its pennant in a badge slot, on your profile and next to your posts. 1,000 pts each.</span></div>${TPL.filter(s=>bySp[s]).map(s=>`<h4 class="tph">${TPN[s]}</h4><div class="tpgrid">${bySp[s].map(id=>{const it=ITEM[id],has=own.has(id),on=has&&isOn(id);return `<div class="tpi${has?' own':''}${on?' on':''}">${pennant(it)}<span>${E(it.n)}</span>${w?(has?`<button class="ghost" type="button" data-eq="${id}">${on?'Take off':'Wear'}</button>`:`<button class="btn" type="button" data-buy="${id}"${pts<1000?' disabled':''}>Buy</button>`):''}</div>`}).join('')}</div>`).join('')}</section>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-jump]');if(!b)return;const el=document.getElementById('shop-'+b.dataset.jump);if(el)window.scrollTo({top:el.getBoundingClientRect().top+scrollY-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hh'))||120)-56,behavior:'smooth'})});
-B.render.lboard=async()=>{if(!MEMBERS()||!(await rulesLive()))return gate()||'<div class="pnote">Leaderboards start when the points system is switched on.</div>';
- const tab=st.lbt||'week',g=st.lbg||'ft';let rows=[];
- try{rows=tab==='week'?await top(`weeks/${weekNow()}`,'pts','pts'):tab==='all'?await top('','wallets','earned'):await top(`best/${g}`,'s','score',20)}catch(e){rows=[]}
- const val=r=>tab==='week'?r.pts:tab==='all'?r.earned:r.score;
- setTimeout(()=>document.querySelectorAll('#hubbody [data-lbt]').forEach(b=>b.onclick=()=>{st.lbt=b.dataset.lbt;B.refresh()}),0);
- setTimeout(()=>{const s=$('lbg');if(s)s.onchange=()=>{st.lbg=s.value;B.refresh()}},0);
- return `<div class="pills btog">${[['week','This week'],['all','All time'],['game','By game']].map(([k,n])=>`<button class="${tab===k?'on':''}" data-lbt="${k}" type="button">${n}</button>`).join('')}${tab==='game'?`<select id="lbg" class="lbsel">${Object.entries(G).filter(([,x])=>x.max).map(([k,x])=>`<option value="${k}"${k===g?' selected':''}>${E(x.n)}</option>`).join('')}</select>`:''}</div>
- <ol class="lbx">${rows.map((r,i)=>`<li class="${r._id===uid()?'me':''}"><i>${i+1}</i><a href="#u/${E(r.uname||'')}">${E(r.uname||'member')}</a><b>${(val(r)||0).toLocaleString()}</b></li>`).join('')||'<li class="bmut">No scores yet. Be the first.</li>'}</ol>
- <p class="bmut bfoot">${tab==='week'?'The week starts Monday (UTC).':tab==='all'?'All points ever earned (spending does not lower it).':'Best single play.'}</p>`};
+// each board is kept for a minute, so flipping tabs is instant and costs no extra reads; a failed read says so (it never looks like an empty board)
+const LB=new Map();
+async function board(k,f){const h=LB.get(k);if(h&&Date.now()-h.t<60000)return h.r;const r=await Promise.race([f(),new Promise((_,x)=>setTimeout(()=>x(Error('slow')),9000))]);LB.set(k,{t:Date.now(),r});return r}
+B.render.lboard=async()=>{const live=MEMBERS()&&await rulesLive();
+ if(!live&&W.live===false)return '<div class="pnote">Leaderboards start when the points system is switched on.</div>';
+ const tab=st.lbt||'week',g=st.lbg||'',GS=Object.entries(G).filter(([,x])=>x.max),mine=LS('bfs_best')||{};let rows=[],err=!live;
+ if(live)try{rows=tab==='week'?await board('w'+weekNow(),()=>top(`weeks/${weekNow()}`,'pts','pts')):tab==='all'?await board('all',()=>top('','wallets','earned')):g?await board('g'+g,()=>top(`best/${g}`,'s','score',20))
+  :await board('rec',async()=>(await Promise.all(GS.map(([k])=>top(`best/${k}`,'s','score',1).then(r=>({k,r:r[0]}))))))}catch(e){err=true}
+ const val=r=>tab==='week'?r.pts:tab==='all'?r.earned:r.score,rec=tab==='game'&&!g;
+ setTimeout(()=>{document.querySelectorAll('#hubbody [data-lbt]').forEach(b=>b.onclick=()=>{st.lbt=b.dataset.lbt;B.refresh()});const s=$('lbg');if(s)s.onchange=()=>{st.lbg=s.value;B.refresh()};const r=$('lbretry');if(r)r.onclick=()=>B.refresh()},0);
+ if(!rec)rows=rows.filter(r=>val(r)>0);
+ const me=signedIn()&&!rec?rows.findIndex(r=>r._id===uid()):-1,who=r=>`<a href="#u/${E(r.uname||'')}">${E(r.uname||'member')}</a>`;
+ const body=err?'<div class="pnote">The leaderboard did not load. Check your connection. <button class="ghost" type="button" id="lbretry">Try again</button></div>'
+  :rec?`<div class="tblw"><table class="lbrec"><thead><tr><th>Game</th><th>Record</th><th>Held by</th><th>Your best</th><th></th></tr></thead><tbody>${rows.map(({k,r})=>`<tr><td>${E(G[k].n)}</td><td><b>${r?r.score:'–'}</b><small> of ${G[k].max}</small></td><td>${r?who(r):'<span class="bmut">Open</span>'}</td><td>${mine[k]||'–'}</td><td><button class="ghost" type="button" data-play="${k}">Play</button></td></tr>`).join('')}</tbody></table></div>`
+  :`<ol class="lbx">${rows.map((r,i)=>`<li class="${r._id===uid()?'me':''}"><i>${i+1}</i>${who(r)}<b>${(val(r)||0).toLocaleString()}</b></li>`).join('')||`<li class="bmut">No scores ${tab==='week'?'this week':'here'} yet. The top spot is open.</li>`}</ol>`;
+ const need=!err&&!rec&&rows.length&&me!==0?rows[0]:null,mv=me>0?val(rows[me]):0;
+ return `<div class="pills btog">${[['week','This week'],['all','All time'],['game','Game records']].map(([k,n])=>`<button class="${tab===k?'on':''}" data-lbt="${k}" type="button">${n}</button>`).join('')}</div>${tab==='game'?`<select id="lbg" class="lbsel" aria-label="Game"><option value="">Every game</option>${GS.map(([k,x])=>`<option value="${k}"${k===g?' selected':''}>${E(x.n)}</option>`).join('')}</select>`:''}
+ ${me===0?'<p class="lbyou">You are in first.</p>':me>0?`<p class="lbyou">You are <b>${ordi(me+1)}</b>, ${(val(rows[me-1])-mv).toLocaleString()} behind ${ordi(me)} and ${(val(need)-mv).toLocaleString()} behind the lead.</p>`:''}
+ ${body}
+ ${rec||err?'':`<div class="lbhow"><h4>How to climb</h4><p>Every game pays points for skill: up to ${Math.max(...GS.map(([,x])=>x.max))} a play, and only what you score counts. ${tab==='week'?'The board resets every Monday (UTC), so a new member can win any week.':tab==='all'?'This counts every point ever earned. Spending in the shop does not lower it.':'Only your best single play counts here.'}${signedIn()?'':' Sign in and pick a username to put your scores on the board.'}</p><p><a class="btn" href="#s/play/games">Play a game</a></p></div>`}
+ ${rec?'<p class="bmut bfoot">Records are the best single play by a member. Your best is saved on this device.</p>':''}`};
+const ordi=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-play],[data-buy],[data-eq],[data-ce]');if(!b)return;
  if(b.dataset.play){const g=G[b.dataset.play];if(g.link){location.hash=g.link;return}openGame(b.dataset.play);return}
  if(b.dataset.ce){celebrate(b.dataset.ce);return}

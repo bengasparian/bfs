@@ -1,4 +1,4 @@
-# Handoff: the site-wide recheck (December 21, 2026)
+# Handoff: the site-wide recheck (December 22, 2026)
 
 The job: recheck the whole site, make it more accurate, improve formulas where testing supports it, remove code that isn't
 needed, make the articles better and more human, make the games' models, graphics and mechanics better, then run a full check
@@ -14,18 +14,20 @@ and fix every error it finds.
 - **Articles.** New previews (`sports/stories_preview.py`), upsets explained from the box score, chart notes that fit each chart
   (`sports/explain.py`), textbook sections folded, headlines from the story, wrong conclusions and duplicate pieces fixed.
 - **Flappy Dunk.** Every hoop can be swished at every level (`research/flappy_fair.mjs`).
+- **Games.** Real human bodies (MakeHuman), motion-capture movement (CMU), cloth uniforms, arenas and crowds, new goalie and
+  pitcher animation, harder and fairer mechanics, on-screen buttons on phones, keys on computers, and sideways play. Models are
+  a fraction of their old size.
+- **Articles.** Every deep dive, season piece, news explainer and game story reread and rebuilt. Claims about what lasts come
+  from measurements (`research/what_lasts.py` -> `sports/lasts.json`, read by `sports/lasts.py`). Streaks, turning points and
+  "with and without" pieces are checked against shuffled seasons. Fixed at the source: turnover points had the wrong sign,
+  hockey goals against skipped empty-net goals, and goalie value was measured against the wrong average.
+- **Leaderboard page.** It was never stuck: it had one member on it. It now shows game records, your place and how to climb,
+  and says so when it can't load (`tests/lboard.py`).
 
 ## Left to do
-1. **Games** (`web3d/`). Go through each one while it plays (`tests/seq.py`) and improve models, lighting, animation and
-   mechanics. The Home Run Derby pitcher and the hockey and soccer goalies have never had an animation pass. Each player model
-   is about 3 MB; smaller files would load faster on phones.
-2. **Articles.** Hockey and football deep dives (`stories_deep_nhl.py`, `stories_deep_nfl.py`), season pieces, soccer, fantasy
-   form and news explainers have only been spot-checked: read published ones in full and fix what is wrong, repeated or stiff.
-   News explainers use a player's first name where the last name belongs ("Who Carnell is this season").
-3. **Leaderboard page** (`#s/play/lboard`). It showed only about 70 characters in the live crawl; find out whether it is just
-   slow or stuck.
-4. **Firestore.** `firestore.rules` in the repo is newer than what is published. Only the owner publishes rules.
-5. **Full check**, last: everything under "Checks", then the live site on a phone-sized and a desktop-sized window.
+1. **Firestore (owner only).** Publish `firestore.rules`: Firebase console > Firestore Database > Rules > paste > Publish.
+2. **After the next data run**, look at a few new deep dives on the live site. Pieces written before December 22 are retired
+   by that run (`"v": 2` in `sports/stories.py` marks the new kind).
 
 ## Checks
 ```
@@ -35,7 +37,8 @@ mkdir -p /tmp/bfs_tests                  # where screenshots go (tests need Pyth
 python3 tests/crawl.py                   # every page at two sizes: script errors, NaN, overflow, empty pages
 python3 tests/mobile.py; python3 tests/site.py
 python3 tests/seq.py derby 12 250        # a contact sheet of a game playing itself (hoops, penalty, fieldgoal, shootout, flappy)
-python3 tests/sw.py; python3 tests/wipe.py
+python3 tests/sw.py; python3 tests/wipe.py; python3 tests/lboard.py
+python3 tests/controls.py                # the games' buttons, keys and sideways layout
 BFS_OUT=data python3 -m sports.check
 ```
 Before committing, delete the `bfs*.js` and `bfs*.css` files the local build leaves in the repo root (the site's own job writes
@@ -54,4 +57,4 @@ changes. ESPN's sites may be blocked where the tests run; they work in the workf
 - Games kept: Around the World, Penalty Shootout, Home Run Derby, Field Goal, Shootout, Flappy Dunk, the trivia and knowledge
   games, and Pick'em. All skill, no luck, every difficulty unlocked.
 - Daily Grid rarity stays BFS's own estimate.
-- Ask the owner before a change when it isn't clear what he wants.
+- Ask the owner before a change when it isn't clear what they want.

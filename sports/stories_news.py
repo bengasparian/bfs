@@ -10,6 +10,7 @@ characterize a player's state of mind or speculate beyond the reports, and it le
 """
 import os, re, json, math, datetime
 import pandas as pd
+from .stories_deep import surname, pick
 
 OUT = os.environ.get("BFS_OUT", "data")
 LEAGUE = {"nfl": "NFL", "nba": "NBA", "nhl": "NHL", "mlb": "MLB", "ncaam": "college basketball", "ncaaf": "college football"}
@@ -49,6 +50,23 @@ LEARN = {
     ("nfl", "suspension"): ("How NFL suspensions work", [
         "The league announces a suspension and its length; a suspended player can't practice or play and isn't paid for the games he misses. Players can appeal, which can shorten or delay it."]),
 }
+
+
+# where the word that counts comes from, by league
+OFFICIAL = {"nfl": "The team's injury report before each game is the one that counts.",
+            "nba": "The league's official injury report, which teams have to update before every game, is the one that counts.",
+            "nhl": "NHL teams say little about injuries, often no more than \u201cupper body\u201d or \u201clower body,\u201d so the lineup on game day is the real answer.",
+            "mlb": "In baseball the injured list is what counts: a hitter who goes on it misses at least 10 days, a pitcher at least 15."}
+
+
+def settled(n, firm, spec):
+    """how much of the coverage is fact and how much is talk, in words"""
+    W = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine"}
+    w = lambda k: W.get(k, str(k)); rest = n - firm - spec
+    if not firm and not spec: return f"None of these {n} headlines announces anything, and none is openly a rumor either: they're coverage, not news of a decision. "
+    a = f"{w(firm).capitalize()} of the {n} headlines report{'s' if firm == 1 else ''} something that has happened: an announcement, a roster move, a confirmed status. " if firm else f"None of the {n} headlines reports anything as done. "
+    b = f"{w(spec).capitalize()} {'is' if spec == 1 else 'are'} still talk, worded with a \u201creportedly,\u201d a \u201ccould\u201d or a question mark. " if spec else "None of them is worded as a rumor. " if firm else ""
+    return a + b + ((f"The other {w(rest)} {'is' if rest == 1 else 'are'} commentary. ") if rest > 0 and (firm or spec) else "")
 
 
 def esc_q(h): return h.replace("“", '"').replace("”", '"').strip()
@@ -116,10 +134,63 @@ def nfl_player(pid, S_):
             elif p.get("p") == "RB": out["line"] = f"{n('carries')} carries for {n('rushing_yards'):,} yards and {n('rushing_tds')} touchdowns, plus {n('receptions')} catches for {n('receiving_yards'):,} yards"
             else: out["line"] = f"{n('receptions')} catches on {n('targets')} targets for {n('receiving_yards'):,} yards and {n('receiving_tds')} touchdowns"
             out["gp"] = len(W)
+            A = pd.read_parquet(f); A = A[(A.season_type == "REG") & (A.position == p.get("p"))].groupby("player_id").sum(numeric_only=True)
+            cols = {"QB": [("passing_yards", "passing yards"), ("passing_tds", "touchdown passes"), ("passing_epa", "passing EPA, which counts how much every throw helped"), ("rushing_yards", "rushing yards by a quarterback")],
+                    "RB": [("rushing_yards", "rushing yards"), ("rushing_tds", "rushing touchdowns"), ("receiving_yards", "receiving yards by a back")]}.get(p.get("p"), [("receiving_yards", "receiving yards"), ("receiving_tds", "receiving touchdowns"), ("targets", "targets")])
+            word = {"QB": "quarterbacks", "RB": "running backs", "WR": "wide receivers", "TE": "tight ends"}.get(p.get("p"))
+            A = A[A[cols[0][0]] > 0]
+            if word and pid in A.index and len(A) >= 20:
+                r = sorted(((lab, int((A[c] > A.loc[pid, c]).sum()) + 1) for c, lab in cols if c in A), key=lambda q: q[1])
+                out["cmp"] = f"Among {word} this season he ranks " + ", ".join(f"{ordn(k)} in {lab}" for lab, k in r[:-1]) + f" and {ordn(r[-1][1])} in {r[-1][0]}."
     except Exception:
         pass
     out["mates"] = [x for x in B.get("players") or [] if x.get("t") == p.get("t") and x.get("p") == p.get("p") and x.get("id") != pid]
     return out
+
+
+COMP = {"nba": [("PTS", "scoring", True), ("REB", "rebounding", True), ("AST", "assists", True), ("STL", "steals", True), ("BLK", "blocks", True), ("3PM", "made threes", True)],
+        "nhl": [("PTS", "points a game", True), ("G", "goals a game", True), ("A", "assists a game", True), ("SOG", "shots a game", True), ("ATOI", "ice time", True)],
+        "goalie": [("GAA", "goals-against average", False)],
+        "bat": [("HR", "home runs", True), ("AVG", "batting average", True), ("RBI", "RBIs", True), ("R", "runs", True), ("SB", "steals", True)],
+        "pit": [("ERA", "ERA", False), ("WHIP", "WHIP", False), ("K", "strikeouts", True), ("IP", "innings", True), ("W", "wins", True)]}
+
+
+def ranks(rows, me, cols):
+    """where a player stands among the players with a real sample: [(label, rank)], best first. rows: the stat dicts of everyone, his included"""
+    out = []
+    for k, lab, hi in cols:
+        v = me.get(k); vs = [r[k] for r in rows if isinstance(r.get(k), (int, float))]
+        if not isinstance(v, (int, float)) or len(vs) < 20: continue
+        out.append((lab, 1 + sum(1 for x in vs if (x > v if hi else x < v))))
+    return sorted(out, key=lambda r: r[1])
+
+
+def compare(sport, F, p):
+    """a paragraph on how his season ranks in the league, from the season stats in BFS's player files (None when the sample is too small)"""
+    s = p.get("season") or {}
+    if sport == "mlb": kind, big, floor = ("pit", "IP", 40.0) if "ERA" in s else ("bat", "R", 40)
+    elif sport == "nhl": kind, big, floor = ("goalie" if "GAA" in s else "nhl"), None, None
+    else: kind, big, floor = sport, None, None
+    if kind not in COMP: return None
+    g_max = max([q.get("gp") or 0 for q in F.get("players") or []] or [0]); pool = []
+    for q in F.get("players") or []:
+        z = q.get("season") or {}
+        if ("ERA" in z) != (kind == "pit") and sport == "mlb" or ("GAA" in z) != (kind == "goalie") and sport == "nhl": continue
+        if (z.get(big) or 0) < floor if big else (q.get("gp") or 0) < .4 * g_max * (.5 if kind == "goalie" else 1): continue
+        pool.append(z)
+    if len(pool) < 20 or s not in pool: return None
+    r = ranks(pool, s, COMP[kind])
+    if not r: return None
+    who = {"nba": "players", "nhl": "skaters", "goalie": "goalies", "bat": "hitters", "pit": "pitchers"}[kind]; need = {"pit": "40 or more innings", "bat": "40 or more runs scored"}.get(kind, "enough games to compare")
+    rank_ = lambda q: f"{ordn(q[1])} in {q[0]}"
+    t = f"Among the {len(pool)} {who} with {need}{' last season' if sport == 'mlb' else ' this season'}, he ranks " + (", ".join(rank_(q) for q in r[:3][:-1]) + " and " + rank_(r[:3][-1]) if len(r) > 1 else rank_(r[0])) + "."
+    if len(r) >= 4 and r[-1][1] > len(pool) / 2: t += f" His lowest mark of the {len(r)} we checked is {rank_(r[-1])}."
+    return t
+
+
+def thirds(ip):
+    """174.33 innings -> '174⅓'"""
+    n = round(3 * float(ip or 0)); return f"{n // 3}" + ("", "⅓", "⅔")[n % 3]
 
 
 def other_player(sport, pid):
@@ -135,10 +206,10 @@ def other_player(sport, pid):
         sv = s.get("SV", 0) / s["SA"] if s.get("SA") else None
         line = f"a {s['GAA']:.2f} goals-against average" + (f" and a {sv:.3f} save percentage" if sv else "")
     elif sport == "nhl": line = f"averaged {s.get('PTS', 0):.2f} points a game ({s.get('G', 0):.2f} goals and {s.get('A', 0):.2f} assists)"
-    elif sport == "mlb" and "ERA" in s: line = f"had a {s['ERA']:.2f} ERA and {int(s.get('K', 0))} strikeouts in {s.get('IP', 0):g} innings last season"
+    elif sport == "mlb" and "ERA" in s: line = f"had a {s['ERA']:.2f} ERA and {int(s.get('K', 0))} strikeouts in {thirds(s.get('IP', 0))} innings last season" + (f", or {9 * s.get('K', 0) / s['IP']:.1f} strikeouts per nine innings" if s.get("IP", 0) >= 20 else "") + (f", with a {s['WHIP']:.2f} WHIP (walks and hits allowed per inning)" if s.get("WHIP") else "")
     elif sport == "mlb" and "AVG" in s: line = f"hit {s['AVG']:.3f}".replace("0.", ".", 1) + f" with {int(s.get('HR', 0))} home runs, {int(s.get('RBI', 0))} RBIs and {int(s.get('R', 0))} runs last season"
     else: line = ""
-    return {"n": p["n"], "t": p.get("tid") if sport == "nba" else p.get("tm"), "pos": p.get("pos"), "fpg": p.get("fp") if sport in ("nba", "nhl") else None, "g": gp if sport != "mlb" else None, "inj": p.get("inj"), "line": line, "rk": p.get("rk_p"), "own": p.get("own"),
+    return {"cmp": compare(sport, F, p), "n": p["n"], "t": p.get("tid") if sport == "nba" else p.get("tm"), "pos": p.get("pos"), "fpg": p.get("fp") if sport in ("nba", "nhl") else None, "g": gp if sport != "mlb" else None, "inj": p.get("inj"), "line": line, "rk": p.get("rk_p"), "own": p.get("own"),
             "mates": [x for x in F.get("players") or [] if x.get("tm") == p.get("tm") and x.get("pos") == p.get("pos") and str(x.get("id")) != str(pid)]}
 
 
@@ -153,7 +224,7 @@ def write(sport, pid, heads, D, story, NOW, S_):
     heads = sorted(heads, key=lambda h: h["d"])
     who = nfl_player(pid, S_) if sport == "nfl" else other_player(sport, pid)
     if not who: return None
-    name = who["n"]; first = name.split()[0]; sur = re.sub(r"\s+(Jr\.?|Sr\.?|II|III|IV|V)$", "", name).split()[-1]
+    name = who["n"]; sur = surname(name)
     topic = topic_of(heads)
     if topic == "news": return None          # game coverage and box-score notes aren't a news story
     t = team_key(D, who.get("t")); tm = (D["teams"][t] if t else None)
@@ -166,9 +237,11 @@ def write(sport, pid, heads, D, story, NOW, S_):
             "injury": "his health", "return": "his return", "news": "a run of reports"}[topic]
     span = day_of(heads[0]["d"]) + ("" if day_of(heads[0]["d"]) == day_of(heads[-1]["d"]) else f" and {day_of(heads[-1]['d'])}")
     lg = ("the " + LEAGUE[sport]) if sport in ("nfl", "nba", "nhl") else LEAGUE[sport]
-    bl.append({"p": f"{name} has been in {lg} news{' between' if ' and ' in span else ' on'} {span}: {len(heads)} reports about {what} from {len(srcs)} outlet{'s' if len(srcs) > 1 else ''} "
-                    f"({', '.join(srcs)}). Below is everything that's been reported, in order and linked to the original, then what's confirmed, {'what ' + first + ' did last season' if sport == 'mlb' else 'who ' + first + ' has been this season'}, "
-                    f"what it means for {team}, and the fantasy fallout."})
+    n_, o_ = len(heads), len(srcs); when = f"{'between' if ' and ' in span else 'on'} {span}"; outs = ", ".join(srcs[:-1]) + " and " + srcs[-1] if o_ > 1 else srcs[0]
+    bl.append({"p": pick(sid + "l", f"{poss(name)} name keeps coming up in {lg}. {when[0].upper() + when[1:]}, {outs} ran {n_} stories between them about {what}. ",
+                         f"There have been {n_} stories about {name} and {what} {when}, from {outs}. ",
+                         f"{name} is in the news, and the subject is {what}: {n_} stories {when}, from {outs}. ")
+                    + "Here they are in order, each linked to the outlet that ran it, followed by what is actually settled and what the numbers say about the player."})
     bl.append({"h": "The latest"})
     bl.append({"news": [item(heads[-1])]})
     # the timeline: the outlets' own headlines, credited and linked
@@ -176,10 +249,7 @@ def write(sport, pid, heads, D, story, NOW, S_):
     bl.append({"news": [item(h) for h in heads[-14:]]})
     if len(heads) > 14: bl.append({"p": f"(The {len(heads) - 14} earliest reports are left out above; the full list is in the sources.)"})
     bl.append({"h": "What's confirmed and what isn't"})
-    cnt = lambda k, one, many: ("none" if k == 0 else str(k)) + " " + (one if k == 1 else many)
-    txt = (f"Of the {len(heads)} headlines above, {cnt(len(firm), 'states', 'state')} something as done (an announcement, a roster move, a confirmed status) and "
-           f"{cnt(len(spec), 'is a report, a question or speculation', 'are reports, questions or speculation')} "
-           "(headlines with words like \u201creportedly,\u201d \u201ccould\u201d or a question mark). ")
+    txt = settled(len(heads), len(firm), len(spec))
     if topic == "retirement":
         txt += ("Retirement in pro sports becomes official when the team or league records it, not with a post. " +
                 ("BFS hasn't seen a report that the team has made it official." if not any(re.search(r"\b(placed on (?:the )?reserved?/?retired|officially retire|team confirms|confirms retirement)\b", h["h"], re.I) for h in heads) else
@@ -189,13 +259,13 @@ def write(sport, pid, heads, D, story, NOW, S_):
     elif topic == "discipline":
         txt += "A league ruling is official when the league announces it" + (", and at least one headline reports one." if firm else "; none of these headlines reports a final ruling yet.")
     elif topic == "injury":
-        txt += "Injury timelines in reports are estimates; the official injury report is what decides whether he plays."
+        txt += ("Timelines in these stories are estimates. " + OFFICIAL.get(sport, "The team's own status update is what counts."))
     bl.append({"p": txt})
     if LEARN.get((sport, topic)) or LEARN.get(("*", topic)):
         t_, ps = LEARN.get((sport, topic)) or LEARN[("*", topic)]
         bl.append({"learn": {"t": t_, "p": ps, "fold": True}})
     # who he is
-    bl.append({"h": f"Who {first} {'was last season' if sport == 'mlb' else 'is this season'}"})
+    bl.append({"h": f"{'How ' + sur + ' did last season' if sport == 'mlb' else poss(sur) + ' season so far'}"})
     line = who.get("line") or ""
     if sport == "nfl": line = (f"has {line} this season" if line else "")
     elif line and not line.startswith(("averaged", "hit", "had")): line = "has " + line + " this season"
@@ -203,6 +273,7 @@ def write(sport, pid, heads, D, story, NOW, S_):
     bl.append({"p": (f"{name} ({who.get('pos') or ''}{', ' + team if tm else ''}) " + (line or "is on the roster") + (f" in {who['gp']} games" if who.get('gp') and line else "") + ". "
                      + (f"He's been averaging {who['fpg']:.1f} fantasy points a game" + (f" as the team's {who['role']}" if who.get("role") else "") + ". " if who.get("fpg") else "")
                      + (f"His current status on the official injury report: {who['inj'].replace('_', ' ').lower()}." if who.get("inj") else ""))})
+    if who.get("cmp"): bl.append({"p": who["cmp"]})
     # the team
     if tm:
         bl.append({"h": f"What it means for {team}"})
@@ -219,12 +290,12 @@ def write(sport, pid, heads, D, story, NOW, S_):
             rc = lambda r: str(r["W"]) if r.get("wins_only") else f"{r['W']}-{r['L']}" + (f"-{r['T']}" if r.get("T") else "")
             rows = [["With " + sur, w["g"], rc(w), f"{w['m']:+.1f}"] + ([f"{w['e']:+.3f}"] if "e" in w else [])]
             if x["g"]: rows.append(["Without", x["g"], rc(x), f"{x['m']:+.1f}"] + ([f"{x['e']:+.3f}"] if "e" in x else []))
-            bl.append({"table": {"cols": ["", "Games", "Wins" if w.get("wins_only") else "Record", sp_["mcol"]] + (["Offense EPA per play"] if "e" in w else []), "rows": [[str(c) for c in r] for r in rows]}})
-            if "e" in w and x["g"]:
+            if x["g"]: bl.append({"table": {"cols": ["", "Games", "Wins" if w.get("wins_only") else "Record", sp_["mcol"]] + (["Offense EPA per play"] if "e" in w else []), "rows": [[str(c) for c in r] for r in rows]}})
+            if "e" in w and x["g"] >= 3:
                 d = w["e"] - x["e"]
                 bl.append({"p": f"The offense has averaged {w['e']:+.3f} expected points added (EPA) per play with him and {x['e']:+.3f} without, "
                                 + (f"a drop of {abs(d):.3f} a play when he sits, roughly {abs(d) * 62:.1f} points over a typical 62-play game." if d > 0 else
-                                   "no worse without him, which says the offense around him has held up." if d <= 0 else "")})
+                                   "so it hasn't been worse without him." if d <= 0 else "")})
             if sp_.get("share"):
                 bl.append({"p": sp_["share"]})
             txt = ""
@@ -235,31 +306,36 @@ def write(sport, pid, heads, D, story, NOW, S_):
             bl.append({"p": f"Next up: {'vs' if home else 'at'} the {D['teams'].get(o, {}).get('s', o)}" + (f", where BFS gives them a {round(100 * pw)}% chance." if pw is not None else ".")})
     # fantasy
     mates = [m_ for m_ in who.get("mates") or [] if (m_.get("proj") or m_.get("fp"))]
-    if (who.get("fpg") or mates) and not (topic == "discipline" and (who.get("own") or 0) < 10):
+    away = topic in ("injury", "suspension", "retirement", "return")      # only an absence hands his work to someone else
+    if not away: mates = []
+    if (who.get("rk") or mates) and not (topic == "discipline" and (who.get("own") or 0) < 10):
         bl.append({"h": "The fantasy fallout"})
         if sport == "nfl":
             mates = sorted(mates, key=lambda m_: -(m_.get("proj") or 0))[:3]
             bl.append({"p": (f"If {sur} doesn't play, the {who.get('pos')} work on his team falls to " + "; ".join(f"{m_['n']} ({m_.get('role') or 'depth'}, {m_.get('proj', 0):.1f} projected points this week)" for m_ in mates) + ". "
-                             if mates else "") + "BFS's projections already reflect the official injury report and refresh every few hours."})
+                             if mates else "") + "BFS's projections already use the official injury report and refresh every few hours."})
         else:
             unit_ = "fantasy points last season" if sport == "mlb" else "fantasy points a game"
             bl.append({"p": (f"He ranks {who['rk']}" + ("th" if 10 <= (who['rk'] or 0) % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get((who['rk'] or 0) % 10, "th")) + f" at his position ({who.get('pos')}) in BFS's fantasy rankings and is rostered in {round(who.get('own') or 0)}% of ESPN leagues. " if who.get("rk") else "")
-                            + ("Teammates at his position who'd see more work: " + "; ".join(f"{m_['n']} ({m_.get('fp', 0):.1f} {unit_})" for m_ in sorted(mates, key=lambda m_: -(m_.get('fp') or 0))[:3]) + "." if mates else "")})
+                            + ("If he misses time, the teammates at his position in line for more work are " + "; ".join(f"{m_['n']} ({m_.get('fp', 0):.1f} {unit_})" for m_ in sorted(mates, key=lambda m_: -(m_.get('fp') or 0))[:3]) + "." if mates else "")})
     bl.append({"h": "What we don't know yet"})
-    unk = {"retirement": f"Whether {sur} has formally told the team or the league, whether this is final, and whether he'll play again this season. Players have stepped away and come back before; BFS will update this piece as reports come in.",
-           "discipline": "Whether the team asks for a review, and what the ruling changes for the roster and future drafts. BFS will update this piece as reports come in.",
+    unk = {"retirement": f"Whether {sur} has formally told the team or the league, whether this is final, and whether he'll play again this season. ",
+           "discipline": "Whether the team asks for a review, and what the ruling changes for the roster and future drafts.",
            "trade": "Which teams are actually talking, what the price would be, and whether a deal happens at all. Most trade talk never becomes a trade.",
-           "contract": "The final terms until the deal is signed and announced, and how it fits under the team's cap.",
+           "contract": {"nfl": "How much is guaranteed. The headline value of an NFL deal is rarely what gets paid; the guarantee and the first-year cap number tell you what the team really committed to.",
+                        "nba": "The structure: whether the last year is a player or team option, and what the deal does to the team's luxury-tax and apron position.",
+                        "nhl": "The cap hit, which is the contract's average value per season, and whether it comes with trade protection. Both matter more to the team than the total.",
+                        "mlb": "The structure: opt-outs, deferred money and how much lands in each year. Those details decide what the contract really costs."}.get(sport, "The final terms, until the deal is signed and announced."),
            "suspension": "Whether there will be an appeal, and the exact games he'll miss.",
-           "injury": "The real timeline: early estimates move, and the official injury report each week is the only thing that counts.",
+           "injury": f"When {sur} is back. Early estimates move in both directions. {OFFICIAL.get(sport, '')}".strip(),
            "return": "How much he'll play right away, and whether there's a setback.",
-           "news": "How this develops. BFS updates this piece as new reports come in."}[topic]
+           "news": "How this develops."}[topic]
     bl.append({"p": unk})
-    bl.append({"p": "BFS reports what outlets have published and adds its own numbers; it doesn't speculate beyond the reports. Click any headline above to read the original."})
+    bl.append({"p": "This page updates as new reports come in. The headlines belong to the outlets that ran them; the numbers are BFS's."})
     title = {"retirement": f"{name} and the retirement question: everything we know", "trade": f"{name} trade talk: everything we know", "discipline": f"The {name} ruling: what we know and what it means",
              "suspension": f"{poss(name)} suspension: what we know and what it means", "contract": f"{poss(name)} contract: what we know",
              "injury": f"{poss(name)} injury: what we know and what it means", "return": f"{poss(name)} return: what we know", "news": f"The {name} story: everything we know"}[topic]
-    dek = f"{len(heads)} reports from {len(srcs)} outlet{'s' if len(srcs) > 1 else ''}, in order and linked. What's confirmed, what isn't, and what it means for {team} and your fantasy team."
+    dek = f"{len(heads)} reports from {len(srcs)} outlet{'s' if len(srcs) > 1 else ''}, in order and linked. What's settled, what isn't, and what the numbers say about {name}{'' if name.endswith('.') else '.'}"
     s = story(sid, sport, "news", title, dek, bl, team=t, topic=topic,
               **({"player": {"id": pid, "n": name, "hs": f"https://a.espncdn.com/i/headshots/{sport}/players/full/{pid}.png"}} if sport in ("nba", "nhl", "mlb") else {}))
     s["score"] = len(heads) + 2 * len(srcs)
@@ -376,9 +452,7 @@ def write_team(sport, t, heads, D, story, NOW):
     bl.append({"h": "The latest"}); bl.append({"news": [item(heads[-1])]})
     bl.append({"h": "What's been reported"}); bl.append({"news": [item(h) for h in heads[-14:]]})
     bl.append({"h": "What's confirmed and what isn't"})
-    cnt = lambda k, one, many: ("none" if k == 0 else str(k)) + " " + (one if k == 1 else many)
-    bl.append({"p": f"Of the {len(heads)} headlines above, {cnt(len(firm), 'states', 'state')} something as done and {cnt(len(spec), 'is a report, a question or speculation', 'are reports, questions or speculation')}. "
-                    "A coaching change is official when the team announces it; names in a coaching search are candidates until a hire is announced."})
+    bl.append({"p": settled(len(heads), len(firm), len(spec)) + "A coaching change is official when the team announces it; names in a coaching search are candidates until a hire is announced."})
     t_, ps = LEARN[("*", "coach")]; bl.append({"learn": {"t": t_, "p": ps, "fold": True}})
     # where the team stands
     rk = lambda k, rev=False: 1 + sum(1 for o in T.values() if o.get(k) is not None and tm.get(k) is not None and ((o[k] < tm[k]) if rev else (o[k] > tm[k])))

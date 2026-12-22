@@ -734,9 +734,9 @@ def talk_bars(c, s, D):
     B = c.get("bars") or []
     if not B: return []
     sp = s["sport"]; u = unit(sp)
-    if s["kind"] in ("race", "sim") or "%" in str(c.get("y") or ""):
+    if s["kind"] in ("race", "sim"):
         B = sorted(B, key=lambda b: -b["v"]); live = [b for b in B if b["v"] >= 5]
-        return [f"Only {len(live)} team{'s have' if len(live) != 1 else ' has'} better than a 1-in-20 chance." if len(live) < len(B) else f"All {len(B)} teams here still have at least a 1-in-20 chance."]
+        return [f"Only {len(live)} team{'s have' if len(live) != 1 else ' has'} better than a 1-in-20 chance." if len(live) < len(B) else (f"All {len(B)} teams here have at least a 1-in-20 chance." if len(B) > 2 else "")]
     if "won by" not in str(c.get("y") or "") or c.get("of"): return []     # ranked bars speak for themselves; the story's own text covers them
     m = lambda L: sum(b["v"] for b in L) / len(L) if L else None
     hi = [b for b in B if b.get("hi")]
@@ -753,7 +753,7 @@ def talk_line(c, s, D):
     ch = [(x["name"], x["pts"][-1][1] - x["pts"][0][1]) for x in S]; u = unit(s["sport"]); t = the_(s["sport"])
     up = max(ch, key=lambda x: x[1]); dn = min(ch, key=lambda x: x[1])
     lead = sorted(S, key=lambda x: -x["pts"][0][1])[0]["name"]; now = sorted(S, key=lambda x: -x["pts"][-1][1])[0]["name"]
-    out = f"{cap(t)}{up[0]} {vb(s['sport'], 'has', 'have')} climbed the most of this group since the first date, {sg(up[1])} {u}." if up[1] > 0 else ""
+    out = f"{cap(t)}{up[0]} {vb(s['sport'], 'has', 'have')} climbed the most of this group since the chart starts, {sg(up[1])} {u}." if up[1] > 0 else ""
     if dn[1] < -.05 * (10 if u == "points" else 1): out += f" {cap(t)}{dn[0]} {vb(s['sport'], 'has', 'have')} lost the most ground ({sg(dn[1])})."
     if lead != now: out += f" {cap(t)}{lead} started on top; {t}{now} {vb(s['sport'], 'is', 'are')} there now."
     return [out.strip()] if out else []
@@ -787,7 +787,7 @@ def talk_cbar(c, s, D):
     if not R: return []
     if s["kind"] == "corr":
         top = max(R, key=lambda r: abs(r["v"])); low = min(R, key=lambda r: abs(r["v"]))
-        return [f"{top['k']} lines up with winning more than anything else here (r = {plain(top['v'], 2)}). {low['k']} barely matters on its own (r = {plain(low['v'], 2)})."]
+        return [f"{top['k']} lines up with winning more than anything else here (r = {plain(top['v'], 2)}). " + (f"{low['k']} barely lines up with it at all (r = {plain(low['v'], 2)})." if abs(low['v']) < .2 else f"The weakest link of the group is {low['k']} (r = {plain(low['v'], 2)}), and even that isn't nothing.")]
     if s["kind"] == "sched":
         e = max(R, key=lambda r: r["v"]); h = min(R, key=lambda r: r["v"]); t = the_(s["sport"])
         return [f"The difference between the softest schedule left ({t}{e['k']}, {sg(e['v'])} wins) and the hardest ({t}{h['k']}, {sg(h['v'])}) is {plain(e['v'] - h['v'])} wins."
@@ -797,7 +797,7 @@ def talk_cbar(c, s, D):
 
 def talk_odds(c, s, D):
     R = c.get("rows") or []
-    if len(R) == 3: return [f"The draw is live at {pc(R[1]['v'])}, about one time in {plain(1 / R[1]['v'], 0)}."] if R[1]["v"] > .05 else []
+    if len(R) == 3 and s["kind"] not in ("upset", "recap"): return [f"Don't skip the middle: BFS has a draw at {pc(R[1]['v'])}."] if R[1]["v"] > .05 else []
     return []
 
 

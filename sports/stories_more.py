@@ -266,7 +266,7 @@ def home_story(sport, D, story, now):
                      + ("; ".join(f"{nm(D, r[0])}: {r[4]:.1f} standard errors" for r in big) + ". ")
                      + (f"Only {', '.join(nm(D, r[0]) for r in real)} {'clears' if len(real) == 1 else 'clear'} the usual bar of two, so treat the rest as noise for now." if real and len(real) < len(big)
                         else "All of them clear the usual bar of two." if real else f"No team clears the usual bar of two, so these splits are as likely to be noise as a true {EDGE[sport]} effect."))}]
-    if rev: blocks.append({"p": "Better on the road: " + "; ".join(f"**{nm(D, r[0], False)}** ({f1(r[2])} away vs {f1(r[1])} at home)" for r in rev) + ". Splits like this rarely last a whole season."})
+    if rev: blocks.append({"p": "Better on the road: " + "; ".join(f"**{nm(D, r[0], False)}** ({f1(r[2])} away vs {f1(r[1])} at home)" for r in rev) + ". Expect most of that to even out."})
     s = story(sid, sport, "home", pick(sid + "t", f"Home sweet home: the {LG(sport, D)} teams with real {EDGE[sport]} edges", f"{cap(LG(sport, D))} home and road splits: which ones are real?", f"Who plays best at home? A {LG(sport, D)} home-edge check"),
               f"Home teams win {pct(hw)} of the time. Which splits are real and which are noise.", blocks, teams=[r[0] for r in big])
     s["score"] = 0.38
@@ -275,7 +275,7 @@ def home_story(sport, D, story, now):
 
 # ------------------------------------------------------------------------------------------------ turning point
 def turn_story(sport, D, story, now, BX=None, four=None, pdo=None, recent_teams=()):
-    T = D["teams"]; u = UNIT[sport]; thr = {"nba": 6, "wnba": 6, "ncaam": 7, "nhl": 1.0, "mlb": 1.2, "nfl": 7, "ncaaf": 10}[sport]
+    T = D["teams"]; u = UNIT[sport]; COL = sport in ("ncaam", "ncaaf"); thr = {"nba": 6, "wnba": 6, "ncaam": 7, "nhl": 1.0, "mlb": 1.2, "nfl": 7, "ncaaf": 10}[sport]
     best = None
     for t in D["order"][: (60 if sport in ("ncaam", "ncaaf") else 32)]:
         if t in recent_teams: continue
@@ -291,13 +291,24 @@ def turn_story(sport, D, story, now, BX=None, four=None, pdo=None, recent_teams=
             adj = (b.mean() - a.mean()) + (ob - oa)            # the change once easier or harder opponents are taken out
             if abs(adj) >= thr and abs(b.mean() - a.mean()) >= thr and (best is None or abs(tt) > abs(best[2])): best = (t, k, tt, a.mean(), b.mean(), G)
     if not best or abs(best[2]) < 3.0: return None
+    # is it more than chance? Deal the same games (margins with the opponent's strength added back) into a random order thousands of times, and each time
+    # look for the best split point the same way. pv: how often a shuffled season has a split at least this big
+    G_ = best[5]; av = np.array([x["m"] + T.get(x["opp"], {}).get("P", -3.0 if sport in ("ncaaf", "ncaam") else 0.0) for x in G_], float); n_ = len(av)
+    lo_, hi_ = (6, n_ - 5) if sport in ("nfl", "ncaaf") else (8, n_ - 8); ks_ = np.arange(lo_, hi_ + 1)
+    def maxt(M_):
+        c1, c2 = M_.cumsum(1), (M_ ** 2).cumsum(1); a1, a2 = c1[:, ks_ - 1], c2[:, ks_ - 1]; b1, b2 = c1[:, -1:] - a1, c2[:, -1:] - a2
+        va = (a2 - a1 ** 2 / ks_) / (ks_ - 1); vb = (b2 - b1 ** 2 / (n_ - ks_)) / (n_ - ks_ - 1)
+        return np.abs((b1 / (n_ - ks_) - a1 / ks_) / np.sqrt(np.maximum(va / ks_ + vb / (n_ - ks_), 1e-9))).max(1)
+    pv = float((np.sum(maxt(np.random.default_rng(7).permuted(np.tile(av, (4000, 1)), axis=1)) >= maxt(av[None])[0] - 1e-9) + 1) / 4001)
+    if pv > .12: return None
     t, k, tt, ma, mb, G = best; up = mb > ma; d0 = day(G[k]["t"]); n2 = len(G) - k
+    TN = nm(D, t) if COL else nm(D, t, False)          # 'the Indiana Pacers', but plain 'Georgia Southern'
     sid = f"{sport}-turn-{t}-{d0.strftime('%Y%m%d')}"
     w2 = sum(x["m"] > 0 for x in G[k:]); l2 = sum(x["m"] < 0 for x in G[k:])
-    blocks = [{"p": pick(sid + "l", f"Seasons turn. For {the(sport)}**{nm(D, t, False)}**, it turned on **{d0.strftime('%B %-d')}**.",
-                         f"Every season has a moment where things change. {the(sport).capitalize()}**{nm(D, t, False)}** had theirs on {d0.strftime('%B %-d')}.",
-                         f"Look at {poss(nm(D, t, False))} game log and one date jumps out: **{d0.strftime('%B %-d')}**.")
-                    + f" In the {k} games before it they were {by(ma, u)}; in the {n2} since, they are {by(mb, u)} and {w2}-{l2}."},
+    blocks = [{"p": pick(sid + "l", f"For {the(sport)}**{TN}**, the season splits in two at **{d0.strftime('%B %-d')}**.",
+                         f"{the(sport).capitalize()}**{TN}** {'has' if COL else 'have'} been two different teams this season, and the line between them is {d0.strftime('%B %-d')}.",
+                         f"Look at {the(sport)}{poss(TN)} game log and one date jumps out: **{d0.strftime('%B %-d')}**.")
+                    + f" In the {k} games before that {'it was' if COL else 'they were'} {by(ma, u)}; in the {n2} since, {'it is' if COL else 'they are'} {by(mb, u)} and {w2}-{l2}."},
               {"chart": {"type": "bars", "title": f"{nm(D, t)}: margin in every game this season", "y": f"{u} (won by +, lost by −)",
                          "bars": [{"x": day(x["t"]).strftime("%b %-d"), "v": x["m"], "hi": i >= k, "tip": f"{'vs' if x['home'] else 'at'} {nm(D, x['opp'])}"} for i, x in enumerate(G)],
                          "note": f"Highlighted: every game since {d0.strftime('%B %-d')}."}}]
@@ -306,10 +317,13 @@ def turn_story(sport, D, story, now, BX=None, four=None, pdo=None, recent_teams=
         blocks.append({"chart": {"type": "line", "title": f"{nm(D, t)}: BFS Power through the season", "y": f"{u} vs average",
                                  "series": [{"name": nm(D, t), "color": col(D, t), "pts": hist}], "mark": {"x": d0.strftime("%Y-%m-%d"), "label": "the turn"}}})
     opp_a = np.mean([T.get(x["opp"], {}).get("P", 0) for x in G[:k]]); opp_b = np.mean([T.get(x["opp"], {}).get("P", 0) for x in G[k:]])
-    txt = (f"How sure can we be? We tested every possible split point in their season; this one separates the two stretches by **{abs(tt):.1f} standard errors**. "
-           f"Random bounces produce a gap that big rarely, though with so many possible split points, some of it can still be chance. ")
+    from .lasts import chance
+    nt = len(D["order"][: (60 if sport in ("ncaam", "ncaaf") else 32)])
+    txt = (f"Is it real? If you try every date in a season, one of them will always look like a turning point, so we checked that too: we shuffled their games into a random order thousands of times and looked for the best split each time. "
+           f"A split this big, allowing for the opponents, turned up **{chance(pv)}**. "
+           + (f"We also looked at {nt} teams, so you'd expect a team or two to do that by luck alone. Take it as a good lead, not proof. " if pv * nt >= .7 else f"Even after looking at {nt} teams, that's hard to put down to luck. "))
     txt += (f"The schedule helped: the opponents since then average {f1(opp_b)} in BFS Power, against {f1(opp_a)} before. " if (opp_b < opp_a - 0.5 and up) or (opp_b > opp_a + 0.5 and not up)
-            else f"It is not the schedule: the opponents since then average {f1(opp_b)} in BFS Power, against {f1(opp_a)} before. ")
+            else f"It isn't the schedule: the opponents since then average {f1(opp_b)} in BFS Power, against {f1(opp_a)} before. ")
     blocks.append({"p": txt})
     if BX is not None and four is not None and sport in ("nba", "ncaam", "wnba"):
         mine = BX[BX.team == str(t)]; ids_a = {str(x["id"]) for x in G[:k]}; ids_b = {str(x["id"]) for x in G[k:]}
@@ -330,7 +344,7 @@ def turn_story(sport, D, story, now, BX=None, four=None, pdo=None, recent_teams=
     blocks.append({"p": f"BFS Power, which weights recent games more, has them {f1(T[t]['P'])} ({ordinal(T[t]['rk'])} in the {D['label'] if sport not in ('ncaam', 'ncaaf') else 'country'}). "
                         + (pick(sid + "v", "If the new version is the real one, they are a different team than their season numbers say.", "Keep an eye on them: the season averages have not caught up yet.") if up else
                            pick(sid + "v", "If this is who they are now, the season averages still flatter them.", "The question now is whether they can find the old version again."))})
-    title = pick(sid + "t", f"The day {poss(nm(D, t, False))} season turned", f"When it changed for {the(sport)}{nm(D, t, False)}: {d0.strftime('%B %-d')}", f"{nm(D, t, False)}: a different team since {d0.strftime('%B %-d')}")
+    title = pick(sid + "t", f"Did {the(sport)}{poss(TN)} season turn on {d0.strftime('%B %-d')}?", f"When it changed for {the(sport)}{TN}: {d0.strftime('%B %-d')}", f"{TN}: a different team since {d0.strftime('%B %-d')}")
     s = story(sid, sport, "turn", title, f"{f1(mb - ma)} {u} a game better since {d0.strftime('%b %-d')}" if up else f"{f1(mb - ma)} {u} a game worse since {d0.strftime('%b %-d')}", blocks, team=t)
     s["score"] = 0.5 + min(.3, (abs(tt) - 3.0) * .1)
     return s
@@ -457,7 +471,7 @@ def corr_story(sport, D, story, now, BX=None, four=None, pdo=None):
                          f"Coaches talk about effort, identity and culture. The box scores talk about something more measurable. Here is what has tracked winning in {('the ' + LG) if sport != 'ncaam' else LG} so far this season.")},
               {"chart": {"type": "cbar", "title": f"How closely each factor tracks scoring margin, {D['slabel']}", "rows": [{"k": r[0], "v": round(r[1], 2)} for r in rows], "max": 1, "d": 2,
                          "note": "Correlation across teams: +1 means the better a team is at it, the bigger its margin, perfectly; 0 means no link; negative means the opposite."}},
-              {"p": f"The strongest link is **{top[0].lower()}** (r = {top[1]:.2f}): each percentage point is worth about **{abs(top[2]):.1f} {u}** of margin a game across the league"
+              {"p": f"The strongest link is **{top[0] if top[0].startswith("PDO") else top[0].lower()}** (r = {top[1]:.2f}): each percentage point is worth about **{abs(top[2]):.1f} {u}** of margin a game across the league"
                     + (f" (higher is {'better' if top[2] > 0 else 'worse'})." if top[3] != "PDO" else ".")}]
     if sport in ("nba", "ncaam", "wnba"):
         blocks.append({"p": "Shooting topping the list is the usual story: it is the first of Dean Oliver's four factors for a reason. The order after it shifts a little season to season." if top[3] in ("eFG%", "Opp eFG%") else

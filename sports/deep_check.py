@@ -1,4 +1,5 @@
 """The rules a deep dive must pass (used by sports/stories.py before writing, and by sports/check.py after)."""
+import re
 
 
 def deep_problem(s):
@@ -14,7 +15,7 @@ def deep_problem(s):
             for r in b["chart"].get("rows") or []:
                 if "v" in r and not (isinstance(r["v"], (int, float)) and r["v"] == r["v"]): return "a chart value that isn't a number"
         for t in ([b["p"]] if "p" in b else []):
-            if " nan" in t or "nan%" in t or "None" in t: return "a missing number in the text"
+            if " nan" in t or "nan%" in t or re.search(r"\bNone\b(?! of)", t): return "a missing number in the text"
     return None
 
 
@@ -34,5 +35,5 @@ def news_problem(s):
         for c in [c for r in ((b.get("table") or {}).get("rows") or []) for c in r]:
             if str(c).strip() in ("", "nan", "None") or "nan" in str(c).split(): return f"an empty cell ({c!r})"
         for t in ([b["p"]] if "p" in b else []):
-            if " nan" in t or "nan%" in t or "None" in t: return "a missing number in the text"
+            if " nan" in t or "nan%" in t or re.search(r"\bNone\b(?! of)", t): return "a missing number in the text"
     return None

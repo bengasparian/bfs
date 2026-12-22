@@ -12,7 +12,7 @@ import numpy as np, pandas as pd
 from . import sources as S
 from .stories_more import pick
 
-TN = {}
+TN = {}; SINCE = "2016"
 HS = {"nba": "nba", "wnba": "wnba", "ncaam": "mens-college-basketball", "nhl": "nhl", "nfl": "nfl"}
 warnings.filterwarnings("ignore", category=pd.errors.PerformanceWarning)
 LEAGUE = {"nba": "NBA", "wnba": "WNBA", "ncaam": "college basketball", "nhl": "NHL", "nfl": "NFL"}
@@ -27,6 +27,12 @@ def plural(n, w, ws=None):
     return f"{n:,} {w if n == 1 else (ws or w + 's')}"
 
 
+def listed(items):
+    """'2 interceptions, 3 passes defended and 1 sack', leaving out the zeros"""
+    q = [f"{n:g} {w if n == 1 else (ws or w + 's')}" for n, w, ws in items if n]
+    return ", ".join(q[:-1]) + " and " + q[-1] if len(q) > 1 else (q[0] if q else "a big day")
+
+
 def ord_(n):
     n = int(n); return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
 
@@ -35,11 +41,18 @@ def nice_date(d):
     d = pd.Timestamp(d); return f"{d.strftime('%B')} {d.day}"
 
 
+def unbroken(have, y):
+    """the first season of the unbroken run of loaded seasons that ends with this one, so 'since 2016' is only said when every season is there"""
+    k = y
+    while k - 1 in have: k -= 1
+    return k
+
+
 def rarity_line(k, n, since, what, pop="player-games"):
     """'Since 2016 there have been only 12 ...' with the one-in-N rate, N counted in the population that could have done it"""
-    if k <= 1: return f"Nothing else like it in the data since {since}: it is the only one of the {n:,} {pop} in that time."
+    if k <= 1: return f"It's the only one. We went through all {n:,} {pop} since {since} and found no other."
     one = max(1, round(n / k))
-    return f"Since {since} there have been only {k:,} {what}, about one in every {one:,} {pop}."
+    return f"There have been {k:,} {what} since {since}, counting this one. That's about one in every {one:,} {pop}."
 
 
 # ------------------------------------------------------------------------------------------------ basketball
@@ -54,6 +67,7 @@ def bb_frame(d, types=(2, 3)):
                  ("field_goals_attempted", "fga"), ("free_throws_made", "ftm"), ("free_throws_attempted", "fta"), ("minutes", "mp"),
                  ("offensive_rebounds", "orb"), ("defensive_rebounds", "drb"), ("fouls", "pf"), ("plus_minus", "pm")):
         d[k] = n(c)
+    d["haspm"] = pd.to_numeric(d["plus_minus"].astype(str).str.replace("+", "", regex=False), errors="coerce").notna() if "plus_minus" in d.columns else False
     d = d[d.mp > 0]
     d["gmsc"] = d.pts + .4 * d.fgm - .7 * d.fga - .4 * (d.fta - d.ftm) + .7 * d.orb + .3 * d.drb + d.stl + .7 * d.ast + .7 * d.blk - .4 * d.pf - d.tov
     d["dd"] = (d[["pts", "reb", "ast", "stl", "blk"]] >= 10).sum(axis=1)
@@ -96,8 +110,9 @@ def bb_stories(sport, story, now, recent_days=3):
         hy = list(range(2017 if sport == "nba" else 2016, y + 1)); parts = []
         for yy in hy:
             t = cur if yy == y else S.sdv(rel, f"player_box_{yy}", refresh=False)
-            if t is not None and not t.empty: parts.append(bb_frame(t, (2,)))
-        H = pd.concat(parts, ignore_index=True) if parts else C; since = "2016-17" if sport == "nba" else "2016"
+            if t is not None and not t.empty: parts.append((yy, bb_frame(t, (2,))))
+        y0 = unbroken({yy for yy, _ in parts}, y); parts = [p for yy, p in parts if yy >= y0]
+        H = pd.concat(parts, ignore_index=True) if parts else C; since = "the start of this season" if y0 == y else f"{y0 - 1}-{str(y0)[2:]}" if sport == "nba" else str(y0)
     if len(H) < 500: return []
     out = []
     for r in R.itertuples():
@@ -123,12 +138,12 @@ def bb_write(sport, r, C, H, best, since, story):
     blocks = [{"p": f"**{name}** put up {line}{', plus ' + ' and '.join(extra) if extra else ''} in {int(r.mp)} minutes on {when}, "
                     f"and the {tm} {'won' if won else 'lost'} {max(ts, os_)}-{min(ts, os_)} {'against' if won else 'to'} the {opp}{' in the playoffs' if po else ''}."},
               {"stats": [["Points", str(int(r.pts)), f"{int(r.fgm)}/{int(r.fga)} FG"], ["Rebounds", str(int(r.reb)), ""], ["Assists", str(int(r.ast)), ""],
-                         ["Threes", f"{int(r.tpm)}/{int(r.tpa)}", ""], ["Game Score", f"{r.gmsc:.1f}", "a one-number box score"], ["Plus-minus", f"{int(r.pm):+d}", "team margin with him on the floor"]]},
+                         ["Threes", f"{int(r.tpm)}/{int(r.tpa)}", ""], ["Game Score", f"{r.gmsc:.1f}", "a one-number box score"]] + ([["Plus-minus", f"{int(r.pm):+d}", "team margin with him on the floor"]] if r.haspm else [])},
               {"h": "How rare is this?"},
               {"p": rarity_line(cnt, int((H.mp >= 20).sum()), since, what, "games of 20+ minutes") + (" (Counted in ESPN's box scores, regular season.)" if sport != "ncaam" else " (Counted across Division I box scores this season.)")}]
     if ap is not None and len(prior) >= 3:
         blocks.append({"p": f"He came in averaging {ap.pts:.1f} points, {ap.reb:.1f} rebounds and {ap.ast:.1f} assists over {plural(len(prior), 'game')} this season, "
-                            f"so this was {r.pts - ap.pts:+.1f} points above his usual night."})
+                            + (f"so he beat his usual night by {r.pts - ap.pts:.0f}." if r.pts - ap.pts >= 1 else "so the points weren't the unusual part.")})
         last = pd.concat([prior.sort_values("game_date").tail(11), pd.DataFrame([r._asdict()])])
         blocks.append({"chart": {"type": "bars", "title": f"{name}: points, game by game", "y": "points",
                                  "bars": [{"x": nice_date(g.game_date).split(" ")[0][:3] + " " + str(pd.Timestamp(g.game_date).day), "v": float(g.pts), "hi": g.game_id == r.game_id} for g in last.itertuples()],
@@ -149,12 +164,13 @@ def bb_write(sport, r, C, H, best, since, story):
             ts_g = r.pts / (2 * tsa); pa = prior.fga.sum() + 0.44 * prior.fta.sum(); ts_s = prior.pts.sum() / (2 * pa) if pa else None
             if ts_s:
                 blocks.append({"p": f"Efficiency: a true shooting percentage of **{100 * ts_g:.1f}%** on {tsa:.1f} shooting possessions, against {100 * ts_s:.1f}% for his season. "
-                                    + ("He scored a lot because he shot it unusually well." if ts_g - ts_s >= .08 else "He got there on volume more than hot shooting." if ts_g - ts_s <= .02 else "Both: more shots and better ones.")})
+                                    + ("The shots were falling at a rate he won't keep up." if ts_g - ts_s >= .08 else "So this was about how much he shot, not a hot hand." if ts_g - ts_s <= .02 else "A bit of both: more shots than usual, and more of them went in.")})
     blocks.append({"learn": {"t": "What Game Score is", "p": [
         "Game Score (John Hollinger's) rolls a box score into one number: points + 0.4 × field goals made − 0.7 × field-goal attempts − 0.4 × missed free throws "
         "+ 0.7 × offensive rebounds + 0.3 × defensive rebounds + steals + 0.7 × assists + 0.7 × blocks − 0.4 × fouls − turnovers.",
         f"For this game: {int(r.pts)} + 0.4 × {int(r.fgm)} − 0.7 × {int(r.fga)} − 0.4 × {int(r.fta - r.ftm)} + 0.7 × {int(r.orb)} + 0.3 × {int(r.drb)} + {int(r.stl)} + 0.7 × {int(r.ast)} "
-        f"+ 0.7 × {int(r.blk)} − 0.4 × {int(r.pf)} − {int(r.tov)} = {r.gmsc:.1f}. About 10 is an average starter's night; 40 happens a handful of times a season.",
+        f"+ 0.7 × {int(r.blk)} − 0.4 × {int(r.pf)} − {int(r.tov)} = {r.gmsc:.1f}. " + {"nba": "An average NBA starter is at about 13. A 40 happens 30 to 40 times in a whole NBA season.", "wnba": "An average WNBA starter is at about 10, and 35 or more happens only a few times a season.",
+                                                                                                                             "ncaam": "An average college starter is at about 8. Across all of Division I, 35 or more is rare."}[sport],
         "True shooting percentage is points ÷ (2 × (field-goal attempts + 0.44 × free-throw attempts)): the 0.44 turns free throws into possessions, since some come in pairs, some in threes and some after a made basket."]}})
     sid = f"perf-{sport}-{r.game_id}-{int(num(r.athlete_id))}"
     T = {"pts": [f"{name} drops {int(r.pts)}", f"{int(r.pts)} points: {name} catches fire", f"{name} goes for {int(r.pts)}"],
@@ -164,7 +180,7 @@ def bb_write(sport, r, C, H, best, since, story):
          "perf": [f"{name} goes {int(r.fgm)}-for-{int(r.fga)}", f"Perfect: {name} doesn't miss in {int(r.fga)} shots"],
          "5x5": [f"{name}'s five-by-five", f"{name} does a little of everything (5x5)"],
          "gmsc": [f"{name} has the night of the season", f"{name}'s {int(r.pts)}-point, {int(r.reb)}-rebound masterpiece" if r.reb >= r.ast else f"{name}'s {int(r.pts)}-point, {int(r.ast)}-assist masterpiece"]}[k]
-    dek = f"{int(r.pts)} pts, {int(r.reb)} reb, {int(r.ast)} ast vs {opp}. " + ((f"Only {cnt:,} {what} since {since}." if sport != "ncaam" else f"Only {cnt:,} {what} in Division I this season.") if cnt > 1 else "Nothing else like it in the data.")
+    dek = f"{int(r.pts)} pts, {int(r.reb)} reb, {int(r.ast)} ast vs {opp}. " + ((f"Only {cnt:,} {what} since {since}." if sport != "ncaam" else f"Only {cnt:,} {what} in Division I this season.") if cnt > 1 else "Nobody else has done it in the data we have.")
     s = story(sid, sport, "perf", pick(sid, *T), dek, blocks, player={"id": str(int(num(r.athlete_id))), "n": name, "hs": f"https://a.espncdn.com/i/headshots/{HS[sport]}/players/full/{int(num(r.athlete_id))}.png"})
     s["score"] = sc; s["day"] = str(pd.Timestamp(r.game_date).date()); return s
 
@@ -183,18 +199,28 @@ def nhl_stories(story, now, recent_days=3):
     s, g = load(y)
     if s is None: return []
     hs, hg = [s[s.game_id.astype(str).str[4:6] == "02"]], [g[g.game_id.astype(str).str[4:6] == "02"]]
-    for yy in range(2012, y):
+    y0 = y
+    for yy in range(y - 1, 2011, -1):              # backwards, stopping at the first season that isn't there
         a, b = load(yy)
-        if a is not None: hs.append(a[a.game_id.astype(str).str[4:6] == "02"]); hg.append(b[b.game_id.astype(str).str[4:6] == "02"])
+        if a is None: break
+        y0 = yy; hs.append(a[a.game_id.astype(str).str[4:6] == "02"]); hg.append(b[b.game_id.astype(str).str[4:6] == "02"])
+    since = "the start of this season" if y0 == y else f"{y0 - 1}-{str(y0)[2:]}"
     HS_, HG = pd.concat(hs), pd.concat(hg)
     s["day"] = pd.to_datetime(s.game_date).dt.date; g["day"] = pd.to_datetime(g.game_date).dt.date
     cut = d0 - datetime.timedelta(days=recent_days)
-    ga = g.groupby(["game_id", "team_abbrev"]).goals_against.sum()
+    # final scores from the team box score: the goalies' lines leave out empty-net goals and the shootout winner
+    tb = S.sdv("nhl_team_boxscores", f"team_box_{y}", refresh=True); fin = {}
+    if tb is not None:
+        for q in tb.itertuples(): fin.setdefault(str(q.game_id), {})[q.team_abbrev] = int(q.goals)
     def result(gid, tm):
-        try:
-            other = [t for t in ga.loc[gid].index if t != tm][0]; mine = ga.loc[(gid, other)]; theirs = ga.loc[(gid, tm)]
-            return int(mine), int(theirs), other
-        except Exception: return None, None, None
+        G_ = fin.get(str(gid)) or {}; other = [t for t in G_ if t != tm]
+        return (G_[tm], G_[other[0]], other[0]) if tm in G_ and other and G_[tm] != G_[other[0]] else (None, None, None)
+    try:
+        import json
+        from .teams import NHL_ABBR
+        TT_ = json.load(open(os.path.join(os.environ.get("BFS_OUT", "data"), "nhl.json")))["teams"]
+        full = lambda ab: "the " + TT_[NHL_ABBR[ab]]["s"] if NHL_ABBR.get(ab) in TT_ else ab
+    except Exception: full = lambda ab: ab
     try:
         from .advanced import nhl_ids
         import json
@@ -214,18 +240,18 @@ def nhl_stories(story, now, recent_days=3):
         if not best: continue
         sc, k, c, what = best; mine, theirs, opp = result(r.game_id, r.team_abbrev)
         name, pl = who(r.player_name, r.team_abbrev); sid = f"perf-nhl-{r.game_id}-{r.player_id}"
-        res = f", and {r.team_abbrev} {'won' if mine > theirs else 'lost'} {max(mine, theirs)}-{min(mine, theirs)} {'against' if mine > theirs else 'to'} {opp}" if mine is not None else ""
-        blocks = [{"p": f"**{name}** ({r.team_abbrev}) scored {plural(int(r.goals), 'goal')} with {plural(int(r.assists), 'assist')} on {plural(int(r.shots_on_goal), 'shot')} in {r.t:.0f} minutes on {nice_date(r.game_date)}{res}."},
+        res = f", and {full(r.team_abbrev)} {'won' if mine > theirs else 'lost'} {max(mine, theirs)}-{min(mine, theirs)} {'against' if mine > theirs else 'to'} {full(opp)}" if mine is not None else ""
+        blocks = [{"p": f"**{name}** had {listed([(int(r.goals), 'goal', None), (int(r.assists), 'assist', None)])} on {plural(int(r.shots_on_goal), 'shot')} in {r.t:.0f} minutes on {nice_date(r.game_date)}{res}."},
                   {"stats": [["Goals", str(int(r.goals)), ""], ["Assists", str(int(r.assists)), ""], ["Points", str(int(r.points)), ""], ["Shots", str(int(r.shots_on_goal)), ""],
                              ["Ice time", f"{r.t:.1f} min", ""], ["Plus-minus", f"{int(r.plus_minus):+d}", "even-strength goal margin on the ice"]]},
-                  {"h": "How rare is this?"}, {"p": rarity_line(c, int((HS_.t >= 10).sum()), "2011-12", what, "skater games of 10+ minutes") + " (NHL box scores, regular season.)"}]
+                  {"h": "How rare is this?"}, {"p": rarity_line(c, int((HS_.t >= 10).sum()), since, what, "skater games of 10+ minutes") + " (NHL box scores, regular season.)"}]
         sea = s[(s.player_id == r.player_id) & (s.day < r.day)]
         if len(sea) >= 3:
             blocks.append({"p": f"Before this game he had {int(sea.goals.sum())} goals and {int(sea.points.sum())} points in {plural(len(sea), 'game')} this season "
                                 f"({sea.points.mean():.2f} points a game)."})
         T = {"hat": [f"Hat trick: {name} scores {int(r.goals)}", f"{name} fills the net with {int(r.goals)} goals", f"Hats on the ice for {name}"],
              "pts": [f"{name}'s {int(r.points)}-point night", f"{int(r.points)} points: {name} runs the show"]}[k]
-        st = story(sid, "nhl", "perf", pick(sid, *T), f"{int(r.goals)} G, {int(r.assists)} A. {'Only ' + format(c, ',') + ' ' + what + ' since 2011-12.' if c > 1 else 'A first in the data.'}", blocks, **({"player": pl} if pl else {}))
+        st = story(sid, "nhl", "perf", pick(sid, *T), f"{int(r.goals)} G, {int(r.assists)} A. {'Only ' + format(c, ',') + ' ' + what + ' since ' + since + '.' if c > 1 else 'Nobody else has done it since ' + since + '.'}", blocks, **({"player": pl} if pl else {}))
         st["score"] = sc; st["day"] = str(r.day); out.append(st)
     # goalies: a 45-save win, or a shutout on 35+ shots
     for r in g[(g.day >= cut)].itertuples():
@@ -236,11 +262,11 @@ def nhl_stories(story, now, recent_days=3):
         c = int(((HG.goals_against == 0) & (HG.shots_against >= r.shots_against)).sum()) if so else int((HG.saves >= r.saves).sum())
         sc = -math.log10(max(c, 1) / len(HG)); sid = f"perf-nhl-{r.game_id}-{r.player_id}"; gname, gpl = who(r.player_name, r.team_abbrev)
         what = f"shutouts on {int(r.shots_against)}+ shots" if so else f"games with {int(r.saves)}+ saves"
-        blocks = [{"p": f"**{gname}** ({r.team_abbrev}) stopped {int(r.saves)} of {int(r.shots_against)} shots on {nice_date(r.game_date)}, and {r.team_abbrev} beat {opp} {mine}-{theirs}."},
-                  {"stats": [["Saves", str(int(r.saves)), ""], ["Shots faced", str(int(r.shots_against)), ""], ["Save %", f"{r.saves / max(1, r.shots_against):.3f}", ""], ["Goals against", str(int(r.goals_against)), ""]]},
-                  {"h": "How rare is this?"}, {"p": rarity_line(c, int((HG.shots_against >= 20).sum()), "2011-12", what, "goalie games facing 20+ shots") + " (NHL box scores, regular season.)"}]
+        blocks = [{"p": f"**{gname}** ({r.team_abbrev}) stopped {int(r.saves)} of {int(r.shots_against)} shots on {nice_date(r.game_date)}, and {full(r.team_abbrev)} beat {full(opp)} {mine}-{theirs}."},
+                  {"stats": [["Saves", str(int(r.saves)), ""], ["Shots faced", str(int(r.shots_against)), ""], ["Save %", f"{r.saves / max(1, r.shots_against):.3f}".lstrip("0"), ""], ["Goals against", str(int(r.goals_against)), ""]]},
+                  {"h": "How rare is this?"}, {"p": rarity_line(c, int((HG.shots_against >= 20).sum()), since, what, "goalie games facing 20+ shots") + " (NHL box scores, regular season.)"}]
         st = story(sid, "nhl", "perf", pick(sid, f"{gname} stands on his head: {int(r.saves)} saves", f"{int(r.saves)} saves: {gname} steals one"),
-                   f"{int(r.saves)} saves on {int(r.shots_against)} shots in a win over {opp}.", blocks, **({"player": gpl} if gpl else {}))
+                   f"{int(r.saves)} saves on {int(r.shots_against)} shots in a win over {full(opp)}.", blocks, **({"player": gpl} if gpl else {}))
         st["score"] = sc; st["day"] = str(r.day); out.append(st)
     return out
 
@@ -263,11 +289,13 @@ def nfl_stories(story, now, recent_days=4):
     gd["day"] = pd.to_datetime(gd.date).dt.date
     weeks = set(gd[gd.day >= d0 - datetime.timedelta(days=recent_days)].week)
     if not weeks: return []
-    H = []
-    for yy in range(2016, y + 1):
+    H = [W]; y0 = y; global SINCE
+    for yy in range(y - 1, 2015, -1):              # backwards, stopping at the first season that can't be had
         fy = os.path.join(S.CACHE, f"nflv_stats_player_week_{yy}.parquet")
-        if yy == y: H.append(W)
-        elif os.path.exists(fy): H.append(pd.read_parquet(fy))
+        Q = pd.read_parquet(fy) if os.path.exists(fy) else nfl_week_file(yy)
+        if Q is None or Q.empty: break
+        H.append(Q); y0 = yy
+    SINCE = "the start of this season" if y0 == y else str(y0)
     H = pd.concat(H, ignore_index=True); H = H[H.season_type == "REG"]
     for c in ("completions", "attempts", "passing_yards", "passing_tds", "passing_interceptions", "rushing_yards", "rushing_tds", "receiving_yards", "receiving_tds",
               "receptions", "carries", "def_sacks", "def_interceptions", "passing_epa", "rushing_epa", "receiving_epa"):
@@ -339,8 +367,7 @@ def nfl_write(r, best, gid, gg, PP, E, NFL_AB, H, story):
             blocks.append({"table": {"cols": ["Down", "Comp/Att", "Pct", "Yards", "TD", "INT", "1st downs", "EPA"], "rows": rows, "hm": [6, 7]}})
             if perfect:
                 ds = " and ".join(ord_(d) for d, _ in perfect); n = sum(a for _, a in perfect)
-                blocks.append({"p": f"The detail that jumps off the sheet: on {ds} down he did not throw a single incompletion, {n} of {n}. Those are the downs where defenses "
-                                    "know a pass is coming and sit on the sticks, and he still never missed."})
+                blocks.append({"p": f"On {ds} down he didn't throw an incompletion: {n} of {n}." + (" Those are the downs when everyone in the stadium knows a pass is coming." if all(d >= 3 for d, _ in perfect) else "")})
             deep = pa[pa.air_yards >= 20]
             if len(deep):
                 blocks.append({"p": f"Deep shots (20+ yards in the air): {int(deep.complete_pass.sum())} of {len(deep)} for {int(deep.passing_yards.fillna(0).sum())} yards. "
@@ -364,19 +391,19 @@ def nfl_write(r, best, gid, gg, PP, E, NFL_AB, H, story):
             if len(tg): blocks.append({"p": f"{int(r.receiving_yards_after_catch)} of those yards came after the catch. Passes thrown his way added {tg.epa.fillna(0).sum():+.1f} expected points."})
             tiles = [["Catches", f"{int(r.receptions)}/{int(r.targets)}", ""], ["Yards", str(int(r.receiving_yards)), f"{r.receiving_yards / max(1, r.receptions):.1f} a catch"], ["Touchdowns", str(int(r.receiving_tds)), ""]]
         else:
-            blocks.append({"p": f"**{name}** ({pos}) had {r.def_sacks:g} sacks, {int(r.def_qb_hits)} quarterback hits, {int(r.def_tackles_for_loss)} tackles for loss and "
-                                f"{plural(int(r.def_interceptions), 'interception')} in Week {int(r.week)} against the {opp}; the {tm} {res}."})
+            blocks.append({"p": f"**{name}** ({pos}) had " + listed([(r.def_sacks, "sack", None), (r.def_qb_hits, "quarterback hit", None), (r.def_tackles_for_loss, "tackle for loss", "tackles for loss"), (r.def_interceptions, "interception", None),
+                                                                                (r.def_pass_defended, "pass defended", "passes defended")]) + f" in Week {int(r.week)} against the {opp}; the {tm} {res}."})
             tiles = [["Sacks", f"{r.def_sacks:g}", ""], ["QB hits", str(int(r.def_qb_hits)), ""], ["INT", str(int(r.def_interceptions)), ""], ["Passes defended", str(int(r.def_pass_defended)), ""]]
     if tiles: blocks.insert(1, {"stats": tiles})
     popn, popw = ((H.attempts >= 20).sum(), "quarterback games with 20+ passes") if k in ("acc", "ptd", "pyd", "clean") else \
         ((H.carries >= 10).sum(), "games with 10+ carries") if k == "ryd" else ((H.carries + H.targets >= 10).sum(), "games with 10+ touches or targets") if k == "rtd" else \
         ((H.targets >= 4).sum(), "games with 4+ targets") if k in ("recyd", "rec") else ((H.def_tackles_solo + H.def_tackle_assists + H.def_sacks + H.def_pass_defended >= 1).sum(), "defensive player-games")
-    blocks += [{"h": "How rare is this?"}, {"p": rarity_line(cnt, int(popn), "2016", what, popw) + " (nflverse box scores, regular seasons.)"}]
+    blocks += [{"h": "How rare is this?"}, {"p": rarity_line(cnt, int(popn), SINCE, what, popw) + " (nflverse box scores, regular seasons.)"}]
     if pos == "QB":
         blocks.append({"learn": {"t": "What EPA means", "p": ["Expected points (EP) say how many points a drive is worth on average from a given down, distance and spot on the field, "
                                                                "built from every NFL play of the last two decades. EPA, expected points added, is the change a play makes: a 3rd-and-8 conversion "
                                                                "adds a lot, a 2-yard checkdown on 3rd-and-8 loses some, an interception loses a lot.",
-                                                               "Adding up a quarterback's EPA tells you how much he moved his team toward points, which is why analysts trust it more than yards."]}})
+                                                               "Add up a quarterback's EPA and you get how much he moved his team toward points, which yards alone can't tell you: 30 yards on 3rd-and-40 are worth very little."]}})
     T = {"acc": [f"{name} goes {int(r.completions)}-of-{int(r.attempts)}", f"{int(r.completions)} for {int(r.attempts)}: {name} barely misses", f"Surgical: {name}'s {int(r.completions)}-of-{int(r.attempts)} day"],
          "ptd": [f"{name} throws {int(r.passing_tds)} touchdowns", f"{int(r.passing_tds)} TD passes for {name}"],
          "pyd": [f"{name} airs it out for {int(r.passing_yards)}", f"{int(r.passing_yards)} yards: {name} goes off"],
@@ -391,7 +418,7 @@ def nfl_write(r, best, gid, gg, PP, E, NFL_AB, H, story):
         dw = " or ".join(["first", "second", "third", "fourth"][d - 1] for d, _ in perfect)
         T = [f"{name} goes {int(r.completions)}-of-{int(r.attempts)} and never misses on {dw} down", f"{int(r.completions)} of {int(r.attempts)}, and perfect on {dw} down: {name}"]
     sid = f"perf-nfl-{gid}-{r.player_id}"; e = E.get(r.player_id)
-    dek = f"Week {int(r.week)} vs {opp}. " + (f"Only {cnt:,} {what} since 2016." if cnt > 1 else "A first since at least 2016.")
+    dek = f"Week {int(r.week)} vs {opp}. " + (f"Only {cnt:,} {what} since {SINCE}." if cnt > 1 else f"Nobody else has done it since {SINCE}.")
     s = story(sid, "nfl", "perf", pick(sid, *T), dek, blocks, **({"player": {"id": e, "n": name, "hs": f"https://a.espncdn.com/i/headshots/nfl/players/full/{e}.png"}} if e else {}))
     s["score"] = sc; s["day"] = str(gg.day); return s
 
@@ -433,9 +460,9 @@ def soccer_stories(story, now, recent_days=3):
                                     f"({', '.join(g['m'])}{', ' + plural(g['pk'], 'penalty', 'penalties') if g['pk'] else ''}), and {me['team'].get('shortDisplayName') or me['team'].get('displayName')} {res} {ms}-{os_}."},
                               {"stats": [["Goals", str(n), ""], ["Penalties", str(g["pk"]), "of his goals"], ["Final", f"{ms}-{os_}", res]]}]
                     if span is not None:
-                        blocks.append({"p": f"From his first goal to his last: {span} minutes." + (" A true hat trick in a hurry." if span <= 20 else "")})
+                        blocks.append({"p": f"From his first goal to his last: {span} minutes." + (" That's quick." if span <= 20 else "")})
                     blocks.append({"p": ("None of them came from the penalty spot: all " + str(n) + " in open play or from set pieces." if not g["pk"] else f"{g['pk']} came from the penalty spot, {n - g['pk']} from open play or set pieces.")
-                                        + f" Scoring three in one {LEAGUES[lg]['n']} match is rare enough that every one goes in the book."})
+                                        .strip()})
                     sid = f"perf-{lg}-{ev.get('id')}-{pid}"
                     st = story(sid, lg, "perf", pick(sid, f"{nm}'s {word} against {op['team'].get('shortDisplayName') or op['team'].get('displayName')}", f"{n} goals: {nm} runs riot", f"Hat-trick hero: {nm}" if n == 3 else f"{n} goals for {nm}"),
                                f"{n} goals ({', '.join(g['m'])}) in a {ms}-{os_} {('win' if res == 'won' else 'draw' if res == 'drew' else 'loss')}.", blocks,
