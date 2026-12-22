@@ -1194,3 +1194,37 @@ details.bfold>summary .lv{color:#ef4444}
  .a3ibox{width:min(720px,100%);display:grid;grid-template-columns:1.25fr 1fr;column-gap:18px;align-items:start}.a3ibox small,.a3ibox h3,.a3ibox ul,.a3ibox .a3keys{grid-column:1}.a3ibox h3{font-size:1.5rem}.a3ibox ul{font-size:.76rem;line-height:1.32;margin:0}
  .a3ibox .a3r{grid-column:2;grid-row:1/span 5;position:sticky;top:0}.a3ibox .a3lv{grid-template-columns:repeat(3,1fr)}.a3ibox .a3goal{font-size:.7rem;margin:8px 0}
 }
+
+/* ---------------------------------------------------------------- player power rankings (web/bfs_ranks.js) */
+.prlead{margin:0 0 10px}
+.prbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0 4px}
+.prpos{flex-wrap:wrap}
+.prbest{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:12px 0}
+.prb1{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--line2);border-radius:12px;background:var(--panel);color:var(--ink);text-align:left;cursor:pointer;font:inherit;min-width:0}
+.prb1:hover{border-color:var(--acc)}
+.prb1>span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column}
+.prb1 small{color:var(--mute);font:700 .72rem var(--cond);letter-spacing:.05em;text-transform:uppercase}
+.prb1 b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prv{display:inline-block;min-width:46px;padding:3px 7px;border-radius:8px;text-align:center;font:800 1rem var(--cond);font-variant-numeric:tabular-nums;color:#fff;background:#4a5568}
+.prv.t1{background:#0f7a4a}.prv.t2{background:#23713a}.prv.t3{background:#3d6a63}.prv.t4{background:#4a5568}.prv.t5{background:#7a4a3a}.prv.t0{background:none;color:var(--mute)}
+.prt td,.prcmp td{font-variant-numeric:tabular-nums}
+.prt th button{all:unset;cursor:pointer;padding:6px 2px;white-space:nowrap}
+.prt th button:focus-visible{outline:2px solid var(--acc);border-radius:4px}
+.prt th.prs{color:var(--acc)}
+.prp>div{display:flex;align-items:center;gap:9px}
+.prp>div>span:last-child{display:flex;flex-direction:column;min-width:0}
+.prp small{color:var(--mute);display:flex;align-items:center;gap:4px;white-space:nowrap}
+.prp small a{display:inline-flex;align-items:center;gap:4px;color:inherit}
+.prp small .tl{width:15px;height:15px}
+.prt{background:var(--panel)}
+#prt{width:auto;max-width:200px}.bfilt #prq{width:auto;flex:1 1 200px}
+.prck{display:grid;place-items:center;min-width:40px;min-height:36px;cursor:pointer}.prck input{width:18px;height:18px;accent-color:var(--acc)}
+.prmore{display:block;margin:12px auto}
+.prmini .bface{width:26px;height:26px}
+.prcmp th{min-width:120px;vertical-align:top}.prcmp th>b{display:block;margin-top:5px;font-size:.95rem;text-transform:none;letter-spacing:0;color:var(--ink);white-space:normal}.prcmp th>small{display:block;text-transform:none;letter-spacing:0}
+.prrm{border:0;background:none;color:var(--mute);font-size:1.1rem;cursor:pointer;min-width:32px;min-height:32px}
+.prcmp td.prb{font-weight:800;color:var(--c-start)}
+.prw .bxt th:nth-child(2),.prw .bxt td:nth-child(2){position:sticky;left:0;background:var(--panel);z-index:1}
+.bxt:not([data-nosort]) thead th{cursor:pointer}
+.bxt th[aria-sort=descending]:not(.prs)::after{content:" ▾"}.bxt th[aria-sort=ascending]:not(.prs)::after{content:" ▴"}
+@media (max-width:760px){.prbest{display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:4px}.prb1{flex:0 0 215px;scroll-snap-align:start}.prw .bface{width:30px;height:30px}.prp b{white-space:normal;max-width:38vw}.prpos{flex-wrap:nowrap;overflow-x:auto;max-width:100%}.prpos button{flex:none}}

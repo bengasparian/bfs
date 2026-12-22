@@ -94,6 +94,22 @@ def adv(D):
             for r in rows: assert len(r) == n and all(x is None or isinstance(x, str) or math.isfinite(x) for x in r), f"{e}: bad past-season row {r}"
 
 
+def pranks(D, s):
+    """player power rankings: ranks run 1..n with no gaps, ratings sit on the scale and every list is in order"""
+    P = D["players"]; need = {"nba": 250, "wnba": 100, "ncaam": 300, "nhl": 400, "mlb": 500, "nfl": 600, "ncaaf": 500, "epl": 200}[s]
+    assert D["sport"] == s and len(P) >= need, f"only {len(P)} players"
+    n = len(D["cols"]); G = {g["k"]: g for g in D["groups"]}
+    assert len({p["i"] + p["g"] for p in P}) == len(P), "a player is listed twice"
+    for p in P:
+        assert p["n"] and str(p["n"]) not in ("nan", "None") and p["g"] in G, f"bad player {p}"
+        assert finite(p["o"]) and 46 <= p["o"] <= 98 and (p["s"] is None or 46 <= p["s"] <= 98), f"{p['n']} rating {p['o']} {p['s']}"
+        assert len(p["st"]) == n and all(v is None or isinstance(v, str) or finite(v) for v in p["st"]), f"{p['n']}: bad stats"
+    ov = [p for p in P if p["rk"]]; assert [p["rk"] for p in ov] == list(range(1, len(ov) + 1)) and all(a["o"] >= b["o"] for a, b in zip(ov, ov[1:])), "overall order is wrong"
+    for g in G:
+        L = [p for p in P if p["g"] == g]; assert sorted(p["rp"] for p in L) == list(range(1, len(L) + 1)), f"{g} ranks are not 1..n"
+        if L: assert 66 < sum(sorted((p["o"] for p in L), reverse=True)[:30]) / min(30, len(L)) < 95, f"{g}: the top of the list is off the scale"
+
+
 def fantasy(D, s):
     P = D["players"]; assert len(P) >= 100, f"only {len(P)} players"
     for p in P:
@@ -169,7 +185,7 @@ def pg(D):
 CHECKS = {**{f"pg_{s}": pg for s in ("nfl", "nba", "nhl", "mlb")},**{s: (lambda D, s=s: team_sport(D, s)) for s in ("nba", "nhl", "mlb", "ncaam", "ncaaf", "nfl", "wnba")},
           **{f"{s}_fantasy": (lambda D, s=s: fantasy(D, s)) for s in ("nba", "nhl", "mlb")},
           **{s: (lambda D, s=s: soccer(D, s)) for s in ("epl", "laliga", "bund", "seriea", "ligue1", "mls")},
-          **{f"adv_{s}": adv for s in ("nba", "wnba", "nfl", "nhl")},
+          **{f"adv_{s}": adv for s in ("nba", "wnba", "nfl", "nhl")}, **{f"pr_{s}": (lambda D, s=s: pranks(D, s)) for s in ("nba", "wnba", "ncaam", "nhl", "mlb", "nfl", "ncaaf", "epl")},
           "mma": mma, "boxing": boxing, "stories": stories, "leaders": leaders, "trivia": trivia}
 
 for name, fn in CHECKS.items():

@@ -80,6 +80,10 @@ jobs:
       - name: Rosters (current players, once a day)
         continue-on-error: true
         run: python -m sports.rosters
+      - name: Player power rankings (every four hours; the player files behind them change once or twice a day)
+        id: pranks
+        continue-on-error: true
+        run: python -m sports.pranks
       - name: Trivia bank (champions since 1980, season leaders and awards since 2004)
         id: trivia
         continue-on-error: true

@@ -41,10 +41,10 @@ const ICON={all:'<path d="M4 5h7v6H4zM13 5h7v3h-7zM13 10h7v9h-7zM4 13h7v6H4z"/>'
 // the sections of each sport: [view, label, NFL pane it opens (the NFL fantasy tools) or nothing (a hub page), 1 = a fantasy
 // section (they show in their own bar once you open Fantasy, so the sport's main bar stays simple)]
 const SEC={
- all:[['news','News'],['scores','Scores'],['power','Power Rankings']],
- team:[['news','News'],['scores','Scores'],['power','Power Rankings'],['standings','Standings'],['leaders','Leaders & Awards'],
+ all:[['news','News'],['scores','Scores'],['power','Power Rankings'],['pr','Player Rankings']],
+ team:[['news','News'],['scores','Scores'],['power','Power Rankings'],['pr','Player Rankings'],['standings','Standings'],['leaders','Leaders & Awards'],
   ['fantasy','Fantasy',null,1],['fstart','Start / Sit',null,1],['fwaiver','Waivers',null,1],['ftrade','Trades',null,1],['fdraft','Draft',null,1],['fleague','My League',null,1],['flearn','Learn',null,1]],
- nfl:[['news','News'],['scores','Scores','live'],['power','Power Rankings'],['standings','Standings'],['leaders','Leaders & Awards'],
+ nfl:[['news','News'],['scores','Scores','live'],['power','Power Rankings'],['pr','Player Rankings'],['standings','Standings'],['leaders','Leaders & Awards'],
   ['fantasy','Fantasy','players',1],['fstart','Start / Sit','help/calls',1],['fwaiver','Waivers','help/tg',1],['ftrade','Trades','help/mta',1],['fdraft','Draft','draft',1],['fleague','My League','league',1],['flearn','Learn','learn',1]],
  mma:[['news','News'],['events','Fights'],['rankings','Rankings']],
  boxing:[['news','News'],['champs','Champions']],
@@ -130,7 +130,7 @@ function chip(sport,g,D){
  return `<a class="schip${live?' live':''}" href="#g/${sport}/${E(g.id)}"><span class="scs">${E(SP[sport].s||SP[sport].n)} · ${live?`<b class="lv">${E(g.detail||'LIVE')}</b>`:pre?E(tm12(g.date)):E(g.detail||'Final')}</span>${isSoc(sport)?r(g.h)+r(g.a):r(g.a)+r(g.h)}${pk?`<span class="scp">${pk}</span>`:''}</a>`}
 
 // ------------------------------------------------------------------ the shell: header rows, sport bar, section bar, app bar
-function views(sport){if(sport==='soccer')sport=lastSoc();if(isSoc(sport))return SP[sport].cup?SEC.cup:SEC.soc;return SEC[sport]||SEC.team.filter(v=>!v[3]||(SP[sport]||{}).fant)}
+function views(sport){if(sport==='soccer')sport=lastSoc();if(isSoc(sport))return SP[sport].cup?SEC.cup:sport==='epl'?SEC.soc.slice(0,3).concat([['pr','Player Rankings']],SEC.soc.slice(3)):SEC.soc;return SEC[sport]||SEC.team.filter(v=>!v[3]||(SP[sport]||{}).fant)}
 function lastSoc(){const v=lsG('bfs_soc');return SOC.includes(v)?v:'epl'}
 const PANE_SEC={players:'fantasy',live:'scores',news:'news',league:'fleague',draft:'fdraft',learn:'flearn'};
 // the NFL's fantasy sections are panes of the NFL page (and the Start / Sit, Waivers and Trades sections are tabs of its Help pane)
