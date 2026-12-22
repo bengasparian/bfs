@@ -402,7 +402,8 @@ def build(sport):
             "ab": m.get("ab"), "n": m.get("n"), "s": m.get("s"), "c": m.get("c"), "c2": m.get("c2"), "logo": m.get("logo"), "conf": m.get("conf"),
             "P": r1(P[t], 2), "rk": rk[t], "rk7": rk7[t] if rk7 else None, "R": r1(R.get(t), 2), "E": r1(E.get(t, 1500), 0),
             "off": r1(off.get(t), 2), "def": r1(de.get(t), 2), "w": w_, "l": l_, "t": t_, "gp": gp_,
-            "rec": s_.get("rec") or rc["rec"], "otl": s_.get("otl"), "l10": rc["l10"], "strk": rc["strk"],
+            "rec": s_.get("rec") or rc["rec"], "otl": s_.get("otl"), "l10": rc["l10"],
+            "strk": f"W{w_}" if rc["strk"][:1] == "W" and int(rc["strk"][1:]) > w_ > 0 else rc["strk"],      # a vacated win counts in neither the record nor the streak
             "pf": r1(rc["pf"], 2), "pa": r1(rc["pa"], 2), "mov": r1(rc["pf"] - rc["pa"], 2) if rc["gp"] else None,
             "pyth": r1(pyth, 3), "luck": r1(w_ + t_ / 2 - pyth * gp_, 1) if pyth is not None else None, "sos": r1(sos, 2),
             "hist": hist[t]}.items() if v is not None}

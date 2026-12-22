@@ -79,7 +79,7 @@ def from_sdv(sport, cur):
             h = d.home_team_id.astype(str).map(MLB_ID); a = d.away_team_id.astype(str).map(MLB_ID)
             f = _frame(id="mlb" + d.game_pk.astype(str), t=tdays(d.game_datetime), season=d.season.astype(int), post=(d.game_type != "R"),
                        home=h, away=a, hs=pd.to_numeric(d.home_score, errors="coerce"), as_=pd.to_numeric(d.away_score, errors="coerce"),
-                       neutral=False, done=(d.status_code == "F"))
+                       neutral=False, done=d.status_code.astype(str).str.startswith("F"))     # F final, FR/FO/FM called early (rain), FT a tie: all of them count
             parts.append(f[f.home.notna() & f.away.notna()])
         elif sport == "ncaaf":
             f = _frame(id=d.game_id.astype(str), t=tdays(d.start_date), season=d.season.astype(int), post=(d.season_type == "postseason"),
@@ -93,7 +93,10 @@ def from_sdv(sport, cur):
     if not parts: return pd.DataFrame(columns=["id", "t", "season", "post", "home", "away", "hs", "as_", "margin", "neutral", "done"])
     g = pd.concat(parts, ignore_index=True)
     g["xs"] = g["xs"].fillna(False).astype(bool) if "xs" in g else False
-    return g[g.t.notna() & (g.home != g.away)]
+    g = g[g.t.notna() & (g.home != g.away)]
+    # a suspended or postponed game is listed once for each day it was on: keep one row, the day it was finished
+    k = g.sort_values(["done", "t"], kind="stable").drop_duplicates("id", keep="last").index
+    return g.loc[g.index.isin(k)]
 
 
 def from_nflverse(cur):

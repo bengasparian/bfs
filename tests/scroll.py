@@ -42,7 +42,9 @@ with sync_playwright() as p:
                     if abs(pg.evaluate(SUM) - a) > 5: moved = True; break
                     pg.wait_for_timeout(25)
                 if moved: break
-            else: bad.append(f"{m} {what}: stuck at {int(h * 100)}% down ({room})")
+            else:
+                pg.wait_for_timeout(500)       # the swipe before may still have been gliding when the room was measured: stuck means there is still room now
+                if pg.evaluate(ROOM, [x, y]): bad.append(f"{m} {what}: stuck at {int(h * 100)}% down ({room})")
     ids = pg.evaluate("ART.map(a=>a.id)")
     for k, i in enumerate(ids[::6]):
         pg.evaluate(f"openArticle({json.dumps(i)})"); go("NFL article " + i, (.5,) if k > 1 else (.3, .5, .72)); pg.evaluate("closeArticle()")

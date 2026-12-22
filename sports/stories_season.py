@@ -11,6 +11,7 @@ Every number comes straight from the data files the site already shows (data/<le
 """
 import datetime, hashlib, re
 from .stories_more import pick, f1, nm
+from .stories_soccer import season_over
 
 LEAGUE = {"nba": "NBA", "wnba": "WNBA", "nhl": "NHL", "mlb": "MLB", "ncaam": "college basketball", "ncaaf": "college football", "nfl": "NFL",
           "epl": "Premier League", "laliga": "La Liga", "bund": "Bundesliga", "seriea": "Serie A", "ligue1": "Ligue 1", "mls": "MLS", "ucl": "Champions League"}
@@ -331,7 +332,7 @@ def season_stories(load, story, NOW, ET):
         except Exception: return None
     for sport in ("nba", "nhl", "nfl", "ncaam", "ncaaf", "mlb", "wnba"):
         D = load(sport)
-        if not D or D.get("state") != "in": continue
+        if not D or D.get("state") != "in" or season_over(D, 5): continue
         k = kind_today(sport, day); order = KINDS[KINDS.index(k):] + KINDS[:KINDS.index(k)]
         for kk in order:                         # today's kind, or the next one that has something to say
             if kk in ("ladder", "movers") and ran(f"{sport}-{kk}", day, 4): continue

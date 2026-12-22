@@ -14,6 +14,7 @@ def finite(x):
 def team_sport(D, s):
     T, O = D["teams"], D["order"]
     assert D["sport"] == s and D["state"] in ("in", "off")
+    ids = [g[0] for g in D["games"]]; assert len(set(ids)) == len(ids), "a game is in the data twice"
     need = {"nba": 30, "nhl": 32, "mlb": 30, "nfl": 32, "ncaaf": 120, "ncaam": 340, "wnba": 12}[s]
     assert len(O) >= need, f"only {len(O)} teams ranked"
     assert len(set(O)) == len(O) and set(O) <= set(T)

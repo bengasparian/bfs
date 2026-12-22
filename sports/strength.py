@@ -61,7 +61,7 @@ def mlb_games(y, now=False):
     """per game: pitchers' and hitters' runs, strikeouts, walks and homers per plate appearance, and who started"""
     d = S.sdv("mlb_pbp", f"mlb_pbp_{y}", refresh=now); g = S.sdv("mlb_schedules", f"mlb_schedule_{y}", refresh=now)
     if d is None or g is None: return None
-    g = g[g.game_type.isin(list("RFDLW")) & (g.status_code == "F")].drop_duplicates("game_pk").set_index("game_pk")
+    g = g[g.game_type.isin(list("RFDLW")) & g.status_code.astype(str).str.startswith("F")].drop_duplicates("game_pk", keep="last").set_index("game_pk")
     d = d[d.game_pk.isin(g.index) & d.event_type.notna()].sort_values(["game_pk", "at_bat_index"]); e = d.event_type
     d = d[~(e.str.startswith(R.NOTPA) | e.isin(["intent_walk", "sac_bunt", "catcher_interf"]))]; e = d.event_type
     if d.empty: return None

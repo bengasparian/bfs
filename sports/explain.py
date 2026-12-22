@@ -364,9 +364,15 @@ def how_table(t, s, D):
     cols = [str(x) for x in t.get("cols") or []]
     if s["kind"] == "power" and "Power" in cols:
         u = unit(s["sport"])
-        return [f"Each row is one team, best first. Week: where the team ranked a week ago (– means no change, or no ranking yet). Power: BFS Power, {u} better (+) or worse (−) than an "
-                f"average team on a neutral field. Offense: {u} scored per {game(s['sport'])} compared with average, after adjusting for opponents. Defense: {u} kept off the "
-                "board compared with average (+ is good: fewer allowed).",
+        # only the columns this table has
+        say = {"Week": "Week: how many places the team moved in the last week (– means no change, or no ranking yet).",
+               "Pts": "Pts: points in the table (3 for a win, 1 for a draw).", "W-D-L": "W-D-L: wins, draws and losses.",
+               "Power": f"Power: BFS Power, {u} better (+) or worse (−) than an average team on a neutral field.",
+               "Offense": f"Offense: {u} scored per {game(s['sport'])} compared with average, after adjusting for opponents.",
+               "Defense": f"Defense: {u} kept off the board compared with average (+ is good: fewer allowed)." + " Power also learns from things these two leave out, so they won't add up to it exactly.",
+               "Proj. pts": "Proj. pts: the team's average final points over BFS's 10,000 simulated seasons.",
+               "Title": "Title: the share of those seasons in which it won the league.", "Playoffs": "Playoffs: the share of those seasons in which it made the playoffs."}
+        return ["Each row is one team, best first. " + " ".join(say[c] for c in cols if c in say),
                 "To compare two teams, subtract their Power numbers: that difference is roughly how many "
                 f"{u} BFS would favor the better team by on a neutral field (the home team gets a little extra; see 'The idea behind it')."]
     if "Title" in cols and "Down" in cols:
@@ -510,7 +516,7 @@ def c_sim(s, D):
 
 def c_quad(s, D):
     sp = s["sport"]; u = unit(sp)
-    P = [f"BFS splits every team's strength into two parts. Offense: how many more {u} than an average team it scores, after adjusting for the defenses it faced. Defense: how many "
+    P = [f"BFS measures the two sides of every team. Offense: how many more {u} than an average team it scores, after adjusting for the defenses it faced. Defense: how many "
          f"fewer {u} than average it allows, after adjusting for the offenses it faced. Plus is good on both.",
          "The two parts are measured separately, so the chart can show how a team wins, not just whether it does. A team built on defense and a team built on offense can be equally "
          "good overall: what counts is the distance up and to the right from the middle of the chart.",

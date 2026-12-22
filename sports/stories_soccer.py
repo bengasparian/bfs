@@ -40,21 +40,41 @@ def col(D, t):
     return "#" + (D["teams"].get(t, {}).get("c") or "888888")
 
 
+def season_over(D, days):
+    """nothing left to play: no game coming up, and the last one was a playoff game (or, in a league without playoffs, everybody has played
+    everybody) at least this many days ago"""
+    G = D.get("games") or []
+    if D.get("next") or not G: return False
+    g = max(G, key=lambda g: g[1]); post = g[9] if D.get("soccer") else g[7]
+    full = D.get("soccer") and not D["model"].get("mls") and all(m.get("gp", 0) >= 2 * (len(D["order"]) - 1) for m in D["teams"].values())
+    return bool(post == 1 or full) and D["asof"] - g[1] >= days
+
+
+def last_day(D):
+    return (datetime.datetime(2000, 1, 1, tzinfo=datetime.timezone.utc) + datetime.timedelta(days=max(g[1] for g in D["games"]))).isoformat(timespec="minutes")
+
+
 def power_story(lg, D, story, NOW, ET):
     T, O = D["teams"], D["order"]
     if len(O) < 10: return None
     wk = datetime.datetime.now(ET).isocalendar()
-    sid = f"{lg}-power-{D['season']}-w{wk[1]}"
+    over = season_over(D, 2); sid = f"{lg}-power-{D['season']}-" + ("final" if over else f"w{wk[1]}")
     t1 = O[0]; m1 = T[t1]; lead = m1["P"] - T[O[1]]["P"]; stay = m1.get("rk7") == 1
     eu = not D["model"].get("mls")
     title = f"BFS {D['short']} Power: {nm(D, t1)} " + (pick(sid + "t", "stay on top", "still set the pace", "hold No. 1") if stay else
                                                       pick(sid + "t", "take over No. 1", "climb to No. 1") if m1.get("rk7") else "start at No. 1")
+    if over: title = f"BFS {D['short']} Power: {nm(D, t1)} finish {D['slabel']} at No. 1"
     leader_tbl = max(O, key=lambda t: (T[t]["pts"], T[t]["gd"]))
     blocks = [{"p": f"BFS Power is how many goals better than an average {D['label']} team each side is on a neutral field, from every match this "
-                    f"season and last (recent matches count more). **{nm(D, t1)}** ({m1['pts']} points, {m1['rec']}) lead at **{sg(m1['P'])}**, "
+                    f"season and last (recent matches count more). **{nm(D, t1)}** ({m1['pts']} points, {m1['rec']}) {'finished on top' if over else 'lead'} at **{sg(m1['P'])}**, "
                     f"{lead:.2f} goals a match clear of **{nm(D, O[1])}**."
-                    + ("" if leader_tbl == t1 else f" The table says otherwise for now: **{nm(D, leader_tbl)}** top it with {T[leader_tbl]['pts']} points, "
+                    + ("" if leader_tbl == t1 else f" The table said otherwise: **{nm(D, leader_tbl)}** topped it with {T[leader_tbl]['pts']} points, but BFS had them "
+                       f"{ordinal(T[leader_tbl]['rk'])}, which usually means their points came a little easier than their play." if over else f" The table says otherwise for now: **{nm(D, leader_tbl)}** top it with {T[leader_tbl]['pts']} points, "
                        f"but BFS rates them {ordinal(T[leader_tbl]['rk'])}, which usually means their points have come a little easier than their play.")}]
+    g = max(D["games"], key=lambda g: g[1])
+    if over and g[9] == 1 and g[4] != g[5]:
+        w, l = (g[2], g[3]) if g[4] > g[5] else (g[3], g[2])
+        blocks.append({"p": f"The season's last match, the final, went to **{nm(D, w)}**, who beat {nm(D, l)} {max(g[4], g[5])}-{min(g[4], g[5])}."})
     show = O[:5]
     series = [{"name": nm(D, t, True), "color": col(D, t), "pts": T[t].get("hist", [])} for t in show]
     if all(len(s["pts"]) >= 2 for s in series):
@@ -65,11 +85,13 @@ def power_story(lg, D, story, NOW, ET):
         m = T[t]; ch = (m["rk7"] - m["rk"]) if m.get("rk7") else None
         rows.append([m["rk"], ("▲" + str(ch)) if ch and ch > 0 else ("▼" + str(-ch)) if ch and ch < 0 else "–", nm(D, t), m["pts"], m["rec"], sg(m["P"]),
                      round(m["xpts"]) if m.get("xpts") is not None else "–", pc(m.get("p1")) if eu else pc(m.get("ppo"))])
-    blocks.append({"table": {"cols": ["Rank", "Week", "Team", "Pts", "W-D-L", "Power", "Proj. pts", "Title" if eu else "Playoffs"], "rows": rows, "teams": O[:10]}})
+    cols = ["Rank", "Week", "Team", "Pts", "W-D-L", "Power", "Proj. pts", "Title" if eu else "Playoffs"]
+    if over: cols = [cols[0]] + cols[2:6]; rows = [[r[0]] + r[2:6] for r in rows]      # nothing left to project
+    blocks.append({"table": {"cols": cols, "rows": rows, "teams": O[:10]}})
     moves = [(t, T[t]["rk7"] - T[t]["rk"]) for t in O if T[t].get("rk7")]
     if moves:
         up = max(moves, key=lambda x: x[1])
-        if up[1] >= 2:
+        if up[1] >= 2 and not over:
             t = up[0]; m = T[t]
             blocks.append({"p": f"**Biggest riser: {nm(D, t)}** ({ordinal(m['rk7'])} → {ordinal(m['rk'])}), form {m.get('form') or 'n/a'}. "
                                 f"Attack {sg(m.get('off'))} and defense {sg(m.get('def'))} goals a match against an average side, opponents and home games accounted for."})
@@ -78,7 +100,7 @@ def power_story(lg, D, story, NOW, ET):
         blocks.append({"p": f"This season BFS's most likely result has happened in {a['right']} of {a['n']} {D['label']} matches ({a['pct']}%). "
                             f"That sounds low until you remember draws: even the best soccer models land the most likely result about half the time. "
                             f"The better test is the ranked probability score: {a['rps']} this season, against 0.203 in BFS's backtest of 8,972 big-five matches (lower is better)."})
-    return story(sid, lg, "power", title, f"Who is really the best in {lgn(D)} right now, by the numbers.", blocks, team=t1, teams=O[:5])
+    return story(sid, lg, "power", title, f"The season is over. Who was really the best in {lgn(D)}, by the numbers." if over else f"Who is really the best in {lgn(D)} right now, by the numbers.", blocks, team=t1, teams=O[:5], **({"since": last_day(D)} if over else {}))
 
 
 def race_story(lg, D, story, NOW, ET):

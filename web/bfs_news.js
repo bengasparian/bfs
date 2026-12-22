@@ -83,7 +83,7 @@ B.render.news=async(sport,req)=>{
  const side=`<aside class="nwside"><div class="panel nhl" id="nheads"><h3>Around the ${sport==='all'?'leagues':E(SPS(sport))}</h3><div class="bload">Loading headlines…</div></div><div id="nside2"></div></aside>`;
  const fav=await B.favStrip(sports).catch(()=>'');
  const top=HP.top?`${ld?lead(ld,DM[ld.sport]):''}${sec.length?`<div class="nsecs">${sec.map(s=>second(s,DM[s.sport])).join('')}</div>`:''}`:'';
- const latest=HP.latest||!HP.top?`<h3 class="nfh">Latest from BFS</h3><div class="nlist">${(HP.top?shown:L.slice(0,n0).map(s=>({h:storyRow(s,DM[s.sport])}))).map(x=>x.h).join('')||'<div class="panel">No stories yet. BFS writes them as games are played.</div>'}</div>${feed.length>n0?'<button class="ghost nwmore" type="button" onclick="BFS.st.nmore=(BFS.st.nmore||30)+30;BFS.refresh()">More stories</button>':''}`:'';
+ const latest=(HP.latest&&(shown.length||!top))||!HP.top?`<h3 class="nfh">Latest from BFS</h3><div class="nlist">${(HP.top?shown:L.slice(0,n0).map(s=>({h:storyRow(s,DM[s.sport])}))).map(x=>x.h).join('')||'<div class="panel">No stories yet. BFS writes them as games are played.</div>'}</div>${feed.length>n0?'<button class="ghost nwmore" type="button" onclick="BFS.st.nmore=(BFS.st.nmore||30)+30;BFS.refresh()">More stories</button>':''}`:'';
  const html=`${fav}${HP.scores?strp:''}${filt}<div class="nwrap2${HP.heads||HP.side?'':' noside'}"><div class="nmain">${top}
   ${latest}</div>${HP.heads||HP.side?side:''}</div>`;
  // after the page is in: scores, headlines and the side panels (they load from ESPN and the data files)

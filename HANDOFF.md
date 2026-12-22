@@ -42,7 +42,9 @@ and fix every error it finds.
   a finished trade from trade talk.
 
 ## Left to do
-Nothing open. The owner published `firestore.rules` on December 22, 2026 (online play answers on the live database). After any change
+Nothing open. Found and fixed in the December 22 full check: rain-shortened MLB games were left out and a suspended one counted twice (records were right, ratings
+were not), and the weekly rankings story now turns into one final story when a season ends (`season_over` in `sports/stories_soccer.py`). Offense and defense
+are measured apart from BFS Power and don't add up to it; a version that did was tested and not adopted (`research/off_def_split.py`). The owner published `firestore.rules` on December 22, 2026 (online play answers on the live database). After any change
 to that file the owner has to publish it again: Firebase console > Firestore Database > Rules > paste > Publish.
 
 ## Checks

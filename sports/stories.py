@@ -155,7 +155,8 @@ def power_story(sport, D):
     riser = max(moves, key=lambda x: x[1]) if moves else None
     faller = min(moves, key=lambda x: x[1]) if moves else None
     wk = datetime.datetime.now(ET).isocalendar()
-    sid = f"{sport}-power-{D['season']}-w{wk[1]}"
+    from .stories_soccer import season_over, last_day
+    over = season_over(D, 5); sid = f"{sport}-power-{D['season']}-" + ("final" if over else f"w{wk[1]}")
     t1 = top[0]; m1 = T[t1]
     u = D["unit"]
     lead = T[top[0]]["P"] - T[top[1]]["P"]
@@ -167,9 +168,10 @@ def power_story(sport, D):
     up_ = riser if riser and riser[1] >= (6 if sing else 3) and riser[0] != t1 else None; dn_ = faller if faller and faller[1] <= -(6 if sing else 3) and faller[0] != t1 else None
     second = f"{nm(D, up_[0])} {v('jumps', 'jump')} {up_[1]} spots" if up_ and (not dn_ or up_[1] >= -dn_[1]) else f"{nm(D, dn_[0])} {v('falls', 'fall')} {-dn_[1]}" if dn_ else ""
     title = f"{lab} Power Rankings: {first}" + (f", {second}" if second else "")
+    if over: title = f"{lab} Power Rankings: {nm(D, t1)} {v('finishes', 'finish')} {D['slabel']} at No. 1"; riser = faller = None
     thin = lead < (.5 if u == "points" else .1); d2 = 1 if u == "points" else 2
-    blocks = [{"p": f"{the(sport).capitalize()}**{nm(D, t1, False)}** ({m1['rec']}) {v('is', 'are')} No. 1 at **{f1(m1['P'], d2)}**: that many {u} better than an average {LEAGUE[sport]} team on a neutral {'court' if sport in ('nba', 'wnba', 'ncaam') else 'sheet of ice' if sport == 'nhl' else 'field'}. "
-                    + (f"It's close, though. {the(sport).capitalize()}**{nm(D, top[1], False)}** ({T[top[1]]['rec']}) {v('is', 'are')} only {lead:.{d2}f} behind, so one good week could change the order." if thin else
+    blocks = [{"p": f"{the(sport).capitalize()}**{nm(D, t1, False)}** ({m1['rec']}) {v('finishes', 'finish') if over else v('is', 'are')} {'the season at ' if over else ''}No. 1 at **{f1(m1['P'], d2)}**: that many {u} better than an average {LEAGUE[sport]} team on a neutral {'court' if sport in ('nba', 'wnba', 'ncaam') else 'sheet of ice' if sport == 'nhl' else 'field'}. "
+                    + (f"It's close, though. {the(sport).capitalize()}**{nm(D, top[1], False)}** ({T[top[1]]['rec']}) {v('is', 'are')} only {lead:.{d2}f} behind{'' if over else ', so one good week could change the order'}." if thin else
                        f"{the(sport).capitalize()}**{nm(D, top[1], False)}** ({T[top[1]]['rec']}) {v('is', 'are')} next, {lead:.{d2}f} back." )
                     + (f" {the(sport).capitalize()}{nm(D, top[2])} {v('is', 'are')} third at {f1(T[top[2]]['P'], d2)}." if len(top) > 2 else "")}]
     # chart: the season so far for the top five and the week's biggest mover
@@ -192,7 +194,7 @@ def power_story(sport, D):
     if len(pts_) >= 8 and sport not in ("ncaam", "ncaaf"):
         blocks.append({"chart": {"type": "scatter", "title": "Offense vs defense: every team", "x": f"offense ({u} vs average)", "y": f"defense ({u} vs average)",
                                  "pts": pts_, "quad": ["Good at both ends", "Defense first", "Struggling at both", "Offense first"], "xs": "offense", "ys": "defense",
-                                 "note": "Top right is good at both ends. Both parts are BFS Power's split; positive is better on each axis."}})
+                                 "note": "Top right is good at both ends. Each side is measured on its own from points scored and allowed, so the two won't add up exactly to BFS Power; positive is better on each axis."}})
     rows = []
     for t in top:
         m = T[t]; ch = (m["rk7"] - m["rk"]) if m.get("rk7") else None
@@ -214,7 +216,8 @@ def power_story(sport, D):
                             + (f"{'That is a better team than average, which makes the result' if one else 'Their opponents were better than average, which makes the week'} count for more." if sos > 0 and mv[1] > 0 else
                                f"{'That is a below-average team' if one else 'Their opponents were below average'}, which is why it cost them so much." if sos < 0 and mv[1] < 0 else "")})
     ph = X.phase(sport, D)
-    if ph < 0.15:
+    if over: pass
+    elif ph < 0.15:
         blocks.insert(1, {"p": pick(sid + "e", "A word on timing: it is early. With only a handful of games played, BFS still leans on last season (it carries part of each team's old rating over), and every result moves the numbers a lot.",
                                     "Early-season caution: a few games is a small sample, so BFS blends in last season and the ratings will move quickly as results come in.")})
     elif ph > 0.75:
@@ -223,8 +226,8 @@ def power_story(sport, D):
     if acc.get("n"):
         blocks.append({"p": f"BFS has picked {acc['right']} of {acc['n']} {LEAGUE[sport]} games right this season ({acc['pct']}%), each pick made "
                             f"before the game from earlier results only."})
-    return story(sid, sport, "power", title, f"The top {len(top)} by BFS Power, who moved this week, and what moved them.",
-                 blocks, team=t1, teams=top[:5])
+    return story(sid, sport, "power", title, f"The season is over. The final top {len(top)} by BFS Power." if over else f"The top {len(top)} by BFS Power, who moved this week, and what moved them.",
+                 blocks, team=t1, teams=top[:5], **({"since": last_day(D)} if over else {}))
 
 
 def streak_story(sport, D, BX, t, hot):
@@ -595,6 +598,7 @@ def build():
     def age_days(iso): return (NOW - datetime.datetime.fromisoformat(iso)).total_seconds() / 86400 if iso else 1e9
     def recent_count(sport, days=7): return sum(1 for s in old if s["sport"] == sport and age_days(s.get("first", s["at"])) <= days)
     new = []
+    from . import stories_soccer as SO
     vegas = None
     try: vegas = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "params.json")))["nfl"]["market"].get("vegas")
     except Exception: pass
@@ -616,6 +620,7 @@ def build():
                 if s: new.append(s)
             except Exception as e:
                 import traceback; traceback.print_exc(); S.STATS["fail"].append(f"story {sport}: {e}")
+        if SO.season_over(D, 5): continue          # nothing left to play: the final rankings are the last word
         cands = sorted(D["order"], key=lambda t: D["teams"][t]["rk"])[: (60 if sport in ("ncaam", "ncaaf") else 40)]
         for hot in (True, False):
             n = 0
@@ -661,7 +666,7 @@ def build():
         for sport in ("nba", "ncaam", "wnba"):
             try: D = json.load(open(os.path.join(OUT, f"{sport}.json")))
             except Exception: continue
-            if D.get("state") != "in": continue
+            if D.get("state") != "in" or SO.season_over(D, 5): continue
             def opt(n):
                 try: return json.load(open(os.path.join(OUT, f"{n}.json")))
                 except Exception: return None
@@ -670,7 +675,7 @@ def build():
                 import traceback; traceback.print_exc(); S.STATS["fail"].append(f"deep {sport}: {e}")
         try:
             D = json.load(open(os.path.join(OUT, "nhl.json")))
-            if D.get("state") == "in":
+            if D.get("state") == "in" and not SO.season_over(D, 5):
                 from .stories_deep_nhl import nhl_deep
                 try: FN = json.load(open(os.path.join(OUT, "nhl_fantasy.json")))
                 except Exception: FN = None
@@ -679,7 +684,7 @@ def build():
             import traceback; traceback.print_exc(); S.STATS["fail"].append(f"deep nhl: {e}")
         try:
             D = json.load(open(os.path.join(OUT, "nfl.json")))
-            if D.get("state") == "in":
+            if D.get("state") == "in" and not SO.season_over(D, 5):
                 from .stories_deep_nfl import nfl_deep
                 new += nfl_deep(D, story, NOW, S, old)
         except Exception as e:
@@ -743,6 +748,9 @@ def build():
         if subj(s): newest.setdefault(subj(s), []).append(s)
     gone = {x["id"] for L in newest.values() for x, y in zip(L, L[1:]) if x["id"] not in ids and (datetime.datetime.fromisoformat(y.get("first", y["at"])) - datetime.datetime.fromisoformat(x.get("first", x["at"]))).total_seconds() < 3 * 86400}
     kept = [s for s in kept if s["id"] not in gone]
+    # a season that has ended gets one final rankings story: weekly ones written after its last game leave
+    fin = {s["id"][:-5]: s for s in new + kept if s["id"].endswith("-final") and s["kind"] == "power"}
+    kept = [s for s in kept if not (s["kind"] == "power" and any(s["id"].startswith(k + "w") and s["at"] > f["since"] for k, f in fin.items()))]
     # previews of games already played leave after three days, and older titles get the fixes newer ones have
     kept = [s for s in kept if not (s["kind"] == "preview" and age_days(s["at"]) > 3)]
     for s in kept:
