@@ -382,6 +382,9 @@ def how_table(t, s, D):
     if s["kind"] in ("sim", "race") and any("range" in c.lower() for c in cols):
         return ["Each row is one team. Now: its record today. Proj.: the middle of its final totals over 10,000 simulated seasons. 80% range: where the total landed in the middle "
                 "8 of every 10 simulations. The last column: in what share of the simulations the team finished first."]
+    if "This season alone" in cols and "Player" in cols:
+        return ["Each row is one player. Rank: his place in this list, 1 is best." .replace("this list", "the league" if "At position" in cols else "this position") + (" At position: his place among players at the same position." if "At position" in cols else " In the league: his place among all players, whatever they play.")
+                + " This season alone: where he would rank if only this season counted (– means he hasn't played enough of it)."]
     if s["kind"] == "belts":
         return ["Each row is one weight class: who holds which of the four major belts (WBA, WBC, IBF, WBO). One name with all four is an undisputed champion."]
     return []

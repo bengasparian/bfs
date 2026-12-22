@@ -102,13 +102,17 @@ current sources around the data already in `index.html`.
    betting line use it the way the NFL's do (`research/cfb_market.py`).
 
 ## Player power rankings (`sports/pranks.py`)
-How good each player is, not what he is worth in fantasy or trades. Each player's play becomes one number per minute, snap,
-plate appearance or 90 minutes. "Right now" counts this season in full and earlier ones less, and holds a player with little
-playing time close to an ordinary one; "this season" is the same number from this season alone. 72 is an average regular, and
-the scale is in standard deviations, shrunk by how well the number is known to track talent. The mixes were chosen on older
-seasons and scored on newer ones (`research/players_*.py`, results in `sports/players_model.json` and on the page itself).
-It covers the NBA, WNBA, NHL, NFL, MLB, college football, men's college basketball and the Premier League; the UFC and boxing
-have their own ratings.
+Where each player ranks in his league, 1, 2, 3 and down, overall and at his position. The page never shows a rating, only the rank
+(`o` and `s` in the files are the scores behind the order). "Right now" counts this season in full and earlier ones less, and holds a
+player with little playing time close to an ordinary one; "this season" is the same from this season alone. It covers the NBA, WNBA,
+NHL, NFL, MLB, college football, men's college basketball and the Premier League. How each order was checked:
+- **NFL** (`research/players_nfl_pay.py`): what a player produces, how much his coaches play him and how good the unit is with him on the
+  field, mixed to match what teams paid the same players next (2020 to 2026, each year scored without using it). Matches the pay better
+  than the old box-score formula at every position. Positions are then compared by how far a player stands out at his, plus half of what
+  the position is worth in pay. To refit, download nflverse's `historical_contracts.parquet`.
+- **College football** (`research/players_college_draft.py`): checked against seven NFL drafts; team strength counts except for quarterbacks.
+- **MLB, NHL** (`research/players_worth.py`): value over a replacement times playing time, closer to the award voters and to the next season.
+- **NBA, WNBA, men's college**: per minute, tested on how teams built from the players did (`research/players_*.py`).
 
 Baseball hitters are adjusted for the ballparks they hit in (`mlb_parks`, learned from four seasons of scores). In a test on how
 hitters did the next season in road games only (`research/park_bt.py`) it was better in 9 of 9 seasons. For pitchers it changed

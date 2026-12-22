@@ -50,7 +50,7 @@ def seasons(sp, cur, table):
     """this season's table made fresh, past seasons' tables kept (they no longer change)"""
     out = []
     for y in range(cur - LAGS, cur + 1):
-        f = os.path.join(S.CACHE, f"pr1_{sp}_{y}.parquet")
+        f = os.path.join(S.CACHE, f"{'pr2' if sp == 'nfl' else 'pr1'}_{sp}_{y}.parquet")
         if y < cur and os.path.exists(f): t = pd.read_parquet(f)
         else:
             t = table(y, y == cur)
@@ -113,9 +113,23 @@ def rate(D, Y, groups, reg_n):
         cur = d[d.season == Y].set_index("pid"); last = d[d.season == Y - 1].set_index("pid").den
         top = cur.den.nlargest(reg_n[g]).index; mu = np.average(v.reindex(top), weights=cur.den.reindex(top)) if len(top) else v.mean()
         sd = float(v.reindex(top).std()) / m["acc"]
-        k = pd.DataFrame({"pid": v.index, "grp": g, "v": v.values, "z": ((v - mu) / sd).values, "zs": s.reindex(v.index).sub(mu).div(sd).values, "den": cur.den.reindex(v.index).fillna(0).values, "last": last.reindex(v.index).fillna(0).values})
+        k = pd.DataFrame({"pid": v.index, "grp": g, "v": v.values, "v0": (v - mu).values, "s0": s.reindex(v.index).sub(mu).values, "sp": sd * m["acc"], "z": ((v - mu) / sd).values, "zs": s.reindex(v.index).sub(mu).div(sd).values, "den": cur.den.reindex(v.index).fillna(0).values, "last": last.reindex(v.index).fillna(0).values})
         R.append(k); info[g] = {"rep": m["acc"]}
     return pd.concat(R, ignore_index=True), info
+
+
+def worth(D, R, Y, rep, role, acc, pool=True):
+    """baseball and hockey: rank by how much a player gives over a season, not only how well he plays while he is out there. His edge per unit of
+    playing time over a replacement (`rep`: how far a replacement stands below the regulars) times his playing time: for "right now" half his own
+    share of a full season (recent seasons count double the one before) and half the usual share for his role, for "this season" what he has played.
+    Checked in research/players_worth.py: closer to next season's value in 7 of 7 seasons in baseball, and to the award voters in both sports.
+    `pool`: one scale for everybody (runs); otherwise each position is measured against its own regulars (closer to the Hart Trophy votes)"""
+    e = D[(D.season <= Y) & (D.season > Y - 1 - LAGS)]; full = e.groupby(["grp", "season"]).den.max(); sh = e.den / np.array([full[k] for k in zip(e.grp, e.season)]); w = .5 ** (Y - e.season)
+    pt = (sh * w).groupby(e.pid).sum() / sum(.5 ** i for i in range(e.season.nunique())); own = R.pid.map(pt).fillna(0); reg = R.den >= .3 * R.groupby("grp").den.transform("max")
+    typ = own.where(reg | R["last"].gt(0)).groupby(role).transform("median"); mx = R.groupby("grp").den.transform("max"); now = (R.v0 + rep) * (own + typ) / 2; one = (R.s0 + rep) * R.den / mx
+    now = now * mx; one = one * mx; o = R.copy(); g = pd.Series("all", index=R.index) if pool else R.grp
+    for c, v in (("z", now), ("zs", one)): t = v[reg].groupby(g[reg]); o[c] = (v - g.map(t.mean())) / g.map(t.std()) * acc
+    return o
 
 
 def rosters(sp):
@@ -136,17 +150,19 @@ def hurt(sp):
 
 def pack(sp, T, info, meta, groups, cols, overall):
     """T: one row per ranked player with pid,n,tm,grp,z,zs,den,ok and the display columns"""
-    T = T[T.ok & T.z.notna()].sort_values("z", ascending=False).copy()
-    T["zs"] = T.zs.where(T.den > 0); P = []
-    ov = T.grp.isin(overall); T["rk"] = np.nan; T.loc[ov, "rk"] = np.arange(1, ov.sum() + 1); T["rp"] = T.groupby("grp").z.rank(ascending=False, method="first")
-    T["rks"] = T[ov].zs.where(T[ov].sq).rank(ascending=False, method="first"); T["rps"] = T.zs.where(T.sq).groupby(T.grp).rank(ascending=False, method="first")
+    for a, b in (("zo", "z"), ("zso", "zs")):      # the league-wide list can weigh positions against each other; the position lists use z
+        if a not in T: T[a] = T[b]
+    T = T[T.ok & T.z.notna()].sort_values("zo", ascending=False, na_position="last").copy()
+    T["zs"] = T.zs.where(T.den > 0); T["zso"] = T.zso.where(T.den > 0); P = []
+    ov = T.grp.isin(overall) & T.zo.notna(); T["rk"] = np.nan; T.loc[ov, "rk"] = np.arange(1, ov.sum() + 1); T["rp"] = T.groupby("grp").z.rank(ascending=False, method="first")
+    T["rks"] = T[ov].zso.where(T[ov].sq).rank(ascending=False, method="first"); T["rps"] = T.zs.where(T.sq).groupby(T.grp).rank(ascending=False, method="first")
     try: tk = json.load(open(os.path.join(OUT, f"{sp}.json")))["teams"]
     except Exception: tk = {}
     ab = {str(v.get("ab") or v.get("s")): k for k, v in tk.items()}; ab.update({k: k for k in tk}); ab.update({"MCI": ab.get("MNC"), "MUN": ab.get("MAN")} if sp == "epl" else {})      # the league and ESPN shorten the Manchester clubs differently
     iz = lambda x: None if x is None or pd.isna(x) else int(x)
     for _, r in T.iterrows():
         st = [None if v is None or (isinstance(v, float) and not math.isfinite(v)) else (v if isinstance(v, str) else round(float(v), d)) for v, d in ((r.get(c[0]), c[3]) for c in cols)]
-        p = {"i": str(r.pid), "n": re.sub(r" ESPN ", " ", r.n), "t": r.tm or "", "g": r.grp, "o": round(ovr(r.z), 1), "rk": iz(r.rk), "rp": iz(r.rp), "s": None if pd.isna(r.zs) or not r.sq else round(ovr(r.zs), 1), "rks": iz(r.rks), "rps": iz(r.rps), "st": st}
+        p = {"i": str(r.pid), "n": re.sub(r" ESPN ", " ", r.n), "t": r.tm or "", "g": r.grp, "o": round(ovr(r.zo if pd.notna(r.zo) else r.z), 2), "rk": iz(r.rk), "rp": iz(r.rp), "s": None if pd.isna(r.zs) or not r.sq else round(ovr(r.zso if pd.notna(r.zso) else r.zs), 2), "rks": iz(r.rks), "rps": iz(r.rps), "st": st}
         t = r.get("tid"); t = t if isinstance(t, str) and t in tk else ab.get(r.tm)
         if t: p["ti"] = t; p["t"] = tk[t].get("ab") or p["t"]
         for a, b in (("e", "espn"), ("p", "pos"), ("age", "age"), ("out", "out"), ("im", "img")):
@@ -244,6 +260,7 @@ def nhl(cur):
     for g in ("F", "D"): gm[g] = {"w": M["w"], "dec": M["dec"], "reg": M["reg"], "acc": M["acc"][g]}
     gm["G"] = {"w": {"gs60": 1.0}, "dec": M["g_dec"], "reg": M["g_reg"], "acc": M["acc"]["G"]}
     R, info = rate(D, cur, gm, {"F": 288, "D": 160, "G": 32})
+    sk = R[R.grp != "G"]; R = pd.concat([worth(D[D.grp != "G"], sk, cur, 2 * sk.sp, sk.grp, np.mean([M["acc"]["F"], M["acc"]["D"]]), pool=False), R[R.grp == "G"]], ignore_index=True)      # skaters by goals over a season, goalies by how they stop shots
     c = D[D.season == cur].copy(); a = D.sort_values("season").drop_duplicates("pid", keep="last").set_index("pid"); T = R.join(a[["nm", "tm", "pos"]], on="pid"); c = c.set_index("pid")
     for f in ("gp", "g", "a", "sa", "ga", "gsax", "sog"): T[f] = T.pid.map(c[f])
     T["p"] = T.g + T.a; T["toi"] = T.den / T.gp
@@ -337,7 +354,13 @@ def mlb(cur):
     B["runs"] = B.bat / 1.2 + .7 * B.fb + B.spa; Pp["runs"] = Pp.pit / 1.2 - np.where(Pp.pos == "RP", .009, 0) * Pp.den      # relievers face hitters once: the same line is easier to post
     X = pd.concat([B, Pp], ignore_index=True)
     R, info = rate(X, cur, {"BAT": {"w": {"runs": 1.0}, "dec": M["bat"]["dec"], "reg": M["bat"]["reg"], "acc": M["bat"]["acc"]}, "PIT": {"w": {"runs": 1.0}, "dec": M["pit"]["dec"], "reg": M["pit"]["reg"], "acc": M["pit"]["acc"]}}, {"BAT": 270, "PIT": 300})
-    a = X.sort_values("season").drop_duplicates("pid", keep="last").set_index("pid"); T = R.join(a.drop(columns=["grp", "den", "season", "runs"]), on="pid"); cs = set(X[X.season == cur].pid)
+    a = X.sort_values("season").drop_duplicates("pid", keep="last").set_index("pid"); ps = R.pid.map(a.pos); R = worth(X, R, cur, np.where(R.grp == "BAT", 20 / 600, np.where(ps == "RP", 7 / 700, 14 / 700)), ps, .8); T = R.join(a.drop(columns=["grp", "den", "season", "runs"]), on="pid"); cs = set(X[X.season == cur].pid)
+    # someone who both hits and pitches is one player in the league-wide list: his two halves add up (as steps above a replacement), and his row is the one worth more
+    T["zo"] = T.z; T["zso"] = T.zs; k = T.pid.str[1:]; both = T[k.duplicated(keep=False) & T.den.ge(100)]; lo = {c: T.loc[T.den.between(200, 260), c].median() for c in ("z", "zs")}
+    for i, q in both.groupby(k):
+        if len(q) == 2:
+            a, b = q.z.idxmax(), q.z.idxmin()
+            for c, o in (("z", "zo"), ("zs", "zso")): T.loc[a, o] = q[c].max() + max(q[c].min() - lo[c], 0); T.loc[b, o] = np.nan
     T["grp"] = T.pos; T["nm"] = T.pid.str[1:].map(K).fillna(T.nm); T["avg"] = T.h / T.ab; T["obp"] = T.ob / T.den; T["slg"] = T.tb / T.ab; T["ops"] = T.obp + T.slg; den = T.den.replace(0, np.nan)
     T["wo"] = T.w * T.pf / den; T["xwo"] = T.xw * T.pf / den; T["fr"] = T.fb; T["kp"] = 100 * T.k / den; T["bp"] = 100 * T.bb / den; isb = T.pid.str[0] == "b"
     for f in ("hr", "avg", "ops", "xwo", "fr"): T.loc[~isb, f] = np.nan
@@ -384,6 +407,9 @@ def nfl_table(P):
                 for c in cs: a[c] = 0.0
                 continue
             q = q[q.game_type == "REG"]; a = a.join(q.assign(pid=q.pfr_player_id.map(pf)).groupby("pid")[cs].sum())
+        # how good each team's offense and defense were: expected points per game, in spreads of the league
+        e = w.passing_epa.fillna(0) + w.rushing_epa.fillna(0); gt = w.groupby("team").week.nunique(); sc = lambda s: (s - s.mean()) / s.std()
+        to = sc(e.groupby(w.team).sum() / gt); td = sc(-e.groupby(w.opponent_team).sum() / gt); a["t_off"] = a.tm.fillna(a.tm2).map(to); a["t_def"] = a.tm.fillna(a.tm2).map(td)
         a["tm"] = a.tm.fillna(a.tm2); a["gp"] = a.gp.fillna(a.g2); a = a.drop(columns=["tm2", "g2"]); nc = a.select_dtypes("number").columns; a[nc] = a[nc].fillna(0).astype(float)
         a["grp"] = P.grp.reindex(a.index); a = a[a.grp.notna()]
         a["v_qb"] = a.passing_epa + a.rushing_epa; a["v_off"] = a.rushing_epa + a.receiving_epa; a["brk"] = a.rushing_broken_tackles + a.receiving_broken_tackles
@@ -398,10 +424,39 @@ def nfl_table(P):
     return table
 
 
+NFL_REG = {"QB": 32, "RB": 40, "WR": 80, "TE": 36, "EDGE": 80, "IDL": 80, "LB": 70, "CB": 80, "S": 68, "K": 32}
+NFL_STATS = {"QB": ["passing_epa", "rushing_epa", "cp"], "RB": ["v_off", "rushing_yards", "receiving_yards", "brk", "rushing_yards_after_contact"],
+             **{g: ["v_off", "receiving_yards", "receiving_first_downs", "brk", "receiving_tds"] for g in ("WR", "TE")},
+             **{g: ["def_sacks", "def_pressures", "hit", "tfl", "def_interceptions", "pd", "def_fumbles_forced", "cov", "def_tackles_solo", "nmiss"] for g in ("EDGE", "IDL", "LB", "CB", "S")}}
+nfl_columns = lambda g: ["v"] + ["g_" + c for c in NFL_STATS[g]] + ["shd", "u"]
+POS_WEIGHT = .5      # how much the price of a position counts next to how far a player stands above others at it (0: not at all, 1: in full)
+
+
+def nfl_features(D, g, y, m, only=False):
+    """what the ranking looks at for one position after season y (`only`: that season alone): v = his play per snap (the old rating), his stats per
+    game, shd = his share of the unit's snaps when he plays, u = how good the unit was with him on the field, in spreads of the league's teams"""
+    d = D[(D.grp == g) & (D.season <= y)].copy(); L = level(d, list(m["w"]), y, 1 if only else m["dec"], m["reg"], only=only); v = sum(L[c] * k for c, k in m["w"].items())
+    off = g in ("QB", "RB", "WR", "TE"); d["nmiss"] = -d.def_missed_tackles; d["shd"] = d.op if off else d.dp; d["und"] = (d.t_off if off else d.t_def).fillna(0) * d.shd; d["den"] = d.gp
+    for c in NFL_STATS[g]: d["g_" + c] = d[c]
+    r = pd.DataFrame({"v": v}).join(level(d, ["shd", "und"], y, .5, 2., {"shd": .25, "und": 0.}, only=only)[["shd", "und"]]).join(level(d, ["g_" + c for c in NFL_STATS[g]], y, .6, 3., only=only).drop(columns=["n_eff", "grp"]))
+    r["u"] = r.und / r.shd.clip(lower=.05); return r
+
+
+def nfl_rate(D, cur):
+    """z: how far a player stands above the regulars at his position (spreads, pulled in where the check against contracts says the data sees less);
+    zo adds what the position is worth, for the league-wide list. Mixes: research/players_nfl_pay.py"""
+    N = MODEL["nfl_pay"]; K = MODEL["nfl"]; R, info = rate(D[D.grp == "K"], cur, {"K": K["K"]}, NFL_REG); R["zo"] = R.z; R["zso"] = R.zs; R = [R]
+    for g, p in N.items():
+        d = D[D.grp == g]; one = d[d.season == cur].set_index("pid").den; last = d[d.season == cur - 1].set_index("pid").den; F = nfl_columns(g); z = {}
+        for only in (False, True):
+            r = nfl_features(D, g, cur, K[g], only); s = ((r[F] - p["mu"]) / p["sd"]) @ np.array(p["b"]); t = s.reindex(one.nlargest(NFL_REG[g]).index); z[only] = (s - t.mean()) / t.std() * p["r"]
+        k = pd.DataFrame({"pid": z[False].index, "grp": g, "z": z[False].values, "zs": z[True].reindex(z[False].index).values, "den": one.reindex(z[False].index).fillna(0).values, "last": last.reindex(z[False].index).fillna(0).values})
+        k["zo"] = k.z + POS_WEIGHT * p["lev"]; k["zso"] = k.zs + POS_WEIGHT * p["lev"]; R.append(k); info[g] = {"rep": p["r"]}
+    return pd.concat(R, ignore_index=True), info
+
+
 def nfl(cur):
-    M = MODEL["nfl"]; P = nfl_people(); D = seasons("nfl", cur, nfl_table(P)); D["grp"] = D.pid.map(P.grp).fillna(D.grp)
-    m = {g: {"w": v["w"], "dec": v["dec"], "reg": v["reg"], "acc": v["acc"]} for g, v in M.items()}
-    R, info = rate(D, cur, m, {"QB": 32, "RB": 40, "WR": 80, "TE": 36, "EDGE": 80, "IDL": 80, "LB": 70, "CB": 80, "S": 68, "K": 32})
+    P = nfl_people(); D = seasons("nfl", cur, nfl_table(P)); D["grp"] = D.pid.map(P.grp).fillna(D.grp); R, info = nfl_rate(D, cur)
     c = D[D.season == cur].set_index("pid"); a = D.sort_values("season").drop_duplicates("pid", keep="last").set_index("pid"); T = R.join(a[["tm"]], on="pid"); T["n"] = T.pid.map(P.display_name); T["espn"] = T.pid.map(P.espn_id).map(lambda x: None if pd.isna(x) else str(int(float(x))))
     T["tm"] = T.pid.map(P.latest_team).fillna(T.tm); bd = pd.to_datetime(T.pid.map(P.birth_date), errors="coerce"); T["age"] = ((pd.Timestamp.now() - bd).dt.days / 365.25).map(lambda x: None if pd.isna(x) else int(x))
     inj = {}
@@ -459,6 +514,12 @@ def ncaaf(cur):
     R, info = rate(D, cur, m, {"QB": 130, "RB": 180, "WR": 330, "TE": 110, "DL": 450, "LB": 330, "DB": 480}); c = D[D.season == cur].set_index("pid"); T = R.join(c.drop(columns=["grp", "den", "season"]), on="pid", how="inner")
     try: TM = json.load(open(os.path.join(OUT, "ncaaf.json")))["teams"]
     except Exception: TM = {}
+    # the numbers of a player at a strong program are harder to come by (deeper roster, better opponents): checked against seven NFL drafts, half a spread of team
+    # strength found the drafted players better at every position but quarterback, where it made no difference (research/players_college_draft.py)
+    rt = S.sdv("cfb_ratings", f"cfb_ratings_{cur}", refresh=True)
+    if rt is not None:
+        rt = rt.assign(t=rt.team_id.astype(int).astype(str)).drop_duplicates("t").set_index("t").adj_net.astype(float); up = np.where(T.grp == "QB", 0, .5) * ((T.tid.map(rt) - rt.mean()) / rt.std()).fillna(-1); T["z"] += up; T["zs"] += up
+    k = T.grp.map({g: v[0] for g, v in MODEL["cfb_pos"].items()}); up = T.grp.map({g: v[1] for g, v in MODEL["cfb_pos"].items()}); T["zo"] = T.z * k + up; T["zso"] = T.zs * k + up      # a score counts as much as it says about the draft at his position, and positions are weighed so that the best 32 have the mix of positions of the first round of the NFL draft
     T["n"] = T.nm; T["espn"] = T.pid; T["tm"] = T.tid.map(lambda t: (TM.get(t) or {}).get("ab") or (TM.get(t) or {}).get("s") or ""); T = T[T.tid.isin(TM)] if TM else T
     q, d = T.grp == "QB", T.grp.isin(["DL", "LB", "DB"]); T["epa"] = np.where(q, T.ea / T.den, np.nan); T["cmp"] = np.where(q, 100 * T.p_Comp / T.p_Att.replace(0, np.nan), np.nan); T["int"] = np.where(q, T.p_Int, np.nan); T["rec"] = np.where(T.grp.isin(["WR", "TE", "RB"]), T.c_Rec, np.nan); T["eag"] = np.where(T.grp.isin(["RB", "WR", "TE"]), T.ea / T.gp, np.nan)
     for f in ("tkl", "sk", "tf", "pd", "di"): T.loc[~d, f] = np.nan

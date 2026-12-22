@@ -23,7 +23,7 @@ for s in 'nfl nba wnba nhl mlb ncaaf ncaam'.split():
             z=L[-10:];a,b=[int(q) for q in m['l10'].split('-')[:2]];ck('l10w',a,sum(x[1]>0 for x in z),0)
             k=0
             for x in reversed(L):
-                if (x[1]>0)==(L[-1][1]>0): k+=1
+                if (x[1]>0)-(x[1]<0)==(L[-1][1]>0)-(L[-1][1]<0): k+=1       # a tie ends a streak
                 else: break
             ck('strk',int(m['strk'][1:]),k,0)
             if s!='ncaaf' and s!='ncaam': 

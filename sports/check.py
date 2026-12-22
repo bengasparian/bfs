@@ -112,7 +112,7 @@ def pranks(D, s):
     ov = [p for p in P if p["rk"]]; assert [p["rk"] for p in ov] == list(range(1, len(ov) + 1)) and all(a["o"] >= b["o"] for a, b in zip(ov, ov[1:])), "overall order is wrong"
     for g in G:
         L = [p for p in P if p["g"] == g]; assert sorted(p["rp"] for p in L) == list(range(1, len(L) + 1)), f"{g} ranks are not 1..n"
-        if L: assert 66 < sum(sorted((p["o"] for p in L), reverse=True)[:30]) / min(30, len(L)) < 95, f"{g}: the top of the list is off the scale"
+        if L: assert 60 < sum(sorted((p["o"] for p in L), reverse=True)[:30]) / min(30, len(L)) < 95, f"{g}: the top of the list is off the scale"
 
 
 def fantasy(D, s):
