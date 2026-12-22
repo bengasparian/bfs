@@ -478,7 +478,7 @@ def poll_story(sport, D):
 def player_stories(sport, F):
     if not F or F.get("mode") != "in": return []
     out = []
-    ps = [p for p in F["players"] if (p.get("own") or 0) >= 40 and p.get("fp_s") and p.get("fp_l15") is not None and (p.get("gp") or 0) >= 8 and (p.get("gl") is None or p["gl"] >= (2 if p.get("grp") == "g" else 4))]
+    ps = [p for p in F["players"] if (p.get("own") or 0) >= 40 and p.get("fp_s") and p.get("fp_l15") is not None and (p.get("gp") or 0) >= 8 and (p.get("gl") is None or p["gl"] >= (2 if p.get("grp") == "g" else 4)) and p.get("inj") != "OUT"]   # a player who is out isn't in a slump
     if len(ps) < 10: return []
     sd = np.std([p["fp_l15"] - p["fp_s"] for p in ps]) or 1.0
     hot = max(ps, key=lambda p: (p["fp_l15"] - p["fp_s"]) / max(p["fp_s"], 5) ** .5)
@@ -489,8 +489,8 @@ def player_stories(sport, F):
         if (d > 0) != isHot: continue
         z = d / sd
         k, r = F["model"].get("k"), F["model"].get("r")
-        blocks = [{"p": f"**{p['n']}** ({p.get('tm') or ''} {p['pos']}) is averaging **{p['fp_l15']:.1f}** fantasy points a game over the last 15 days{f" ({p['gl']} games)" if p.get("gl") else ""} "
-                        f"(ESPN's default points scoring), against **{p['fp_s']:.1f}** for the season. That's {abs(d):.1f} {'more' if d > 0 else 'fewer'}. A normal two-week swing for a rostered player is about {sd:.1f}, "
+        blocks = [{"p": f"**{p['n']}** ({p.get('tm') or ''} {p['pos']}) is averaging **{p['fp_l15']:.1f}** fantasy points a game over the last 15 days "
+                        f"({f"{p['gl']} games, " if p.get("gl") else ""}ESPN's default points scoring), against **{p['fp_s']:.1f}** for the season. That's {abs(d):.1f} {'more' if d > 0 else 'fewer'}. A normal two-week swing for a rostered player is about {sd:.1f}, "
                         f"so this one is {'far bigger' if abs(z) >= 3 else 'much bigger' if abs(z) >= 2 else 'bigger'} than usual."},
                   {"chart": {"type": "odds2", "title": "Fantasy points per game", "rows": [{"k": "Season", "v": p["fp_s"]}, {"k": "Last 15 days", "v": p["fp_l15"]},
                                                                                          {"k": "ESPN projection", "v": p.get("fp_e")}, {"k": "BFS projection", "v": p["fp"]}],
@@ -503,7 +503,7 @@ def player_stories(sport, F):
         ms_ = (p.get("season") or {}).get("MIN")
         if p.get("ml") and ms_:                 # did his role change, or only his shooting?
             dm = p["ml"] - ms_
-            blocks.append({"p": f"Check the minutes before anything else. He's played {p['ml']:.1f} a game in that stretch, against {ms_:.1f} for the season" + (
+            blocks.append({"p": f"Check the minutes too. He's played {p['ml']:.1f} a game in that stretch, against {ms_:.1f} for the season" + (
                 f", so {'more' if isHot else 'less'} playing time is a big part of it, and that lasts only as long as the role does." if abs(dm) >= 4 and (dm > 0) == isHot else
                 ". His role hasn't changed much, so this is mostly about how the shots fell." if abs(dm) < 4 else f", so he's doing it in {'fewer' if isHot else 'more'} minutes.")})
         pool = [q for q in F["players"] if (q.get("own") or 0) >= 40 and q.get("grp") == p.get("grp")]
