@@ -38,14 +38,14 @@ export async function start(el,done,hud,cfg){
  const CL=()=>GM.k==='classic',val=()=>EVT&&EVT.kind==='ft'?feet:EVT&&EVT.zone!=null?zoneHR:hrs;
  const bug=()=>{const l=GM.k==='bracket'?`ROUND ${round+1}: ${rhr} vs ${RIV[round][0].toUpperCase()} ${RIV[round][1]}`:GM.k==='outs'?`${7-outs} OUT${outs===6?'':'S'} LEFT`:`PITCH ${Math.min(n+1,N)} OF ${N}${gold?' · GOLDEN BALL':''}`;
   const rt=GM.k==='bracket'?`${6-outs} OUT${outs===5?'':'S'} LEFT`:CL()?`${pts} pts`:EVT&&EVT.kind==='ft'?`${feet} ft`:'';S.board({style:'mlb',t:GM.k==='bracket'?[{n:'You',v:rhr,c:'#1d4ed8'},{n:RIV[round][0],v:RIV[round][1],c:'#b91c1c'}]:[{n:'HR',v:hrs,c:'#1d4ed8'}],c:GM.k==='bracket'?[[`Round ${round+1}`,'hi'],rt.toLowerCase()]:[[l.replace(' · GOLDEN BALL','').toLowerCase(),'hi'],rt||null,gold?['Golden ball','gold']:null]});hud(CL()?`Pitch ${Math.min(n+1,10)}/10 · ${hrs} HR · ${pts} pts`:`${val()} ${EVT&&EVT.kind==='ft'?'ft':'HR'}`);goal(val());if(CL())GM.say(Math.min(GM.on?200:100,pts))};
- const camHome=()=>{if(camera.aspect<.9){camera.position.set(-.42,1.8,5.0);camera.lookAt(-.5,.9,-12)}else{camera.position.set(.2,1.72,4.3);camera.lookAt(-.2,1.0,-12)}};   // on a tall phone he stands further back and left, so the batter fits
+ const camHome=()=>{if(camera.aspect<.9){S.lens(38,30);camera.position.set(-.42,1.8,5.0);camera.lookAt(-.5,.9,-12)}else{S.lens(26);camera.position.set(.12,1.62,5.4);camera.lookAt(-.62,.92,-12)}};   // on a tall phone he stands further back and left, so the batter fits
 camHome();
  const newPitch=()=>{GM.round(n+':'+took);const rand=GM.rand,called=GM.on&&GM.on.pitches&&GM.on.pitches[n],lvl=Math.min(1,n/9);const nn=n+Math.round(D*6),types=EVT?EVT.types:nn<2?[0]:nn<4?[0,1]:nn<6?[0,1,2]:[0,1,2,3,4];const type=called?called[0]:types[Math.floor(GM.rnd()*types.length)];const P=PITCH[type];
   const mph=(lerp(60+D*14,79+D*16,lvl)+(EVT?EVT.mph:0))*P.k*rand(.97,1.03);const inZ=GM.rnd()<(EVT?1-EVT.ball:.8-D*.15);
   const tgt=called?new THREE.Vector3(called[1]+rand(-.03,.03),called[2]+rand(-.03,.03),0):inZ?new THREE.Vector3(rand(-.17,.17),rand(.58,1.0),0):new THREE.Vector3((GM.rnd()<.5?-1:1)*rand(.32,.45),rand(.35,1.25),0);
   const p0=P0.clone(),T=p0.distanceTo(tgt)/(mph*.44704),a=new THREE.Vector3(P.brk[0],P.brk[1]-G,0);
   const v0=tgt.clone().sub(p0).sub(a.clone().multiplyScalar(.5*T*T)).divideScalar(T);
-  pitch={type,mph,inZ:Math.abs(tgt.x)<ZONE.w/2+BR&&tgt.y>ZONE.lo-BR&&tgt.y<ZONE.hi+BR,p0,v0,a,T,t:-1.25,tgt,thrown:false};bug();S.tip(n===0?'Tap ON the ball as it reaches the plate':D<.5||GM.up('eye')>1?`${P.n} coming`:'')};   // the pitch is called out only at the lower levels: reading it yourself is the skill
+  pitch={type,mph,inZ:Math.abs(tgt.x)<ZONE.w/2+BR&&tgt.y>ZONE.lo-BR&&tgt.y<ZONE.hi+BR,p0,v0,a,T,t:-1.25,tgt,thrown:false};bug();S.tip(n===0?(S.touch?'Tap ON the ball as it reaches the plate':'Click ON the ball as it reaches the plate'):D<.5||GM.up('eye')>1?`${P.n} coming`:'')};   // the pitch is called out only at the lower levels: reading it yourself is the skill
  const ballAt=t=>pitch.p0.clone().addScaledVector(pitch.v0,t).addScaledVector(pitch.a,.5*t*t);
  const toScreen=S.screen;
  const doSwing=p=>{if(phase!=='pitch'||swing||!pitch)return;swing={t:0,at:pitch.t+SWING,tap:p,b0:HT.bt};S.tip('');const sc=toScreen(ballAt(pitch.T)),off=clamp((p.y-sc.y)/(sc.h*.1),-2,2);if(p.w)aimBat(p);HT.swinging=true;HT.aim(ballAt(pitch.T).add(new THREE.Vector3(0,-off*.09,0)));SND.swish()};
@@ -112,7 +112,7 @@ camHome();
   if(hit){for(let k=0;k<6;k++)stepFly(hit,dt/6);hit.t+=dt;ball.position.copy(hit.p);
    trailAdd(hit.p);
    // the broadcast camera: up and behind home, following the ball out
-   if(hit.t>.15){camera.position.lerp(new THREE.Vector3(hit.p.x*.15,lerp(1.72,10,clamp(hit.t,0,1)),lerp(4.1,13.5,clamp(hit.t,0,1))),dt*2.5);camera.lookAt(hit.p.x*.8,Math.max(2,hit.p.y*.8),Math.min(-10,hit.p.z*.85))}
+   if(hit.t>.15){if(camera.aspect>=.9)S.lens(lerp(camera.fov,38,Math.min(1,dt*3)));camera.position.lerp(new THREE.Vector3(hit.p.x*.15,lerp(1.72,10,clamp(hit.t,0,1)),lerp(4.1,13.5,clamp(hit.t,0,1))),dt*2.5);camera.lookAt(hit.p.x*.8,Math.max(2,hit.p.y*.8),Math.min(-10,hit.p.z*.85))}
    if(!res&&(hit.hr||hit.landed||hit.wall&&hit.t>1||hit.t>7)){phase='res';
     const phi=Math.atan2(hit.p.x,-hit.p.z)*180/Math.PI,stat=`${hit.ft} ft · ${hit.ev} mph · ${hit.la}°`;
     if(hit.hr){hrs++;rhr++;feet+=hit.ft;const zn=phi<-15?-1:phi>15?1:0;if(!EVT||EVT.zone==null||zn===EVT.zone)zoneHR++;streak++;S.combo(streak,streak>=3?2:1);S.haptic([30,30,80]);const v=Math.min(13,7+Math.max(0,Math.floor((hit.ft-350)/20)))*(gold?2:1);pts+=v;longest=Math.max(longest,hit.ft);SND.cheer(1.3);SND.horn();fans.cheer(1);S.confetti(hit.p.clone(),120);

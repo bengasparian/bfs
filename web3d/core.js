@@ -148,9 +148,9 @@ export async function stage(el,opt={}){
    const tgt=T.reduce((a,b)=>a.clone().add(b),new THREE.Vector3()).multiplyScalar(1/T.length);const dir=p.clone().sub(tgt);dir.y=0;dir.normalize();const side=new THREE.Vector3(-dir.z,0,dir.x);
    const head=p.clone().add(new THREE.Vector3(0,1.95,0)),v=new THREE.Vector3();let best=null;
    // on a wide screen the player can stand off to one side (rule of thirds) so the camera gets closer
-   const sides=cam.aspect>1.1?[o.side||0,(o.side||0)*1.8+.0001,(o.side||0)*2.6+.0001,(o.side||0)*3.4+.0001]:[o.side||0];
+   const sides=cam.aspect>1.1?[o.side||0,(o.side||0)*1.8+.0001,(o.side||0)*2.6+.0001,(o.side||0)*3.4+.0001,...(o.wide?[o.side*4.6,o.side*6]:[])]:[o.side||0];
    // a wide screen is short: a slightly wider lens there beats standing far away (the player ends up bigger on screen)
-   const fovs=cam.aspect>1.1?[fov0,fov0+8,fov0+16]:[fov0,fov0+6,fov0+12];
+   const fovs=o.fovs||(cam.aspect>1.1?[fov0,fov0+8,fov0+16]:[fov0,fov0+6,fov0+12]);   // o.wide: how much the width of the target counts next to the size of the player (a longer lens from further back pulls the goal closer), with the player standing clear of its middle
    // o.box [xmin,xmax,zmin,zmax]: where a camera can physically stand (never inside the stands or behind a wall, which shows
    // black); o.angs: swing the camera around the player (radians) when straight behind him would leave the box
    const angs=o.angs||[0],B=o.box,d0=dir.clone();S._box=B||null;
@@ -163,18 +163,20 @@ export async function stage(el,opt={}){
     const pr=q=>v.copy(q).project(cam);let ok=true;
     for(const q of [p,head]){pr(q);if(v.z>1||v.y<bot+.03||v.y>top-.03||Math.abs(v.x)>.78)ok=false}   // room for his arms and the follow-through
     for(const q of T){pr(q);if(v.z>1||v.y>top-.04||v.y<-.35||Math.abs(v.x)>.94)ok=false}
-    if(ok){const sz=(pr(head).y-pr(p).y);const sc=-sz+(fv-fov0)*.004+Math.abs(an)*.12-(o.high?hh*.012:0);if(!best||sc<best.sc)best={sc,pos:cam.position.clone(),look,fv}}}}}   // the biggest player that still fits, as straight behind him as possible
+    if(ok){const sz=(pr(head).y-pr(p).y);let gw=0;if(o.wide){const xs=T.map(q=>pr(q).x);gw=(Math.max(...xs)-Math.min(...xs))*o.wide-Math.max(0,.24-Math.abs(pr(head).x-(Math.max(...xs)+Math.min(...xs))/2))*5}const sc=-sz-gw+(o.wide?0:(fv-fov0)*.004)+Math.abs(an)*.12-(o.high?hh*.012:0);if(!best||sc<best.sc)best={sc,pos:cam.position.clone(),look,fv}}}}}   // the biggest player that still fits, as straight behind him as possible
    if(best){cam.position.copy(best.pos);cam.lookAt(best.look);cam.fov=best.fv;cam.updateProjectionMatrix();S._fov=best.fv}else{cam.fov=fov0;cam.updateProjectionMatrix();S._fov=null}S._look=best?best.look:null;return best},
   confetti(p,n=120,cols=['#ff4fd8','#22d3ee','#facc15','#ffffff']){for(let i=0;i<n&&conf.length<600;i++){const m=new THREE.Mesh(cgeo,new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide}));m.material.userData.lamp=1;m.position.copy(p);scene.add(m);
    conf.push({m,v:new THREE.Vector3(rand(-3,3),rand(2,7),rand(-3,3)),r:new THREE.Vector3(rand(-9,9),rand(-9,9),rand(-9,9)),l:rand(1.6,2.6)})}},
   stop(){if(!S.alive)return;S.alive=false;if(window.__bfs3dCur===S)window.__bfs3dCur=null;ro.disconnect();S._unkey();try{lens.dispose();renderer.dispose();composer.dispose&&composer.dispose()}catch(e){}wrap.remove()},
   intro(o){return new Promise(res=>{const C=career(o.id);S._first=!C.plays&&!window.__bfs3dAuto;if(window.__bfs3dAuto){res(o.level||1);return}
-   const d=document.createElement('div');d.className='a3intro';const start=clamp(C.last||1,1,5);
-   d.innerHTML=`<div class="a3ibox"><small>${o.sport}</small><h3>${o.title}</h3><ul>${o.how.map(h=>`<li>${h}</li>`).join('')}${o.touch&&S.touch?`<li class="a3tb">${o.touch}</li>`:''}</ul>${o.keys&&!S.touch?`<div class="a3keys">${o.keys.map(([k,t])=>`<span>${k.split(' ').map(x=>`<kbd>${x}</kbd>`).join('')}<i>${t}</i></span>`).join('')}</div>`:''}
-    <div class="a3r"><div class="a3lv">${LEVELS.map((n,k)=>`<button type="button" data-lv="${k+1}" class="${k+1===start?'on':''}"><b>${n}</b><span>${C.best[k+1]!=null?'Best '+C.best[k+1]:Math.round(PAY[k]*100)+'% pay'}</span></button>`).join('')}</div>
-    <p class="a3goal">Every level is open. Each one is harder than the last and pays more: Rookie pays 60% of your score in points, Pro 70%, All-Star 80%, MVP 90% and Legend all of it.</p><button class="a3go" type="button">Play</button></div></div>`;
+   const d=document.createElement('div');d.className='a3intro';const start=clamp(C.last||1,1,5);const line=k=>o.ramp?`${o.ramp[k-1]} <em>Pays ${Math.round(PAY[k-1]*100)}% of your score.</em>`:`Every level is open. Each one is harder than the last. <em>Pays ${Math.round(PAY[k-1]*100)}% of your score.</em>`;
+   // the same start screen as the games with ways to play (web3d/modes.js): levels and Play on one side, how to play on the other
+   d.innerHTML=`<div class="a3ibox m3box"><div class="m3l"><small>${o.sport}</small><h3>${o.title}</h3>${o.note?`<p class="m3dd">${o.note}</p>`:''}
+    <div class="a3r"><div class="a3lv" role="radiogroup" aria-label="Difficulty">${LEVELS.map((n,k)=>`<button type="button" data-lv="${k+1}" class="${k+1===start?'on':''}"><b>${n}</b><i class="m3dots">${'<s></s>'.repeat(k+1)}</i><span>${C.best[k+1]!=null?'Best '+C.best[k+1]:Math.round(PAY[k]*100)+'% pay'}</span></button>`).join('')}</div>
+    <p class="m3lvd">${line(start)}</p><div class="m3go"><button class="a3go" type="button">Play</button></div></div></div>
+    <details class="m3how" open><summary>How to play</summary><ul>${o.how.map(h=>`<li>${h}</li>`).join('')}${o.touch&&S.touch?`<li class="a3tb">${o.touch}</li>`:''}</ul>${o.keys&&!S.touch?`<div class="a3keys">${o.keys.map(([k,t])=>`<span>${k.split(' ').map(x=>`<kbd>${x}</kbd>`).join('')}<i>${t}</i></span>`).join('')}</div>`:''}</details></div>`;
    ui.appendChild(d);let lv=start;
-   d.querySelectorAll('[data-lv]').forEach(b=>b.onclick=e=>{e.stopPropagation();if(b.disabled)return;lv=+b.dataset.lv;d.querySelectorAll('[data-lv]').forEach(x=>x.classList.toggle('on',x===b))});
+   d.querySelectorAll('[data-lv]').forEach(b=>b.onclick=e=>{e.stopPropagation();if(b.disabled)return;lv=+b.dataset.lv;d.querySelectorAll('[data-lv]').forEach(x=>x.classList.toggle('on',x===b));d.querySelector('.m3lvd').innerHTML=line(lv)});
    d.querySelector('.a3go').onclick=e=>{e.stopPropagation();d.remove();ac();res(lv)}})},
   pay(lv,score){return Math.round(score*PAY[clamp(lv||5,1,5)-1])},
   record(id,lv,score){const C=career(id);C.plays++;C.last=lv;const prev=C.best[lv];if(prev==null||score>prev)C.best[lv]=score;let msg='';
@@ -252,7 +254,7 @@ export async function stage(el,opt={}){
    camera.updateMatrixWorld();const h=wrap.clientHeight||640,top=1-2*64/h,bot=1-2*(camera.aspect>1.1?Math.min(115,h*.17):Math.min(170,h*.24))/h;let need=0;const v=new THREE.Vector3();
    for(const q of S.keep()){if(!q)continue;v.copy(q).applyMatrix4(camera.matrixWorldInverse);if(v.z>-.2)continue;const ty=v.y/-v.z,tx=Math.abs(v.x/-v.z);
     need=Math.max(need,ty>0?ty/top:-ty/Math.max(.3,bot),tx/(.92*camera.aspect))}
-   const base=Math.max(baseFov(),S._fov||0),MX=S.maxFov||Math.min(76,base+8),want=Math.min(MX,Math.max(base,2*Math.atan(need)*180/Math.PI)),mt=Math.tan(MX*Math.PI/360);
+   const base=S._fov||baseFov(),MX=S.maxFov||Math.min(76,base+8),want=Math.min(MX,Math.max(base,2*Math.atan(need)*180/Math.PI)),mt=Math.tan(MX*Math.PI/360);
    S._dolly=clamp((S._dolly||0)+(need>mt*1.01?dt*3:need<mt*.9?-dt*1.5:0),0,6);
    if(Math.abs(want-camera.fov)>.05){camera.fov=lerp(camera.fov,want,Math.min(1,dt*(want>camera.fov?8:2.5)));camera.updateProjectionMatrix()}}catch(e){}}
   let sv=null;if(shk>.001){sv=camera.position.clone();camera.position.add(new THREE.Vector3(rand(-1,1),rand(-1,1),rand(-1,1)).multiplyScalar(shk));shk*=Math.pow(.02,dt)}

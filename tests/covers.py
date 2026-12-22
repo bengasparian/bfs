@@ -14,7 +14,7 @@ with sync_playwright() as p:
     for g in W:
         adr, ready, wait = G[g]; wait = at[0] if at else wait
         pg = b.new_page(viewport={"width": 960, "height": 540}); pg.goto(f"http://127.0.0.1:8790/tests/game.html?g={adr}&q=2&auto=1")
-        pg.wait_for_function(f"{S}&&{S}.state&&({ready})", timeout=90000); t = pg.evaluate(S + ".t")
+        pg.wait_for_function(f"{S}&&({ready})", timeout=90000); t = pg.evaluate(S + ".t")
         pg.add_style_tag(content=".a3ui,.a3ui *,body>:not(#g):not(:has(canvas)){visibility:hidden!important}"); I = []
         for k in range(6 if sheet else 1):
             pg.wait_for_function(f"!{S}||{S}.t>{t + wait + k * .55}", timeout=90000); I.append(Image.open(io.BytesIO(pg.screenshot(timeout=60000))).convert("RGB"))

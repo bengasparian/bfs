@@ -85,10 +85,10 @@ export async function start(el,done,hud,cfg){
  const ballAt=t=>pt.p0.clone().addScaledVector(pt.v0,t).addScaledVector(pt.a,.5*t*t);
  // ---- cameras
  const camLook=V(0,1,-12),camTo=(p,l,k)=>{camera.position.lerp(p,k);camLook.lerp(l,k);camera.lookAt(camLook)};
- const batView=()=>camera.aspect<.9?[V(-.42,1.8,5.0),V(-.5,.9,-12)]:[V(.2,1.72,4.3),V(-.2,1.0,-12)];
+ const batView=()=>camera.aspect<.9?[V(-.42,1.8,5.0),V(-.5,.9,-12)]:[V(.12,1.62,5.4),V(-.62,.92,-12)];
  // the centre-field camera every broadcast uses: a long lens, a little toward left field, so the pitcher, hitter and catcher line up
  const pitView=()=>camera.aspect<.9?[V(-2.6,8.6,-64),V(-.30,.72,0)]:[V(-4.2,7.4,-64),V(-.30,.95,0)];
- const setCam=()=>{const bv=batting(),v=bv?batView():pitView();camera.position.copy(v[0]);camLook.copy(v[1]);camera.lookAt(camLook);FL.C.a.obj.visible=ump.obj.visible=!bv;zoneL.position.z=bv?0:.22;zoneL.material.opacity=bv?.3:.7;if(bv)S.lens(38,30);else S.lens(5.4,camera.aspect<.9?3.3:0);S.cut()};
+ const setCam=()=>{const bv=batting(),v=bv?batView():pitView();camera.position.copy(v[0]);camLook.copy(v[1]);camera.lookAt(camLook);FL.C.a.obj.visible=ump.obj.visible=!bv;zoneL.position.z=bv?0:.22;zoneL.material.opacity=bv?.3:.7;if(bv)S.lens(camera.aspect<.9?38:26,30*(camera.aspect<.9));else S.lens(5.4,camera.aspect<.9?3.3:0);S.cut()};
  const kh=V(0,1.95,0);S.keep=()=>null||(phase==='play'?[]:batting()?[batter.obj.position,batter.obj.position.clone().add(kh),pitcher.obj.position,pitcher.obj.position.clone().add(kh)]:[]);
  // ---- a new batter, a new pitch
  const ready=()=>{if(g.over){finish();return}const f=1-g.half;B.arm(g,T[f],f);BZ.reset();ball.visible=false;hitF=res=pt=sw=null;fast=1;HT.stance(.35);batUp();uniforms();P0=onMound(pitcher);setField();setCam();paintBug();if(steal&&stealer()!==steal)steal=0;
@@ -222,6 +222,6 @@ export async function start(el,done,hud,cfg){
  const stop0=S.stop;S.stop=()=>{removeEventListener('keydown',kd);stop0()};
  const how=[S.touch?'At bat: tap where the ball crosses the plate, right as it gets there. Let balls go: four of them is a walk.':'At bat: the bat goes where your mouse is. Click as the ball reaches the plate. Let balls go: four of them is a walk.','On the mound: pick a pitch, drag the target, hold PITCH and let go in the green. Mix speeds: a hitter who has just seen it will crush it.','Your fielders and runners play it out by real rules and real speeds. Tap during a play to speed it up.'],keys=[['Mouse','aim the bat, click to swing'],['Space','swing, or hold to pitch'],['Shift','power swing'],['← → ↑ ↓','aim the bat or the pitch'],['1 2 3 4','pick a pitch'],['E','swing type']];
  S.state=()=>({phase,g,res,pt,sw,ring:ring.position,cross:()=>ballAt(pt.T)});uniforms();batUp();setField();setCam();paintBug();
- if(cfg.level&&!cfg.first){LV=cfg.level}else LV=await S.intro({id:'bb',sport:'Baseball',title:demo?'BFS Baseball':`${T[0].n} at ${T[1].n}`,how,keys});D=lvD(LV);
+ if(cfg.level&&!cfg.first){LV=cfg.level}else LV=await S.intro({id:'bb',sport:'Baseball',title:demo?'BFS Baseball':`${T[0].n} at ${T[1].n}`,how,keys,note:`${g.len} innings, played by the real rules.`,ramp:['Pitches come at 60% of game speed, you get your widest swing window, and rival hitters are at their weakest.','70% of game speed, and their pitcher throws everything he has instead of leaning on two pitches.','80% of game speed, a tighter swing window, and rival hitters close to their real ratings.','90% of game speed. Rival hitters play to their ratings and the green on the mound is small.','Full game speed, the smallest windows, and rival hitters a little better than their ratings.']});D=lvD(LV);
  if(!demo&&!cfg.g&&!window.__bfs3dAuto){change(1)}else ready();
  return {stop:()=>S.stop()}}

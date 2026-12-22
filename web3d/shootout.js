@@ -83,7 +83,9 @@ export async function start(el,done,hud,cfg){
  let G0=GOALIES[EVT?EVT.k:Math.floor(GM.rnd()*GOALIES.length)];
  // higher levels: quicker reactions, faster slides, tighter angles, a bigger goalie
  const mkG=(q,D)=>({patient:0,...q,rt:q.rt-D*.06,spd:q.spd+D*1.6,track:q.track+D*2,size:(q.size||1)*(1+D*.08)});const GK=mkG(G0,D);let GS=GK.size;
- const camLook=new THREE.Vector3(0,.7,-6);const took_=[];let n=0,goals=0,phase='intro',run=null,shot=null,res=null,resT=0,gx=0,gvx=0,gDown=0,hold=null,bite=null,lastTx=0;
+ const camLook=new THREE.Vector3(0,.7,-6);
+ // over his shoulder: on a wide screen a longer lens from further back, so the goalie is big enough to read and never hidden behind the shooter
+ const camAt=v=>camera.aspect<.9?v.set(run.x*.5+1.05,2.7,run.z+3.8):v.set(run.x*.5+1.75,2.55,run.z+6.2);let wideL=null;const lensFor=()=>{const w=camera.aspect>=.9;if(w!==wideL){wideL=w;S.lens(w?29:44,w?0:40)}};const took_=[];let n=0,goals=0,phase='intro',run=null,shot=null,res=null,resT=0,gx=0,gvx=0,gDown=0,hold=null,bite=null,lastTx=0;
  const val=()=>STY?sty:EVT&&EVT.only?cnt:goals,tick=()=>{hud(CL?`Shot ${Math.min(n+1,5)}/5 · ${goals*20} pts`:STY?PT(sty):GO(val()));S.board({style:'nhl',t:[{n:'BFS',v:STY?sty:val(),c:'#1e3a8a',k:STY||MO==='sudden'?null:took_,of:M}],c:[[`v ${GK.n}`,'hi'],MO==='sudden'?'One miss ends it':MO==='style'?`${3-misses} miss${misses===2?'':'es'} left`:`Shooter ${Math.min(n+1,M)}/${M}`]});goal(val());if(CL)GM.say(goals*20)};
  const EZ=D<.15?.03:0,ZL=.74-D*.01-HND*.012-EZ,ZH=.92-D*.05+HND*.01+EZ,chg=S.charge({fill:.62-D*.1,label:'SHOT'});chg.zones([[0,.5,'amber'],[ZL,ZH,'green'],[1,1.15,'red']]);let wind=null;
  // skating, worked out every frame: one leg drives out and back while the other glides under him, knees deep, hips swaying over
@@ -98,7 +100,7 @@ export async function start(el,done,hud,cfg){
   if(fol>0){const u=fol<.45?ease(fol/.45):1,v=fol<.45?0:ease((fol-.45)/.55);B[0]=lerp(lerp(.40,.22,u),.36,v);B[1]=lerp(lerp(.06,.86,u),.05,v);B[2]=lerp(lerp(.95,1.45,u),1.02,v);T[0]=lerp(lerp(-.15,-.22,u),-.15,v);T[1]=lerp(lerp(1.0,1.06,u),1.0,v);T[2]=lerp(lerp(.32,.16,u),.32,v)}
   P.hR=T;P.hL=[lerp(T[0],B[0],.36),lerp(T[1],B[1],.36),lerp(T[2],B[2],.36)];me.obj.updateMatrixWorld(true);low3.set(...B);me.obj.localToWorld(low3);me.bones.RightHandMiddle1.getWorldPosition(top3);toe3.set(1,0,.25).applyQuaternion(me.obj.quaternion);layStick(stick,top3,low3,toe3)};
  const reset=()=>{GM.round(n);puck.visible=true;wind=null;chg.hide();run={x:GM.rand(-1.5,1.5),z:START,tx:0,t:0,spd:lerp(4.8,5.6,Math.min(1,n/4))+D*.7+(EVT&&EVT.fast||0)};run.tx=run.x;shot=null;gx=run.x*.25;gvx=0;gDown=0;bulge=null;back.geometry.attributes.position.array.set(back0);back.geometry.attributes.position.needsUpdate=true;
-  bite=null;lastTx=run.tx;me.obj.position.set(run.x,0,run.z);me.obj.rotation.set(0,Math.PI,0);camera.position.set(run.x*.55+.75,camera.aspect<.9?2.45:1.9,run.z+3.6);camLook.set(lerp(run.x,0,.7)+.2,.7,run.z-6);camera.lookAt(camLook);me.mixer.timeScale=1;
+  bite=null;lastTx=run.tx;me.obj.position.set(run.x,0,run.z);me.obj.rotation.set(0,Math.PI,0);lensFor();camAt(camera.position);camLook.set(lerp(run.x,0,.7)+.2,.7,run.z-6);camera.lookAt(camLook);me.mixer.timeScale=1;
   me.rate=14;setPose(me,SKATE,1,true);gk.rate=13;setPose(gk,'goalie',1,true);gk.obj.scale.setScalar(1+(GS-1)*.5);stride=0;fol=0;tick();S.tip(n===0?'Drag to skate and deke, flick up to shoot':'Deke, then flick before you run out of ice')};
  reset();S.call(GK.n.toUpperCase(),'gold',`In net: ${GK.d}`);setTimeout(()=>{phase='skate';SND.whistle()},1300);
  const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),0),hitV=new THREE.Vector3();
@@ -190,7 +192,7 @@ export async function start(el,done,hud,cfg){
   spray.forEach(s=>{if(s.l>0){s.l-=dt;s.v.y-=6*dt;s.m.position.addScaledVector(s.v,dt);s.m.material.opacity=s.l*1.6;if(s.l<=0)s.m.visible=false}});
   if(bulge){bulge.a=Math.max(0,bulge.a-dt*1.1);const P=back.geometry.attributes.position;for(let k=0;k<P.count;k++){const x=back0[k*3],y=back0[k*3+1]+GH/2;P.setZ(k,-Math.exp(-((x-bulge.x)**2+(y-bulge.y)**2)/.15)*bulge.a*.35)}P.needsUpdate=true}
   // the camera eases after the skater (frame-rate independent), and so does the point it looks at: no snapping on a deke
-  if(run){const kp=1-Math.exp(-dt*(phase==='res'?1.2:4.5)),kl=1-Math.exp(-dt*3.5);camera.position.lerp(new THREE.Vector3(run.x*.55+.75,camera.aspect<.9?2.45:1.9,run.z+3.6),kp);
+  if(run){const kp=1-Math.exp(-dt*(phase==='res'?1.2:4.5)),kl=1-Math.exp(-dt*3.5);camera.position.lerp(camAt(new THREE.Vector3()),kp);
    camLook.lerp(new THREE.Vector3(lerp(run.x,0,.7)+.2,.7,Math.min(run.z-6,-.5)),kl);camera.lookAt(camLook)}
   if(res&&t-resT>2){const m=res!=='goal';res=null;if(m)misses++;if(!S.again(m)){n++;took_.push(m?0:1)}if(MO==='sudden'?m:MO==='style'?misses>=3:n>=M){finish();return}
    if(MO==='sudden'){Object.assign(GK,mkG(GOALIES[(GOALIES.indexOf(G0)+n)%4],Math.min(1.1,D+n*.06)));GS=GK.size;S.call(GK.n.toUpperCase(),'gold',`In net: ${GK.d}`)}phase='skate';reset()}};
