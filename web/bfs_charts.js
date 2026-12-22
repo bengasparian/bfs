@@ -37,10 +37,10 @@ function line(c){
 
 function bars(c){
  const D=c.bars||[];if(!D.length)return '';const H=230,L=40,R=10,T=12,B=34;const vs=D.map(d=>d.v),hi=Math.max(...vs,0),lo=Math.min(...vs,0),pad=(hi-lo)*.06||1;
- const y0=lo-pad,y1=hi+pad,Y=v=>T+(H-T-B)*(1-(v-y0)/(y1-y0)),bw=(W-L-R)/D.length;let o=svgOpen(H,c.title);
- for(const t of ticks(y0,y1,4))o+=`<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" class="${t===0?'bz':'bg'}"/><text x="${L-5}" y="${Y(t)+4}" class="bl" text-anchor="end">${t>0?'+':''}${+t.toFixed(1)}</text>`;
+ const neg=lo<0,y0=neg?lo-pad:0,y1=hi+pad,Y=v=>T+(H-T-B)*(1-(v-y0)/(y1-y0)),bw=(W-L-R)/D.length;let o=svgOpen(H,c.title);
+ for(const t of ticks(y0,y1,4))o+=`<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" class="${t===0?'bz':'bg'}"/><text x="${L-5}" y="${Y(t)+4}" class="bl" text-anchor="end">${neg&&t>0?'+':''}${+t.toFixed(2)}</text>`;
  D.forEach((d,i)=>{const x=L+i*bw+bw*.12,w=Math.max(bw*.76,1.5),y=Y(Math.max(d.v,0)),h=Math.max(Math.abs(Y(d.v)-Y(0)),1);
-  o+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" class="${d.v>=0?'bp':'bn'}${d.hi?' bh':''}"><title>${esc((d.x||'')+': '+sgn(d.v,0)+(d.tip?' ('+d.tip+')':''))}</title></rect>`});
+  o+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" class="${d.v>=0?'bp':'bn'}${d.hi?' bh':''}"><title>${esc((d.x||'')+': '+(neg?sgn(d.v,Number.isInteger(d.v)?0:1):+(+d.v).toFixed(Math.abs(d.v)<1?3:1))+(d.tip?' ('+d.tip+')':''))}</title></rect>`});
  const every=Math.ceil(D.length/8);D.forEach((d,i)=>{if((i%every&&i!==D.length-1)||(i!==D.length-1&&D.length-1-i<every*.6))return;   // the last label never collides with the one before it
  o+=`<text x="${L+i*bw+bw/2}" y="${H-12}" class="bl" text-anchor="middle">${esc(d.x)}</text>`});
  if(c.y)o+=`<text x="10" y="${T+(H-T-B)/2}" class="bl" transform="rotate(-90 10 ${T+(H-T-B)/2})" text-anchor="middle">${esc(c.y)}</text>`;

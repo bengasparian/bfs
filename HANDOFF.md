@@ -25,7 +25,7 @@ and fix every error it finds.
   and says so when it can't load (`tests/lboard.py`).
 - **Published December 22** and crawled live at both sizes with no problems; every 3D game opens there.
 
-- **Second round.** NFL articles scroll again (a swipe and wheel test now covers every panel). Player power rankings, overall and by
+- **Second round** (published December 22 and tested live: every page at two sizes, scrolling, the season tools and the games). NFL articles scroll again (a swipe and wheel test now covers every panel). Player power rankings, overall and by
   position, for eight leagues. Award races relearned from full voting results, with Offensive Player of the Year added; receivers
   and backs are now judged by how voters have really voted. Rosters, injuries and starting pitchers count in game chances.
   Playoff odds with "play it out yourself", team comparison, an injury report, score filters, sortable tables, downloads and
