@@ -1,0 +1,15 @@
+// plays thousands of computer-against-computer games of BFS Baseball and compares them with the real sport
+//   node tests/ball_sim.mjs [games]
+import * as B from '../web3d/ballgame.js';
+let s=+process.argv[3]||12345;const rnd=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};
+const hot=()=>[(rnd()*2-1)*.7,(rnd()*2-1)*.6],pos=['CF','SS','1B','LF','3B','RF','DH','2B','C'];
+export const team=(a=50,sp=14)=>({hit:pos.map((p,i)=>({n:p,pos:p,con:a+(rnd()-.5)*2*sp+(i<5?5:-4),pow:a+(rnd()-.5)*2*sp+(i>1&&i<6?7:-5),spd:50+(rnd()-.5)*50,glv:a+(rnd()-.5)*2*sp,hot:hot()})),pit:[0,1,2].map(k=>({n:'P'+k,vel:a+(k?8:4)+(rnd()-.5)*20,ctl:a+(rnd()-.5)*20,mov:a+(rnd()-.5)*20,sta:k?25:60,mix:['FB',['CH','SL','CB'][k],['SL','CB','SI'][k]]}))});
+const N=+process.argv[2]||1500;const T={pa:0,ab:0,h:0,hr:0,bb:0,k:0,r:0,pit:0,inn:0};let xi=0,mr=0,kinds={},t0=Date.now(),same=0;const dur=[];
+const go=(a,b)=>{const g=B.newGame(9);let q=0;while(!g.over&&q++<60)B.simHalf(g,g.half?b:a,g.half?a:b,rnd);return g};
+let hw=0,strong=0;for(let i=0;i<N;i++){const a=team(),b=team(),g=go(a,b);for(const bx of g.box)for(const x of Object.values(bx)){T.ab+=x.ab;T.h+=x.h;T.hr+=x.hr;T.bb+=x.bb;T.k+=x.k}T.r+=g.score[0]+g.score[1];if(g.inn>9)xi++;mr=Math.max(mr,...g.score);hw+=g.score[1]>g.score[0];if(g.score[0]===g.score[1])throw Error('a tie');if(g.line[0].reduce((x,y)=>x+y,0)!==g.score[0]||g.line[1].reduce((x,y)=>x+(y||0),0)!==g.score[1])throw Error('line score')}
+for(let i=0;i<400;i++){const g=go(team(66),team(50));strong+=g.score[0]>g.score[1]}
+const pa=T.ab+T.bb,f=(x,n=3)=>x.toFixed(n);console.log(`runs a team a game ${f(T.r/2/N,2)} (majors ~4.4) | avg ${f(T.h/T.ab)} (.243-.248) | HR/PA ${f(T.hr/pa)} (.029-.031) | BB% ${f(100*T.bb/pa,1)} (8.2-8.6) | K% ${f(100*T.k/pa,1)} (22-23) | hits ${f(T.h/2/N,1)} (8.2) | extras ${f(100*xi/N,1)}% (~8-9) | most runs ${mr} | home ${f(100*hw/N,1)}% | a clearly better team wins ${f(strong/4,1)}% | ${Date.now()-t0} ms`);
+// balls in play by type
+{const K={};const D={};let bip=0;for(let i=0;i<40000;i++){const h={con:50+(rnd()-.5)*30,pow:50+(rnd()-.5)*30,hot:hot()},P={vel:55,ctl:50,mov:50,sta:60,mix:['FB','SL','CH']},g={b:Math.floor(rnd()*4),s:Math.floor(rnd()*3)},mem={v:88+rnd()*8};const w=B.cpuPitch(P,h,g,mem,.6,rnd),p=Object.assign(B.pitchOf(P,w.type),{x:w.x,y:w.y}),o=B.face(g,P,p,h,D,mem,rnd);if(o.hit){const F=B.flight(o.hit.ev,o.hit.la,o.hit.phi,[p.x*.6,p.y,-.2]);const on=[1,2,3].map(()=>rnd()<.3?{spd:50}:null);const R=B.play(F,[{spd:50},...on],D,{outs:Math.floor(rnd()*3)});K[R.kind]=(K[R.kind]||0)+1;if(R.kind!=='FOUL')bip++;if(!(R.dur>0&&R.dur<16))throw Error('length '+R.dur+JSON.stringify(o.hit));if(R.end.some(e=>e!=null&&!(e>=0&&e<=4)))throw Error('end');const e=R.end.filter(x=>x>0&&x<4);if(new Set(e).size!==e.length)throw Error('two on one base '+JSON.stringify([R.end,R.kind,on.map(x=>!!x)]))}}
+ console.log(Object.entries(K).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k} ${(100*v/bip).toFixed(1)}%`).join('  '),'(share of balls in play)')}
+console.log('carry: 103 mph at 28 degrees',Math.round(B.carry(103,28,0)),'ft; 95 at 12',Math.round(B.carry(95,12,0)));

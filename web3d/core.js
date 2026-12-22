@@ -93,6 +93,8 @@ export async function stage(el,opt={}){
     stop(){on=false;el.classList.remove('show');return val},get on(){return on},get value(){return val},
     tick(){if(!on)return;const u=((S.t-t0)/P.period)%2;val=u<1?u:2-u;el.querySelector('.f').style.left=(val*100)+'%'}};
    ticks.push(P);return P},
+  // a different lens: fov top to bottom, and the narrowest side-to-side view
+  lens(f,h=0){S0.fov=f;S0.hfov=h;S._fov=null;camera.fov=baseFov();camera.updateProjectionMatrix()},
   shake(a){shk=Math.max(shk,a)},
   // a true reflection for a polished floor at y = 0 (drawn at full quality only): pass what must not appear in it
   mirror(...hide){const m=mirror(S);m.hide=hide;S._mir=m;return m},
@@ -214,6 +216,7 @@ export async function stage(el,opt={}){
  const loop=now=>{if(!S.alive)return;const raw=(now-last)/1000;last=now;let dt=Math.min(.05,raw);
   if(raw<.5){fr++;ft+=raw;if(fr>=45){const avg=ft/fr;fr=0;ft=0;if(avg>.024&&Q>0&&checks<4&&window.__bfs3dQ==null)S.quality(Q-1);checks++}}
   if(S.t>slowUntil)tsc=lerp(tsc,1,Math.min(1,dt*6));dt*=tsc;S.t+=dt;frames++;
+  for(let k=window.__bfs3dFast||0;k>0&&S.alive;k--){S.t+=.025;ticks.forEach(p=>p.tick());S.onFrame&&S.onFrame(.025,S.t)}   // test hook: a whole game in a minute
   ticks.forEach(p=>p.tick());
   try{S.onFrame&&S.onFrame(dt,S.t)}catch(err){console.error(err)}
   for(let i=conf.length-1;i>=0;i--){const c=conf[i];c.l-=dt;c.v.y-=6*dt;c.v.multiplyScalar(1-dt*.8);c.m.position.addScaledVector(c.v,dt);c.m.rotation.x+=c.r.x*dt;c.m.rotation.y+=c.r.y*dt;if(c.l<=0||c.m.position.y<0){scene.remove(c.m);c.m.material.dispose();conf.splice(i,1)}}
@@ -230,6 +233,7 @@ export async function stage(el,opt={}){
    S._dolly=clamp((S._dolly||0)+(need>mt*1.01?dt*3:need<mt*.9?-dt*1.5:0),0,6);
    if(Math.abs(want-camera.fov)>.05){camera.fov=lerp(camera.fov,want,Math.min(1,dt*(want>camera.fov?8:2.5)));camera.updateProjectionMatrix()}}catch(e){}}
   let sv=null;if(shk>.001){sv=camera.position.clone();camera.position.add(new THREE.Vector3(rand(-1,1),rand(-1,1),rand(-1,1)).multiplyScalar(shk));shk*=Math.pow(.02,dt)}
+  if(window.__bfs3dFast&&frames%20){requestAnimationFrame(loop);return}
   if(S._mir){if(Q===2)S._mir.render();else S._mir.on.value=0}if(Q===2)composer.render();else renderer.render(scene,camera);if(sv)camera.position.copy(sv);if(dolly0)camera.position.copy(dolly0);
   requestAnimationFrame(loop)};
  fit();requestAnimationFrame(loop);return S}
