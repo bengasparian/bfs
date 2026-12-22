@@ -42,9 +42,8 @@ and fix every error it finds.
   a finished trade from trade talk.
 
 ## Left to do
-1. **Firestore (owner only).** Publish `firestore.rules`: Firebase console > Firestore Database > Rules > paste > Publish.
-   Until then online play and friends say they aren't switched on yet, and the leaderboards for BFS Baseball and BFS Football
-   (`bb`, `dr`) don't take scores; everything else works.
+Nothing open. The owner published `firestore.rules` on December 22, 2026 (online play answers on the live database). After any change
+to that file the owner has to publish it again: Firebase console > Firestore Database > Rules > paste > Publish.
 
 ## Checks
 ```
