@@ -1087,11 +1087,13 @@ body.bfs2 .top{border-top:env(safe-area-inset-top,0px) solid var(--bg)}
 /* NFL Fantasy: no "New on BFS" / headlines side panels in the margins; the tool gets the full width */
 
 /* Scrolling: a side panel taller than the window scrolls on its own when the pointer is over it (instead of being stuck
-   with its bottom out of reach), and scrolling inside a panel, table or overlay stays there instead of moving the page behind */
+   with its bottom out of reach), and scrolling inside a panel, table or overlay moves on to the page once the panel reaches its end */
 @media (min-width:900px){
- .nwside,.cmside{max-height:calc(100vh - var(--hh,120px) - 22px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable;padding-right:4px}
+ .nwside,.cmside{max-height:calc(100vh - var(--hh,120px) - 22px);overflow-y:auto;scrollbar-width:thin;scrollbar-gutter:stable;padding-right:4px}
 }
-.lside,.mdside,.bfsov,.bfsovc,.artbox,.accdlg,.sheetbox,.cmmenu,.gsform,.bxt,.mdb{overscroll-behavior:contain}
+/* only the outermost layer of an overlay may say "contain": on anything inside it (or a panel in the page), current browsers
+   swallow a swipe or wheel that starts there and the reader can't scroll at all (tests/scroll.py checks every one) */
+.bfsov,.accdlg{overscroll-behavior:contain}
 
 /* model charts: distributions (binomial, Poisson) and regression bands */
 .bcs .bf{stroke:var(--acc2,#60a5fa);stroke-width:2;stroke-dasharray:none}
