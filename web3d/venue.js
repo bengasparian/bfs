@@ -1,0 +1,88 @@
+// The places the games are played: the people in the stands, grass, hardwood and ice, floodlights, and the light they all share.
+import * as THREE from 'three';
+import {hook} from './cloth.js';
+const rnd=(a,b)=>a+Math.random()*(b-a);
+// ------------------------------------------------------------------ the crowd
+// Thousands of upright pictures of real-looking people (assets3d/crowd.webp, drawn by research/crowd_bake.py), all in one draw call.
+// They sit; when something happens they rise, throw their arms up and bounce, each in his own time, and phones flash. All of it is
+// worked out on the graphics chip, so a cheering crowd costs no more than a quiet one.
+let CT=null;const crowdTex=()=>{if(!CT){CT=new THREE.TextureLoader().load(new URL('../assets3d/crowd.webp',import.meta.url).href);CT.colorSpace=THREE.SRGBColorSpace;CT.anisotropy=4}return CT};
+export function crowd(scene,rows,o={}){const pal=(o.pal||['#1d4ed8','#f8fafc','#dc2626','#facc15','#111827','#16a34a','#7c3aed','#f97316']).map(c=>new THREE.Color(c));
+ const P=[],C=[],R=[];for(const r of rows)for(let i=0;i<r.n;i++){if(Math.random()<.05)continue;const p=r.at((i+.15+Math.random()*.5)/r.n),c=pal[Math.floor(Math.random()*pal.length)],k=rnd(.75,1.1);P.push(p.x,p.y,p.z);C.push(c.r*k,c.g*k,c.b*k);R.push(Math.random(),Math.random(),Math.random(),Math.random())}
+ const g=new THREE.InstancedBufferGeometry(),q=new THREE.PlaneGeometry(1.2,1.5);q.translate(0,.75,0);g.index=q.index;g.setAttribute('position',q.attributes.position);g.setAttribute('uv',q.attributes.uv);
+ g.setAttribute('aP',new THREE.InstancedBufferAttribute(new Float32Array(P),3));g.setAttribute('aC',new THREE.InstancedBufferAttribute(new Float32Array(C),3));g.setAttribute('aR',new THREE.InstancedBufferAttribute(new Float32Array(R),4));g.instanceCount=P.length/3;
+ const u=THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{uT:{value:0},uH:{value:0},uL:{value:new THREE.Color(o.light||'#ffffff').multiplyScalar((o.dim??.2)*2.6)},uMap:{value:null}}]);u.uMap.value=crowdTex();
+ const m=new THREE.ShaderMaterial({uniforms:u,fog:true,vertexShader:`attribute vec3 aP,aC;attribute vec4 aR;uniform float uT,uH;varying vec2 vU,vM;varying vec3 vC;varying float vF,vK;
+#include <fog_pars_vertex>
+void main(){float up=smoothstep(aR.x*.55,aR.x*.55+.3,uH),ph=aR.y*6.283;vec3 c=aP;vec2 d=normalize(cameraPosition.xz-c.xz);float s=.93+aR.z*.14;
+c.y+=.75-.46*(1.-up)+up*abs(sin(uT*(5.+aR.z*3.)+ph))*.13*uH-.06*aR.w;c.xz+=vec2(d.y,-d.x)*sin(uT*(.5+aR.z*.6)+ph)*.022;
+float side=aR.w<.5?1.:-1.;c+=vec3(d.y,0.,-d.x)*position.x*s*side;c.y+=position.y*s;c.xz+=d*.12;
+float cell=floor(aR.z*7.999);vec2 f=vec2((uv.x+cell)*.125,uv.y*.25);float row=step(.5,up);vU=f+vec2(0.,.75-.25*row);vM=f+vec2(0.,.25-.25*row);vC=aC;vK=.62+.5*aR.w;
+vF=step(.9993-uH*.004,fract(sin(dot(vec2(floor(uT*7.+aR.x*9.),aR.y*91.7),vec2(12.9898,78.233)))*43758.5453));
+vec4 mvPosition=viewMatrix*vec4(c,1.);gl_Position=projectionMatrix*mvPosition;
+#include <fog_vertex>
+}`,fragmentShader:`uniform sampler2D uMap;uniform vec3 uL;varying vec2 vU,vM;varying vec3 vC;varying float vF,vK;
+#include <common>
+#include <fog_pars_fragment>
+void main(){vec4 t=texture2D(uMap,vU);if(t.a<.38)discard;float m=texture2D(uMap,vM).r;vec3 c=mix(t.rgb,t.rgb*vC*1.25,m)*uL*vK;vec2 p=fract(vU*vec2(8.,4.))-vec2(.5,.52);c+=vF*vec3(3.4,3.6,4.)*exp(-dot(p*vec2(1.2,1.5),p*vec2(1.2,1.5))/.0045);
+gl_FragColor=vec4(c,1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+#include <fog_fragment>
+}`});
+ const mesh=new THREE.Mesh(g,m);mesh.frustumCulled=false;scene.add(mesh);let hype=0,show=0;
+ return {mesh,cheer(x=1){hype=Math.max(hype,x)},update(t,dt){hype=Math.max(0,hype-dt*.24);show+=(hype-show)*Math.min(1,dt*5);u.uT.value=t;u.uH.value=Math.min(1,show)}}}
+// rows of folding seats, for the steps the crowd sits on
+export function seatMat(len,color='#16233f'){const c=document.createElement('canvas');c.width=128;c.height=128;const x=c.getContext('2d');x.fillStyle='#0a0d14';x.fillRect(0,0,128,128);
+ for(let i=0;i<2;i++){const g=x.createLinearGradient(0,20,0,110);g.addColorStop(0,color);g.addColorStop(1,'#05070c');x.fillStyle=g;x.beginPath();x.roundRect(6+i*64,16,52,92,9);x.fill();x.fillStyle='rgba(255,255,255,.10)';x.fillRect(10+i*64,20,44,3)}
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.RepeatWrapping;t.repeat.set(len/1.1,1);return new THREE.MeshStandardMaterial({map:t,roughness:.75})}
+// ------------------------------------------------------------------ grass
+const WP={vpars:'varying vec3 vW;',vert:'vW=(modelMatrix*vec4(position,1.)).xyz;',pars:'varying vec3 vW;'};
+// o.dirt: the painted map already shows bare earth (baseball), so brownish places get grit and not blades
+export function turfMat(map,o={}){return hook(new THREE.MeshStandardMaterial({map,roughness:.95,color:o.color||'#ffffff'}),'bfs-turf'+(o.dirt?1:0),`
+vec4 mp=texture2D(map,vMapUv);col*=mp.rgb;ao=1.;vec3 w=vW;float fr=length(fwidth(w.xz)),near=1.-smoothstep(.004,.022,fr),mid=1.-smoothstep(.03,.16,fr);float soil=${o.dirt?'smoothstep(.02,.10,mp.r-mp.g*.92)':'0.'},line=smoothstep(.55,.8,min(mp.r,mp.b));
+float bl=vn(vec3(w.x*210.,w.z*70.,1.))*.6+vn(vec3(w.x*80.+3.,w.z*34.,2.))*.4,tuft=fbm(vec3(w.x*7.,w.z*7.,3.)),patchy=fbm(vec3(w.x*.42,w.z*.42,5.));
+vec3 g=col*(1.+(patchy-.5)*.42);g*=mix(1.,.45+1.1*bl,near*.85*(1.-line*.6));g*=mix(1.,.74+.52*tuft,mid*(1.-line*.5));g=mix(g,g*vec3(1.22,1.06,.72),smoothstep(.55,.85,vn(vec3(w.x*3.1,w.z*3.1,8.)))*.30*(1.-line));
+float gr=vn(vec3(w.x*150.,w.z*150.,4.)),cl=fbm(vec3(w.x*11.,w.z*11.,6.));vec3 s=col*(.72+.56*cl)*mix(1.,.7+.6*gr,near);col=mix(g,s,soil);hgt=mix((bl-.5)*.010*near+(tuft-.5)*.02*mid,(gr-.5)*.004*near+(cl-.5)*.02*mid,soil);rgh=.96;`,{},{...WP,keepMap:true})}
+// blades of grass standing up around the spot where the play is (moved there by the game). They match the turf under them
+export function blades(scene,o={}){const n=o.n||16000,R=o.r||7,g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-1,0,0,1,0,0,.25,1,0],3));const a=new Float32Array(n*4);
+ for(let i=0;i<n;i++){const r=Math.sqrt(Math.random())*R,t=Math.random()*6.283;a.set([Math.cos(t)*r,Math.sin(t)*r,Math.random()*3.14,Math.random()],i*4)}g.setAttribute('aB',new THREE.InstancedBufferAttribute(a,4));g.instanceCount=n;
+ const u=THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{uC:{value:new THREE.Color(o.color||'#2f6b2c')},uR:{value:R},uK:{value:o.light??1},uH:{value:o.h||.034}}]);
+ const m=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:u,fog:true,side:THREE.DoubleSide,vertexShader:`attribute vec4 aB;uniform float uR,uH;varying float vY,vN;
+#include <fog_pars_vertex>
+void main(){float e=1.-smoothstep(uR*.6,uR,length(aB.xy)),h=uH*(.5+.8*aB.w)*e;vec3 p=vec3(aB.x,0.,aB.y);vec2 d=vec2(cos(aB.z),sin(aB.z));p.xz+=d*position.x*.0042+vec2(d.y,-d.x)*position.y*h*(.3+.6*fract(aB.w*7.));p.y=position.y*h;vY=position.y;vN=aB.w;
+vec4 mvPosition=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mvPosition;
+#include <fog_vertex>
+}`,fragmentShader:`uniform vec3 uC;uniform float uK;varying float vY,vN;
+#include <common>
+#include <fog_pars_fragment>
+void main(){vec3 c=uC*(.42+.95*vY)*(.75+.55*fract(vN*13.))*mix(vec3(1.),vec3(1.25,1.08,.62),step(.86,fract(vN*29.)))*uK;gl_FragColor=vec4(c,1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+#include <fog_fragment>
+}`}));m.frustumCulled=false;scene.add(m);return m}
+// ------------------------------------------------------------------ polished floors: hardwood and ice, with a true reflection of the arena
+// kind 'wood' or 'ice'. The reflection (S.mirror) is drawn only at full quality; below that the floor keeps its shine from the lights.
+export function floorMat(map,kind,M){const ice=kind==='ice';return hook(new THREE.MeshStandardMaterial({map,roughness:ice?.22:.34}),'bfs-floor-'+kind,`
+vec4 mp=texture2D(map,vMapUv);col*=mp.rgb;ao=1.;vec3 w=vW;float fr=length(fwidth(w.xz)),near=1.-smoothstep(.002,.012,fr),mid=1.-smoothstep(.01,.06,fr);`+(ice?`
+float sc=0.;for(int i=0;i<4;i++){float a=float(i)*1.9+.4;vec2 q=mat2(cos(a),-sin(a),sin(a),cos(a))*w.xz;float r=vn(vec3(q.x*1.3,q.y*.35,float(i)));sc+=smoothstep(.012,.0,abs(fract(q.x*2.3+r*2.6)-.5)-.004)*step(.5,vn(vec3(q*vec2(.8,.5),float(i)+9.)));}
+float snow=smoothstep(.5,.9,fbm(vec3(w.x*3.,w.z*3.,2.)));col=mix(col,vec3(.93,.96,1.),clamp(sc*.5*mid+snow*.14,0.,1.));rgh=.16+.35*clamp(sc*mid+snow*.6,0.,1.);hgt=(fbm(vec3(w.x*5.,w.z*5.,1.))-.5)*.0022-sc*.0006*near;`:`
+float gn=vn(vec3(w.x*170.,w.z*5.,1.))*.6+vn(vec3(w.x*420.,w.z*11.,2.))*.4;col*=mix(1.,.84+.32*gn,mid*.8);float sm=fbm(vec3(w.x*1.7,w.z*1.7,4.));rgh=.24+.22*sm;hgt=(fbm(vec3(w.x*2.2,w.z*1.1,6.))-.5)*.0016;`),
+ {uMir:{value:M?M.texture:null},uMM:{value:M?M.matrix:new THREE.Matrix4()},uOn:M?M.on:{value:0}},{pars:'varying vec3 vW;uniform sampler2D uMir;uniform mat4 uMM;uniform float uOn;',vpars:'varying vec3 vW;',vert:WP.vert,
+ out:`if(uOn>.5){vec4 q=uMM*vec4(vW,1.);vec2 c=q.xy/q.w+normal.xy*${ice?'.030':'.022'};float b=${ice?'.0022':'.0035'}*(1.+roughnessFactor*3.);vec3 r=texture2D(uMir,c).rgb*.28;for(int i=1;i<5;i++){float k=float(i)*b;r+=(texture2D(uMir,c+vec2(k*.35,k)).rgb+texture2D(uMir,c-vec2(k*.35,k)).rgb)*.09;}
+ float nv=clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.),F=${ice?'.06+.70':'.05+.62'}*pow(1.-nv,${ice?'3.2':'3.6'});outgoingLight=mix(outgoingLight,r,clamp(F*(1.-roughnessFactor*.7),0.,.8));}`,keepMap:true})}
+export function mirror(S){const cam=new THREE.PerspectiveCamera(),rt=new THREE.WebGLRenderTarget(512,512,{type:THREE.HalfFloatType,samples:0}),M={texture:rt.texture,matrix:new THREE.Matrix4(),on:{value:0},hide:[],on_:true},d=new THREE.Vector3(),q=new THREE.Vector3(),bias=new THREE.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
+ M.render=()=>{const c=S.camera,r=S.renderer;c.updateMatrixWorld();const h=Math.min(640,Math.round(r.domElement.height*.5)),w=Math.round(h*c.aspect);if(rt.width!==w||rt.height!==h)rt.setSize(w,h);
+  c.getWorldPosition(q);c.getWorldDirection(d);cam.position.set(q.x,-q.y,q.z);cam.up.set(0,1,0);cam.lookAt(q.x+d.x,-(q.y+d.y),q.z+d.z);cam.projectionMatrix.copy(c.projectionMatrix);cam.projectionMatrixInverse.copy(c.projectionMatrixInverse);cam.updateMatrixWorld();cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+  M.matrix.copy(bias).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);const vis=M.hide.map(o=>o.visible);M.hide.forEach(o=>o.visible=false);const sa=r.shadowMap.autoUpdate;r.shadowMap.autoUpdate=false;M.on.value=0;r.setRenderTarget(rt);r.clear();r.render(S.scene,cam);r.setRenderTarget(null);r.shadowMap.autoUpdate=sa;M.hide.forEach((o,i)=>o.visible=vis[i]);M.on.value=1};return M}
+// ------------------------------------------------------------------ light
+// what shiny things see around them: a night stadium (banks of floodlights over dark stands) or an arena (rows of lights overhead)
+export function surroundings(renderer,kind,ground){const s=new THREE.Scene(),b=(c,k=1)=>new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(k),side:THREE.BackSide}),add=(g,m,x=0,y=0,z=0)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);s.add(o);return o};
+ add(new THREE.SphereGeometry(50,24,16),b(kind==='arena'?'#1a2233':'#101a33'));add(new THREE.CylinderGeometry(49,49,20,32,1,true),b('#2b3347',.9),0,4,0);const f=add(new THREE.CircleGeometry(48,32),new THREE.MeshBasicMaterial({color:ground}),0,-1.7,0);f.rotation.x=-Math.PI/2;
+ const lamp=(x,y,z,w,h,k)=>{const o=add(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color('#fff8ec').multiplyScalar(k),side:THREE.DoubleSide}),x,y,z);o.lookAt(0,0,0)};
+ if(kind==='arena')for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)lamp(i*8,22,j*8,3.2,1.4,14);else for(let i=0;i<10;i++){const a=i/10*Math.PI*2+.3;lamp(Math.sin(a)*42,20+(i%2)*3,Math.cos(a)*42,9,3.4,18)}
+ const pm=new THREE.PMREMGenerator(renderer),t=pm.fromScene(s,.02).texture;pm.dispose();return t}
+let HT=null;
+// the glare round a bank of floodlights
+export function glare(scene,p,size=9,k=.55,color='#fff3dc'){if(!HT){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.12,'rgba(255,255,255,.55)');g.addColorStop(.35,'rgba(255,255,255,.14)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);HT=new THREE.CanvasTexture(c)}
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:HT,color,transparent:true,opacity:k,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));s.position.copy(p);s.scale.setScalar(size);scene.add(s);return s}

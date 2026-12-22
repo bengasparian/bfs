@@ -5,11 +5,15 @@
 // Quality steps down by itself on a device that can't keep up, so phones stay smooth.
 import * as THREE from 'three';
 import {GLTFLoader} from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from '../vendor/three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from '../vendor/three/examples/jsm/utils/SkeletonUtils.js';
 import {EffectComposer} from '../vendor/three/examples/jsm/postprocessing/EffectComposer.js';
 import {RenderPass} from '../vendor/three/examples/jsm/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from '../vendor/three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from '../vendor/three/examples/jsm/postprocessing/OutputPass.js';
+import * as M from './cloth.js';
+import {crowd,seatMat,turfMat,blades,floorMat,mirror,surroundings,glare} from './venue.js';
+export {crowd,seatMat,turfMat,blades,floorMat,glare};
 import {RoomEnvironment} from '../vendor/three/examples/jsm/environments/RoomEnvironment.js';
 export {THREE};
 
@@ -57,13 +61,21 @@ export async function stage(el,opt={}){
  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=opt.exposure||1;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;wrap.appendChild(renderer.domElement);
  const scene=new THREE.Scene();scene.background=new THREE.Color(opt.bg||'#05070f');
- const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(renderer),.04).texture;
+ // how much of the surroundings each surface reflects, set the moment it joins the scene (never later: that showed as the players
+ // darkening in the middle of a game). Players keep more of it (envMul), so they stand out from the field; lamps (plain bright
+ // materials) are pushed past white so they glow.
+ const envI=opt.envI??1,add0=scene.add.bind(scene);const lit=o=>o.traverse(n=>{if(n.material)[].concat(n.material).forEach(m=>{const U=m.userData;
+  if('envMapIntensity' in m&&!U.envSet){m.envMapIntensity=Math.min(1,envI*(U.envMul??1));U.envSet=1}
+  if(m.isMeshBasicMaterial&&!m.map&&!m.transparent&&!U.lamp&&m.color.r+m.color.g+m.color.b>2.4){m.color.multiplyScalar(3.2);U.lamp=1}})});
+ scene.add=(...o)=>{o.forEach(lit);return add0(...o)};
+ if(opt.env)scene.environment=surroundings(renderer,opt.env,opt.ground||'#22301f');else{const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(renderer),.04).texture}
  const camera=new THREE.PerspectiveCamera(opt.fov||50,1,.05,600);const S0={fov:opt.fov||50,hfov:opt.hfov||0};  // hfov: the narrowest side-to-side view, so portrait phones still see the target
- const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
+ const low=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+ const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:low?2:4}));   // smooth edges: the picture is multisampled before the glow is added
+ composer.addPass(new RenderPass(scene,camera));
  const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),opt.bloom??.3,.4,2.4);   // only real highlights bloom (lamps, glints, sun on chrome), never lit skin, white shorts or shoes
  composer.addPass(bloom);composer.addPass(new OutputPass());
  const ui=document.createElement('div');ui.className='a3ui';ui.innerHTML=`<div class="a3bug"><b></b><span></span></div><div class="a3call"><b></b><small></small></div><div class="a3tip"></div><button class="a3snd" type="button" aria-label="Sound">${MUTE?'🔇':'🔊'}</button>`;wrap.appendChild(ui);
- const low=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
  const fit=()=>{const w=wrap.clientWidth||el.clientWidth||360,h=wrap.clientHeight||el.clientHeight||640;renderer.setSize(w,h,false);composer.setSize(w,h);
   camera.aspect=w/h;camera.fov=baseFov();camera.updateProjectionMatrix()};
  const baseFov=()=>S0.hfov?Math.max(S0.fov,2*Math.atan(Math.tan(S0.hfov*Math.PI/360)/camera.aspect)*180/Math.PI):S0.fov;
@@ -82,6 +94,8 @@ export async function stage(el,opt={}){
     tick(){if(!on)return;const u=((S.t-t0)/P.period)%2;val=u<1?u:2-u;el.querySelector('.f').style.left=(val*100)+'%'}};
    ticks.push(P);return P},
   shake(a){shk=Math.max(shk,a)},
+  // a true reflection for a polished floor at y = 0 (drawn at full quality only): pass what must not appear in it
+  mirror(...hide){const m=mirror(S);m.hide=hide;S._mir=m;return m},
   // phone vibration (ignored where unsupported, and when the sound is muted)
   haptic(p){try{if(!MUTE&&navigator.vibrate)navigator.vibrate(p)}catch(e){}},
   // the instant read on an action, the way 2K grades a release: big, quick, coloured by tier ('perfect'|'good'|'ok'|'bad')
@@ -142,7 +156,7 @@ export async function stage(el,opt={}){
     for(const q of T){pr(q);if(v.z>1||v.y>top-.04||v.y<-.35||Math.abs(v.x)>.94)ok=false}
     if(ok){const sz=(pr(head).y-pr(p).y);const sc=-sz+(fv-fov0)*.004+Math.abs(an)*.12-(o.high?hh*.012:0);if(!best||sc<best.sc)best={sc,pos:cam.position.clone(),look,fv}}}}}   // the biggest player that still fits, as straight behind him as possible
    if(best){cam.position.copy(best.pos);cam.lookAt(best.look);cam.fov=best.fv;cam.updateProjectionMatrix();S._fov=best.fv}else{cam.fov=fov0;cam.updateProjectionMatrix();S._fov=null}S._look=best?best.look:null;return best},
-  confetti(p,n=120,cols=['#ff4fd8','#22d3ee','#facc15','#ffffff']){for(let i=0;i<n&&conf.length<600;i++){const m=new THREE.Mesh(cgeo,new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide}));m.position.copy(p);scene.add(m);
+  confetti(p,n=120,cols=['#ff4fd8','#22d3ee','#facc15','#ffffff']){for(let i=0;i<n&&conf.length<600;i++){const m=new THREE.Mesh(cgeo,new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide}));m.material.userData.lamp=1;m.position.copy(p);scene.add(m);
    conf.push({m,v:new THREE.Vector3(rand(-3,3),rand(2,7),rand(-3,3)),r:new THREE.Vector3(rand(-9,9),rand(-9,9),rand(-9,9)),l:rand(1.6,2.6)})}},
   stop(){if(!S.alive)return;S.alive=false;if(window.__bfs3dCur===S)window.__bfs3dCur=null;ro.disconnect();removeEventListener('keydown',key);try{renderer.dispose();composer.dispose&&composer.dispose()}catch(e){}wrap.remove()},
   intro(o){return new Promise(res=>{const C=career(o.id);if(window.__bfs3dAuto){res(o.level||1);return}
@@ -175,13 +189,10 @@ export async function stage(el,opt={}){
  S.quality=q=>{Q=clamp(q,0,2);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,Q===2?(low?1.5:2):Q===1?(low?1.25:1.5):.8));bloom.enabled=Q===2;
   const sh=Q>0;if(renderer.shadowMap.enabled!==sh){renderer.shadowMap.enabled=sh;scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true)})}fit();try{localStorage.setItem('bfs3dq',Q)}catch(e){}};
  S.quality(Q);if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;   // one 3D game at a time; the play page stops it through this
- let last=performance.now(),fr=0,ft=0,checks=0,frames=0;const envI=opt.envI??1;
+ let last=performance.now(),fr=0,ft=0,checks=0,frames=0;
  const loop=now=>{if(!S.alive)return;const raw=(now-last)/1000;last=now;let dt=Math.min(.05,raw);
   if(raw<.5){fr++;ft+=raw;if(fr>=45){const avg=ft/fr;fr=0;ft=0;if(avg>.024&&Q>0&&checks<4&&window.__bfs3dQ==null)S.quality(Q-1);checks++}}
   if(S.t>slowUntil)tsc=lerp(tsc,1,Math.min(1,dt*6));dt*=tsc;S.t+=dt;frames++;
-  if(frames===2||frames===90)scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>{if('envMapIntensity' in m&&!m.userData.envSet){m.envMapIntensity=envI*(m.userData.envMul??1);m.userData.envSet=1}
-   // lamps (plain bright materials) are pushed past white so they glow
-   if(m.isMeshBasicMaterial&&!m.map&&!m.transparent&&!m.userData.lamp&&m.color.r+m.color.g+m.color.b>2.4){m.color.multiplyScalar(3.2);m.userData.lamp=1}})});
   ticks.forEach(p=>p.tick());
   try{S.onFrame&&S.onFrame(dt,S.t)}catch(err){console.error(err)}
   for(let i=conf.length-1;i>=0;i--){const c=conf[i];c.l-=dt;c.v.y-=6*dt;c.v.multiplyScalar(1-dt*.8);c.m.position.addScaledVector(c.v,dt);c.m.rotation.x+=c.r.x*dt;c.m.rotation.y+=c.r.y*dt;if(c.l<=0||c.m.position.y<0){scene.remove(c.m);c.m.material.dispose();conf.splice(i,1)}}
@@ -198,17 +209,16 @@ export async function stage(el,opt={}){
    S._dolly=clamp((S._dolly||0)+(need>mt*1.01?dt*3:need<mt*.9?-dt*1.5:0),0,6);
    if(Math.abs(want-camera.fov)>.05){camera.fov=lerp(camera.fov,want,Math.min(1,dt*(want>camera.fov?8:2.5)));camera.updateProjectionMatrix()}}catch(e){}}
   let sv=null;if(shk>.001){sv=camera.position.clone();camera.position.add(new THREE.Vector3(rand(-1,1),rand(-1,1),rand(-1,1)).multiplyScalar(shk));shk*=Math.pow(.02,dt)}
-  if(Q===2)composer.render();else renderer.render(scene,camera);if(sv)camera.position.copy(sv);if(dolly0)camera.position.copy(dolly0);
+  if(S._mir){if(Q===2)S._mir.render();else S._mir.on.value=0}if(Q===2)composer.render();else renderer.render(scene,camera);if(sv)camera.position.copy(sv);if(dolly0)camera.position.copy(dolly0);
   requestAnimationFrame(loop)};
  fit();requestAnimationFrame(loop);return S}
 
 // ------------------------------------------------------------------ athletes
 const _dv=new THREE.Vector3(),_tq=new THREE.Quaternion(),_up=new THREE.Vector3(0,1,0),_ik1=new THREE.Vector3(),_ik2=new THREE.Vector3();
 const bones0=m=>{let h=null;m.traverse(n=>{if(!h&&n.isBone&&/Hips$/.test(n.name))h=n});const v=new THREE.Vector3();if(h)h.getWorldPosition(v);return v};
-const HEMS=[[0,0],[.018,0],[-.018,0],[0,.018],[0,-.018],[.01,.01],[-.01,-.01],[.01,-.01],[-.01,.01]];   // paint samples around each point (metres)
-// each sport's body type (research/body_build2.py): football, basketball, soccer, hockey, baseball, and a base athletic build
-const GLB={};const loadGLB=(b='base')=>GLB[b]||(GLB[b]=new GLTFLoader().loadAsync(new URL(`../assets3d/athlete_${b}.glb`,import.meta.url).href).catch(()=>b==='base'?Promise.reject(new Error('no athlete model')):loadGLB('base')));
-export const BUILD={football:'football',basketball:'basketball',soccer:'soccer',keeper:'soccer',hockey:'hockey',goalie:'hockey',baseball:'baseball'};
+// each sport's athlete, in his uniform and gear (research/athlete_build.py): the parts are named and dressed below
+const GLB={};const loadGLB=(b='base')=>GLB[b]||(GLB[b]=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(`../assets3d/pro_${b}.glb`,import.meta.url).href).catch(()=>b==='base'?Promise.reject(new Error('no athlete model')):loadGLB('base')));
+export const BUILD={football:'football',basketball:'basketball',soccer:'soccer',keeper:'soccer',hockey:'hockey',goalie:'goalie',baseball:'baseball',pitcher:'baseball'};
 // which bone each bone points at (a segment's direction runs from the bone to this child)
 const CHILD={Hips:'Spine',Spine:'Spine1',Spine1:'Spine2',Spine2:'Neck',Neck:'Head',Head:'HeadTop_End',
  LeftShoulder:'LeftArm',LeftArm:'LeftForeArm',LeftForeArm:'LeftHand',LeftHand:'LeftHandMiddle1',RightShoulder:'RightArm',RightArm:'RightForeArm',RightForeArm:'RightHand',RightHand:'RightHandMiddle1',
@@ -220,38 +230,37 @@ function aimBones(ath){const C=ath.cur;let any=false;for(const n in C)if(C[n].w>
   b.getWorldPosition(_a);c.getWorldPosition(_b);const cur=_b.sub(_a).normalize();const want=_a.copy(e.d).applyQuaternion(_ow);
   _q.setFromUnitVectors(cur,want);_q2.copy(_id).slerp(_q,clamp(e.w,0,1));
   b.getWorldQuaternion(_pq);_pq.premultiply(_q2);b.parent.getWorldQuaternion(_q);b.quaternion.copy(_q.invert().multiply(_pq));b.updateMatrixWorld(true)}}
+// real recorded moves (assets3d/moves.json, research/moves_build.py): how far each bone has turned from the T-pose, 40 times a second
+let MV=null;const loadMoves=()=>MV||(MV=fetch(new URL('../assets3d/moves.json',import.meta.url)).then(r=>r.json()).then(j=>{const nb=j.bones.length;for(const k in j.moves){const m=j.moves[k],b=atob(m.d),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
+ const a=new Int16Array(u.buffer);m.q=Float32Array.from(a.subarray(0,m.n*nb*4),x=>x/32767);m.h=Float32Array.from(a.subarray(m.n*nb*4),x=>x/4096);m.d=null}return j}).catch(()=>({bones:[],moves:{}})));
+const _m1=new THREE.Quaternion(),_m2=new THREE.Quaternion(),_m3=new THREE.Quaternion(),_v1=new THREE.Vector3(),_v2=new THREE.Vector3(),_v3=new THREE.Vector3();
 export async function athlete(kit={}){
- const g=await loadGLB(kit.build);const model=SkeletonUtils.clone(g.scene);const obj=new THREE.Group();obj.add(model);
- model.traverse(n=>{if(!n.isMesh)return;n.castShadow=true;n.receiveShadow=true;n.frustumCulled=false;const isJ=/joint/i.test(n.name)||/joint/i.test(n.material&&n.material.name||'');
-  if(kit.paint){// the uniform is painted onto the body itself, by which bone each part of the skin follows, so it moves and folds with him
-   n.geometry=n.geometry.clone();const si=n.geometry.attributes.skinIndex,sw=n.geometry.attributes.skinWeight,sk=n.skeleton,col=new Float32Array(si.count*3),cc=new THREE.Color();
-   model.updateMatrixWorld(true);const hipY=bones0(model).y,pos=n.geometry.attributes.position,wv=new THREE.Vector3();
-   for(let i=0;i<si.count;i++){let best=0,bw=-1;for(let k=0;k<4;k++){const w=sw.getComponent(i,k);if(w>bw){bw=w;best=si.getComponent(i,k)}}
-    wv.fromBufferAttribute(pos,i);   // the body's own (bind-pose, metres) position, the same frame as the bones' rest positions
-    const bn=sk.bones[best].name.replace(/^mixamorig:?/,''),ax=Math.abs(wv.x);let r=0,gg=0,bb=0;
-    for(const[dy,dx]of HEMS){cc.set(kit.paint(bn,isJ,wv.y-hipY+dy,Math.max(0,ax+dx),wv.y+dy));r+=cc.r;gg+=cc.g;bb+=cc.b}
-    col[i*3]=r/HEMS.length;col[i*3+1]=gg/HEMS.length;col[i*3+2]=bb/HEMS.length}
-   n.geometry.setAttribute('color',new THREE.BufferAttribute(col,3));
-   n.material=new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.74,metalness:0,sheen:.14,sheenRoughness:.75,sheenColor:new THREE.Color('#ffffff'),specularIntensity:.55})}
-  else if(kit.skin){const col=new THREE.Color(kit.skin);if(isJ)col.multiplyScalar(.9);n.material=new THREE.MeshPhysicalMaterial({color:col,roughness:.6,sheen:.55,sheenRoughness:.55,sheenColor:new THREE.Color('#ffc2a8'),clearcoat:.06})}
-  else n.material=new THREE.MeshPhysicalMaterial({color:new THREE.Color(isJ?(kit.joints||'#1f2937'):(kit.body||'#1d4ed8')),roughness:isJ?.45:.32,metalness:isJ?.35:.05,clearcoat:isJ?.2:.6,clearcoatRoughness:.25})});
+ const [g,moves]=await Promise.all([loadGLB(kit.build),loadMoves()]);const model=SkeletonUtils.clone(g.scene);const obj=new THREE.Group();obj.add(model);
+ const parts={};model.traverse(n=>{if(!n.isMesh)return;const nm=n.name.replace(/_\d+$/,'');parts[nm]=n;n.castShadow=nm!=='eye'&&nm!=='visor';n.receiveShadow=nm!=='visor';n.frustumCulled=false;
+  const m=kit.mats&&kit.mats[nm];if(m){n.material=m;n.visible=true}else n.visible=false;
+  if(n.morphTargetInfluences&&kit.face)kit.face.forEach((w,i)=>n.morphTargetInfluences[i]=w)});
  const bones={};model.traverse(n=>{if(n.isBone)bones[n.name.replace(/^mixamorig:?/,'')]=n});
+ // the T-pose: every bone's turn and place in his own frame, before anything moves him
+ model.updateMatrixWorld(true);const T0={},P0={},L0={};for(const n in bones){T0[n]=bones[n].getWorldQuaternion(new THREE.Quaternion());P0[n]=bones[n].getWorldPosition(new THREE.Vector3());L0[n]=bones[n].quaternion.clone()}
+ const frame=bones.Hips.parent;      // the hips hang from this (it carries the model's own turn and scale)
+ // fingers: how far each hand is closed (0 flat, 1 a fist), curled about the axis that brings the fingertips to the palm
+ const FING=[];for(const sd of ['Left','Right'])for(const f of ['Thumb','Index','Middle','Ring','Pinky'])for(const k of [1,2,3]){const n=sd+'Hand'+f+k,b=bones[n];if(!b)continue;const L=sd==='Left';
+  const ax=f==='Thumb'?new THREE.Vector3(.75,L?.35:-.35,L?-.4:.4).normalize():new THREE.Vector3(0,0,L?-1:1);FING.push({b,sd:L?'L':'R',base:L0[n],ax:ax.applyQuaternion(T0[n].clone().invert()),a:f==='Thumb'?[.25,.5,.5][k-1]:[1.25,1.6,1.1][k-1]*(f==='Index'?.93:f==='Pinky'?1.08:1)})}
  const mixer=new THREE.AnimationMixer(model);const acts={};for(const c of g.animations)acts[c.name]=mixer.clipAction(c);let cur=null;
- const ath={obj,model,bones,mixer,pose:{},cur:{},w:0,tw:0,drop:0,tdrop:0,gear:[],head:!!kit.head,
+ const ath={obj,model,bones,mixer,parts,pose:{},cur:{},w:0,tw:0,drop:0,tdrop:0,gear:[],lift:kit.lift||0,grip:{L:.22,R:.22},_grip:{L:.22,R:.22},
+  // play a recorded move. o.at: where in it to start (seconds before its key moment: the release, the contact, the strike), o.rate:
+  // speed, o.hold: stay on the last frame, o.root: how much of his travel to keep (0..1), o.fade: seconds to blend in
+  move(name,o={}){const m=moves.moves[name];if(!m){ath.mv=null;return false}ath.mv={m,t:(o.at??-m.key/m.fps)+m.key/m.fps,rate:o.rate??1,w:ath.mv?ath.mv.w:0,fade:o.fade??.15,hold:o.hold,root:o.root??1,end:(o.end??1e9)+m.key/m.fps,out:false,q0:ath.mv&&ath.mv.w>.5?ath.mv.last:null,x:0};return true},
+  moveOut(fade=.25){if(ath.mv){ath.mv.out=true;ath.mv.fade=fade}},
   play(name,fade=.2){const a=acts[name];if(!a||cur===a)return;a.reset().setEffectiveWeight(1).fadeIn(fade).play();if(cur)cur.fadeOut(fade);cur=a},
   stopAnim(){if(cur){cur.fadeOut(.15);cur=null}},
   update(dt){mixer.update(dt);
    // poses blend in and out smoothly (about a tenth of a second), so every move reads as motion, not a snap
-   const k=1-Math.exp(-dt*(ath.rate||16));ath.drop+=(ath.tdrop-ath.drop)*k;model.position.y=-ath.drop;
+   const k=1-Math.exp(-dt*(ath.rate||16));ath.drop+=(ath.tdrop-ath.drop)*k;model.position.y=ath.lift-ath.drop;
    ath.twH=(ath.twH||0)+(((ath.pose.twH||0)*ath.tw)-(ath.twH||0))*k;ath.twC=(ath.twC||0)+(((ath.pose.twC||0)*ath.tw)-(ath.twC||0))*k;
    for(const n of CHAIN){const t=ath.pose[n],c=ath.cur[n];if(!t&&!c)continue;
     if(!c){ath.cur[n]={d:new THREE.Vector3(...t).normalize(),w:0};continue}
     if(t){c.d.lerp(_a.set(t[0],t[1],t[2]).normalize(),k).normalize();c.w+=(ath.tw-c.w)*k}else{c.w+=(0-c.w)*k;if(c.w<.002)delete ath.cur[n]}}
-   // the built head replaces the mannequin's (its own head is shrunk away), on a shorter, slimmer neck
-   if(ath.head){bones.Neck.scale.set(.8,.62,.8);bones.Head.scale.setScalar(.001);
-    // an athlete's build: slimmer hips, fuller shoulders and arms (each bone's own scale, undone on its children so nothing stretches)
-    // (the body's athletic proportions are built into the model itself: assets3d/athlete_*.glb)
-    }
    // the twist goes on before the limbs are aimed, so the legs and arms still point where the pose says (feet stay planted)
    // the twist is applied to the bone's own (animated or resting) turn each frame, never on top of last frame's twist: when no
    // animation clip rewrites the bone, its turn from last frame is put back first, so a kick can't wind him round in circles
@@ -274,8 +283,39 @@ export async function athlete(kit={}){
     ath.pose[side+'Arm']=[ua.x,ua.y,ua.z];ath.pose[side+'ForeArm']=[uf.x,uf.y,uf.z]}
    // a held bat (or stick) can follow the pose's own direction for it, blended like everything else
    if(ath.pose.bat){const w=_a.set(...ath.pose.bat).normalize();if(!ath.batDir)ath.batDir=w.clone();else ath.batDir.lerp(w,k).normalize()}
-   aimBones(ath);if(ath.gear.length)syncGear(ath)}};
- if(kit.gear)kit.gear.forEach(x=>wear(ath,x));return ath}
+   aimBones(ath);playMove(dt);hands(k);feet(dt);if(ath.gear.length)syncGear(ath)}};
+
+ // the recorded move, laid over whatever else he is doing
+ const playMove=dt=>{const V=ath.mv;if(!V)return;const m=V.m,nb=moves.bones.length;V.t+=dt*V.rate;const end=Math.min((m.n-1)/m.fps,V.end);if(V.t>=end&&!V.hold)V.out=true;
+  V.w=clamp(V.w+(V.out?-1:1)*dt/V.fade,0,1);if(V.out&&V.w<=0){ath.mv=null;return}const w=ease(V.w),x=clamp(V.t,0,end)*m.fps,i=Math.min(m.n-1,Math.floor(x)),j=Math.min(m.n-1,i+1),f=x-i;const W={};
+  for(let b=0;b<nb;b++){const n=moves.bones[b],B=bones[n];if(!B)continue;_m1.fromArray(m.q,(i*nb+b)*4);_m2.fromArray(m.q,(j*nb+b)*4);_m1.slerp(_m2,f).normalize();const q=(W[n]=new THREE.Quaternion()).copy(_m1).multiply(T0[n]);
+   const pn=B.parent.name.replace(/^mixamorig:?/,'');_m3.copy(W[pn]||T0[pn]||frame._q0||(frame._q0=frame.getWorldQuaternion(new THREE.Quaternion()).premultiply(model.getWorldQuaternion(new THREE.Quaternion()).invert()))).invert().multiply(q);B.quaternion.slerp(_m3,w)}
+  const h=k=>lerp(m.h[i*3+k],m.h[j*3+k],f);_v1.set(h(0)*V.root,h(1),h(2)*V.root);ath.mvPos=_v1.clone();model.updateMatrixWorld(true);model.localToWorld(_v1);frame.worldToLocal(_v1);bones.Hips.position.lerp(_v1,w);
+  if(!V.keepDrop)model.position.y=lerp(model.position.y,ath.lift,w);model.updateMatrixWorld(true)};
+ // the hands close round what they hold, and turn at the wrist (pose.upR / upL: where the back of the hand looks)
+ const hands=k=>{for(const s of ['L','R'])ath._grip[s]+=((ath.pose['g'+s]??ath.grip[s])-ath._grip[s])*k;for(const F of FING){_m1.setFromAxisAngle(F.ax,F.a*ath._grip[F.sd]);F.b.quaternion.copy(F.base).multiply(_m1)}
+  for(const s of ['L','R']){const U=ath.pose['up'+s],key='_up'+s;const tw=U?ath.tw:0;ath[key+'w']=(ath[key+'w']||0)+(tw-(ath[key+'w']||0))*k;if(U){const t=_v1.set(...U).normalize();if(!ath[key])ath[key]=t.clone();else ath[key].lerp(t,k).normalize()}if(!ath[key]||ath[key+'w']<.01)continue;
+   const sd=s==='L'?'Left':'Right',H=bones[sd+'Hand'],F=bones[sd+'ForeArm'];ath.obj.getWorldQuaternion(_ow);
+   // half of the turn comes from the forearm, the way a real wrist does it
+   for(const [B,part] of [[F,.55],[H,1]]){B.updateMatrixWorld(true);const n=sd+(B===F?'ForeArm':'Hand');B.getWorldQuaternion(_pq);const ax=_v2.set(s==='L'?1:-1,0,0).applyQuaternion(_m2.copy(T0[n]).invert()).applyQuaternion(_pq).normalize();const up=_v3.set(0,1,0).applyQuaternion(_m2).applyQuaternion(_pq);
+    const want=_v1.copy(ath[key]).applyQuaternion(_ow);want.addScaledVector(ax,-want.dot(ax));if(want.lengthSq()<.01)continue;want.normalize();const a=Math.atan2(_a.crossVectors(up,want).dot(ax),up.dot(want))*part*ath[key+'w'];
+    _q.setFromAxisAngle(ax,a);_pq.premultiply(_q);B.parent.getWorldQuaternion(_q2);B.quaternion.copy(_q2.invert().multiply(_pq));B.updateMatrixWorld(true)}}};
+ // the feet: whichever is lowest stands flat on the ground, the other hangs as it will, and his whole body is set so that nothing sinks or floats
+ const SOLE=[[0,-.086,-.075],[0,-.086,.10],[0,-.080,.185]];ath.gy=0;
+ const feet=dt=>{const mv=ath.mv?ath.mv.w:0,w=ath.ground===false||ath.pose.ground===false?0:Math.max(ath.tw,mv);ath._gw=(ath._gw||0)+(w-(ath._gw||0))*Math.min(1,dt*14);if(ath._gw<.01)return;ath.obj.updateMatrixWorld(true);ath.obj.getWorldQuaternion(_ow);
+  const an=['Left','Right'].map(s=>ath.obj.worldToLocal(bones[s+'Foot'].getWorldPosition(new THREE.Vector3())).y),lo=Math.min(...an);let mn=9;
+  ['Left','Right'].forEach((s,i)=>{const F=bones[s+'Foot'],flat=(1-clamp((an[i]-lo-.03)/.09,0,1))*ath._gw*(mv>.5?.6:1);F.getWorldQuaternion(_pq);
+   if(flat>.01&&!ath.pose[s+'Foot']){_m1.copy(T0[s+'Foot']).invert().premultiply(_pq).premultiply(_m2.copy(_ow).invert());const d=_v1.set(0,0,1).applyQuaternion(_m1),yaw=Math.atan2(d.x,d.z);_m2.setFromAxisAngle(_up,yaw).multiply(T0[s+'Foot']).premultiply(_ow);
+    // toes down no lower than flat, heels up only a little: the turn is eased in
+    _pq.slerp(_m2,flat);F.parent.getWorldQuaternion(_q2);F.quaternion.copy(_q2.invert().multiply(_pq));F.updateMatrixWorld(true)}
+   F.getWorldPosition(_v2);for(const o of SOLE){_v1.set(...o).applyQuaternion(_m2.copy(T0[s+'Foot']).invert()).applyQuaternion(_pq).add(_v2);mn=Math.min(mn,ath.obj.worldToLocal(_v1).y)}
+   if(!mv)mn=Math.min(mn,ath.obj.worldToLocal(bones[s+'Leg'].getWorldPosition(_v1)).y-(ath.kneeR||.058))});
+  // in a jump (a recorded one leaves the ground by itself) he is only ever lifted out of the floor, never pulled down to it
+  const need=ath.lift-mn;ath.gy=mv>.5?Math.max(0,need):need;model.position.y+=ath.gy*ath._gw;ath.obj.updateMatrixWorld(true)};
+ if(kit.gear)kit.gear.forEach(x=>wear(ath,x));
+ obj.traverse(n=>{if(n.material)[].concat(n.material).forEach(m=>{m.userData.envMul??=4})});
+ if(kit.mitt)for(const n in bones)if(/^LeftHand(Thumb|Index|Middle|Ring|Pinky)1$/.test(n))bones[n].scale.setScalar(.01);   // his fingers are inside the mitt
+ return ath}
 
 // poses: where each body segment points, in the athlete's own frame (x = his left, y = up, z = the way he faces). drop lowers the
 // whole body (for kneeling and crouching), in metres.
@@ -315,108 +355,29 @@ function syncGear(ath){ath.obj.updateMatrixWorld(true);_go.copy(ath.obj.matrixWo
  for(const g of ath.gear){const b=ath.bones[g.bone];if(!b)continue;b.matrixWorld.decompose(_gp,_gq,_gs);_gm.compose(_gp,_gq,_one).multiply(g.off);g.mesh.matrix.copy(_go).multiply(_gm)}}
 export function wear(ath,{bone,mesh,pos=[0,0,0],rot=[0,0,0]}){mesh.matrixAutoUpdate=false;mesh.traverse(n=>{if(n.isMesh){n.castShadow=true;n.frustumCulled=false}if(n!==mesh)n.matrixAutoUpdate=true});
  const off=new THREE.Matrix4().compose(new THREE.Vector3(...pos),new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)),_one);ath.obj.add(mesh);ath.gear.push({bone,mesh,off});return mesh}
-const fab=(color,o={})=>new THREE.MeshPhysicalMaterial({color,roughness:o.r??.8,metalness:0,sheen:o.sheen??.3,sheenColor:new THREE.Color(color).multiplyScalar(1.3),sheenRoughness:.5,side:o.side??THREE.FrontSide,transparent:!!o.tr,depthWrite:!o.tr});
-function numTex(num,col,trim,name,small){return canvasTex(256,256,(c,w,h)=>{c.clearRect(0,0,w,h);c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
- if(name&&!small){c.font='800 34px "Barlow Condensed",Impact,sans-serif';c.lineWidth=5;c.strokeStyle=trim;c.fillStyle='#ffffff';c.strokeText(name,w/2,32);c.fillText(name,w/2,32)}
- c.font=`900 ${small?150:170}px "Barlow Condensed",Impact,sans-serif`;c.lineWidth=12;c.strokeStyle=trim;c.fillStyle='#ffffff';c.strokeText(num,w/2,small?128:150);c.fillText(num,w/2,small?128:150)})}
-// a number (and name) printed on the shirt: a curved decal that rides the upper back or chest
-function decal(num,col,trim,name,front,r=.15){const g=new THREE.CylinderGeometry(r,r,front?.14:.24,20,1,true,front?-.45:Math.PI-.62,front?.9:1.24);
- const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:numTex(num,col,trim,name,front),transparent:true,alphaTest:.25,roughness:.7,side:THREE.DoubleSide}));return m}
-// a uniform for each sport: which colour goes on each part of the body, and the gear worn on top (helmets, pads, gloves, numbers)
-export function kit(sport,col,trim,num='',name='',skin='#c68642'){const G=[];const add=(bone,mesh,pos,rot)=>G.push({bone,mesh,pos,rot});
- const SH='#111827',WH='#f1f5f9';
- // the colour of each body part, by the bone it follows
- const P={jersey:/^(Spine|Spine1|Spine2|LeftShoulder|RightShoulder)$/,upperArm:/^(Left|Right)Arm$/,foreArm:/^(Left|Right)ForeArm$/,hand:/Hand/,hips:/^Hips$/,thigh:/UpLeg$/,shin:/^(Left|Right)Leg$/,foot:/(Foot|ToeBase)/};
- const pal={basketball:{upperArm:skin,foreArm:skin,hips:col,thigh:col,shin:skin,foot:'#f8fafc'},soccer:{upperArm:col,foreArm:skin,hips:WH,thigh:WH,shin:col,foot:SH},
-  keeper:{upperArm:col,foreArm:col,hand:WH,hips:SH,thigh:SH,shin:col,foot:SH},football:{upperArm:col,foreArm:skin,hips:'#e5e7eb',thigh:'#e5e7eb',shin:col,foot:SH},
-  baseball:{upperArm:col,foreArm:skin,hips:WH,thigh:WH,shin:col,foot:SH},hockey:{upperArm:col,foreArm:col,hand:SH,hips:SH,thigh:col,shin:col,foot:SH},
-  goalie:{upperArm:col,foreArm:col,hand:WH,hips:col,thigh:WH,shin:WH,foot:SH}}[sport]||{};
- // where each piece of the uniform ends, so the hems are clean lines: sleeve (how far out the arm, in the T-pose), shorts or pants
- // and socks (height relative to the hips; the knee is about -.5, the ankle about -.95)
- const CUT={basketball:{sl:.17,sh:-.46,so:-.84,soC:'#f8fafc'},soccer:{sl:.33,sh:-.28,so:-.5},keeper:{sl:.69,sh:-.28,so:-.5},football:{sl:.31,sh:-.56,so:-.6},
-  baseball:{sl:.31,sh:-.6,so:-.62},hockey:{sl:.69,sh:-.36,so:-.4},goalie:{sl:.69,sh:-.36,so:-.4}}[sport]||{sl:.3,sh:-.3,so:-.6};
- const paint=(b,isJ,y=0,ax=0,ya=1)=>{
-  if(/Hand/.test(b))return pal.hand||skin;
-  if(/(Foot|ToeBase|Toe_End)/.test(b)||ya<.1)return pal.foot||SH;
-  if(/^Neck|Head/.test(b))return skin;
-  if(/(Shoulder|Arm)$/.test(b))return ax<CUT.sl?col:(ax<CUT.sl+.02&&CUT.sl>.2?(trim||col):(CUT.sl>.6?col:skin));        // a trim band at the sleeve's end
-  if(/^(Hips|Spine|Spine1|Spine2)$/.test(b))return y>.05?col:(pal.hips||col);                                             // the shirt comes down to the waist
-  if(/(UpLeg|Leg)$/.test(b)){if(y>CUT.sh)return pal.thigh||pal.hips||col;if(y>CUT.so)return CUT.sh>-.4&&pal.shin&&pal.shin!==skin&&CUT.so>-.45?pal.shin:skin;return CUT.soC||pal.shin||col}
-  return skin};
-  const paintJ=(...a)=>paint(...a);
- const shell=(c2,r=.135)=>new THREE.Mesh(new THREE.SphereGeometry(r,32,20,0,Math.PI*2,0,Math.PI*.58),new THREE.MeshPhysicalMaterial({color:c2,roughness:.22,clearcoat:1,clearcoatRoughness:.08,metalness:.1}));
- if(num!==''){add('Spine2',decal(num,col,trim,name,false,.155),[0,.02,-.005]);if(sport!=='goalie')add('Spine2',decal(num,col,trim,'',true,.15),[0,-.01,.01])}
- if(sport==='football'){const h=shell(col,.118);h.scale.set(1.02,1.1,1.14);const mask=new THREE.Group();const mm=new THREE.MeshStandardMaterial({color:'#9ca3af',metalness:.85,roughness:.25});
-   for(let k=0;k<3;k++){const bar=new THREE.Mesh(new THREE.TorusGeometry(.135,.008,8,24,Math.PI*.8),mm);bar.rotation.set(Math.PI/2,0,Math.PI*1.1);bar.position.y=-.035-k*.038;mask.add(bar)}
-   const vb=new THREE.Mesh(new THREE.BoxGeometry(.008,.11,.008),mm);vb.position.set(0,-.07,.135);mask.add(vb);
-   const st=new THREE.Mesh(new THREE.BoxGeometry(.03,.006,.24),new THREE.MeshStandardMaterial({color:trim}));st.position.y=.116;h.add(st,mask);add('Head',h,[0,.085,.03]);
-   const pads=new THREE.Mesh(new THREE.SphereGeometry(.2,28,12,0,Math.PI*2,0,Math.PI*.4),fab(col,{r:.7}));pads.scale.set(1.1,.55,.8);add('Spine2',pads,[0,.07,0])}
- else if(sport==='hockey'){const h=shell(col,.14);const vis=new THREE.Mesh(new THREE.SphereGeometry(.142,24,8,-Math.PI*.35,Math.PI*.7,Math.PI*.45,Math.PI*.17),new THREE.MeshPhysicalMaterial({color:'#e0f2fe',transparent:true,opacity:.3,roughness:.05,side:THREE.DoubleSide}));h.add(vis);add('Head',h,[0,.085,.015]);
-   for(const s of ['Left','Right']){const bl=new THREE.Mesh(new THREE.BoxGeometry(.01,.045,.28),new THREE.MeshStandardMaterial({color:'#e5e7eb',metalness:.9,roughness:.2}));add(s+'Foot',bl,[0,-.1,.05])}}
- else if(sport==='goalie'){const m=shell('#f8fafc',.15);const cage=new THREE.Mesh(new THREE.SphereGeometry(.152,14,8,-Math.PI*.4,Math.PI*.8,Math.PI*.38,Math.PI*.36),new THREE.MeshStandardMaterial({color:'#111827',wireframe:true}));m.add(cage);add('Head',m,[0,.08,.015]);
-   const padM=new THREE.MeshPhysicalMaterial({color:'#f8fafc',roughness:.5,clearcoat:.4}),trimM=new THREE.MeshStandardMaterial({color:col,roughness:.6});
-   for(const s of ['Left','Right']){const sh=new THREE.Mesh(new THREE.BoxGeometry(.2,.52,.16),padM);const st=new THREE.Mesh(new THREE.BoxGeometry(.205,.06,.165),trimM);st.position.y=.1;sh.add(st);add(s+'Leg',sh,[0,-.22,.05]);
-    add(s+'UpLeg',new THREE.Mesh(new THREE.BoxGeometry(.2,.3,.16),padM),[0,-.22,.06])}
-   add('LeftHand',new THREE.Mesh(new THREE.CylinderGeometry(.14,.12,.07,20),padM),[.08,0,0],[0,0,Math.PI/2]);add('RightHand',new THREE.Mesh(new THREE.BoxGeometry(.05,.3,.2),trimM),[.06,0,0]);
-   const chest=new THREE.Mesh(new THREE.SphereGeometry(.22,24,12),fab(col,{r:.7}));chest.scale.set(1.15,.9,.75);add('Spine2',chest,[0,-.02,.01])}
- else if(sport==='baseball'){const h=shell(col,.118);const brim=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,.01,24,1,false,-Math.PI/2,Math.PI),new THREE.MeshStandardMaterial({color:col,roughness:.4}));brim.position.set(0,.012,.075);brim.scale.set(1,1,.9);h.add(brim);add('Head',h,[0,.13,.02])}
- else if(sport==='basketball'){const hb=new THREE.Mesh(new THREE.TorusGeometry(.083,.012,8,32),fab(trim));hb.rotation.x=Math.PI/2;add('Head',hb,[0,.13,.02])}
- return {paint:paintJ,gear:G,hat:/football|hockey|goalie/.test(sport)}}
-// a head, built here: a sculpted skull and jaw, cheekbones, brow, eye sockets with eyes and lids, nose, lips, ears and hair
-const HAIR=['#16110d','#2b1d14','#3b2416','#1c1917','#4a3426','#0f0d0b'];
-function headGeo(){const g=new THREE.SphereGeometry(1,72,54),p=g.attributes.position,v=new THREE.Vector3();
- const bump=(x,y,z,cx,cy,cz,r)=>{const d=Math.hypot(x-cx,y-cy,z-cz);return d<r?Math.pow(1-d/r,2):0};
- for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);let x=v.x*.077,y=v.y*.104,z=v.z*.093;
-  if(y<-.005){const t=Math.min(1,(-y-.005)/.095);x*=1-.32*t*t;z*=z>0?1-.1*t:1-.42*t;y-=.006*t}            // the jaw narrows and the back of the neck tucks in
-  if(z<0&&y>-.02)z*=1.05;                                                                             // a fuller back of the head
-  if(z>0&&Math.abs(y)<.06)z*=.97;                                                                     // a flatter face
-  for(const sx of [-1,1]){z-=.009*bump(x,y,z,sx*.033,.02,.085,.03);z+=.006*bump(x,y,z,sx*.052,-.008,.07,.03);x+=sx*.003*bump(x,y,z,sx*.06,-.01,.05,.035)}   // eye sockets, cheekbones
-  z+=.004*bump(x,y,z,0,.04,.086,.05);                                                                 // brow ridge
-  z+=.005*bump(x,y,z,0,-.085,.06,.03);y-=.004*bump(x,y,z,0,-.09,.05,.03);                             // chin
-  p.setXYZ(i,x,y,z)}
- g.computeVertexNormals();return g}
-let HG=null;
-export function face(skin){const G=[],sk=new THREE.Color(skin),add=(mesh,pos,rot)=>G.push({bone:'Head',mesh,pos,rot});
- const skinM=new THREE.MeshPhysicalMaterial({color:sk,roughness:.58,sheen:.35,sheenRoughness:.6,sheenColor:new THREE.Color('#ffb59c'),specularIntensity:.5});
- const head=new THREE.Group();head.add(new THREE.Mesh(HG||(HG=headGeo()),skinM));
- const lipM=new THREE.MeshPhysicalMaterial({color:sk.clone().lerp(new THREE.Color('#7a3a33'),.3),roughness:.45,clearcoat:.15});
- const white=new THREE.MeshPhysicalMaterial({color:'#d9d2c8',roughness:.25,clearcoat:.6});const hsl={};sk.getHSL(hsl);
- const irisC=hsl.l<.45?['#2a1a10','#20140c','#3b2414'][Math.floor(Math.random()*3)]:['#3b2414','#20140c','#4b5b3b','#3d5f80','#5a3a1e'][Math.floor(Math.random()*5)];
- for(const sx of [-1,1]){const e=new THREE.Group();const ball=new THREE.Mesh(new THREE.SphereGeometry(.0118,16,12),white);e.add(ball);
-  const ir=new THREE.Mesh(new THREE.CircleGeometry(.0062,20),new THREE.MeshStandardMaterial({color:irisC,roughness:.3}));ir.position.z=.0117;e.add(ir);
-  const pu=new THREE.Mesh(new THREE.CircleGeometry(.0026,16),new THREE.MeshBasicMaterial({color:'#050505'}));pu.position.z=.0119;e.add(pu);e.position.set(sx*.032,.02,.076);e.scale.setScalar(.9);head.add(e);
-  const lid=new THREE.Mesh(new THREE.SphereGeometry(.0128,16,8,0,Math.PI*2,0,Math.PI*.42),skinM);lid.position.copy(e.position);lid.rotation.x=-.25;head.add(lid);
-  const brow=new THREE.Mesh(new THREE.CapsuleGeometry(.0028,.022,4,8),new THREE.MeshStandardMaterial({color:'#17110c',roughness:.9}));brow.rotation.z=Math.PI/2+sx*.12;brow.position.set(sx*.034,.036,.088);head.add(brow);
-  const ear=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),skinM);ear.scale.set(.008,.026,.017);ear.position.set(sx*.077,.005,-.004);ear.rotation.y=sx*.35;head.add(ear)}
- const nose=new THREE.Mesh(new THREE.CapsuleGeometry(.0095,.03,6,12),skinM);nose.position.set(0,.0,.094);nose.rotation.x=-.42;head.add(nose);
- for(const sx of [-1,1]){const w=new THREE.Mesh(new THREE.SphereGeometry(.0085,12,8),skinM);w.position.set(sx*.0105,-.012,.091);head.add(w)}
- const lipG=new THREE.SphereGeometry(1,20,12),up=new THREE.Mesh(lipG,lipM);up.scale.set(.021,.0042,.008);up.position.set(0,-.0335,.085);head.add(up);   // lips: soft ellipsoids, not tubes
- const lo=new THREE.Mesh(lipG,lipM);lo.scale.set(.019,.0052,.0085);lo.position.set(0,-.0405,.0835);head.add(lo);
- const ml=new THREE.Mesh(new THREE.BoxGeometry(.036,.0012,.002),new THREE.MeshStandardMaterial({color:sk.clone().multiplyScalar(.35),roughness:.8}));ml.position.set(0,-.037,.0905);head.add(ml);
- head.scale.setScalar(1.14);add(head,[0,.075,.03]);return G}
-function hair(c2){const style=Math.floor(Math.random()*3);const tex=canvasTex(256,128,(c,w,h)=>{c.fillStyle=c2;c.fillRect(0,0,w,h);for(let i=0;i<2500;i++){c.strokeStyle=`rgba(${Math.random()<.5?'0,0,0':'255,255,255'},${Math.random()*.12})`;c.beginPath();const x=Math.random()*w,y=Math.random()*h;c.moveTo(x,y);c.lineTo(x+rand(-3,3),y+rand(3,9));c.stroke()}});
- const g=new THREE.SphereGeometry(1,48,24,0,Math.PI*2,0,Math.PI*(style===2?.58:.52));const p=g.attributes.position,v=new THREE.Vector3();
- for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const n=style===2?1+.06*Math.sin(v.x*40)*Math.sin(v.y*40)*Math.sin(v.z*40):1;p.setXYZ(i,v.x*.081*n,v.y*.11*n,v.z*.097*n)}g.computeVertexNormals();
- const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:tex,roughness:.95,color:'#ffffff'}));m.rotation.x=.38;m.scale.setScalar(1.14);return m}
-export const SKIN=['#8d5524','#c68642','#e0ac69','#5c3a1e','#f1c27d','#a0673f'];
-// a player in uniform: a skin tone, a built head and face, hair (under a cap or helmet it stays hidden), the sport's uniform and gear
-export function player(sport,col,trim,num,name='',build){const sk=SKIN[Math.floor(Math.random()*SKIN.length)];const K=kit(sport,col,trim,String(num),name,sk);
- const G=[...face(sk),...K.gear];if(!K.hat)G.push({bone:'Head',mesh:hair(HAIR[Math.floor(Math.random()*HAIR.length)]),pos:[0,.09,.02]});
- return athlete({paint:K.paint,head:true,gear:G,build:build||BUILD[sport]||'base'})}
-
-// ------------------------------------------------------------------ the crowd: low-poly fans, instanced (one draw call for all of them)
-export function crowd(scene,rows,o={}){const pal=o.pal||['#1d4ed8','#f8fafc','#dc2626','#facc15','#111827','#16a34a','#7c3aed','#f97316'],dim=o.dim??.2;
- const N=rows.reduce((a,r)=>a+r.n,0);
- // low-poly on purpose: from the seats' distance a 6-sided torso and a 20-face head read the same as smooth ones, at a tenth of the cost
- const body=new THREE.CylinderGeometry(.17,.24,.8,6,1);body.translate(0,.42,0);const head=new THREE.IcosahedronGeometry(.15,0);head.translate(0,.98,0);
- const B=new THREE.InstancedMesh(body,new THREE.MeshStandardMaterial({roughness:.9}),N),Hd=new THREE.InstancedMesh(head,new THREE.MeshStandardMaterial({roughness:.8}),N);
- const base=[],m4=new THREE.Matrix4(),q=new THREE.Quaternion(),s=new THREE.Vector3(1,1,1),col=new THREE.Color(),skin=['#8d5524','#c68642','#e0ac69','#5c3a1e','#f1c27d'];let k=0;
- for(const r of rows)for(let i=0;i<r.n;i++){if(Math.random()<.07)continue;const p=r.at((i+Math.random()*.6)/r.n);p.x+=rand(-.08,.08);q.setFromEuler(new THREE.Euler(0,(r.face||0)+rand(-.3,.3),0));const sc=rand(.9,1.08);
-  base.push({p:p.clone(),q:q.clone(),sc,ph:Math.random()*6.28,amp:rand(.5,1.2)});m4.compose(p,q,s.set(sc,sc,sc));B.setMatrixAt(k,m4);Hd.setMatrixAt(k,m4);
-  B.setColorAt(k,col.set(pal[Math.floor(Math.random()*pal.length)]).multiplyScalar(dim*rand(.7,1.3)));Hd.setColorAt(k,col.set(skin[Math.floor(Math.random()*skin.length)]).multiplyScalar(dim*1.2));k++}
- B.count=Hd.count=k;B.castShadow=false;scene.add(B,Hd);let hype=0,settle=false;const p2=new THREE.Vector3();
- return {cheer(x=1){hype=Math.max(hype,x)},
-  update(t,dt){hype=Math.max(0,hype-dt*.35);
-   // only move the fans while they're cheering (a still crowd costs nothing), and settle them once when it ends
-   if(hype>.02||settle){settle=hype>.02;for(let i=0;i<k;i++){const b=base[i];const j=hype*b.amp*Math.max(0,Math.sin(t*9+b.ph))*.45;p2.copy(b.p);p2.y+=j;m4.compose(p2,b.q,s.set(b.sc,b.sc,b.sc));B.setMatrixAt(i,m4);Hd.setMatrixAt(i,m4)}
-    B.instanceMatrix.needsUpdate=Hd.instanceMatrix.needsUpdate=true}}}}
+// the back of the shirt (name and number) on the left half of one picture, the chest number on the right half
+const lum=c=>{const x=new THREE.Color(c);return x.r*.3+x.g*.6+x.b*.1};
+function numTex(num,name,fill,edge,front){return canvasTex(1024,512,(c,w,h)=>{c.clearRect(0,0,w,h);c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';const F='"Barlow Condensed",Impact,sans-serif';
+ const put=(t,x,y,px,lw,sx=1)=>{c.save();c.translate(x,y);c.scale(sx,1);c.font=`800 ${px}px ${F}`;c.lineWidth=lw;c.strokeStyle=edge;c.fillStyle=fill;c.strokeText(t,0,0);c.fillText(t,0,0);c.restore()};
+ if(name)put(name,256,64,86,6,1.12);put(num,256,name?300:270,330,16,1.06);if(front)put(num,768,front.y||150,front.px||200,11,1.06);if(front&&front.word)put(front.word,768,front.wy,front.wpx,8,1.1)})}
+// what each sport wears: main colour, trim, and the parts of the body that show
+export const TONES=[{t:'#5b3a28',f:[1,0,0],h:'#0d0a08',e:'#24140b'},{t:'#7b5038',f:[.8,0,.2],h:'#0f0b09',e:'#2a180d'},{t:'#9a6a4a',f:[.5,.1,.4],h:'#120d0a',e:'#331e10'},{t:'#b98660',f:[.15,.35,.5],h:'#17100b',e:'#3a2413'},{t:'#cf9f7c',f:[0,.1,.9],h:'#24170e',e:'#4a3420'},{t:'#dcb092',f:[0,0,1],h:'#3a2616',e:'#3f5a63'},{t:'#d3a47e',f:[0,.9,.1],h:'#0f0c0b',e:'#2b190e'}];
+export const SKIN=TONES.map(x=>x.t);
+export function kit(sport,col,trim,num='',name=''){const who=TONES[Math.floor(Math.random()*TONES.length)],W='#eef0f2',K='#14161a',st=M.STYLE[sport]||0,P=M.PART,dark=lum(col)<.45,edge=lum(trim)>.4&&dark?trim:(dark?W:K),fill=dark?W:K;
+ const j=Math.random,face=[0,1,2].map(i=>who.f[i]*.8+(j()-.5)*.45);const beard=j()<.35?rand(.6,.95):rand(.12,.4);
+ const third={basketball:W,soccer:trim,keeper:W,football:W,baseball:W,pitcher:W,hockey:lum(trim)>.4?K:W,goalie:lum(trim)>.4?K:W}[sport]||W;
+ const NP={basketball:{back:1.085,front:1.075,f:{y:250,px:230,word:name||'',wy:100,wpx:92}},soccer:{back:1.12,front:1.13,f:{y:260,px:120}},keeper:{back:1.12,front:1.13,f:{y:260,px:120}},football:{back:1.115,front:1.10,f:{y:250,px:300}},baseball:{back:1.13,front:1.12,f:{y:0}},pitcher:{back:1.13,front:1.12,f:{y:0}},hockey:{back:1.08,front:1.1,f:null},goalie:{back:1.08,front:1.1,f:null}}[sport]||{back:1.1,front:1.1,f:null};
+ const nt=num===''?null:{tex:numTex(String(num),name,fill,edge,NP.f&&NP.f.y?NP.f:null),back:NP.back,front:NP.front};
+ const cloth=(p,a,b=trim,c=third,n)=>M.clothMat(P[p],st,a,b,c,n);
+ const m={skin:M.skinMat(who.t,{hair:who.h,beard,scalp:.9,glove:sport==='baseball'?(dark?col:K):null,band:sport==='basketball'&&j()<.6?W:null}),eye:M.eyeMat(who.e),shirt:cloth('shirt',col,trim,third,nt)};
+ if(j()<.85)m.hair=M.hairMat(who.h,who.f[0]>.4?{strand:44,clump:34}:{strand:70,clump:12});
+ if(sport==='basketball')Object.assign(m,{pants:cloth('pants',col),sock:cloth('sock',W,col),shoe:M.shoeMat(W,col,W)});
+ else if(sport==='soccer')Object.assign(m,{pants:cloth('pants',lum(trim)>.4?trim:W,col),sock:cloth('sock',col),shoe:M.shoeMat(j()<.5?'#e8eef0':'#d6f04a',K,K)});
+ else if(sport==='keeper')Object.assign(m,{pants:cloth('pants',K,col),sock:cloth('sock',col,K),sleeve:cloth('sleeve',col,K),glove:cloth('glove',W,col),shoe:M.shoeMat('#23262b',W,K)});
+ else if(sport==='football')Object.assign(m,{pants:cloth('pants','#c3c8cf',col,W),sock:cloth('sock',col,W),belt:cloth('belt',K),shoe:M.shoeMat(K,W,'#2a2c30'),helmet:M.shellMat(col,trim,W),mask:M.steelMat('#aeb4bb'),strap:M.plainMat(W)});
+ else if(sport==='baseball'||sport==='pitcher')Object.assign(m,{pants:cloth('pants','#e3e5e6',col),sock:cloth('sock',col),belt:cloth('belt',K),shoe:M.shoeMat(K,W,'#2a2c30')},sport==='baseball'?{helmet:M.shellMat(col,trim,W,1)}:{cap:cloth('cap',col,col,W,{tex:numTex('BFS','',fill,edge,null),back:0,front:0}),mitt:M.leatherMat('#7a4524','#d9b27c')});
+ else if(sport==='hockey')Object.assign(m,{pants:cloth('pants',K,trim),sock:cloth('sock',col),glove:cloth('glove',col,W),shoe:M.shoeMat(K,'#3a3d42','#1a1b1d',true),blade:M.steelMat(),helmet:M.shellMat(col,trim,W,1),visor:M.visorMat()});
+ else if(sport==='goalie')Object.assign(m,{pants:cloth('pants',K,trim),sock:cloth('sock',W,col),glove:cloth('glove',col,W),shoe:M.shoeMat(K,'#3a3d42','#1a1b1d',true),blade:M.steelMat(),helmet:M.shellMat(W,col,trim,2),mask:M.steelMat('#cfd4da'),pad:M.padMat('#e9ebec',col),blocker:M.padMat('#e9ebec',col),mitt:M.leatherMat('#2a2320',col)});
+ else Object.assign(m,{pants:cloth('pants',K),sock:cloth('sock',W),shoe:M.shoeMat(W,col,W)});
+ return {mats:m,face,mitt:sport==='pitcher'||sport==='goalie',lift:/hockey|goalie/.test(sport)?.047:0}}
+export function player(sport,col,trim,num='',name='',build){return athlete({...kit(sport,col,trim,num,name),build:build||BUILD[sport]||'base'})}
