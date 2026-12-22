@@ -7,7 +7,7 @@ import sys,json,base64,numpy as np
 from scipy.spatial.transform import Rotation as R
 from scipy.ndimage import gaussian_filter1d
 from mocap import bvh,world
-SRC,OUT=sys.argv[1:3]
+SRC,OUT=(sys.argv+['',''])[1:3]
 MAP=[('Hips','Hips'),('Spine','LowerBack'),('Spine1','Spine'),('Spine2','Spine1'),('Neck','Neck1'),('Head','Head')]+[(s+b,s+b) for s in('Left','Right') for b in('Shoulder','Arm','ForeArm','Hand','UpLeg','Leg','Foot','ToeBase')]
 REST={}
 for s,X in(('Left',1),('Right',-1)): REST[s+'Arm']=REST[s+'ForeArm']=[X,0,0];REST[s+'UpLeg']=REST[s+'Leg']=[0,-1,0]
@@ -39,6 +39,7 @@ MOVES=dict(
  kick2=('010/10_02.bvh',250,440,351,('v','RightFoot')),
  shuffle=('102/102_27.bvh',1,170,86,('c',)),
 )
-o={'bones':[a for a,_ in MAP],'moves':{}}
-for n,a in MOVES.items(): o['moves'][n],t=clip(*a);print(n,{k:v for k,v in o['moves'][n].items() if k!='d'},'feet at the key frame',t)
-json.dump(o,open(OUT,'w'),separators=(',',':'));print(len(json.dumps(o)),'bytes')
+if __name__=='__main__':
+    o={'bones':[a for a,_ in MAP],'moves':{}}
+    for n,a in MOVES.items(): o['moves'][n],t=clip(*a);print(n,{k:v for k,v in o['moves'][n].items() if k!='d'},'feet at the key frame',t)
+    json.dump(o,open(OUT,'w'),separators=(',',':'));print(len(json.dumps(o)),'bytes')

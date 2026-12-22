@@ -10,6 +10,7 @@ Five kinds take turns (each league is on a different one each day, so the feed a
 Every number comes straight from the data files the site already shows (data/<league>.json, data/leaders.json, data/pr_<league>.json).
 """
 import datetime, hashlib, re
+from .stories_deep import surname
 from .stories_more import pick, f1, nm
 from .stories_soccer import season_over
 
@@ -153,7 +154,7 @@ def race(sport, LD, story, NOW, D=None, PR=None):
     blocks = [{"p": lede},
               {"p": f"Behind them: " + "; ".join(f"**{r['n']}** ({r['tm']}) {r['dv']}" for r in R[2:6]) + "."},
               {"chart": {"type": "bars", "title": f"{c['n']}, {LD.get('season', '')}", "y": c.get("ab") or c["n"], "of": "player",
-                         "bars": [{"x": r["n"].split()[-1], "v": round(float(r["v"]), 3), "hi": i == 0, "tip": f"{r['n']} ({r['tm']}) {r['dv']}"} for i, r in enumerate(R)],
+                         "bars": [{"x": surname(r["n"]), "v": round(float(r["v"]), 3), "hi": i == 0, "tip": f"{r['n']} ({r['tm']}) {r['dv']}"} for i, r in enumerate(R)],
                          "note": "The league's own leaderboard (only players who qualify)."}}]
     try: blocks += chase(sport, c, R, D, PR, key)
     except Exception as e: print("  race extras:", sport, e)

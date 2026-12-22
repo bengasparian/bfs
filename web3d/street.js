@@ -14,7 +14,7 @@ export const OPP=[
 const body=(x,z)=>({x,z,vx:0,vz:0,stun:0,air:-1,jx:0,jz:0,busy:0,kind:'',dir:0});
 export function match(o={}){const G={opp:o.opp||OPP[0],up:o.up||(()=>0),rnd:o.rnd||Math.random,to:o.to||7,s:[0,0],turn:0,over:false,ev:[]};G.lv=o.D||0;G.sk=cl(G.opp.sk+G.lv*.22,0,1.1);check(G);return G}
 // a new possession: checked at the top, defender in front
-export function check(G){G.A=body(0,8.6);G.B=body(0,7.1);G.clock=CLOCK;G.t=0;G.shot=null;G.hist=[];G.hand=1;G.cd=0;G.rc=0;G.live=false;G.res=null;G.ai={t:.5+G.rnd()*.3,load:0,side:G.rnd()<.5?-1:1,n:0,mode:'probe',seen:0};G.fakes=G.fakes||0}
+export function check(G){G.A=body(0,8.6);G.B=body(0,7.1);G.clock=CLOCK;G.t=0;G.shot=null;G.hist=[];G.hand=1;G.cd=0;G.rc=0;G.live=false;G.res=null;G.ai={t:.5+G.rnd()*.3,load:0,side:G.rnd()<.5?-1:1,n:0,mode:'probe',seen:0};G.fakes=G.fakes||0;G.sp=0}
 const go=(p,ax,az,top,acc,dt)=>{const l=hyp(ax,az),k=l>1?1/l:1,wx=ax*k*top,wz=az*k*top,dx=wx-p.vx,dz=wz-p.vz,d=hyp(dx,dz),m=acc*dt;if(d<=m){p.vx=wx;p.vz=wz}else{p.vx+=dx/d*m;p.vz+=dz/d*m}};
 const put=(p,dt)=>{p.x=cl(p.x+p.vx*dt,-7.7,7.7);p.z=cl(p.z+p.vz*dt,-.9,11.4)};
 // how well the shooter A is covered by B right now: 0 all alone .. 1 smothered
@@ -22,13 +22,22 @@ export function cover(A,B,up){const dd=hyp(B.x-A.x,B.z-A.z),r=hyp(A.x,A.z)||1,f=
 const handUp=p=>p.air>.05&&p.air<.62;
 // half the width of the green for a shot from here with this much cover
 export const green=(G,d,c,kind)=>kind==='layup'?.125*(1-.72*c)*(1+G.up('rel')*.05):cl(.088-d*.0044,.03,.08)*(1-.78*c)*(1+G.up('rel')*.055)*(1-G.lv*.25);
-export function crossOver(G,p,q,dir,who){if(p.busy>0||p.stun>0||G.cd>0&&who===0||G.shot)return false;p.kind='cross';p.dir=dir;p.busy=.26;p.vx=dir*(who?5.2+G.sk*1.5:6.1);p.vz=Math.min(p.vz,-.8);G.hand=dir;G.cd=.8;G.ev.push('cross');if(!who){G.xs=(G.xs||0)+1;if(G.xs===3)G.ev.push('sitting');if(G.xs>=5&&hyp(p.x-q.x,p.z-q.z)<1.7&&q.stun<=0&&q.air<0){G.xs=2;end(G,'strip');return true}}
+export function crossOver(G,p,q,dir,who){if(p.busy>0||p.stun>0||G.cd>0&&who===0||G.shot)return false;p.kind='cross';p.dir=dir;p.busy=.26;p.vx=dir*(who?5.2+G.sk*1.5:6.1);p.vz=Math.min(p.vz,-.8);{const near=hyp(p.x-q.x,p.z-q.z)<1.5,run=p.vz<-2.4;p.st=run?'back':near&&(G.xn=(G.xn||0)+1)%2?'tween':'cross'}G.hand=dir;G.cd=.8;G.ev.push('cross');if(!who){G.xs=(G.xs||0)+1;if(G.xs===3)G.ev.push('sitting');if(G.xs>=5&&hyp(p.x-q.x,p.z-q.z)<1.7&&q.stun<=0&&q.air<0){G.xs=2;end(G,'strip');return true}}
  // he was leaning the other way: his feet go
  if((who||G.xs<3)&&q.vx*dir<-1.7&&hyp(p.x-q.x,p.z-q.z)<2.1&&q.stun<=0){q.stun=who?.32:.55;q.vx*=.4;G.ev.push('ankles')}return true}
-export function stepBack(G,p){if(p.busy>0||p.stun>0||G.cd>0||G.shot)return false;const r=hyp(p.x,p.z)||1;p.kind='back';p.busy=.3;p.vx=p.x/r*4.9;p.vz=p.z/r*4.9;G.cd=1;G.ev.push('back');if(G.turn===0)G.xs=Math.max(0,(G.xs||0)-2);return true}
+// a spin: he turns his back to the defender and rolls off him to the other side. It works on a man who is up on him and square; one who
+// has given ground just waits for it
+export function spin(G,p,q,dir,who){if(p.busy>0||p.stun>0||G.cd>0&&who===0||G.shot)return false;const r=hyp(p.x,p.z)||1,ux=-p.x/r,uz=-p.z/r,dd=hyp(p.x-q.x,p.z-q.z);p.kind='spin';p.dir=dir;p.busy=.44;p.vx=ux*3.4+(-uz)*-dir*3.5;p.vz=uz*3.4+ux*-dir*3.5;G.hand=dir;G.cd=1.15;G.ev.push('spin');
+ const sq=dd<1.35&&q.stun<=0&&q.air<0;if(sq&&(G.sp=(G.sp||0)+1)<3){q.stun=who?.26:.40;q.vx*=.3;q.vz*=.3;G.ev.push('spun')}else if(!who&&sq&&G.sp>=3){G.sp=1;end(G,'strip');return true}if(!who)G.xs=Math.max(0,(G.xs||0)-1);return true}
+// a hesitation: the shoulders and the ball sell the crossover, then he goes the same way he was going
+export function hesi(G,p,q,who){if(p.busy>0||p.stun>0||G.cd>0&&who===0||G.shot)return false;const d=G.hand,near=hyp(p.x-q.x,p.z-q.z)<2.1;p.kind='hesi';p.dir=d;p.busy=.30;p.vx=d*2.2;p.vz=Math.min(p.vz,-1.2);G.cd=.8;G.ev.push('hesi');
+ // he only bites if he has seen the real thing lately
+ if(near&&(G.xs||0)>=1&&q.stun<=0&&q.air<0){q.stun=who?.18:.30;q.vx=-d*2.4;G.ev.push('ankles')}if(!who)G.xs=Math.max(0,(G.xs||0)-1);return true}
+export function stepBack(G,p){if(p.busy>0||p.stun>0||G.cd>0||G.shot)return false;const r=hyp(p.x,p.z)||1;p.kind='back';p.busy=.3;p.vx=p.x/r*4.9;p.vz=p.z/r*4.9;G.cd=1;G.sb=G.t;G.ev.push('back');if(G.turn===0)G.xs=Math.max(0,(G.xs||0)-2);return true}
 export function fake(G,p,q){if(p.busy>0||p.stun>0||G.cd>0||G.shot)return false;p.kind='fake';p.busy=.36;p.vx*=.1;p.vz*=.1;G.cd=.9;G.ev.push('fake');const near=hyp(p.x-q.x,p.z-q.z)<2.3;if(near)q.fk=G.fakes>0?0:G.opp.rt*.7;G.fakes=2;G.xs=Math.max(0,(G.xs||0)-2);return true}
 export function shoot(G,p,q){if(p.busy>.12||p.stun>0||G.shot)return false;const d=hyp(p.x,p.z),sp=-(p.vx*p.x+p.vz*p.z)/(d||1),c=cover(p,q,false);
- const kind=d<2.7?(sp>2.6&&c<.42?'dunk':'layup'):'jumper';G.shot={kind,t:0,d,two:far(p.x,p.z),c0:c,x:p.x,z:p.z,need:kind==='jumper'?.62:.52,by:G.turn};if(G.turn===1)G.shot.need*=lp(1.02,.70,cl(G.sk,0,1));G.ev.push('up');return true}
+ const kind=d<2.7?(sp>2.6&&c<.42?'dunk':'layup'):'jumper';const sd=p.x,lat=Math.abs(sd)/(d||1),wide=c<.12;const st=kind==='dunk'?(p.z<.9?'reverse':sp>4.3&&wide?((G.dk=(G.dk||0)+1)%3===0?'windmill':G.dk%3===1?'tomahawk':'two'):lat>.75?'one':'two'):kind==='layup'?(p.z<.8?'reverse':c>.45&&d>1.7?'floater':'roll'):p.kind==='back'||G.sb>G.t-.45?'fade':hyp(p.vx,p.vz)>1.6?'pull':'set';
+ G.shot={kind,st,t:0,d,two:far(p.x,p.z),c0:c,x:p.x,z:p.z,need:kind==='jumper'?.62:.52,by:G.turn};if(G.turn===1)G.shot.need*=lp(1.02,.70,cl(G.sk,0,1));G.ev.push('up');return true}
 // let go: v is the meter (the green sits at .9). Returns the grade.
 export function release(G,v){const s=G.shot;if(!s||s.done)return null;const p=G.A,q=G.B,c=cover(p,q,handUp(q)),w=green(G,s.kind==='jumper'?s.d:1,c,s.kind),e=v-.9,dd=hyp(q.x-p.x,q.z-p.z);s.done=true;s.c=c;s.e=e;s.w=w;
  const blk=c>.7&&dd<.95&&handUp(q)&&q.air<.45;s.block=blk;s.made=!blk&&(s.kind==='dunk'||Math.abs(e)<=w);G.ev.push('let');
@@ -45,6 +54,7 @@ export function step(G,dt,inp){if(G.res)return;G.t+=dt;const A=G.A,B=G.B,me=G.tu
  if(G.live&&!G.shot){G.clock-=dt;if(G.clock<=0){end(G,'clock');return}}
  G.hist.push({t:G.t,x:A.x,z:A.z,vx:A.vx,vz:A.vz,shot:!!G.shot});while(G.hist.length>60)G.hist.shift();
  // the shooter gathers, then hangs; a layup carries him to the rim
+ for(const p of [A,B])if(p.busy>0&&p.kind==='hesi'&&p.busy<.13&&p===A){p.vx=p.dir*4.9;p.vz=-3.2}
  if(G.shot){const s=G.shot;s.t+=dt;if(s.kind==='jumper'){A.vx*=1-Math.min(1,dt*9);A.vz*=1-Math.min(1,dt*9)}else{const d=hyp(A.x,A.z)||1,sp=d>.75?Math.max(2.4,hyp(A.vx,A.vz)):0;A.vx=lp(A.vx,-A.x/d*sp,Math.min(1,dt*8));A.vz=lp(A.vz,-A.z/d*sp,Math.min(1,dt*8))}}
  // you
  const mt=me===A?5.0:4.95+G.up('range')*.05,ax=inp.x,az=-inp.y;
@@ -70,11 +80,11 @@ function guard(G,p,q,dt){
 const wob=G=>lp(.085,.034,cl(G.opp.shot+G.lv*.1,0,1)),gauss=G=>Math.sqrt(-2*Math.log(G.rnd()+1e-9))*Math.cos(6.283*G.rnd());
 const odds=(G,kind,d,c)=>{const x=(kind==='layup'?.125*(1-.72*c):cl(.088-d*.0044,.03,.08)*(1-.78*c))/wob(G);return 1-Math.exp(-.8*x-.35*x*x)};   // about how often that goes in
 // the computer's offence: probe, dip and cross, take the open side, pull up when you sag; it hits what you do not contest
-function attack(G,p,q,dt){const a=G.ai,r=hyp(p.x,p.z)||1,c=cover(p,q,handUp(q)),top=G.opp.top+.35+G.lv*.2;
+function attack(G,p,q,dt){const a=G.ai,r=hyp(p.x,p.z)||1,dd=hyp(p.x-q.x,p.z-q.z),c=cover(p,q,handUp(q)),top=G.opp.top+.35+G.lv*.2;
  if(G.shot){const s=G.shot;if(!s.done&&s.t>=s.need-.04){release(G,.9+gauss(G)*wob(G));const w=s.kind==='layup'?.125*(1-.72*s.c):cl(.088-s.d*.0044,.03,.08)*(1-.78*s.c);s.made=!s.block&&(s.kind==='dunk'&&s.c<.75||Math.abs(s.e)<=w)}return}
  if(!G.live)return;if(p.stun>0||p.busy>0){if(a.load>0)a.load=0;return}
- if(a.load>0){a.load-=dt;p.vx*=1-dt*6;p.vz*=1-dt*6;if(a.load<=0&&a.feint){a.feint=false;a.t=.25;a.n--;a.fn=(a.fn||0)+1;return}if(a.load<=0){crossOver(G,p,q,a.side,1);a.t=.42;a.mode='drive'}return}
- a.t-=dt;const dd=hyp(p.x-q.x,p.z-q.z),off=(p.x*q.z-p.z*q.x)/r;   // which side of the lane you have left open (positive: his right)
+ if(a.load>0){a.load-=dt;p.vx*=1-dt*6;p.vz*=1-dt*6;if(a.load<=0&&a.feint){a.feint=false;a.t=.25;a.n--;a.fn=(a.fn||0)+1;return}if(a.load<=0){if(G.sk>.45&&dd<1.35&&r<6.2&&G.rnd()<.35)spin(G,p,q,a.side,1);else crossOver(G,p,q,a.side,1);a.t=.42;a.mode='drive'}return}
+ a.t-=dt;const off=(p.x*q.z-p.z*q.x)/r;   // which side of the lane you have left open (positive: his right)
  const want=lp(.40,.56,cl(G.sk,0,1))-(1-G.clock/CLOCK)*.28;   // how good a look he holds out for, less as the clock runs
  // what the cover will be once your hand is up is what counts; better players see it sooner
  const cu=cover(p,q,true);

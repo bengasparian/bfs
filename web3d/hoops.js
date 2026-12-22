@@ -80,7 +80,7 @@ const y=.6+r*.75,z=-3.4-r*.95;const b=new THREE.Mesh(new THREE.BoxGeometry(26,.7
  const _kh=new THREE.Vector3(0,2.08,0),_kp=a=>[a.obj.position,a.obj.position.clone().add(_kh)];S.keep=()=>[].concat(_kp(me)).filter(Boolean);   // keep the players on screen
  const GM=await choose(S,{id:'ft',sport:'Basketball',title:'Around the World',how:['Ten spots, a new set every game, from the free-throw line to way downtown: worth more the further out you go, and one MONEY SPOT is worth double.','Shot meter, 2K style: press and hold to rise into your jumper, slide left or right to aim (the dotted line shows the shot), and let go at the top, in the green.','Your aim drifts as you rise (more from deep): slide against it to keep the dotted line green on the rim.','Dead center is an EXCELLENT release. The green shrinks from deep and at higher levels. Three makes in a row and you are ON FIRE: a bigger green, a steadier aim and a bonus.'],keys:[['Space','hold to rise, let go in the green'],['← →','aim while you rise']],touch:'The SHOOT button works too: hold it with your right thumb and slide your left thumb to aim.',unit:MK,events:EV,
   up:[{k:'rel',n:'Release',d:'A wider green on the shot meter.'},{k:'range',n:'Steady aim',d:'Your aim drifts less as you rise, most of all from deep.'},{k:'touch',n:'Soft touch',d:'Shots that catch the rim roll in more often.'}],
-  modes:[{k:'one',n:'One on one',d:'First to seven against five players, each better than the last. Dribble, shake him, shoot over him, then guard him.',unit:v=>v>=5?'Court champion':`${v} beaten`,how:['With the ball: the stick dribbles. MOVE is a crossover to the side you hold, a step back if you pull away from the rim, or a pump fake if you hold nothing.','The green on the shot meter is wide when you are open and shrinks when he gets a hand up. Beat him first, then shoot. Drive hard past him for a layup or a dunk.','On defense stay between him and the rim. JUMP as he shoots. STEAL when he dips to cross over and the ball drops low; a shoulder shake with the ball still high is a fake.']},{k:'contest',n:'3-point contest',d:'Five racks, 25 balls, 70 seconds. The last ball on every rack counts double, and one rack is all money balls. The score to beat is 26.',unit:PT,how:['In the contest the next ball is ready while the last one is still in the air. Keep shooting.']},
+  modes:[{k:'one',n:'One on one',d:'First to seven against five players, each better than the last. Dribble, shake him, shoot over him, then guard him.',unit:v=>v>=5?'Court champion':`${v} beaten`,how:['With the ball: the stick dribbles. MOVE and the side away from the ball is a crossover (between the legs or behind the back at speed); the side the ball is on is a hesitation; toward the rim is a spin; away from it is a step back; nothing held is a pump fake.','The green on the shot meter is wide when you are open and shrinks when he gets a hand up. Beat him first, then shoot. Drive hard past him for a layup or a dunk.','On defense stay between him and the rim. JUMP as he shoots. STEAL when he dips to cross over and the ball drops low; a shoulder shake with the ball still high is a fake.']},{k:'contest',n:'3-point contest',d:'Five racks, 25 balls, 70 seconds. The last ball on every rack counts double, and one rack is all money balls. The score to beat is 26.',unit:PT,how:['In the contest the next ball is ready while the last one is still in the air. Keep shooting.']},
    {k:'heat',n:'Heat check',d:'Keep shooting until you miss twice. Every make moves you further out, and past eight the green starts closing in.',unit:MK}],
   daily:r=>{const c='sm3cdm3c3'.split('');const set=Array.from({length:8},()=>c[Math.floor(r()*c.length)]).join(''),k=r()<.5?5:0;return {n:'Eight for the day',d:`The same eight spots for everybody${k?', with a five-second clock':''}.`,lv:.35,set,clock:k,g:[4,6,8]}}},cfg,c=>{S.stop();start(el,done,hud,c)},done);
  const ONE=GM.k==='one';let duel=null;
@@ -92,7 +92,10 @@ const y=.6+r*.75,z=-3.4-r*.95;const b=new THREE.Mesh(new THREE.BoxGeometry(26,.7
  // release at the top), and letting go plays the rest of it: the follow-through and the landing
  const HOLD={Spine:[0,1,.13],hR:[-.155,1.12,.34],hL:[.155,1.10,.33],eR:[-.7,-1,-.2],eL:[.7,-1,-.2],upR:[-1,.25,.1],upL:[1,.25,.1],gR:.18,gL:.18,RightUpLeg:[-.10,-1,.20],RightLeg:[0,-1,-.16],LeftUpLeg:[.10,-1,.24],LeftLeg:[0,-1,-.18]};
  const FOLLOW={Spine:[0,1,.04],RightArm:[-.25,-1,.12],RightForeArm:[-.1,-.8,.35],LeftArm:[.25,-1,.12],LeftForeArm:[.1,-.8,.35],RightUpLeg:[-.10,-1,.10],RightLeg:[0,-1,-.08],LeftUpLeg:[.10,-1,.12],LeftLeg:[0,-1,-.10]},hand0=new THREE.Vector3();
- const DIP=-.66,TOP=-.10;   // where the recorded move starts and where the ball leaves his hand (seconds before its key frame)
+ // the recorded shots: a free throw at the line, a set shot in close, a jumper in the mid-range, more leg and more lift from deep
+ const SHOTS={free:['freethrow',-.62,-.04,.7],set:['setshot',-.66,-.02,.7],mid:['jumper',-.66,-.10,.62],pull:['pullup',-.60,-.03,.62],deep:['jumper2',-.68,-.02,.62]};let SH=SHOTS.mid,dk=0,dkF=null;
+ const pickShot=()=>{const d=dist(),s=spot();SH=CT?SHOTS.deep:s.x===0&&Math.abs(s.z-4.19)<.02?SHOTS.free:d<3?SHOTS.set:d>6.6?SHOTS[(n*7+Math.round(s.x*10))%3===0?'pull':'deep']:SHOTS[(n+Math.round(Math.abs(s.x)*10))%2?'mid':'pull']};
+   // [move, where it starts, where the ball leaves his hand (seconds before its key moment), how long he holds the follow-through]
  let n=0,pts=0,made_=0,streak=0,phase='aim',shot=null,res=null,resT=0,drag=null;
  const onFire=()=>streak>=3;
  // a different set of ten spots every game (free throw first, a deep one last), each worth more the further out it is, and one
@@ -118,7 +121,7 @@ const y=.6+r*.75,z=-3.4-r*.95;const b=new THREE.Mesh(new THREE.BoxGeometry(26,.7
  // from Pro up there's a shot clock: start your jumper before it runs out or the spot is gone
  const violation=()=>{if(phase!=='aim'||drag)return;streak=0;S.combo(0);SND.buzz?SND.buzz():SND.groan();S.call('SHOT CLOCK','bad','No shot, no points');phase='late';misses++;setTimeout(()=>{if(!S.alive)return;n++;if(n>=N()){finish();return}phase='aim';place()},1300)};
  const SC=()=>EVT?EVT.clock||0:CT||MO==='heat'?0:D>0?lerp(10,5,D):0;
- const place=()=>{const s=spot();me.obj.position.set(s.x,0,s.z);me.obj.rotation.set(0,Math.atan2(-s.x,-s.z),0);me.moveOut(.3);me.rate=9;setPose(me,HOLD,1);me.play('idle');
+ const place=()=>{const s=spot();me.obj.position.set(s.x,0,s.z);me.obj.rotation.set(0,Math.atan2(-s.x,-s.z),0);pickShot();me.moveOut(.3);me.rate=9;setPose(me,HOLD,1);me.play('idle');dk=CT||SH===SHOTS.free&&n>0?0:1;if(dk){me.gait('dribstand',0,{fade:.3});dkF=null}
   const back=new THREE.Vector3(s.x,0,s.z).normalize();if(back.lengthSq()<.01)back.set(0,0,1);
   // over his shoulder, as close as the screen allows with him and the whole rim and backboard in view
   if(!S.frameShot(new THREE.Vector3(s.x,0,s.z),[new THREE.Vector3(0,RIM_H,0),new THREE.Vector3(0,RIM_H+1.15,-.3)],{side:s.x<0?.55:-.55,look:.42,hmin:2.4,hmax:4.4,high:1,box:[-9.4,9.4,-1.2,16.5],angs:[0,.3,-.3,.6,-.6,.9,-.9,1.2,-1.2,1.5,-1.5]})){camera.position.set(clamp(s.x+back.x*3.2+(s.x<0?.9:-.9)*(Math.abs(s.x)>3?1:.4),-9.4,9.4),2.65,clamp(s.z+back.z*3.2+.6,-1.2,16.5));camera.lookAt(0,RIM_H-.25,0)}
@@ -135,7 +138,7 @@ const y=.6+r*.75,z=-3.4-r*.95;const b=new THREE.Mesh(new THREE.BoxGeometry(26,.7
  const drawGuide=yaw=>{const L=launchOf(0,yaw);const q=L.p.clone(),v=L.v.clone();const show=Math.round(GN*(1-D*.55));let n_=0;
   for(let k=0;k<GN;k++){for(let s=0;s<3;s++){v.y-=G*.012;q.addScaledVector(v,.012)}if(k<show&&q.y>0){gP.set([q.x,q.y,q.z],k*3);n_=k+1}}guide.geometry.setDrawRange(0,n_);guide.geometry.attributes.position.needsUpdate=true;guide.visible=true;
   guide.material.color.set(Math.abs(yaw)<AIMTOL()?'#4ade80':'#ffffff')};   // green: lined up on the rim
- const rise=x0=>{if(phase!=='aim'||drag)return;if(!CT)S.clock(0);drag={x0,y0:0,btn:x0==null,yaw:0,t0:S.t,ph:rand(0,6.28)};chg.start();me.move('jumper',{at:DIP,rate:0,hold:true,root:.2,fade:.16});SND.tone&&SND.tone(220,.04,.04)};
+ const rise=x0=>{if(phase!=='aim'||drag)return;if(!CT)S.clock(0);drag={x0,y0:0,btn:x0==null,yaw:0,t0:S.t,ph:rand(0,6.28)};chg.start();dk=0;setPose(me,HOLD,1);me.move(SH[0],{at:SH[1],rate:0,hold:true,root:.2,fade:.16});SND.tone&&SND.tone(220,.04,.04)};
  S.onDown=p=>{if(drag){if(drag.btn){drag.x0=p.x;drag.y0=drag.yaw}}else rise(p.x)};
  S.act={down:()=>rise(null),up:()=>{if(drag&&drag.btn)letGo()}};S.pads([{a:'act',label:'SHOOT'}]);S.stick(true,1);
  S.onMove=(p,path)=>{if(!drag||drag.x0==null)return;drag.yaw=yawOf(p,drag)};
@@ -164,7 +167,7 @@ const y=.6+r*.75,z=-3.4-r*.95;const b=new THREE.Mesh(new THREE.BoxGeometry(26,.7
   return {p:from,v:new THREE.Vector3(Math.sin(dir)*Math.cos(th)*v,Math.sin(th)*v,Math.cos(dir)*Math.cos(th)*v)}};
  const shoot=(e,yaw,tier)=>{const L=launchOf(e,yaw);
   shot={p:L.p.clone(),v:L.v.clone(),t:0,touched:null,made:false,maxY:L.p.y,perfect:tier==='perfect',tier};
-  if(!me.mv||me.mv.out)me.move('jumper',{at:TOP-.02,root:.2,fade:.05,end:.62});else{me.mv.rate=1;me.mv.hold=false;me.mv.end=me.mv.m.key/me.mv.m.fps+.62}me.mv.fade=.22;setPose(me,FOLLOW,1);phase='fly';hand0.copy(ball.position);if(CT){flyRack();return}SND.swish&&SND.tone(300,.06,.08);S.tip('')};
+  if(!me.mv||me.mv.out)me.move(SH[0],{at:SH[2]-.02,root:.2,fade:.05,end:SH[3]});else{me.mv.rate=1;me.mv.hold=false;me.mv.end=me.mv.m.key/me.mv.m.fps+SH[3]}me.mv.fade=.22;setPose(me,FOLLOW,1);phase='fly';hand0.copy(ball.position);if(CT){flyRack();return}SND.swish&&SND.tone(300,.06,.08);S.tip('')};
  // the contest: a rack of balls beside him; each shot flies on its own while he reaches for the next one
  const MB=new THREE.MeshStandardMaterial({map:canvasTex(512,256,(c,w,h)=>{c.fillStyle='#ff4fd8';c.fillRect(0,0,w,h);c.fillStyle='#f8fafc';c.fillRect(w/4,0,w/4,h);c.fillRect(3*w/4,0,w/4,h);noise(c,w,h,.1,9000,'40,20,60');seams(c,w,h,'#17110d',5)}),bumpMap:bh,bumpScale:1.2,roughness:.6}),AIR=[];let readyT=0,over_=false;
  const rackG=new THREE.Group(),rballs=[];if(CT){const m=new THREE.MeshStandardMaterial({color:'#cbd5e1',metalness:.8,roughness:.3});for(const [y,z] of [[.84,-.1],[.84,.1]]){const b=new THREE.Mesh(new THREE.CylinderGeometry(.013,.013,1.3,8),m);b.rotation.z=Math.PI/2;b.position.set(0,y,z);rackG.add(b)}
@@ -192,10 +195,10 @@ const y=.6+r*.75,z=-3.4-r*.95;const b=new THREE.Mesh(new THREE.BoxGeometry(26,.7
  S.focus=()=>camera.position.length()+1.5;
  S.onFrame=(dt,t)=>{
   if(ONE){fans.update(t,dt);ribT.offset.x=(t*.04)%1;swish=Math.max(0,swish-dt*1.5);drawNet(t);if(duel)duel.frame(dt,t);return}
-  if(drag){const ax=S.axis().x;if(ax){drag.yaw=clamp(drag.yaw+ax*dt*.085,-.16,.16);if(drag.x0==null)drag.y0=drag.yaw}drawGuide(drag.yaw+sway(drag));if(me.mv&&!me.mv.out)me.mv.t=me.mv.m.key/me.mv.m.fps+lerp(DIP,TOP,ease(clamp(chg.value/GC,0,1)))+Math.max(0,chg.value-GC)*.5}
+  if(drag){const ax=S.axis().x;if(ax){drag.yaw=clamp(drag.yaw+ax*dt*.085,-.16,.16);if(drag.x0==null)drag.y0=drag.yaw}drawGuide(drag.yaw+sway(drag));if(me.mv&&!me.mv.out)me.mv.t=me.mv.m.key/me.mv.m.fps+lerp(SH[1],SH[2],ease(clamp(chg.value/GC,0,1)))+Math.max(0,chg.value-GC)*.5}
   me.update(dt);
   if(!shot){me.bones.LeftHandMiddle1.getWorldPosition(_hl);me.bones.RightHandMiddle1.getWorldPosition(_hr);_fw.set(-spot().x,0,-spot().z).normalize();const up=drag?clamp(chg.value/GC,0,1):0;   // the ball sits between his hands, and rolls up onto the shooting hand as he rises
-   _hl.lerp(_hr,.5+.22*up).addScaledVector(_fw,.05+.03*up);_hl.y+=.03+.09*up;ball.position.lerp(_hl,1-Math.exp(-dt*(drag?40:20)))}
+   if(dk&&!drag&&me.mv&&me.mv.loop){dkF=me.dribble(ball,dt,dkF)}else{_hl.lerp(_hr,.5+.22*up).addScaledVector(_fw,.05+.03*up);_hl.y+=.03+.09*up;ball.position.lerp(_hl,1-Math.exp(-dt*(drag?40:20)))}}
   fans.update(t,dt);ribT.offset.x=(t*.04)%1;swish=Math.max(0,swish-dt*1.5);drawNet(t);
   if(window.__bfs3dAuto&&phase==='aim'&&!shot){if(!drag)rise(null);else if(chg.value>=GC){drag.yaw=-sway(drag);letGo()}}   // test hook: a perfect release, every time
   if(CT)rackFrame(dt,t);
