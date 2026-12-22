@@ -1,0 +1,8 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script type="importmap">{"imports":{"three":"../vendor/three/build/three.module.min.js"}}</script><link rel="stylesheet" href="../web/bfs.css"></head>
+<body style="margin:0;background:#000"><div id="hud" style="position:fixed;top:0;left:0;z-index:9;color:#0f0;font:12px monospace"></div><div class="pgstage" id="st" style="position:fixed;inset:0"></div>
+<script type="module">
+const q=new URLSearchParams(location.search);if(q.get('auto'))window.__bfs3dAuto=+q.get('auto');if(q.get('q'))window.__bfs3dQ=+q.get('q');
+const m=await import('../web3d/'+q.get('g')+'.js');window.__done=null;
+m.start(document.getElementById('st'),(s,l)=>{window.__done={s,l}},t=>{document.getElementById('hud').textContent=t});
+</script></body></html>

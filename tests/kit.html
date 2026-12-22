@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><script type="importmap">{"imports":{"three":"../vendor/three/build/three.module.min.js"}}</script><link rel="stylesheet" href="../web/bfs.css"></head>
+<body style="margin:0;background:#000"><div class="pgstage" id="st" style="position:fixed;inset:0"></div>
+<script type="module">
+import {THREE,stage,player,setPose} from '../web3d/core.js';
+const q=new URLSearchParams(location.search);window.__bfs3dQ=2;
+const S=await stage(document.getElementById('st'),{bg:'#2a3346',fov:30,exposure:1});const {scene,camera}=S;
+scene.add(new THREE.HemisphereLight('#dbe4ff','#3a2f28',.8));const L=new THREE.DirectionalLight('#fff3e0',2.2);L.position.set(2,4,5);L.castShadow=true;scene.add(L);
+const fl=new THREE.Mesh(new THREE.PlaneGeometry(20,20),new THREE.MeshStandardMaterial({color:'#5a4a3a'}));fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;scene.add(fl);
+const sp=[['basketball','#1d4ed8','#facc15','30','BFS'],['soccer','#dc2626','#f8fafc','10',''],['football','#065f46','#f8fafc','12','']];window.A=[];
+for(let i=0;i<3;i++){const a=await player(...sp[i]);a.obj.position.set((i-1)*.8,0,0);a.obj.rotation.y=q.get('back')?Math.PI:0;scene.add(a.obj);a.play('idle');A.push(a)}
+const c=q.get('cam')||'close';if(c==='close'){camera.position.set(0,1.62,1.5);camera.lookAt(0,1.6,0)}else{camera.position.set(0,1.1,4.6);camera.lookAt(0,1,0)}
+S.onFrame=dt=>A.forEach(a=>a.update(dt));
+</script></body></html>
