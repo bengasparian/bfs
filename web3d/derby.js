@@ -34,14 +34,14 @@ function ground(){return canvasTex(2048,2048,(c,w,h)=>{const s=w/170,X=m=>(m+85)
  for(const [x,z] of [[19.4,-19.4],[0,-38.8],[-19.4,-19.4]])c.fillRect(X(x)-.19*s,Z(z)-.19*s,.38*s,.38*s);
  c.fillStyle='#f1f5f9';c.fillRect(X(-.3),Z(MOUND)-.05*s,.6*s,.15*s)},{})}
 export async function start(el,done,hud){
- const S=await stage(el,{bg:'#02040c',bloom:.38,exposure:.85,fov:38,hfov:30,envI:.6,env:'night',ground:'#4a3a28'});const {scene,camera}=S;scene.fog=new THREE.Fog('#02040c',90,260);
+ const S=await stage(el,{bg:'#02040c',bloom:.38,exposure:1.02,fov:38,hfov:30,envI:.6,env:'night',ground:'#4a3a28'});const {scene,camera}=S;scene.fog=new THREE.Fog('#02040c',90,260);
  nightSky(scene);
  const gr=new THREE.Mesh(new THREE.PlaneGeometry(170,170),turfMat(ground(),{dirt:1}));gr.rotation.x=-Math.PI/2;gr.position.set(0,0,-65);gr.receiveShadow=true;scene.add(gr);
  const pm=turfMat(plate(),{dirt:1,fade:1});const pl=new THREE.Mesh(new THREE.PlaneGeometry(HOME,HOME),pm);pl.rotation.x=-Math.PI/2;pl.position.set(0,.004,0);pl.receiveShadow=true;scene.add(pl);
  const out=new THREE.Mesh(new THREE.PlaneGeometry(600,600),new THREE.MeshStandardMaterial({color:'#0b1a10',roughness:1}));out.rotation.x=-Math.PI/2;out.position.y=-.03;scene.add(out);
  const mound=new THREE.Mesh(new THREE.CylinderGeometry(1.2,2.74,.25,32),new THREE.MeshStandardMaterial({color:'#8d5f3c',roughness:1}));mound.position.set(0,.125,MOUND);mound.receiveShadow=true;scene.add(mound);
- scene.add(new THREE.HemisphereLight('#9db8ff','#13200f',.35));
- const key=new THREE.DirectionalLight('#fff7e8',1.8);key.position.set(-20,40,25);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-25,right:25,top:10,bottom:-45,near:1,far:120});key.shadow.bias=-.0004;scene.add(key);
+ scene.add(new THREE.HemisphereLight("#9db8ff","#13200f",.45));
+ const key=new THREE.DirectionalLight("#fff7e8",2.5);key.position.set(-20,40,25);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-25,right:25,top:10,bottom:-45,near:1,far:120});key.shadow.bias=-.0004;scene.add(key);
  // the outfield wall: padded, with the distances painted on
  const N=64,wallP=[],wallUV=[],idx=[];for(let i=0;i<=N;i++){const phi=-48+96*i/N,r=fence(clamp(phi,-45,45)),a=phi*Math.PI/180;const x=Math.sin(a)*r,z=-Math.cos(a)*r;wallP.push(x,0,z,x,2.44,z);wallUV.push(i/N*8,0,i/N*8,1);if(i<N){const b=i*2;idx.push(b,b+2,b+1,b+1,b+2,b+3)}}
  const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(wallP,3));wg.setAttribute('uv',new THREE.Float32BufferAttribute(wallUV,2));wg.setIndex(idx);wg.computeVertexNormals();
@@ -106,7 +106,10 @@ camHome();
  const toScreen=v=>{const p=v.clone().project(camera),r=S.renderer.domElement.getBoundingClientRect();return {x:(p.x+1)/2*r.width,y:(1-p.y)/2*r.height,h:r.height}};
  const SWING=.15;   // seconds from the tap until the bat reaches the plate
  const doSwing=p=>{if(phase!=='pitch'||swing||!pitch)return;swing={t:0,at:pitch.t+SWING,tap:p,b0:bt};S.tip('');const sc=toScreen(ballAt(pitch.T)),off=clamp((p.y-sc.y)/(sc.h*.1),-2,2);aimP=ballAt(pitch.T).add(new THREE.Vector3(0,-off*.09,0));SND.swish()};
- S.onDown=p=>doSwing(p);S.onKey=()=>{const sc=toScreen(new THREE.Vector3(0,(ZONE.lo+ZONE.hi)/2,0));doSwing({x:sc.x,y:sc.y,h:sc.h})};
+ S.onDown=p=>doSwing(p);
+ // on a keyboard: a marker you steer with the arrows shows where the barrel will go; the space bar swings through it
+ const pci=new THREE.Mesh(new THREE.RingGeometry(.075,.092,36),new THREE.MeshBasicMaterial({color:'#facc15',transparent:true,opacity:.9,depthTest:false}));pci.renderOrder=9;pci.position.set(0,(ZONE.lo+ZONE.hi)/2,.01);pci.visible=!S.touch;scene.add(pci);
+ S.act={down:()=>{const sc=toScreen(pci.position);doSwing({x:sc.x,y:sc.y,h:sc.h})}};
  const fly=(ev,la,phi,from)=>{const v=ev*.44704,a=phi*Math.PI/180,l=la*Math.PI/180;return {p:from?from.clone():new THREE.Vector3(.1,.9,-.2),v:new THREE.Vector3(Math.sin(a)*Math.cos(l)*v,Math.sin(l)*v,-Math.cos(a)*Math.cos(l)*v),t:0,ev,la,phi,landed:false,hr:false,wall:false}};
  const accel=(v,h)=>{const s=v.length(),hz=Math.hypot(v.x,v.z)||1;
   // drag against the motion; backspin lift at right angles to it, in the vertical plane of the flight
@@ -137,6 +140,7 @@ camHome();
  const stance=()=>{bt=SET;batter.move('swing',{at:SET,rate:0,hold:true,fade:.4});pitcher.move('pitch',{at:-1.3,rate:0,hold:true,fade:.5})};
  const nextPitch=()=>{n++;bug();if(n>=10){finish();return}phase='wait';waitT=S.t;ball.visible=false;hit=null;aimP=null;stance();swing=null;pitch=null;camHome();trail.visible=false};
  S.onFrame=(dt,t)=>{
+  {const a=S.axis();if(!swing&&(a.x||a.y))pci.position.set(clamp(pci.position.x+a.x*dt*.95,-.6,.6),clamp(pci.position.y+a.y*dt*.95,.25,1.4),.01);pci.visible=!S.touch&&!hit&&(phase==='wait'||phase==='pitch')}
   if(swing){swing.t+=dt;bt=swing.t<SWING?lerp(swing.b0,0,swing.t/SWING):Math.min(.72,bt+dt)}else if(phase==='pitch'&&pitch)bt=clamp(pitch.t-pitch.T,SET,LOAD);else bt=Math.max(SET,bt-dt*.7);
   if(batter.mv)batter.mv.t=batter.mv.m.key/batter.mv.m.fps+bt;
   pitcher.update(dt);batter.update(dt);holdBat(dt);fans.update(t,dt);
@@ -169,7 +173,7 @@ camHome();
      else if(hit.wall)result('out','OFF THE WALL',`${stat}. Inches short`);
      else{const need=Math.round(fence(clamp(hit.phi,-45,45))/FT),short_=Math.max(0,need-hit.ft);
       result('out',hit.ev<88?'WEAK CONTACT':'CAUGHT AT THE TRACK',`Fair, but ${short_} ft short of the ${need} ft wall · ${hit.ev} mph · ${hit.la}°${hit.ev<103?'. Square it up: time it better':''}`)}}}}
-  if(res&&t-resT>(res==='hr'?2.6:res==='ball'?1.1:1.6)){const was=res;res=null;if(was==='ball'){phase='wait';waitT=t;ball.visible=false;pitch=null;swing=null;pitcher.move('pitch',{at:-1.3,rate:0,hold:true,fade:.5});return}nextPitch()}};
+  if(res&&t-resT>(res==='hr'?2.6:res==='ball'?1.1:1.6)){const was=res;res=null;if(was==='ball'){phase='wait';waitT=t;ball.visible=false;pitch=null;swing=null;pitcher.move('pitch',{at:-1.3,rate:0,hold:true,fade:.5});return}if(S.again(was!=='hr'))n--;nextPitch()}};
  const finish=()=>{phase='done';setTimeout(()=>{const sc=Math.min(100,pts);S.stop();done(S.pay(LV,sc),`${hrs} home run${hrs===1?'':'s'}${longest?`, longest ${longest} ft`:''}.`+S.record('hr',LV,sc))},900)};
- bug();LV=await S.intro({id:'hr',sport:'Baseball',title:'Home Run Derby',how:['Ten pitches. Tap ON the ball right as it reaches the plate.','Early pulls it, late pushes it the other way. Tap under the ball to lift it, over it to drive it.','Take a ball outside the zone and you get the pitch back. Three homers in a row earns a golden ball worth double.']});D=lvD(LV);phase='wait';waitT=S.t;
+ bug();LV=await S.intro({id:'hr',sport:'Baseball',title:'Home Run Derby',how:['Ten pitches. Tap ON the ball right as it reaches the plate.','Early pulls it, late pushes it the other way. Tap under the ball to lift it, over it to drive it.','Take a ball outside the zone and you get the pitch back. Three homers in a row earns a golden ball worth double.'],keys:[['Space','swing'],['← → ↑ ↓','move the bat marker to where the ball is going']]});D=lvD(LV);phase='wait';waitT=S.t;
  return {stop:()=>S.stop()}}

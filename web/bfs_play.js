@@ -255,14 +255,18 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-play
 // ------------------------------------------------------------------ the game screen
 let RUN=null,PLAY=0;
 function openGame(g){const def=G[g];if(!def)return;closeGame();const my=++PLAY;
- const o=document.createElement('div');o.id='pgame';o.className='pgame';o.innerHTML=`<div class="pgbar"><b>${E(def.n)}</b><span id="pghud"></span><button type="button" class="bfsx" aria-label="Close game">×</button></div><div class="pgstage" id="pgstage"></div>`;
+ const o=document.createElement('div');o.id='pgame';o.className='pgame';o.innerHTML=`<div class="pgbar"><b>${E(def.n)}</b><span id="pghud"></span>${/^(ft|pk|hr|fg|so|fd)$/.test(g)?'<button type="button" class="pgrot" aria-label="Turn the game sideways">⟲ Sideways</button>':''}<button type="button" class="bfsx" aria-label="Close game">×</button></div><div class="pgstage" id="pgstage"></div>`;
  document.body.appendChild(o);document.body.classList.add('noscroll');o.querySelector('.bfsx').onclick=closeGame;
+ // sideways: turning the phone is enough; this button also fills the screen and turns it for you where the phone allows it (iPhones don't)
+ const rot=o.querySelector('.pgrot');if(rot)rot.onclick=async()=>{const so=screen.orientation;try{if(document.fullscreenElement){so&&so.unlock&&so.unlock();await document.exitFullscreen();return}
+   if(!o.requestFullscreen||!so||!so.lock)throw 0;await o.requestFullscreen({navigationUI:'hide'});await so.lock('landscape')}catch(e){if(document.fullscreenElement&&innerWidth>innerHeight)return;toast('Turn your phone sideways to play wide. If nothing happens, switch off rotation lock.')}};
   const done=async(score,line,keep)=>{const r0=RUN;RUN=null;if(r0&&r0.stop)setTimeout(()=>r0.stop(),0);
   if(my!==PLAY)return;result(g,null,score,line,keep);const r=await award(g,score,secs=>{const m=$('pgmsg');if(m&&my===PLAY)m.innerHTML=`<small>Saving your points in ${secs}s (one paid play per ${G[g].gap}s)…</small>`});if(my===PLAY)result(g,r,score,line,keep)};
  const fn=(window.BFSARC||{})[g.toUpperCase()]||GAMES[g];
  RUN=(fn||(()=>({})))($('pgstage'),done,t=>{const h=$('pghud');if(h)h.innerHTML=t})}
 addEventListener('hashchange',()=>{if($('pgame'))closeGame()});      // going anywhere else (or Back) leaves the game
-function closeGame(){if(RUN&&RUN.stop)RUN.stop();RUN=null;const o=$('pgame');if(o)o.remove();if(!$('bfsov')||$('bfsov').hidden)document.body.classList.remove('noscroll')}
+function closeGame(){try{if(document.fullscreenElement&&$('pgame')&&document.fullscreenElement===$('pgame')){screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock();document.exitFullscreen()}}catch(e){}
+ if(RUN&&RUN.stop)RUN.stop();RUN=null;const o=$('pgame');if(o)o.remove();if(!$('bfsov')||$('bfsov').hidden)document.body.classList.remove('noscroll')}
 function result(g,r,score,line,keep){const def=G[g],el=$('pgstage');if(!el)return;
  if(r&&$('pgmsg')&&el.querySelector('.pgend')){/* the screen is up: only the points line changes */}
  const msg=!r?'<small>Saving your points…</small>':r.saved?`<b class="pgpts${r.pts?'':' zero'}">+${r.pts} points</b>`:r.why==='signin'?`<b class="pgpts${r.pts?'':' zero'}">${r.pts} points</b><small>Sign in and every play like this one adds to your points.</small>`:r.why==='practice'?`<b class="pgpts">${r.pts}</b><small>Practice mode: the points system is being switched on.</small>`:r.why==='fast'?`<small>Too quick since your last paid play of this game. This one did not count.</small>`:`<small>The points did not save. Check your connection and play again.</small>`;

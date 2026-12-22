@@ -58,12 +58,13 @@ export async function start(el,done,hud){
  const me=await player('hockey','#1e3a8a','#f8fafc',19,'BFS');scene.add(me.obj);me.play('idle');me.grip={L:.85,R:.85};
  const _kh=new THREE.Vector3(0,1.95,0),_kp=a=>[a.obj.position,a.obj.position.clone().add(_kh)];S.keep=()=>[].concat(_kp(me),_kp(gk)).filter(Boolean);   // keep the players on screen
  const gk=await player('goalie','#b91c1c','#f8fafc',31);scene.add(gk.obj);gk.play('idle');
- const LV=await S.intro({id:'so',sport:'Hockey',title:'Shootout',how:['Five breakaways. Hold and drag to skate side to side. Fake one way sharply when you get close and the goalie bites.','Flick up to shoot: up-left or up-right picks that side, straight up the middle. A long flick goes high, a short one low.','Flick crisply for a SNIPE: a lazy flick is a soft wrister he can get across to, a wild one sprays. Shooting while still cutting hard costs accuracy, so settle the puck after the deke.','The ring shows your spot while you flick: green is open, red he has it. Shoot before you run out of ice.']}),D=lvD(LV);
+ const LV=await S.intro({id:'so',sport:'Hockey',title:'Shootout',how:['Five breakaways. Hold and drag to skate side to side. Fake one way sharply when you get close and the goalie bites.','Flick up to shoot: up-left or up-right picks that side, straight up the middle. A long flick goes high, a short one low.','Flick crisply for a SNIPE: a lazy flick is a soft wrister he can get across to, a wild one sprays. Shooting while still cutting hard costs accuracy, so settle the puck after the deke.','The ring shows your spot while you flick: green is open, red he has it. Shoot before you run out of ice.'],keys:[['← →','skate and deke'],['Space','hold to wind up, let go in the green'],['← → ↑ ↓','pick your spot while you wind up']],touch:'Or use the buttons: hold HIGH or LOW, let go in the green, and pull your left thumb to a side to pick the corner.'}),D=lvD(LV);
  const G0=GOALIES[Math.floor(Math.random()*GOALIES.length)];
  // higher levels: quicker reactions, faster slides, tighter angles, a bigger goalie
  const GK={...G0,rt:G0.rt-D*.06,spd:G0.spd+D*1.6,track:G0.track+D*2,size:(G0.size||1)*(1+D*.08)};const GS=GK.size;
  const camLook=new THREE.Vector3(0,.7,-6);let n=0,goals=0,phase='intro',run=null,shot=null,res=null,resT=0,gx=0,gvx=0,gDown=0,hold=null,bite=null,lastTx=0;
  const tick=()=>{hud(`Shot ${Math.min(n+1,5)}/5 · ${goals*20} pts`);S.bug(`SHOOTER ${Math.min(n+1,5)} OF 5 · vs ${GK.n.toUpperCase()}`,`${goals} GOAL${goals===1?'':'S'}`)};
+ const chg=S.charge({fill:.62-D*.1,label:'SHOT'});chg.zones([[0,.5,'amber'],[.74-D*.01,.92-D*.05,'green'],[1,1.15,'red']]);let wind=null;
  // skating, worked out every frame: one leg drives out and back while the other glides under him, knees deep, hips swaying over
  // the gliding skate; both hands on the stick, which rolls the puck from side to side (his own frame: x left, y up, z ahead)
  const SKATE={Spine:[0,1,.72],Head:[0,1,.25],hR:[-.14,1.0,.30],hL:[.08,.70,.56],eR:[-1,-.35,-.5],eL:[1,-.45,-.3],gR:.9,gL:.9,RightUpLeg:[-.1,-1,.7],RightLeg:[0,-1,-.5],LeftUpLeg:[.1,-1,.7],LeftLeg:[0,-1,-.5]};
@@ -75,8 +76,8 @@ export async function start(el,done,hud){
  const stickAt=(dt,turn)=>{const P=me.pose,d=Math.sin(S.t*7.2),B=[.36+d*.15+turn*.22,.045,1.02-Math.abs(d)*.06],T=[-.15+d*.03+turn*.05,1.0,.32];
   if(fol>0){const u=fol<.45?ease(fol/.45):1,v=fol<.45?0:ease((fol-.45)/.55);B[0]=lerp(lerp(.40,.22,u),.36,v);B[1]=lerp(lerp(.06,.86,u),.05,v);B[2]=lerp(lerp(.95,1.45,u),1.02,v);T[0]=lerp(lerp(-.15,-.22,u),-.15,v);T[1]=lerp(lerp(1.0,1.06,u),1.0,v);T[2]=lerp(lerp(.32,.16,u),.32,v)}
   P.hR=T;P.hL=[lerp(T[0],B[0],.36),lerp(T[1],B[1],.36),lerp(T[2],B[2],.36)];me.obj.updateMatrixWorld(true);low3.set(...B);me.obj.localToWorld(low3);me.bones.RightHandMiddle1.getWorldPosition(top3);toe3.set(1,0,.25).applyQuaternion(me.obj.quaternion);layStick(stick,top3,low3,toe3)};
- const reset=()=>{puck.visible=true;run={x:rand(-1.5,1.5),z:START,tx:0,t:0,spd:lerp(4.8,5.6,n/4)+D*.7};run.tx=run.x;shot=null;gx=run.x*.25;gvx=0;gDown=0;bulge=null;back.geometry.attributes.position.array.set(back0);back.geometry.attributes.position.needsUpdate=true;
-  bite=null;lastTx=run.tx;me.obj.position.set(run.x,0,run.z);me.obj.rotation.set(0,Math.PI,0);camera.position.set(run.x*.55+.75,1.9,run.z+3.6);camLook.set(lerp(run.x,0,.7)+.2,.7,run.z-6);camera.lookAt(camLook);me.mixer.timeScale=1;
+ const reset=()=>{puck.visible=true;wind=null;chg.hide();run={x:rand(-1.5,1.5),z:START,tx:0,t:0,spd:lerp(4.8,5.6,n/4)+D*.7};run.tx=run.x;shot=null;gx=run.x*.25;gvx=0;gDown=0;bulge=null;back.geometry.attributes.position.array.set(back0);back.geometry.attributes.position.needsUpdate=true;
+  bite=null;lastTx=run.tx;me.obj.position.set(run.x,0,run.z);me.obj.rotation.set(0,Math.PI,0);camera.position.set(run.x*.55+.75,camera.aspect<.9?2.45:1.9,run.z+3.6);camLook.set(lerp(run.x,0,.7)+.2,.7,run.z-6);camera.lookAt(camLook);me.mixer.timeScale=1;
   me.rate=14;setPose(me,SKATE,1,true);gk.rate=13;setPose(gk,'goalie',1,true);gk.obj.scale.setScalar(1+(GS-1)*.5);stride=0;fol=0;tick();S.tip(n===0?'Drag to skate and deke, flick up to shoot':'Deke, then flick before you run out of ice')};
  reset();S.call(GK.n.toUpperCase(),'gold',`In net: ${GK.d}`);setTimeout(()=>{phase='skate';SND.whistle()},1300);
  const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),0),hitV=new THREE.Vector3();
@@ -93,14 +94,20 @@ export async function start(el,done,hud){
   // how hard: the flick's speed (screen heights a second). A crisp flick is a snipe; a lazy one is a soft wrister the goalie can
   // get across to; a wild one over-cooks it and the puck sprays
   const dt_=Math.max(.016,p.t-a.t),pw=clamp(up/p.h/dt_/2.2,.4,1.5);return {x:col*.62,y:high?.95:.22,pw}};
- S.onMove=(p,path)=>{if(!hold||phase!=='skate')return;run.tx=clamp(hold.rx+(p.x-hold.x0)/p.w*6,-4.5,4.5);const f=flickOf(p,path);
+ // the same shot from a button or the space bar: hold to wind up, let go in the green. While you wind up, the arrows (or your other
+ // thumb) pick the side; the button (or up and down) picks high or low
+ const windUp=hi=>{if(phase!=='skate'||wind)return;wind={side:0,hi,x0:null,lat:0};chg.start();if(hold)wind.x0=hold.last??null};
+ const letFly=()=>{if(!wind)return;const w=wind;wind=null;const v=chg.stop();ring.visible=false;hold=null;if(phase!=='skate')return;const lo=.74-D*.01,hi_=.92-D*.05,f={x:w.side*.62,y:w.hi?.95:.22};
+  const pw=v>hi_?1.21+(v-hi_)*1.2:v>=lo?1.05:lerp(.4,.76,v/lo);release(f.x,f.y,pw,v>hi_?'over':v>=lo?'snipe':'soft')};
+ S.act={down:()=>windUp(!!S.touch),up:letFly};S.act2={down:()=>windUp(false),up:letFly};S.pads([{a:'act',label:'HIGH'},{a:'act2',label:'LOW'}]);
+ const release=(x,y,pw,q)=>{const lat=Math.abs(clamp((run.tx-run.x)*6,-5.5,5.5));
+  if(q==='over')S.grade('OVERCOOKED','bad','Too hard: it sprays');else if(q==='soft')S.grade('SOFT WRISTER','ok','More on it beats the goalie');
+  else if(lat>3.2)S.grade('OFF BALANCE','ok','Shooting mid-cut: settle the puck first');else S.grade('SNIPE','perfect','Crisp release');shoot(x,y,Math.min(pw,1.5),lat)};
+ S.onMove=(p,path)=>{if(hold)hold.last=p.x;if(wind){if(wind.x0==null)wind.x0=p.x;const d=(p.x-wind.x0)/Math.min(p.w,p.h);wind.side=d<-.05?-1:d>.05?1:0;return}if(!hold||phase!=='skate')return;run.tx=clamp(hold.rx+(p.x-hold.x0)/Math.min(p.w,p.h*1.1)*6,-4.5,4.5);const f=flickOf(p,path);
   if(f){ring.visible=true;ring.position.set(f.x,f.y,.02);ring.material.color.set(covers(f.x,f.y)?'#f87171':'#4ade80')}else ring.visible=false};
- S.onUp=(p,path)=>{if(!hold||phase!=='skate'){hold=null;return}hold=null;ring.visible=false;const f=flickOf(p,path);if(!f)return;
+ S.onUp=(p,path)=>{if(wind){hold=null;wind.x0=null;return}if(!hold||phase!=='skate'){hold=null;return}hold=null;ring.visible=false;const f=flickOf(p,path);if(!f)return;
   // shooting while still cutting hard across the ice costs accuracy: settle the puck after the deke
-  const lat=Math.abs(clamp((run.tx-run.x)*6,-5.5,5.5)),q=f.pw>1.2?'over':f.pw>=.78?'snipe':'soft';
-  if(q==='over')S.grade('OVERCOOKED','bad','Flicked too hard: it sprays');else if(q==='soft')S.grade('SOFT WRISTER','ok','A quicker flick beats the goalie');
-  else if(lat>3.2)S.grade('OFF BALANCE','ok','Shooting mid-cut: settle the puck first');else S.grade('SNIPE','perfect','Crisp release');
-  shoot(f.x,f.y,Math.min(f.pw,1.5),lat)};
+  release(f.x,f.y,f.pw,f.pw>1.2?'over':f.pw>=.78?'snipe':'soft')};
  const shoot=(tx,ty,pw,lat=0)=>{if(shot)return;const from=new THREE.Vector3(puck.position.x,.03,puck.position.z);const spd=lerp(17,38,clamp((pw-.4)/.6,0,1));
   // a bad shot misses the way bad shots do, not by dice: over-cooked rises, shooting mid-cut drags the puck the way you're moving
   const drift=Math.sign(run.tx-run.x)||1;const to=new THREE.Vector3(tx+(lat>3.2?drift*Math.max(0,lat-3.2)*.07*(1+D):0),Math.max(.03,ty+Math.max(0,pw-1.2)*1.4*.6),0);const T=from.distanceTo(to)/spd;
@@ -117,9 +124,10 @@ export async function start(el,done,hud){
  S.onFrame=(dt,t)=>{me.update(dt);gk.update(dt);fans.update(t,dt);jb.rotation.y+=dt*.15;
   if(window.__bfs3dAuto&&phase==='skate'&&run.z<9&&!shot)shoot(gx>0?-.75:.75,.25,.95);   // test hook
   if(phase==='skate'||phase==='shot'){
-   if(phase==='skate'){run.t+=dt;run.z-=run.spd*dt;const vx=clamp((run.tx-run.x)*6,-5.5,5.5);run.x+=vx*dt;
+   if(phase==='skate'){const a=S.axis();if(wind){if(!S.touch){wind.side=a.x;if(a.y)wind.hi=a.y>0}ring.visible=true;ring.position.set(wind.side*.62,wind.hi?.95:.22,.02);ring.material.color.set(covers(ring.position.x,ring.position.y)?'#f87171':'#4ade80')}else if(a.x)run.tx=clamp(run.tx+a.x*dt*5.2,-4.5,4.5);
+    run.t+=dt;run.z-=run.spd*dt;const vx=clamp((run.tx-run.x)*6,-5.5,5.5);run.x+=vx*dt;
     if(Math.abs(vx)>3&&Math.random()<.6){const s=spray.find(q=>q.l<=0);if(s){s.l=.4;s.m.position.set(run.x,.05,run.z);s.v.set(-Math.sign(vx)*rand(1,3),rand(.5,1.5),rand(-.5,.5));s.m.visible=true}}
-    if(run.z<2.4&&!shot){phase='res';result('miss','NO SHOT','Out of ice. Shoot sooner')}}
+    if(run.z<2.4&&!shot){wind=null;chg.hide();ring.visible=false;phase='res';result('miss','NO SHOT','Out of ice. Shoot sooner')}}
    // skating: a real stride (the run cycle, slowed and crouched), leaning into turns and turning the shoulders a little, all eased
    const turn=clamp((run.tx-run.x)*.5,-1,1);if(phase!=='skate')run.z-=run.spd*.55*dt*Math.max(0,1-(shot?shot.t:1)*.8);
    const sw=skate(dt,phase==='skate'?1:.15,-turn);me.obj.position.set(run.x+sw*.05,0,Math.max(1.7,run.z));
@@ -159,9 +167,9 @@ export async function start(el,done,hud){
   spray.forEach(s=>{if(s.l>0){s.l-=dt;s.v.y-=6*dt;s.m.position.addScaledVector(s.v,dt);s.m.material.opacity=s.l*1.6;if(s.l<=0)s.m.visible=false}});
   if(bulge){bulge.a=Math.max(0,bulge.a-dt*1.1);const P=back.geometry.attributes.position;for(let k=0;k<P.count;k++){const x=back0[k*3],y=back0[k*3+1]+GH/2;P.setZ(k,-Math.exp(-((x-bulge.x)**2+(y-bulge.y)**2)/.15)*bulge.a*.35)}P.needsUpdate=true}
   // the camera eases after the skater (frame-rate independent), and so does the point it looks at: no snapping on a deke
-  if(run){const kp=1-Math.exp(-dt*(phase==='res'?1.2:4.5)),kl=1-Math.exp(-dt*3.5);camera.position.lerp(new THREE.Vector3(run.x*.55+.75,1.9,run.z+3.6),kp);
+  if(run){const kp=1-Math.exp(-dt*(phase==='res'?1.2:4.5)),kl=1-Math.exp(-dt*3.5);camera.position.lerp(new THREE.Vector3(run.x*.55+.75,camera.aspect<.9?2.45:1.9,run.z+3.6),kp);
    camLook.lerp(new THREE.Vector3(lerp(run.x,0,.7)+.2,.7,Math.min(run.z-6,-.5)),kl);camera.lookAt(camLook)}
-  if(res&&t-resT>2){res=null;n++;if(n>=5){finish();return}phase='skate';reset()}};
+  if(res&&t-resT>2){const m=res!=='goal';res=null;if(!S.again(m))n++;if(n>=5){finish();return}phase='skate';reset()}};
  S.state=()=>({phase,n,goals,res,run,gx});   // (read by the test scripts)
  const finish=()=>{phase='done';setTimeout(()=>{S.stop();done(S.pay(LV,goals*20),`${goals} of 5 in the shootout against ${GK.n}${goals===5?'. Perfect.':'.'}`+S.record('so',LV,goals*20))},900)};
  return {stop:()=>S.stop()}}

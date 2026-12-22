@@ -1,0 +1,42 @@
+# plays each 3D game with real keys (a computer) and real thumb buttons (a phone, upright and sideways), and checks each way gets a shot off
+# controls.py [game ...]
+import sys
+from playwright.sync_api import sync_playwright
+er=[]
+GAMES=sys.argv[1:] or ['hoops','derby','fieldgoal','penalty','shootout','flappy'];bad=0
+def run(b,g,mode):
+    o=dict(viewport={"width":1280,"height":720}) if mode=='keys' else dict(viewport={"width":390,"height":760} if mode=='phone' else {"width":780,"height":360},has_touch=True,is_mobile=True)
+    cx=b.new_context(**o);cx.set_default_timeout(28000);pg=cx.new_page();global er;er=[];pg.on("pageerror",lambda e:er.append(str(e)));pg.on("console",lambda m:er.append(m.text[:300]) if m.type=="error" else None)
+    pg.goto(f"http://127.0.0.1:8790/tests/game.html?g={g}&q=0");pg.wait_for_selector('.a3go',timeout=28000);pg.wait_for_timeout(300);pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}_intro.png')
+    # the intro must fit: the Play button is on the screen or can be scrolled to
+    if mode=='keys': pg.keyboard.press('Enter')
+    else: pg.tap('.a3go')
+    S='window.__bfs3dCur';pg.wait_for_function(f"!document.querySelector('.a3intro')");tm=lambda x:pg.wait_for_function(f"{S}&&{S}.t>{x}",timeout=25000)
+    t=pg.evaluate(S+'.t');tm(t+1.7)
+    down=lambda a='act':pg.keyboard.down('Space' if a=='act' else 'Shift') if mode=='keys' else pg.evaluate(f"document.querySelector('.a3pad.{a}').dispatchEvent(new PointerEvent('pointerdown',{{bubbles:true,pointerId:7}}))")
+    up=lambda a='act':pg.keyboard.up('Space' if a=='act' else 'Shift') if mode=='keys' else pg.evaluate(f"document.querySelector('.a3pad.{a}').dispatchEvent(new PointerEvent('pointerup',{{bubbles:true,pointerId:7}}))")
+    ch=lambda v:pg.wait_for_function(f"{S}.lastCharge.on&&{S}.lastCharge.value>={v}",timeout=25000)
+    if g in('penalty','fieldgoal') and mode=='keys': pg.keyboard.down('ArrowRight');pg.wait_for_timeout(500);pg.keyboard.up('ArrowRight')
+    if g=='hoops': down();ch(.86);pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png');up()
+    elif g in('penalty','fieldgoal','shootout'):
+        down();ch(.6);pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png');ch(.74);up()
+        if g=='fieldgoal':pg.wait_for_timeout(400);down();up()
+    elif g=='derby':
+        pg.wait_for_timeout(300);pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png')
+        if mode=='keys':down();up()
+        else:pg.touchscreen.tap(200,200)
+    else:
+        for _ in range(3):
+            if mode=='keys':pg.keyboard.press('Space')
+            else:pg.touchscreen.tap(200,200)
+            pg.wait_for_timeout(150)
+        pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png')
+    pg.wait_for_timeout(500);gr=pg.evaluate("(document.querySelector('.a3grade')||{}).innerText||''");st=pg.evaluate(f"({S}.state?{S}.state():{{}}).phase")
+    ok=not er and (bool(gr) or g in('derby','flappy') and st!='ready');print('OK ' if ok else 'BAD',g,mode,repr(gr[:60]),st,er[:2]);cx.close();return ok
+with sync_playwright() as p:
+    b=p.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
+    for g in GAMES:
+        for m in('keys','phone','wide'):
+            try: bad+=not run(b,g,m)
+            except Exception as e: bad+=1;print('BAD',g,m,str(e)[:160],er[:2])
+sys.exit(bad>0)

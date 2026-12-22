@@ -108,6 +108,11 @@ export async function stage(el,opt={}){
   // a streak badge: "x2 · 4 IN A ROW"
   combo(n,mult){let c=ui.querySelector('.a3combo');if(!c){c=document.createElement('div');c.className='a3combo';ui.appendChild(c)}
    if(!n||n<2){c.classList.remove('show');return}c.innerHTML=`<b>x${mult}</b><span>${n} IN A ROW</span>`;c.classList.remove('bump');void c.offsetWidth;c.classList.add('show','bump')},
+  // a countdown in the corner (a shot clock, a play clock): S.clock(8,()=>...) starts it, S.clock(0) takes it down
+  clock(sec,cb,label='CLOCK'){let c=ui.querySelector('.a3clk');if(!c){c=document.createElement('div');c.className='a3clk';ui.appendChild(c);ticks.push({tick(){if(!S._clk)return;const l=S._clk.end-S.t,n=Math.max(0,Math.ceil(l));if(n!==S._clk.n){S._clk.n=n;c.querySelector('b').textContent=n;c.classList.toggle('hot',n<=3);if(n<=3&&n>0)SND.tone(880,.05,.05)}if(l<=0){const f=S._clk.cb;S.clock(0);f()}}})}
+   if(!sec||window.__bfs3dAuto){S._clk=null;c.classList.remove('show');return}S._clk={end:S.t+sec,cb,n:-1};c.innerHTML=`<b></b><span>${label}</span>`;c.classList.add('show')},
+  // the first miss in the first game somebody ever plays of each kind is a free one: true means take that attempt again
+  again(missed){if(!missed||S._again||!S._first)return false;S._again=true;S.call('THAT ONE WAS FREE','gold','First miss of your first game. Go again');return true},
   // lives: hearts in the corner
   lives(n,max){let c=ui.querySelector('.a3lives');if(!c){c=document.createElement('div');c.className='a3lives';ui.appendChild(c)}c.innerHTML=Array.from({length:max},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')},
   // a hold-to-charge meter (more control than a sweep): it fills while you hold, from empty to full in o.fill seconds, then keeps
@@ -158,12 +163,12 @@ export async function stage(el,opt={}){
    if(best){cam.position.copy(best.pos);cam.lookAt(best.look);cam.fov=best.fv;cam.updateProjectionMatrix();S._fov=best.fv}else{cam.fov=fov0;cam.updateProjectionMatrix();S._fov=null}S._look=best?best.look:null;return best},
   confetti(p,n=120,cols=['#ff4fd8','#22d3ee','#facc15','#ffffff']){for(let i=0;i<n&&conf.length<600;i++){const m=new THREE.Mesh(cgeo,new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide}));m.material.userData.lamp=1;m.position.copy(p);scene.add(m);
    conf.push({m,v:new THREE.Vector3(rand(-3,3),rand(2,7),rand(-3,3)),r:new THREE.Vector3(rand(-9,9),rand(-9,9),rand(-9,9)),l:rand(1.6,2.6)})}},
-  stop(){if(!S.alive)return;S.alive=false;if(window.__bfs3dCur===S)window.__bfs3dCur=null;ro.disconnect();removeEventListener('keydown',key);try{renderer.dispose();composer.dispose&&composer.dispose()}catch(e){}wrap.remove()},
-  intro(o){return new Promise(res=>{const C=career(o.id);if(window.__bfs3dAuto){res(o.level||1);return}
+  stop(){if(!S.alive)return;S.alive=false;if(window.__bfs3dCur===S)window.__bfs3dCur=null;ro.disconnect();S._unkey();try{renderer.dispose();composer.dispose&&composer.dispose()}catch(e){}wrap.remove()},
+  intro(o){return new Promise(res=>{const C=career(o.id);S._first=!C.plays&&!window.__bfs3dAuto;if(window.__bfs3dAuto){res(o.level||1);return}
    const d=document.createElement('div');d.className='a3intro';const start=clamp(C.last||1,1,5);
-   d.innerHTML=`<div class="a3ibox"><small>${o.sport}</small><h3>${o.title}</h3><ul>${o.how.map(h=>`<li>${h}</li>`).join('')}</ul>
-    <div class="a3lv">${LEVELS.map((n,k)=>`<button type="button" data-lv="${k+1}" class="${k+1===start?'on':''}"><b>${n}</b><span>${C.best[k+1]!=null?'Best '+C.best[k+1]:Math.round(PAY[k]*100)+'% pay'}</span></button>`).join('')}</div>
-    <p class="a3goal">Every level is open. Each one is harder than the last and pays more: Rookie pays 60% of your score in points, Pro 70%, All-Star 80%, MVP 90% and Legend all of it.</p><button class="a3go" type="button">Play</button></div>`;
+   d.innerHTML=`<div class="a3ibox"><small>${o.sport}</small><h3>${o.title}</h3><ul>${o.how.map(h=>`<li>${h}</li>`).join('')}${o.touch&&S.touch?`<li class="a3tb">${o.touch}</li>`:''}</ul>${o.keys&&!S.touch?`<div class="a3keys">${o.keys.map(([k,t])=>`<span>${k.split(' ').map(x=>`<kbd>${x}</kbd>`).join('')}<i>${t}</i></span>`).join('')}</div>`:''}
+    <div class="a3r"><div class="a3lv">${LEVELS.map((n,k)=>`<button type="button" data-lv="${k+1}" class="${k+1===start?'on':''}"><b>${n}</b><span>${C.best[k+1]!=null?'Best '+C.best[k+1]:Math.round(PAY[k]*100)+'% pay'}</span></button>`).join('')}</div>
+    <p class="a3goal">Every level is open. Each one is harder than the last and pays more: Rookie pays 60% of your score in points, Pro 70%, All-Star 80%, MVP 90% and Legend all of it.</p><button class="a3go" type="button">Play</button></div></div>`;
    ui.appendChild(d);let lv=start;
    d.querySelectorAll('[data-lv]').forEach(b=>b.onclick=e=>{e.stopPropagation();if(b.disabled)return;lv=+b.dataset.lv;d.querySelectorAll('[data-lv]').forEach(x=>x.classList.toggle('on',x===b))});
    d.querySelector('.a3go').onclick=e=>{e.stopPropagation();d.remove();ac();res(lv)}})},
@@ -180,7 +185,23 @@ export async function stage(el,opt={}){
  cv.addEventListener('pointermove',e=>{if(!path.length)return;const p=P(e);path.push(p);if(path.length>200)path.shift();S.onMove&&S.onMove(p,path)});
  const up=e=>{if(!path.length)return;const p=P(e);path.push(p);const pp=path;path=[];S.onUp&&S.onUp(p,pp)};
  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
- const key=e=>{if(e.code==='Space'||e.code==='Enter'){if(S.onKey){e.preventDefault();S.onKey()}}};addEventListener('keydown',key);
+ // buttons and keys. S.act = {label, down(), up()} is the game's main action (space bar or Enter on a computer; on a touch screen a
+ // round button under the right thumb, so the left thumb is free to aim or skate). S.act2 is a second one (Shift, or a second
+ // button). S.axis() reads the arrow keys or WASD: x right, y up, both -1..1. hint: what the intro says about them
+ const HELD=new Set(),TOUCH=window.__bfs3dTouch??matchMedia('(pointer:coarse)').matches;S.touch=TOUCH;
+ S.axis=()=>({x:(HELD.has('ArrowRight')||HELD.has('KeyD')?1:0)-(HELD.has('ArrowLeft')||HELD.has('KeyA')?1:0),y:(HELD.has('ArrowUp')||HELD.has('KeyW')?1:0)-(HELD.has('ArrowDown')||HELD.has('KeyS')?1:0)});
+ const fire=(a,on)=>{const A=S[a];if(!A||A.off||ui.querySelector('.a3intro'))return;ac();if(on){A._on=true;A.down&&A.down()}else if(A._on){A._on=false;A.up&&A.up()}};
+ const which=c=>c==='Space'||c==='Enter'?'act':c==='ShiftLeft'||c==='ShiftRight'?'act2':null;
+ const kd=e=>{if(!S.alive||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test((e.target||{}).tagName||''))return;const go=ui.querySelector('.a3go');
+  if(go){if(e.code==='Enter'||e.code==='Space'){e.preventDefault();if(!e.repeat)go.click()}return}
+  if(/^(Arrow(Left|Right|Up|Down)|Key[WASD])$/.test(e.code)){e.preventDefault();HELD.add(e.code);S.onArrow&&!e.repeat&&S.onArrow(e.code)}
+  const a=which(e.code);if(a&&(S[a]||a==='act'&&S.onKey)){e.preventDefault();if(!e.repeat){if(S[a])fire(a,true);else S.onKey()}}};
+ const ku=e=>{HELD.delete(e.code);const a=which(e.code);if(a&&S[a])fire(a,false)},kb=()=>{HELD.clear();fire('act',false);fire('act2',false)};
+ addEventListener('keydown',kd);addEventListener('keyup',ku);addEventListener('blur',kb);S._unkey=()=>{removeEventListener('keydown',kd);removeEventListener('keyup',ku);removeEventListener('blur',kb)};
+ // S.pads([{a:'act',label:'SHOOT'},...]) puts the thumb buttons up (touch screens only); S.pad('act',{label,off}) changes one
+ S.pads=L=>{if(!TOUCH)return;ui.classList.add('haspads');for(const q of L){const b=document.createElement('button');b.type='button';b.className='a3pad '+q.a;b.dataset.a=q.a;b.textContent=q.label;const dn=e=>{e.preventDefault();e.stopPropagation();try{b.setPointerCapture(e.pointerId)}catch(x){}b.classList.add('on');S.haptic(8);fire(q.a,true)},up_=e=>{e.preventDefault();b.classList.remove('on');fire(q.a,false)};
+   b.addEventListener('pointerdown',dn);b.addEventListener('pointerup',up_);b.addEventListener('pointercancel',up_);b.addEventListener('contextmenu',e=>e.preventDefault());ui.appendChild(b)}};
+ S.pad=(a,o)=>{const b=ui.querySelector('.a3pad.'+a);if(b){if(o.label)b.textContent=o.label;if(o.off!=null)b.classList.toggle('off',!!o.off)}};
  // effects
  const cgeo=new THREE.PlaneGeometry(.06,.1),conf=[],ticks=[];let tsc=1,slowUntil=0,shk=0;
  // quality: 2 = full (bloom, soft shadows, sharp), 1 = no bloom pass, 0 = lower resolution and no shadows. It steps down by itself

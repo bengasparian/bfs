@@ -43,7 +43,7 @@ export async function start(el,done,hud){
  const keeper=await player('keeper','#15803d','#0b0f19',1);scene.add(keeper.obj);keeper.play('idle');const kpos=new THREE.Vector3(0,0,.35);   // kpos: where the keeper is as far as the save is concerned
  const _kh=new THREE.Vector3(0,1.95,0),_kp=a=>[a.obj.position,a.obj.position.clone().add(_kh)];S.keep=()=>[].concat(_kp(kicker),_kp(keeper)).filter(Boolean);   // keep the players on screen
  const kicker=await player('soccer','#1d4ed8','#f8fafc',10,'BFS');scene.add(kicker.obj);const kk=kicking(kicker);
- const LV=await S.intro({id:'pk',sport:'Soccer',title:'Penalty Shootout',how:['Step 1: drag anywhere to place the ring where you want to shoot, as slowly as you like. Let go to lock it in.','Step 2: hold anywhere to strike. Let go in the green: dead center is a PERFECT strike that goes exactly where you aimed. Too early is soft, too late flies.','Read the keeper: a guesser leans toward the side he will dive to, and crouches if he is going low. A keeper who stands square will wait and react, so hit the corners hard. Keepers also learn your favourite side.','Ring high plus a soft touch is a chip, deadly when the keeper goes early.']}),D=lvD(LV);
+ const LV=await S.intro({id:'pk',sport:'Soccer',title:'Penalty Shootout',how:['Step 1: drag anywhere to place the ring where you want to shoot, as slowly as you like. Let go to lock it in.','Step 2: hold anywhere to strike. Let go in the green: dead center is a PERFECT strike that goes exactly where you aimed. Too early is soft, too late flies.','Read the keeper: a guesser leans toward the side he will dive to, and crouches if he is going low. A keeper who stands square will wait and react, so hit the corners hard. Keepers also learn your favourite side.','Ring high plus a soft touch is a chip, deadly when the keeper goes early.'],keys:[['← → ↑ ↓','aim'],['Space','hold and let go to strike']],touch:'The STRIKE button does step 2, so your left thumb can keep aiming.'}),D=lvD(LV);
  const K0=KEEPERS[Math.floor(Math.random()*KEEPERS.length)];
  // higher levels: the keeper reacts sooner, moves faster, reaches further and guesses more
  const K={...K0,react:K0.react-.04-D*.07,spd:K0.spd+.8+D*2.2,reach:K0.reach*(1.08+D*.12),guess:K0.guess+D*.12};
@@ -51,7 +51,7 @@ export async function start(el,done,hud){
  const tick=()=>{hud(`Kick ${Math.min(n+1,5)}/5 · ${goals*20} pts`);S.bug(`KICK ${Math.min(n+1,5)} OF 5 · vs ${K.n.toUpperCase()}`,`${goals} GOAL${goals===1?'':'S'}`)};
  const reset=()=>{ball.position.set(0,BR,SPOT);ball.rotation.set(0,0,0);kk.ready(new THREE.Vector3(0,0,SPOT),Math.PI);
   kp={dive:null,plan:null};kpos.set(0,0,.35);keeper.obj.position.copy(kpos);keeper.obj.rotation.set(0,0,0);keeper.play('idle',.1);keeper.rate=12;setPose(keeper,'gkSet',1,true);
-  if(!S.frameShot(new THREE.Vector3(-.6,0,SPOT+1.2),[new THREE.Vector3(-3.66,2.44,0),new THREE.Vector3(3.66,2.44,0),new THREE.Vector3(0,.2,0)],{side:.6,look:.6,hmin:1.5,hmax:3.2,dmin:2.5})){camera.position.set(1.3,1.8,SPOT+5.4);camera.lookAt(-.1,1.45,0)}back.geometry.attributes.position.array.set(back0);back.geometry.attributes.position.needsUpdate=true;bulge=null;tick();const lean=hist.length>=2?hist.reduce((a,b)=>a+b,0)/hist.length:0;S.tip(Math.abs(lean)>.3?`${K.n} has noticed you like the ${lean<0?'left':'right'}. Drag to aim, let go to lock it in`:'Drag to aim · let go to lock it in')};
+  if(!S.frameShot(new THREE.Vector3(-.97,0,SPOT+2.35),[new THREE.Vector3(-3.66,2.44,0),new THREE.Vector3(3.66,2.44,0),new THREE.Vector3(0,.2,0)],{side:camera.aspect<.9?1.15:.6,look:.6,hmin:camera.aspect<.9?2.3:1.5,hmax:3.4,dmin:2.5})){camera.position.set(1.3,1.8,SPOT+5.4);camera.lookAt(-.1,1.45,0)}back.geometry.attributes.position.array.set(back0);back.geometry.attributes.position.needsUpdate=true;bulge=null;tick();const lean=hist.length>=2?hist.reduce((a,b)=>a+b,0)/hist.length:0;S.tip(Math.abs(lean)>.3?`${K.n} has noticed you like the ${lean<0?'left':'right'}. Drag to aim, let go to lock it in`:'Drag to aim · let go to lock it in')};
 
  reset();S.call(K.n.toUpperCase(),'gold',`In goal: ${K.d}`);setTimeout(()=>{if(phase==='intro')phase='aim'},1400);setTimeout(()=>SND.whistle(),300);
  // aiming: where the swipe ends, through the camera, onto the plane of the goal
@@ -70,14 +70,16 @@ let aim=new THREE.Vector2(0,1.1),aim0=null,sw0=null,mode=null,held=0;
 const drawPath=()=>{const show=D<.5;dots.visible=show&&(phase==='set'||phase==='aimdrag');if(!dots.visible)return;
  for(let i=0;i<30;i++){const u=i/29,x=lerp(0,aim.x,u),z=lerp(SPOT,0,u),y=BR+(aim.y-BR)*u+Math.sin(u*Math.PI)*.55*(1-u*.3);dotP.set([x,y,z],i*3)}dots.geometry.attributes.position.needsUpdate=true;
  dotM.color.set(Math.abs(aim.x)>GW/2-.35&&aim.y>1.4?'#4ade80':'#ffffff')};
-S.onDown=p=>{if(phase!=='aim'&&phase!=='set')return;sw0=p;aim0=aim.clone();ring.visible=true;
+S.act={down:()=>{if((phase!=='aim'&&phase!=='set'&&phase!=='aimdrag')||mode==='charge')return;sw0=null;phase='set';ring.visible=true;mode='charge';chg.start()},up:()=>{if(mode==='charge'&&!sw0)strike()}};S.pads([{a:'act',label:'STRIKE'}]);
+S.onDown=p=>{if(mode==='charge'||phase!=='aim'&&phase!=='set')return;sw0=p;aim0=aim.clone();ring.visible=true;
  if(phase==='aim'){phase='aimdrag';mode='aim'}else{mode='charge';chg.start()}};
 S.onMove=p=>{if(!sw0)return;const dx=p.x-sw0.x,dy=p.y-sw0.y;
  if(mode==='charge'&&Math.hypot(dx,dy)>16){chg.hide();mode='aim';phase='aimdrag';sw0=p;aim0=aim.clone();return}   // moving means re-aiming
  if(mode==='aim'){aim.set(clamp(aim0.x+dx/p.w*GW*1.1,-GW/2+.12,GW/2-.12),clamp(aim0.y-dy/p.h*GH*2.1,.15,GH-.12));drawPath()}};
 S.onUp=()=>{if(!sw0)return;sw0=null;
  if(mode==='aim'){mode=null;phase='set';drawPath();S.tip('Hold anywhere to strike · let go in the green');return}
- if(mode!=='charge')return;mode=null;const v=chg.stop();dots.visible=false;ring.visible=false;
+ if(mode==='charge')strike()};
+const strike=()=>{mode=null;const v=chg.stop();dots.visible=false;ring.visible=false;
  const mid=(GZ[0]+GZ[1])/2,perfect=Math.abs(v-mid)<PF,good=v>=GZ[0]&&v<=GZ[1],over=v>GZ[1],chip=v<.32&&aim.y>1.15;
  // where it actually goes, with no dice: a green strike goes exactly where you aimed; soft drifts in toward the keeper
  // (by how soft it was); overhit rises and drifts wide (by how much too hard)
@@ -114,7 +116,8 @@ S.onUp=()=>{if(!sw0)return;sw0=null;
   if(!kp.dive)return segD(x,y,o.x,0,o.x,2.25*K.reach)<R+.15;
   const d=kp.dive,k=clamp(d.t/d.dur,0,1),dir=new THREE.Vector2(d.x-d.x0,d.y-.9+.001).normalize();const hx=o.x,hy=o.y+.9;
   const L=lerp(.6,1.25,k)*K.reach;return segD(x,y,hx-dir.x*.7,hy-dir.y*.7,hx+dir.x*L,hy+dir.y*L)<R+.12};
- S.onFrame=(dt,t)=>{keeper.update(dt);kicker.update(dt);fans.update(t,dt);ledT.offset.x=(t*.04)%1;ring.position.x=lerp(ring.position.x,aim.x,Math.min(1,dt*16));ring.position.y=lerp(ring.position.y,aim.y,Math.min(1,dt*16));if(phase==='set'||phase==='aimdrag'){ring.visible=true;ring.material.opacity=.7+.3*Math.sin(t*6)}
+ S.onFrame=(dt,t)=>{keeper.update(dt);kicker.update(dt);{const a=S.axis();if((a.x||a.y)&&mode!=='charge'&&(phase==='aim'||phase==='set')){if(phase==='aim'){phase='set';S.tip('Hold space to strike · let go in the green')}aim.set(clamp(aim.x+a.x*dt*2.9,-GW/2+.12,GW/2-.12),clamp(aim.y+a.y*dt*1.7,.15,GH-.12));drawPath()}}
+  fans.update(t,dt);ledT.offset.x=(t*.04)%1;ring.position.x=lerp(ring.position.x,aim.x,Math.min(1,dt*16));ring.position.y=lerp(ring.position.y,aim.y,Math.min(1,dt*16));if(phase==='set'||phase==='aimdrag'){ring.visible=true;ring.material.opacity=.7+.3*Math.sin(t*6)}
   if(window.__bfs3dAuto&&phase==='aim'&&!shot)launch((n%2?1:-1)*2.9,1.9,.9,0);   // test hook
   if(!kp.plan&&!shot&&phase!=='done')kp.plan=decide();   // his plan for this kick (made fresh after every reset)
   if(!shot||!shot.launched){if(!kp.dive){const P=kp.plan,tl=P&&P.guess?P.tell*(.32-D*.12):0;      // the tell: weight shifted toward his side
@@ -140,11 +143,11 @@ S.onUp=()=>{if(!sw0)return;sw0=null;
      if(res==='goal'){goals++;streak++;S.combo(streak,streak);S.haptic([30,30,60]);const corner=Math.abs(shot.tx)>2.6&&shot.ty>1.6;if(shot.chip){SND.cheer(1.4);fans.cheer(1);S.call('THE CHIP!','gold','Cheeky. He went early');S.confetti(new THREE.Vector3(shot.tx,shot.ty,-.5),150);S.slowmo(.3,.8);bulge={x:shot.tx,y:shot.ty,a:.9}}else{SND.cheer(1.2);fans.cheer(1);S.call(corner?'TOP BINS!':'GOAL!','good',corner?'Unstoppable':shot.g&&Math.sign(shot.g.x)!==Math.sign(shot.tx)?'Sent him the wrong way':'');S.confetti(new THREE.Vector3(shot.tx,shot.ty,-.5),150);S.slowmo(.3,.8);bulge={x:shot.tx,y:shot.ty,a:.9}}}
      else if(res==='save'){streak=0;S.combo(0);S.haptic(80);SND.groan();SND.thud();fans.cheer(.4);S.call('SAVED!','bad',shot.g?(kp.plan&&kp.plan.bluff?'He leaned one way and went the other':`He guessed ${Math.sign(shot.g.x)<0?'left':'right'}. Watch his hips`):(Math.abs(shot.tx)>2.2?'He waited and got there. Strike it harder, at the top of the green':'He waited and reacted. Go closer to the corners'));S.shake(.06)}
      else if(res==='post'){streak=0;S.combo(0);S.haptic([40,20,40]);SND.post();SND.groan();S.call('OFF THE POST!','bad','So close')}
-     else{streak=0;S.combo(0);SND.groan();S.call(res==='over'?'OVER THE BAR':'WIDE','bad',res==='over'?'Swipe a little slower':'Aim inside the posts')}tick()}
+     else{streak=0;S.combo(0);SND.groan();S.call(res==='over'?'OVER THE BAR':'WIDE','bad',res==='over'?'Let go a touch earlier':'Aim inside the posts')}tick()}
     if(res==='goal'&&k>1)ball.position.z=Math.max(-1.85,ball.position.z-dt*6);
     if(res&&res!=='goal'&&(k>1||res==='save'))ball.position.addScaledVector(new THREE.Vector3(res==='save'?Math.sign(shot.tx-kpos.x||1)*2:0,res==='over'?1:0,res==='post'?3:res==='save'?4:-6),dt);
     if(res&&!shot.mood&&kk.done&&t-resT>.35){shot.mood=1;kicker.rate=7;setPose(kicker,res==='goal'?'celebrate':'despair',1)}
-    if(res&&t-resT>1.9){shot=null;res=null;n++;if(n>=5){finish();return}phase='aim';reset()}}}
+    if(res&&t-resT>1.9){const m=res!=='goal';shot=null;res=null;if(!S.again(m))n++;if(n>=5){finish();return}phase='aim';reset()}}}
   // the dive
   // d.x is how far he gets (the save is judged on that); his hands go to where the ball will be, and his body follows them:
   // a step to load, the push, stretched out flat in the air, then down on his side and a slide on the grass

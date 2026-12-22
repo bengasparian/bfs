@@ -4,7 +4,7 @@
 // Real sizes: uprights 18 feet 6 inches apart, a 10-foot crossbar; the kick is the line of scrimmage plus 17 yards.
 import {THREE,stage,lvD,player,setPose,kicking,crowd,seatMat,turfMat,blades,nightSky,glare,canvasTex,noise,SND,clamp,lerp,ease,rand} from './core.js';
 const YD=.9144,G=9.81,KD=.005,VMAX=28.5,HALF=2.82,BAR=3.05,UP=10.7;
-const DIST=[25,32,38,43,47,51,55,60],VAL=[8,10,11,12,13,14,15,17];
+const DIST0=[25,32,38,43,47,51,55,60],VAL=[8,10,11,12,13,14,15,17];
 function field(){return canvasTex(1536,2048,(c,w,h)=>{const s=w/48.8,X=m=>(m+24.4)*s,Z=m=>m*s;      // x -24.4..24.4 m, z 0 (the end line) .. 65 m
  for(let i=0;i<14;i++){c.fillStyle=i%2?'#40692d':'#4a7634';c.fillRect(0,Z(9.144+(i-1)*4.572),w,4.572*s)}
  c.fillStyle='#1e3a8a';c.fillRect(0,0,w,Z(9.144));noise(c,w,h,.07,70000,'10,40,10');
@@ -23,8 +23,8 @@ export async function start(el,done,hud){
  const key=new THREE.DirectionalLight('#fff6e4',2.5);key.position.set(15,30,45);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-20,right:20,top:25,bottom:-50,near:1,far:120});key.shadow.bias=-.0004;scene.add(key);
  // the stands on three sides, the roof and its lights, a ribbon board
  const tier=seatMat(80,'#1c3474'),tier2=seatMat(90,'#1c3474');const rows=[];
- for(let r=0;r<13;r++){const y=1.8+r*.95;const a=new THREE.Mesh(new THREE.BoxGeometry(80,.95,1.3),tier);a.position.set(0,y-.47,-10-r*1.3);scene.add(a);rows.push({n:95,at:t=>new THREE.Vector3(lerp(-38,38,t),y,-10-r*1.3)});
-  for(const sx of [-1,1]){const b=new THREE.Mesh(new THREE.BoxGeometry(90,.95,1.3),tier2);b.rotation.y=-sx*Math.PI/2;b.position.set(sx*(30+r*1.3),y-.47,35);scene.add(b);rows.push({n:70,face:-sx*Math.PI/2,at:t=>new THREE.Vector3(sx*(30+r*1.3),y,lerp(-8,80,t))})}}
+ for(let r=0;r<13;r++){const y=1.8+r*.95;const a=new THREE.Mesh(new THREE.BoxGeometry(80,.95,1.3),tier);a.position.set(0,y-.47,-10-r*1.3);scene.add(a);rows.push({n:118,at:t=>new THREE.Vector3(lerp(-38,38,t),y,-10-r*1.3)});
+  for(const sx of [-1,1]){const b=new THREE.Mesh(new THREE.BoxGeometry(90,.95,1.3),tier2);b.rotation.y=-sx*Math.PI/2;b.position.set(sx*(30+r*1.3),y-.47,35);scene.add(b);rows.push({n:84,face:-sx*Math.PI/2,at:t=>new THREE.Vector3(sx*(30+r*1.3),y,lerp(-8,80,t))})}}
  const fans=crowd(scene,rows,{dim:.2,pal:['#1e3a8a','#f8fafc','#1e3a8a','#facc15','#dc2626','#111827','#1e3a8a']});
  const lampM=new THREE.MeshBasicMaterial({color:'#fffdf0'});for(let i=-9;i<=9;i++){const l=new THREE.Mesh(new THREE.BoxGeometry(2.6,.3,.5),lampM);l.position.set(i*4.4,19.6,-30.5);scene.add(l)}
  for(const sx of [-1,1])for(let i=0;i<10;i++){const l=new THREE.Mesh(new THREE.BoxGeometry(.5,.3,2.6),lampM);l.position.set(sx*51,19.6,-4+i*9);scene.add(l)}
@@ -51,9 +51,9 @@ export async function start(el,done,hud){
  scene.add(kicker.obj,holder.obj);holder.play('idle');const kk=kicking(kicker);
  const _kh=new THREE.Vector3(0,1.95,0),_kp=a=>[a.obj.position,a.obj.position.clone().add(_kh)];S.keep=()=>kick&&kick.launched?[]:[].concat(_kp(kicker),_kp(holder)).filter(Boolean);   // keep the players on screen
  const line=[];for(let k=0;k<10;k++){const def=k>=5;const a=await player('football',def?'#b91c1c':'#1e3a8a',def?'#f8fafc':'#facc15',def?[90,94,97,55,99][k-5]:[62,55,71,64,78][k],'','football_far');scene.add(a.obj);a.play('idle');line.push({a,def,dx:(k%5-2)*.95+(def?.42:0),k:k%5})}
- const LV=await S.intro({id:'fg',sport:'Football',title:'Field Goal Challenge',how:['Eight kicks, from 25 to 60 yards, off the hashes and the middle.','Step 1: drag left or right to set the ring on the posts. Read the ribbons on the uprights and aim into the wind (the dotted line shows the flight at the lower levels). Let go to lock it.','Step 2: hold anywhere to swing. Let go in the green: it starts at just enough leg, and the top of it is a PERFECT kick. Into the red you overswing and hook it.','Step 3: the accuracy needle sweeps. Tap as it crosses the middle line: early hooks it left, late pushes it right. It moves faster on longer kicks and higher levels.']}),D=lvD(LV);
+ const LV=await S.intro({id:'fg',sport:'Football',title:'Field Goal Challenge',how:['Eight kicks, from 25 to 60 yards, off the hashes and the middle.','Step 1: drag left or right to set the ring on the posts. Read the ribbons on the uprights and aim into the wind (the dotted line shows the flight at the lower levels). Let go to lock it.','Step 2: hold anywhere to swing. Let go in the green: it starts at just enough leg, and the top of it is a PERFECT kick. Into the red you overswing and hook it.','Step 3: the accuracy needle sweeps. Tap as it crosses the middle line: early hooks it left, late pushes it right. It moves faster on longer kicks and higher levels.','From Pro up the play clock runs. Let it reach zero and it is delay of game: five yards back.'],keys:[['← →','aim'],['Space','hold and let go for power, tap for accuracy']],touch:'The KICK button does steps 2 and 3, so your left thumb can keep aiming.'}),D=lvD(LV);
  let i=0,pts=0,makes=0,long=0,phase='intro',kick=null,res=null,resT=0,wind=null,spot=null;
- const tick=()=>{hud(`Kick ${Math.min(i+1,8)}/8 · ${pts} pts`);S.bug(`${DIST[Math.min(i,7)]} YARDS · ${['MIDDLE','LEFT HASH','RIGHT HASH'][spot?spot.h:0]}`,`${pts} PTS`)};
+ const DIST=[...DIST0];const tick=()=>{hud(`Kick ${Math.min(i+1,8)}/8 · ${pts} pts`);S.bug(`${DIST[Math.min(i,7)]} YARDS · ${['MIDDLE','LEFT HASH','RIGHT HASH'][spot?spot.h:0]}`,`${pts} PTS`)};
  const windTxt=w=>{if(w.mph<1)return 'No wind';const ang=Math.atan2(w.x,-w.z)*180/Math.PI;const dir=Math.abs(ang)<30?'in your face':Math.abs(ang)>150?'at your back':ang>0?'left to right':'right to left';return `Wind ${w.mph} mph ${dir}`};
  // the holder: down on his right knee, left foot planted, one finger on top of the ball
  const HOLD={Spine:[.05,.62,.80],RightUpLeg:[-.12,-1,.06],RightLeg:[0,-.16,-1],LeftUpLeg:[.16,-.10,1],LeftLeg:[.02,-1,-.10],hR:[.06,.36,.50],hL:[.17,.40,.42],eR:[-1,-.1,-.3],eL:[1,.1,-.2],gR:.45,gL:.4,Head:[0,1,.5]};
@@ -64,8 +64,11 @@ export async function start(el,done,hud){
   line.forEach(L=>{L.a.obj.position.set(spot.x+L.dx,0,spot.z-(L.def?7.7:6.6));L.a.obj.rotation.y=L.def?0:Math.PI;L.a.rate=60;setPose(L.a,'threePoint',1,true);L.a.play('idle');L.jump=null});
   ball.position.set(spot.x,.145,spot.z);ball.rotation.set(-1.42,0,0);trN=0;trail.visible=false;
   // the kick camera: low, just behind the kicker, looking over his shoulder at the posts
-  {const ph=camera.aspect<.9;S._dolly=0;camera.position.set(spot.x*.93+(ph?.55:1.15),ph?2.15:1.95,spot.z+(ph?6.4:5.7));camera.lookAt(spot.x*.35+(ph?0:.1),lerp(ph?3.4:2.9,ph?4.6:4.2,i/7),0)}tick();S.tip(i===0?'Drag left or right to aim into the wind · let go to lock it':windTxt(wind))};
- setup();S.call(`${DIST[0]} YARDS`,'gold','Eight kicks. Make them all.');setTimeout(()=>{phase='aim'},900);
+  {const ph=camera.aspect<.9;S._dolly=0;camera.position.set(spot.x*.93+(ph?.55:1.15),ph?2.15:1.95,spot.z+(ph?6.4:5.7));camera.lookAt(spot.x*.35+(ph?0:.1),lerp(ph?3.4:2.9,ph?4.6:4.2,i/7),0)}tick();if(phase==='aim')playClock();S.tip(i===0?'Drag left or right to aim into the wind · let go to lock it':windTxt(wind))};
+ // from Pro up the play clock runs. Let it hit zero and it's delay of game: five yards back, like the real rule (once a kick)
+ let flag=-1;const delay=()=>{if(phase==='acc'||mode==='charge'||kick||flag===i)return;flag=i;DIST[i]+=5;S.call('DELAY OF GAME','bad',`Five yards back: now ${DIST[i]}`);SND.whistle();phase='aim';aimX=0;mode=null;sw0=null;ring.visible=false;dots.visible=false;setup()};
+ const playClock=()=>{if(D>0&&flag!==i&&DIST[i]<60)S.clock(lerp(16,8,D),delay,'PLAY CLOCK')};
+ setup();S.call(`${DIST[0]} YARDS`,'gold','Eight kicks. Make them all.');setTimeout(()=>{phase='aim';playClock()},900);
  const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),0),hit=new THREE.Vector3();
  const toGoal=p=>{ray.setFromCamera(new THREE.Vector2(p.x/p.w*2-1,-(p.y/p.h)*2+1),camera);return ray.ray.intersectPlane(plane,hit)?hit.clone():null};
 // controls, in two calm steps: 1) drag left or right to set the ring on the posts (aim into the wind; at the lower levels a dotted
@@ -85,13 +88,16 @@ const drawPath=()=>{dots.visible=D<.5&&(phase==='set'||phase==='aimdrag');if(!do
  dots.geometry.setDrawRange(0,n_);dots.geometry.attributes.position.needsUpdate=true;const end=flight(pw,aimX);dotM.color.set(end&&Math.abs(end.x)<HALF-.3&&end.y>BAR?'#4ade80':'#ffffff')};
 let lastCurl=0;const launch=(tx,pw,curl=0)=>{lastCurl=curl;const v=VK()*Math.min(pw,1),la=39*Math.PI/180,yaw=Math.atan2(tx-spot.x,spot.z)-(pw>1?(pw-1)*.5:0);
  kick={p:new THREE.Vector3(spot.x,.15,spot.z),v:new THREE.Vector3(Math.sin(yaw)*Math.cos(la)*v,Math.sin(la)*v,-Math.cos(yaw)*Math.cos(la)*v),curl,t:-kk.lead,launched:false,crossed:false,pw};phase='run';kk.go();S.tip('')};
-S.onDown=p=>{if(phase==='acc'){accDone();return}if(phase!=='aim'&&phase!=='set')return;sw0=p;aim0=aimX;ring.visible=true;need=needPw();
- if(phase==='aim'){phase='aimdrag';mode='aim';drawPath()}else{mode='charge';const top=1;chg.zones([[clamp(need,0,.99),top,'green'],[top-.04,top,'green'],[1,1.15,'red']]);chg.start()}};
+const swingStart=()=>{if(phase!=='aim'&&phase!=='set')return;S.clock(0);need=needPw();phase='set';mode='charge';ring.visible=true;const top=1;chg.zones([[clamp(need,0,.99),top,'green'],[top-.04,top,'green'],[1,1.15,'red']]);chg.start()};
+S.act={down:()=>{if(phase==='acc')accDone();else{sw0=null;swingStart()}},up:()=>{if(mode==='charge'&&!sw0)swingEnd()}};S.pads([{a:'act',label:'KICK'}]);
+S.onDown=p=>{if(phase==='acc'){accDone();return}if(mode==='charge')return;if(phase!=='aim'&&phase!=='set')return;sw0=p;aim0=aimX;ring.visible=true;need=needPw();
+ if(phase==='aim'){phase='aimdrag';mode='aim';drawPath()}else swingStart()};
 S.onMove=p=>{if(!sw0)return;if(mode==='charge'&&Math.abs(p.x-sw0.x)+Math.abs(p.y-sw0.y)>16){chg.hide();mode='aim';phase='aimdrag';sw0=p;aim0=aimX;return}
  if(mode==='aim'){aimX=clamp(aim0+(p.x-sw0.x)/p.w*7,-6,6);drawPath()}};
 S.onUp=()=>{if(!sw0)return;sw0=null;
  if(mode==='aim'){mode=null;phase='set';drawPath();S.tip('Hold anywhere to kick · let go in the green');return}
- if(mode!=='charge')return;mode=null;const v=chg.stop();ring.visible=false;dots.visible=false;const pw=v;
+ if(mode==='charge')swingEnd()};
+const swingEnd=()=>{mode=null;const v=chg.stop();ring.visible=false;dots.visible=false;const pw=v;
  if(pw<need)S.grade(need-pw>.08?'WAY SHORT':'JUST SHORT','bad','Hold a little longer');else if(pw>1)S.grade(pw>1.06?'HOOKED IT':'OVERSWUNG','bad','Let go before the red');
  else if(pw>=.96)S.grade('PERFECT LEG','perfect','Every yard you had');else S.grade('GOOD LEG','good','Enough to get there');
  // step 3, accuracy (like Madden): the needle sweeps, tap as it crosses the middle. Off-centre hooks it (left) or pushes it (right)
@@ -114,6 +120,7 @@ const accDone=()=>{const e=acc.stop();const g=acc.green;let curl,tx=aimX;
  S.onFrame=(dt,t)=>{kicker.update(dt);holder.update(dt);line.forEach(L=>L.a.update(dt));fans.update(t,dt);ribT.offset.x=(t*.03)%1;
   if(phase==='acc'&&acc.on&&S.t-acc.t0>1.8)accDone();
   if(window.__bfs3dAuto&&phase==='aim'&&!kick)launch(-wind.x*.09*spot.z/20,Math.min(1,needPw()+.05));   // test hook
+  {const ax=S.axis().x;if(ax&&mode!=='charge'&&(phase==='aim'||phase==='set')){if(phase==='aim'){phase='set';need=needPw();S.tip('Hold space to kick · let go in the green')}ring.visible=true;aimX=clamp(aimX+ax*dt*2.6,-6,6);drawPath()}}
   ring.position.set(lerp(ring.position.x,aimX,Math.min(1,dt*14)),BAR+1.6,.05);
   const ws=Math.min(1,wind.mph/18),wy=Math.atan2(-wind.z,wind.x);flags.forEach(F=>{F.m.rotation.y=wy;const P=F.m.geometry.attributes.position;for(let k=0;k<P.count;k++){const x=F.p0[k*3];P.setY(k,F.p0[k*3+1]-x*(1-ws)*.8);P.setZ(k,Math.sin(t*(6+ws*10)-x*6)*.08*x*(.3+ws))}P.needsUpdate=true});
   const WP=wind3.geometry.attributes.position;for(let k=0;k<WN;k++){let x=WP.getX(k)+wind.x*dt*1.2,z=WP.getZ(k)+wind.z*dt*1.2;if(x>26)x-=52;if(x<-26)x+=52;if(z>62)z-=68;if(z<-6)z+=68;WP.setX(k,x);WP.setZ(k,z)}WP.needsUpdate=true;wind3.material.opacity=.08+ws*.4;
@@ -135,8 +142,8 @@ const accDone=()=>{const e=acc.stop();const g=acc.green;let curl,tx=aimX;
     if(trN<TR){trP.set([kick.p.x,kick.p.y,kick.p.z],trN*3);trN++;trail.geometry.setDrawRange(0,trN);trail.geometry.attributes.position.needsUpdate=true;trail.visible=true}
     line.forEach(L=>{if(L.def&&L.jump!=null){L.jump+=dt;L.a.obj.position.y=Math.max(0,Math.sin(clamp(L.jump*5.2,0,Math.PI))*.62);if(L.jump*5.2>Math.PI&&!L.a.ground){L.a.ground=true;L.a.rate=8;setPose(L.a,'block',1)}}});
     const cz=Math.max(kick.p.z+9,9),cp=new THREE.Vector3(kick.p.x*.6,Math.max(2.2,kick.p.y*.55+1.5),cz);camera.position.lerp(cp,dt*1.6);camera.lookAt(lerp(kick.p.x,0,.5),Math.max(3.5,kick.p.y*.7),Math.min(kick.p.z-6,0));
-    if(!res&&!kick.crossed&&(kick.t>6||kick.p.y<=.1&&kick.t>.5))fail('NO GOOD',kick.pw<.95?'Short. Swipe faster for more leg':'It died in the wind')}
+    if(!res&&!kick.crossed&&(kick.t>6||kick.p.y<=.1&&kick.t>.5))fail('NO GOOD',kick.pw<.95?'Short. Hold a little longer for more leg':'It died in the wind')}
    if(res&&!kick.mood&&kk.done&&S.t-resT>.3){kick.mood=1;kicker.rate=7;setPose(kicker,res==='good'?'celebrate':'despair',1)}
-   if(res&&S.t-resT>2.2){kick=null;res=null;i++;if(i>=8){finish();return}phase='aim';aimX=0;setup()}}};
+   if(res&&S.t-resT>2.2){const m=res==='miss';kick=null;res=null;if(!S.again(m))i++;if(i>=8){finish();return}phase='aim';aimX=0;setup()}}};
  const finish=()=>{phase='done';setTimeout(()=>{const sc=Math.min(100,pts);S.stop();done(S.pay(LV,sc),`${makes} of 8 field goals${makes===8?', a perfect day':''}${makes?`, long of ${long} yards`:''}.`+S.record('fg',LV,sc))},800)};
  return {stop:()=>S.stop()}}
