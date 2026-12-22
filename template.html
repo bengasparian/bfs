@@ -718,7 +718,7 @@ async function memberWipe(uid){const me=await fsGet('profiles/'+uid).catch(()=>n
  const mine_=async(coll,path,parent='',own=true)=>{try{for(let k=0;k<20;k++){const L=await fsQuery(parent,{from:[{collectionId:coll}],...(own?{where:{fieldFilter:{field:{fieldPath:'uid'},op:'EQUAL',value:{stringValue:uid}}}}:{}),limit:400},!own);if(!L.length)break;await fsCommit(L.map(x=>wDel(path+x._id)));if(L.length<400)break}}catch(e){console.warn('delete '+coll,e)}};
  await mine_('posts','posts/');await mine_('follows','follows/');await mine_('p',`picks/${uid}/p/`,'picks/'+uid,false);
  const wk=Math.floor((Date.now()+2592e5)/6048e5),W=[];for(let w=Math.max(2960,wk-400);w<=wk;w++)W.push(wDel(`weeks/${w}/pts/${uid}`));G.push(W);
- G.push(['ft','pk','hr','fg','so','fd','hl','gp','tr','gr','spin','ps','qb','gk'].map(g=>wDel(`best/${g}/s/${uid}`)));
+ G.push(['ft','pk','hr','fg','so','fd','hl','gp','tr','gr','spin','ps','qb','gk','bb','dr'].map(g=>wDel(`best/${g}/s/${uid}`)));
  const D_=[];for(let k=0;k<150;k++){const d=new Date(Date.now()-k*864e5).toLocaleDateString('en-CA',{timeZone:'America/New_York'});['ppr','half','std'].forEach(f=>D_.push(wDel(`daily/${d}_${f}/scores/${uid}`)))}G.push(D_);
  G.push([wDel('profiles/'+uid)].concat(me&&me.uname?[wDel('usernames/'+me.uname)]:[]));
  for(const w of G)await fsCommit(w).catch(e=>console.warn('delete',e))}

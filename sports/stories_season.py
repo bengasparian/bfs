@@ -1,21 +1,28 @@
 """Daily season stories: one a day for every league in season, about the season rather than last night's game.
 
-Four kinds take turns (each league is on a different one each day, so the feed always has a mix):
+Five kinds take turns (each league is on a different one each day, so the feed always has a mix):
   ladder  - where every team stands: the tiers by BFS Power, who has a record better or worse than their play
   race    - a stat-leader race from the league leaders (a different category each time)
   movers  - who has climbed and who has slipped in BFS Power over the last two weeks
-  awards  - the award ladders (MVP and the rest) as they stand today
-Every number comes straight from the data files the site already shows (data/<league>.json, data/leaders.json).
+  awards  - the award races (MVP and the rest) as they stand today
+  best    - the player power rankings: the ten best players, a position, the best young players, who is playing above or below his level,
+            or which team has the most top players (a different one each time)
+Every number comes straight from the data files the site already shows (data/<league>.json, data/leaders.json, data/pr_<league>.json).
 """
 import datetime, hashlib, re
 from .stories_more import pick, f1, nm
 
 LEAGUE = {"nba": "NBA", "wnba": "WNBA", "nhl": "NHL", "mlb": "MLB", "ncaam": "college basketball", "ncaaf": "college football", "nfl": "NFL",
           "epl": "Premier League", "laliga": "La Liga", "bund": "Bundesliga", "seriea": "Serie A", "ligue1": "Ligue 1", "mls": "MLS", "ucl": "Champions League"}
-DULL = re.compile(r"kick|punt|return|fumble|penalt|turnover|foul|minutes|games played|offside|card", re.I)   # not a race anyone follows
+DULL = re.compile(r"kick|punt|return|fumble|interception yards|penalt|turnover|foul|minutes|games played|offside|card", re.I)   # not a race anyone follows
 UNIT = {"nba": "points", "wnba": "points", "nhl": "goals", "mlb": "runs", "ncaam": "points", "ncaaf": "points", "nfl": "points"}
 COURT = {"nba": "court", "wnba": "court", "ncaam": "court", "nhl": "rink", "mlb": "field", "nfl": "field", "ncaaf": "field"}
-KINDS = ["ladder", "race", "movers", "awards"]
+KINDS = ["ladder", "race", "movers", "awards", "best"]
+
+DONE = {}                                         # {story id without its date: the last day it ran}, from the stories already on the site
+def ran(base, day, gap=6):
+    """was this very topic covered in the last `gap` days? (today's own story doesn't count: every run of the day writes the same one)"""
+    d = DONE.get(base); return bool(d) and 0 < (day - d).days <= gap
 
 def kind_today(sport, day):
     """each league on a different kind each day"""
@@ -25,7 +32,7 @@ def kind_today(sport, day):
 def unit1(sport, x):
     u = UNIT[sport]; d = 1 if u == "points" else 2; return f"{x:.{d}f} {u if abs(round(x, d)) != 1 else u[:-1]}"
 
-THE = {"ncaam": "college basketball", "ncaaf": "college football", "laliga": "La Liga", "seriea": "Serie A", "ligue1": "Ligue 1", "mls": "MLS"}
+THE = {"ncaam": "college basketball", "ncaaf": "college football", "laliga": "La Liga", "seriea": "Serie A", "ligue1": "Ligue 1", "mls": "MLS", "mlb": "MLB"}
 def the_lg(sport): return THE.get(sport) or f"the {LEAGUE.get(sport, sport.upper())}"
 
 def who(sport, m, cap=True):
@@ -91,7 +98,9 @@ def ladder(sport, D, story, NOW):
 def race(sport, LD, story, NOW):
     cats = [c for c in (LD or {}).get("cats") or [] if len(c.get("rows") or []) >= 5 and not DULL.search(c.get("n") or "")]
     if not cats: return None
-    c = cats[NOW.date().toordinal() % min(len(cats), 8)]; R = c["rows"][:8]; key = f"{sport}-race-{c['k']}-{NOW.date()}"
+    cats = [c for c in cats[:8] if not ran(f"{sport}-race-{c['k']}", NOW.date())]
+    if not cats: return None
+    c = cats[NOW.date().toordinal() % len(cats)]; c = {**c, "n": c["n"].replace("3 Points Field Goal Percentage", "3-Point Percentage").replace("Free Throws Percentage", "Free Throw Percentage")}; R = c["rows"][:8]; key = f"{sport}-race-{c['k']}-{NOW.date()}"
     for r in R:
         if r.get("dv") and str(r["dv"]).isdigit() and len(str(r["dv"])) >= 4: r["dv"] = f"{int(r['dv']):,}"
     a, b, cc = R[0], R[1], R[2]; tie = a.get("dv") == b.get("dv")
@@ -146,6 +155,7 @@ def movers(sport, D, story, NOW):
 # ------------------------------------------------------------------ awards
 def awards(sport, LD, story, NOW):
     A = [a for a in (LD or {}).get("awards") or [] if len(a.get("rows") or []) >= 4 and all(r.get("line") and r.get("n") and r.get("tm") for r in a["rows"][:5])]
+    A = [a for a in A if not a.get("final") and not ran(f"{sport}-awards-{a['k']}", NOW.date(), 4)]
     if not A: return None
     a = A[NOW.date().toordinal() % len(A)]; R = a["rows"][:5]; key = f"{sport}-awards-{a['k']}-{NOW.date()}"
     name = re.sub(r"\s*\([^)]*\)", "", a["n"]).replace(" ladder", "").replace(" race", "")
@@ -167,31 +177,142 @@ def awards(sport, LD, story, NOW):
         blocks = [{"p": lede}, {"p": "Chasing: " + "; ".join(f"**{r['n']}** ({r['tm']}), {r.get('dv')}" for r in R[1:5]) + "."}]
     title = (pick(key + "t", f"{name} race: {R[0]['n']} leads at {dv}", f"Who wins {name}? {R[0]['n']} is the favorite at {dv}", f"{R[0]['n']} is out in front for {name}" if gap > .2 else f"The {name} race is wide open") if ch
              else f"{name} race: {R[0]['n']} sets the pace")
+    title = title[:1].upper() + title[1:]
     return story(key, sport, "season", title, f"The top five in the {name} race and the case for each.", blocks, players=[r["id"] for r in R if r.get("id")])
+
+# ------------------------------------------------------------------ the best players
+ONE = {"Guards": "guard", "Forwards": "forward", "Centers": "center", "Goalkeepers": "goalkeeper", "Goalies": "goalie", "Defenders": "defender", "Midfielders": "midfielder", "Quarterbacks": "quarterback", "Running backs": "running back",
+       "Wide receivers": "wide receiver", "Tight ends": "tight end", "Edge rushers": "edge rusher", "Interior linemen": "defensive tackle", "Linebackers": "linebacker", "Cornerbacks": "cornerback", "Safeties": "safety", "Kickers": "kicker", "Defensemen": "defenseman",
+       "Defensive line": "defensive lineman", "Defensive backs": "defensive back", "Starting pitchers": "starting pitcher", "Relief pitchers": "reliever", "Catchers": "catcher", "First base": "first baseman", "Second base": "second baseman", "Third base": "third baseman",
+       "Shortstop": "shortstop", "Left field": "left fielder", "Center field": "center fielder", "Right field": "right fielder", "Designated hitter": "designated hitter"}
+many = lambda o: o[:-3] + "men" if o.endswith("man") else o[:-1] + "ies" if o.endswith("ty") else o + "s"
+WORD = {"pts": "points", "reb": "rebounds", "ast": "assists", "blk": "blocks", "stl": "steals", "ts": "% true shooting", "g": "goals", "a": "assists", "sv": "saves", "gsax": "goals saved above expected", "yds": "yards", "tds": "touchdowns", "td": "touchdowns", "int": "interceptions thrown",
+        "rec": "catches", "tk": "tackles", "tkl": "tackles", "sk": "sacks", "ints": "interceptions", "di": "interceptions", "avg": " average", "hr": "homers", "ops": " OPS", "xer": " expected ERA", "kp": "% strikeouts", "cs": "clean sheets"}
+SHOW = {"nba": ["pts", "reb", "ast", "ts"], "wnba": ["pts", "reb", "ast"], "ncaam": ["pts", "reb", "ast"], "nhl": ["g", "a", "gsax"], "nfl": ["yds", "tds", "int", "rec", "tk", "sk", "ints"], "ncaaf": ["yds", "td", "int", "rec", "tkl", "sk", "di"], "mlb": ["avg", "hr", "ops", "xer", "kp"]}
+
+def best(sport, R, D, story, NOW):
+    P = [p for p in (R or {}).get("players") or [] if p.get("rk")]
+    if len(P) < 60: return None
+    T = (D or {}).get("teams") or {}; G = {g["k"]: g["n"] for g in R["groups"]}; C = {c["k"]: (i, c) for i, c in enumerate(R["cols"])}; P.sort(key=lambda p: p["rk"]); day = NOW.date(); wk = day.toordinal() // len(KINDS)
+    lg = the_lg(sport); one = lambda p: ONE.get(G[p["g"]], G[p["g"]].lower().rstrip("s")); per = " a game" if sport in ("nba", "wnba", "ncaam") else ""; out_ = lambda p: (" He is on injured reserve right now." if p["out"] == "Injured reserve" else " He is on the injured list right now." if p["out"] == "Injured list" else f" He is {p['out'].lower()} right now.") if p.get("out") else ""
+    def line(p):
+        o = []
+        for k in SHOW.get(sport, ["g", "a", "cs", "sv"]):
+            if k not in C: continue
+            i, c = C[k]; v = p["st"][i] if i < len(p["st"]) else None
+            if v is None or k == "kp" and p["g"] not in ("SP", "RP") or c.get("g") and p["g"] not in (list(c["g"]) if sport == "nhl" else c["g"].split(",")) or not v and k not in ("int",): continue
+            x = f"{v:,.{c.get('d', 0)}f}"; x = x[:-2] if k in ("sk", "gsax") and x.endswith(".0") else x; w = WORD[k]; x = x.lstrip("0") if k in ("avg", "ops") else x
+            o.append(f"{x}{w}" if w[0] in " %" else f"{x} {w[:-1] if x == '1' and w.endswith('s') else 'interception thrown' if x == '1' and k == 'int' else 'catch' if x == '1' and k == 'rec' else w}")
+        o = o[:4]
+        if per and "pts" in C and len(o) > 2: return f"{', '.join(o[:2])} and {o[2]}{per}" + (f" on {o[3]}" if len(o) > 3 else "")
+        return ", ".join(o)
+    def tag(p): return f"**{p['n']}** ({p['t']})"
+    te = [v for v in ((R.get("test") or {}).get("pos") or {}).values() if v.get("last") is not None and v.get("r") is not None and v.get("n")]; wn = sum(v["n"] for v in te) or 1
+    better = R.get("test", {}).get("kind") == "next" and sum(v["r"] * v["n"] for v in te) / wn > sum(v["last"] * v["n"] for v in te) / wn + .005      # did it beat last season's number at calling the next one?
+    why = {"p": "What the rating means: how good a player is, not what he is paid or what he is worth in fantasy. This season counts most, earlier ones count less, and a player with little playing time is held closer to an ordinary one until he proves it. " + ("Every position is on one scale: " if R.get("one_scale") else "Players are measured against the regulars at their own position: ") + f"72 is an average regular, about 80 is one step better, 86 two steps and 91 three. The full list is on the {L_(sport)} page, under Player rankings."}
+    bars = lambda L, k="o", ti="", note="": {"chart": {"type": "bars", "title": ti, "y": "BFS player rating" if k in ("o", "s") else "players", "of": "player" if k in ("o", "s") else "team", "bars": [{"x": last(p, L), "v": p[k], "hi": i == 0, "tip": f"{p['n']} ({p['t']}) {p[k]}"} for i, p in enumerate(L)], **({"note": note} if note else {})}}
+    base = lambda p: p["n"] if sport in SOC else re.sub(r"\s+(Jr\.?|Sr\.?|II|III|IV)$", "", p["n"]).split(" ")[-1]
+    last = lambda p, L: base(p) if sum(base(q) == base(p) for q in L) == 1 else p["n"][0] + ". " + base(p)
+    NUMS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"]; wd = lambda i, cap=True: (NUMS[i] if cap else NUMS[i].lower()) if i <= 10 else str(i)
+    AND = lambda L: L[0] if len(L) == 1 else ", ".join(L[:-1]) + " and " + L[-1]
+    def top():
+        A = P[:10]; a, b = A[0], A[1]; g = a["o"] - b["o"]; s = {}
+        for p in A: s[p["g"]] = s.get(p["g"], 0) + 1
+        m = max(s, key=s.get); ln = line(a)
+        lede = pick(f"{sport}{day}b", f"If you could borrow one player for one game in {lg}, BFS's rankings say to take {tag(a)}.", f"The best player in {lg} right now, by BFS's numbers, is {tag(a)}.", f"{tag(a)} sits on top of BFS's {LEAGUE[sport]} player rankings.") + \
+            f" He rates {a['o']:.1f}, " + ("a clear step ahead of" if g >= 1.5 else "just ahead of") + f" {tag(b)} at {b['o']:.1f}." + (f" The season so far: {ln}." if ln else "") + out_(a)
+        cold = [p for p in A if p.get("rks") and p["rks"] > max(30, len(P) // 12)]; hot = [p for p in A if p.get("rks") and p["rks"] <= p["rk"] and p is not a][:2]
+        body = [{"p": "The rest of the ten: " + "; ".join(f"{p['rk']}. {tag(p)}, {one(p)}, {p['o']:.1f}" for p in A[1:]) + "."}]
+        if hot: body.append({"p": f"{' and '.join(tag(p) for p in hot)} {'has' if len(hot) == 1 else 'have'} backed it up this year: on this season's play alone {'he ranks' if len(hot) == 1 else 'they rank'} {' and '.join('No. ' + str(p['rks']) for p in hot)}."})
+        if cold: body.append({"p": f"{tag(cold[0])} is here on his whole record. On this season alone he would be No. {cold[0]['rks']}, and if that keeps up he won't stay in the ten."})
+        body.append({"p": f"{wd(s[m])} of the ten are {many(ONE.get(G[m], G[m].lower()))}."} if s[m] >= 4 else {"p": f"No position owns the list: the ten come from {wd(len(s), False)} different ones."} if len(s) >= 4 else {"p": ""})
+        return "top", pick(f"{sport}{day}bt", f"The ten best players in {lg} right now", f"{a['n']} and the nine behind him: {lg}'s best players today", f"Who is the best player in {lg}? BFS says {a['n']}"), "BFS's player rankings, and what this season has done to them.", [{"p": lede}, *[b_ for b_ in body if b_["p"]], bars(A, "o", f"The ten best players in {lg}", ""), why], A
+    def pos():
+        L = [g["k"] for g in R["groups"] if g.get("ov") and sum(p["g"] == g["k"] for p in P) >= 12 and g["k"] not in ("K", "DH")]
+        if len(L) < 2: return None
+        k = L[(wk // 5) % len(L)]; A = [p for p in P if p["g"] == k][:8]; a, b, c = A[:3]; o1 = one(a); n = many(o1)
+        S_ = sorted((p for p in P if p["g"] == k and p.get("rps")), key=lambda p: p["rps"])[:1]
+        lede = pick(f"{sport}{k}{day}", f"The best {o1} in {lg}? BFS's rankings have {tag(a)} at {a['o']:.1f}, with {tag(b)} ({b['o']:.1f}) and {tag(c)} ({c['o']:.1f}) next.", f"Ask BFS for the best {o1} in {lg} and the answer is {tag(a)}, rated {a['o']:.1f}. {tag(b)} is second at {b['o']:.1f} and {tag(c)} third at {c['o']:.1f}.") + out_(a)
+        ps = [f"{tag(p)}: {line(p)}" for p in A[:5] if line(p)]
+        body = [{"p": lede}] + ([{"p": "What they've done this season. " + ". ".join(ps) + "."}] if len(ps) >= 3 else []) + [{"p": f"Next in line: " + "; ".join(f"{tag(p)} {p['o']:.1f}" for p in A[3:]) + "."}]
+        if S_ and S_[0] is not a: x = S_[0]; body.append({"p": f"Go by this season alone and the answer changes: {tag(x)} has played the best of anyone at the position, though his full record puts him No. {x['rp']}."})
+        elif S_: body.append({"p": f"It isn't just reputation. {a['n']} is also No. 1 at the position on this season's play alone."})
+        return "pos-" + k, pick(f"{sport}{k}t{day}", f"Ranking {lg}'s best {n}: {a['n']} is No. 1", f"Who is the best {o1} in {lg}? {a['n']} leads the list", f"The best {n} in {lg}, in order"), f"The top eight {n} by BFS player rating, and who is pushing them.", body + [bars(A, "o", f"The best {n} in {lg}"), why], A
+    def young():
+        lim = {"nba": 23, "nhl": 23, "nfl": 24, "mlb": 25, "wnba": 25}.get(sport); A = [p for p in P if lim and p.get("age") and p["age"] <= lim][:8]
+        if len(A) < 8: return None
+        a = A[0]; up = [p for p in A if p["rk"] <= 25]
+        lede = f"Nobody {lim} or younger in {lg} is better than {tag(a)}. He is {a['age']}, he rates {a['o']:.1f}, and he is already No. {a['rk']} among all players." + (f" This season: {line(a)}." if line(a) else "") + out_(a)
+        return "young", pick(f"{sport}{day}y", f"The best {lim}-and-under players in {lg}", f"{a['n']} leads {lg}'s next wave", f"{lg[:1].upper() + lg[1:]}'s best young players, ranked".replace("The the", "The")), f"The eight best players aged {lim} or younger, by BFS rating.", \
+            [{"p": lede}, {"p": "After him: " + "; ".join(f"{tag(p)}, {p['age']}, {one(p)}, {p['o']:.1f} (No. {p['rk']} overall)" for p in A[1:]) + "."}, {"p": f"{wd(len(up))} of the eight are already among the 25 best players in {lg}, whatever their age." if len(up) > 1 else f"Most are still on the way up: {'only ' + up[0]['n'] + ' is' if up else 'none of them is'} among the 25 best players in {lg} yet."}, bars(A, "o", f"Best players {lim} and under"), why], A
+    def form():
+        A = [p for p in P if p.get("s") is not None and p.get("rks") and p["rk"] <= 150]
+        hi = sorted(A, key=lambda p: -(p["s"] - p["o"]))[:4]; lo = sorted((p for p in A if p["rk"] <= 60), key=lambda p: p["s"] - p["o"])[:4]
+        if len(hi) < 4 or len(lo) < 4 or hi[0]["s"] - hi[0]["o"] < 1.5 or lo[0]["o"] - lo[0]["s"] < 3: return None
+        a, z = hi[0], lo[0]
+        return "form", pick(f"{sport}{day}f", f"Above their level, below their level: {lg} stars this season", f"{z['n']} is better than this, and {a['n']} may be this good", f"Who is having a career year in {lg}, and who isn't"), "This season's play against each player's full record.", \
+            [{"p": f"BFS keeps two ratings for every player: how good he is on his whole record, and how he has played this season. Most of the time they agree. For {tag(a)} they don't: he has played like {'an' if str(a['s'])[0] == '8' else 'a'} {a['s']:.1f} this season against a full rating of {a['o']:.1f}." + (f" The line: {line(a)}." if line(a) else "")},
+             {"h": "Playing above their record"}, {"p": "; ".join(f"{tag(p)}, {p['s']:.1f} this season against {p['o']:.1f}" for p in hi) + "."},
+             {"h": "Playing below it"}, {"p": "; ".join(f"{tag(p)}, {p['s']:.1f} against {p['o']:.1f}" for p in lo) + f". {z['n']} is still No. {z['rk']} overall because one season counts for only part of the rating." + out_(z)},
+             {"p": "Which side wins? Usually something in between, which is why the main ranking blends the two." + (" In BFS's tests on past seasons the blend was a better guide to a player's next season than his latest one was." if better else "")}, bars(hi + lo[::-1], "s", "This season's rating"), why], hi + lo
+    def depth():
+        N = 100 if len(P) >= 300 else 50; c = {}
+        for p in P[:N]:
+            L_ = c.setdefault(p["t"], [])
+            if p["n"] not in [q["n"] for q in L_]: L_.append(p)          # a two-way player is on the list twice, as a hitter and as a pitcher
+        A = sorted(c, key=lambda t: (-len(c[t]), -sum(p["o"] for p in c[t])))[:6]
+        if len(A) < 6 or len(c[A[0]]) < 3: return None
+        tie_ = [t for t in A if len(c[t]) == len(c[A[0]])]; a = A[0]; tid = c[a][0].get("ti"); rk = (T.get(tid) or {}).get("rk"); rec = (T.get(tid) or {}).get("rec"); none = len([t for t in T if t not in {p.get("ti") for L_ in c.values() for p in L_}]) if T and all(p.get("ti") for L_ in c.values() for p in L_) else 0
+        full = (T.get(tid) or {}).get("n") or a; the = "" if sport in SOC or sport == "ncaaf" else "the "; nt = lambda t: f"{the}**{(T.get(c[t][0].get('ti')) or {}).get('n') or t}**"
+        lede = (f"No team has more of the {N} best players in {lg} than {nt(a)}, with {wd(len(c[a]), False)}: " if len(tie_) == 1 else f"{wd(len(tie_)) if len(tie_) < 11 else len(tie_)} teams share the lead with {wd(len(c[a]), False)} of the {N} best players in {lg} each: {AND([nt(t) for t in tie_])}. Add up the ratings and the edge goes to {nt(a)}: ") + \
+            ", ".join(p["n"] + f" (No. {p['rk']})" for p in c[a]) + "."
+        see = f" It shows: {rec} and No. {rk} in BFS Power." if rk and rec and rk <= 5 else f" It hasn't shown yet: {rec}, and No. {rk} in BFS Power." if rk and rec and rk >= 12 else f" The team is No. {rk} in BFS Power." if rk else ""
+        return "depth", pick(f"{sport}{day}d", f"Which team has the most top players in {lg}?", f"Counting stars: where {lg}'s {N} best players are", f"{full}: the deepest roster in {lg}?"), f"Where the {N} best players in {lg} are, by BFS rating.", \
+            [{"p": lede + see}, {"p": "Next: " + "; ".join(f"**{(T.get(c[t][0].get('ti')) or {}).get('n') or t}** with {len(c[t])} ({', '.join(p['n'] for p in c[t][:3])}{' and more' if len(c[t]) > 3 else ''})" for t in A[1:]) + "."}] + ([{"p": f"{wd(none)} teams have nobody on the list." if none > 1 else "One team has nobody on the list."}] if none and none < 40 else []) + \
+            [{"chart": {"type": "bars", "title": f"Players among the {N} best in {lg}", "y": "players", "of": "team", "bars": [{"x": t, "v": len(c[t]), "hi": t == a, "tip": f"{t}: {len(c[t])}"} for t in A]}}, why], c[a]
+    V = [top, pos, form, young, depth]; s0 = wk % len(V)
+    for f in V[s0:] + V[:s0]:
+        r = f()
+        if r and not ran(f"{sport}-best-{r[0]}", day):
+            k, title, dek, blocks, who_ = r
+            if sport == "wnba":          # the sentences above are written for men's leagues
+                HER = {"He": "She", "he": "she", "his": "her", "His": "Her", "him": "her"}; sh = lambda x: re.sub(r"\b(He|he|His|his|him)\b", lambda m: HER[m[0]], x); blocks = [{**b, "p": sh(b["p"])} if "p" in b else b for b in blocks]; title, dek = sh(title), sh(dek)
+            return story(f"{sport}-best-{k}-{day}", sport, "season", title[:1].upper() + title[1:], dek, blocks, players=[p.get("e") or p["i"] for p in who_[:5]])
+    return None
+
+def L_(sport): return LEAGUE[sport]
+
+SOC = {"epl", "laliga", "bund", "seriea", "ligue1", "mls"}
 
 def season_stories(load, story, NOW, ET):
     """one season story a day for each league in season"""
     NOW = NOW.astimezone(ET)                     # every key and "today" is the US Eastern date, so a late-evening run never makes a second piece
-    out = []; day = NOW.date()
+    out = []; day = NOW.date(); DONE.clear()
+    for s in (load("stories") or {}).get("stories") or []:
+        m = re.fullmatch(r"(.+)-(\d{4}-\d\d-\d\d)", s.get("id", "")) if s.get("kind") == "season" else None
+        if m: d = datetime.date.fromisoformat(m[2]); DONE[m[1]] = max(d, DONE.get(m[1], d)) if d < day else DONE.get(m[1], datetime.date(2000, 1, 1))
     try: LDS = (load("leaders") or {}).get("sports") or {}
     except Exception: LDS = {}
+    def pr(sp):
+        try: return load("pr_" + sp)
+        except Exception: return None
     for sport in ("nba", "nhl", "nfl", "ncaam", "ncaaf", "mlb", "wnba"):
         D = load(sport)
         if not D or D.get("state") != "in": continue
         k = kind_today(sport, day); order = KINDS[KINDS.index(k):] + KINDS[:KINDS.index(k)]
         for kk in order:                         # today's kind, or the next one that has something to say
+            if kk in ("ladder", "movers") and ran(f"{sport}-{kk}", day, 4): continue
             try:
-                s = ladder(sport, D, story, NOW) if kk == "ladder" else movers(sport, D, story, NOW) if kk == "movers" else race(sport, LDS.get(sport), story, NOW) if kk == "race" else awards(sport, LDS.get(sport), story, NOW)
+                s = ladder(sport, D, story, NOW) if kk == "ladder" else movers(sport, D, story, NOW) if kk == "movers" else race(sport, LDS.get(sport), story, NOW) if kk == "race" else best(sport, pr(sport), D, story, NOW) if kk == "best" else awards(sport, LDS.get(sport), story, NOW)
             except Exception as e:
                 import traceback; traceback.print_exc(); s = None
             if s: out.append(s); break
-    # soccer: one league's scoring or assist race each day, taking turns
+    # soccer: one league each day, taking turns: its scoring or assist race, or (where BFS rates players) its best players
     lgs = [lg for lg in ("epl", "laliga", "bund", "seriea", "ligue1", "mls") if (LDS.get(lg) or {}).get("cats") and (((load(lg) or {}).get("state") == "in" and (load(lg) or {}).get("next")))]   # games still to play
-    if lgs:
-        lg = lgs[day.toordinal() % len(lgs)]
+    for lg in lgs[day.toordinal() % max(1, len(lgs)):] + lgs[:day.toordinal() % max(1, len(lgs))]:
         try:
-            s = race(lg, LDS.get(lg), story, NOW)
-            if s: out.append(s)
+            s = (best(lg, pr(lg), load(lg), story, NOW) if (day.toordinal() // len(lgs)) % 2 else None) or race(lg, LDS.get(lg), story, NOW)
+            if s: out.append(s); break
         except Exception:
             import traceback; traceback.print_exc()
     return out

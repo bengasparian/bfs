@@ -125,7 +125,7 @@ export function contact(e,dx,dy,h,mode='',ease_=0){const con=h.con/99,pow=h.pow/
 
 // ---------------------------------------------------------------- the computer at the plate
 // fitted so that thousands of simulated games match the majors' rates (tests/ball_sim.mjs)
-export const T_={z:0.659,c:0.316,e:0.13,y:1.198,b:0.096,p:41.239,fr:0.489,fe:0.965,t:98.7,l:57.352,ir:0.04,ov:0.95,iv:0.874,ot:1.162,q:0.773,s2:0.178};
+export const T_={z:0.659,c:0.316,e:0.13,y:1.198,b:0.096,p:39,fr:0.489,fe:0.965,t:97.5,l:57.352,ir:0.04,ov:0.91,iv:0.874,ot:1.162,q:0.773,s2:0.178};
 // Every hitter has a hot side of the zone and sits on a speed. He sees the pitch late: fooled by a change of speed, by movement and
 // by the edges; a pitch he has just seen, over the middle, gets hit hard. rnd is the noise in his timing (a real hitter isn't a machine).
 export function cpuSwing(p,h,g,mem,rnd=Math.random){const n=()=>(rnd()+rnd()+rnd()-1.5)*1.15,con=h.con/99,eye=(h.con*.6+45)/99;

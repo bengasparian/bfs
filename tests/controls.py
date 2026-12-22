@@ -3,7 +3,7 @@
 import sys,os
 from playwright.sync_api import sync_playwright
 er=[]
-GAMES=sys.argv[1:] or ['hoops','derby','fieldgoal','penalty','shootout','flappy','bat','mound'];bad=0
+GAMES=sys.argv[1:] or ['hoops','derby','fieldgoal','penalty','shootout','flappy','bat','mound','football'];bad=0
 def run(b,g,mode):
     o=dict(viewport={"width":1280,"height":720}) if mode=='keys' else dict(viewport={"width":390,"height":760} if mode=='phone' else {"width":780,"height":360},has_touch=True,is_mobile=True)
     cx=b.new_context(**o);cx.set_default_timeout(28000);pg=cx.new_page();global er;er=[];pg.on("pageerror",lambda e:er.append(str(e)));pg.on("console",lambda m:er.append(m.text[:300]) if m.type=="error" else None)
@@ -25,6 +25,19 @@ def run(b,g,mode):
         if mode=='keys': pg.keyboard.press('Digit2');pg.keyboard.down('ArrowDown');pg.wait_for_timeout(250);pg.keyboard.up('ArrowDown')
         else: pg.tap('.bbpick button >> nth=1')
         down();ch(.55);pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png');ch(.8);up()
+    elif g=='football':
+        pg.wait_for_selector('.m3plays:not([hidden])')
+        for _ in range(12):      # deal until there is a pass that isn't a screen on a card
+            i=pg.evaluate("[...document.querySelectorAll('.m3pl button')].findIndex(b=>['slants','stick','hitches','smash','curls','dagger','verts','sail'].includes(b.dataset.p))")
+            if i>=0:break
+            pg.click('[data-a=deal]')
+        pg.keyboard.press(f'Digit{i+1}') if mode=='keys' else pg.locator('.m3pl button').nth(i).tap()
+        pg.wait_for_function(f"{S}.state().phase=='pre'");down();up();pg.wait_for_function(f"{S}.state().P.t>.9",timeout=25000)
+        if mode=='keys':pg.keyboard.down('Digit2');pg.wait_for_timeout(150);pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png');pg.keyboard.up('Digit2')
+        else:
+            q=pg.locator('.m3rec button').nth(1).bounding_box();pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png');pg.touchscreen.tap(q['x']+26,q['y']+26)
+        pg.wait_for_function(f"{S}.state().P.air||{S}.state().P.done||{S}.state().P.res",timeout=8000);st=pg.evaluate(f"(()=>{{const P={S}.state().P;return [!!P.air,P.done&&P.done.k,P.res&&P.res.k]}})()")
+        ok=not er and (st[0] or bool(st[1]) or st[2] in('inc','pbu','int'));print('OK ' if ok else 'BAD',g,mode,st,er[:2]);cx.close();return ok
     elif g=='bat':
         pg.wait_for_function(f"{S}.state().phase=='pitch'&&{S}.state().pt&&{S}.state().pt.t>-.05",timeout=25000);pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png')
         if mode=='wide':pg.touchscreen.tap(380,190)

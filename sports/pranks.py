@@ -63,7 +63,18 @@ def seasons(sp, cur, table):
     return pd.concat(out, ignore_index=True)
 
 
-def level(D, cols, Y, dec, reg, prior=None, only=False):
+def by_price(D, cols, Y):
+    """Premier League only: what players at this price and position usually do ({metric: {player: level}}). The fantasy game's prices follow
+    what a player is known to be able to do, so they are a better guess about someone with little playing time than the average of everybody"""
+    c = D[(D.season == Y) & (D.den > 0) & D.price.gt(0)]; o = {k: {} for k in cols}
+    if len(c) < 15: return o
+    lp = np.log(c.price.astype(float)); lp = lp - np.average(lp, weights=c.den); lp.index = c.pid
+    for k in cols:
+        y = (c[k] / c.den).values; m = np.average(y, weights=c.den); b = np.average(lp.values * (y - m), weights=c.den) / max(np.average(lp.values ** 2, weights=c.den), 1e-9); o[k] = (m + b * lp).to_dict()
+    return o
+
+
+def level(D, cols, Y, dec, reg, prior=None, only=False, base=None):
     """each player's level per unit of playing time (D.den) going into season Y+1: seasons weighted dec^(years ago), pulled
     toward `prior` (default: the average of his position) as if he had played `reg` more units at that level"""
     h = D[D.season == Y] if only else D[(D.season <= Y) & (D.season > Y - 1 - LAGS)]
@@ -72,6 +83,7 @@ def level(D, cols, Y, dec, reg, prior=None, only=False):
         w = pick(dec, c) ** (Y - h.season); n = (h.den * w).groupby(h.pid).sum()
         T = h.groupby("grp")[c].sum() / h.groupby("grp").den.sum()
         mu = g.map(prior[c] if prior and isinstance(prior.get(c), dict) else T) if not (prior and np.isscalar(prior.get(c, "x"))) else pd.Series(float(prior[c]), index=g.index)
+        if base and base.get(c): mu = mu.index.to_series().map(base[c]).fillna(mu)
         o[c] = ((h[c] * w).groupby(h.pid).sum() + mu * pick(reg, c)) / (n + pick(reg, c))
     o["n_eff"] = n; o["grp"] = g
     return pd.DataFrame(o)
@@ -96,7 +108,7 @@ def rate(D, Y, groups, reg_n):
     R = []; info = {}
     for g, m in groups.items():
         d = D[D.grp == g].copy(); w = m["w"]; cols = list(w)
-        now = level(d, cols, Y, m["dec"], m["reg"], m.get("prior")); one = level(d, cols, Y, 1, m["reg"], m.get("prior"), only=True)
+        now = level(d, cols, Y, m["dec"], m.get("preg") or m["reg"], m.get("prior"), base=by_price(d, cols, Y) if m.get("preg") else None); one = level(d, cols, Y, 1, m["reg"], m.get("prior"), only=True)
         v = sum(now[c] * k for c, k in w.items()); s = sum(one[c] * k for c, k in w.items())
         cur = d[d.season == Y].set_index("pid"); last = d[d.season == Y - 1].set_index("pid").den
         top = cur.den.nlargest(reg_n[g]).index; mu = np.average(v.reindex(top), weights=cur.den.reindex(top)) if len(top) else v.mean()
@@ -130,11 +142,11 @@ def pack(sp, T, info, meta, groups, cols, overall):
     T["rks"] = T[ov].zs.where(T[ov].sq).rank(ascending=False, method="first"); T["rps"] = T.zs.where(T.sq).groupby(T.grp).rank(ascending=False, method="first")
     try: tk = json.load(open(os.path.join(OUT, f"{sp}.json")))["teams"]
     except Exception: tk = {}
-    ab = {str(v.get("ab") or v.get("s")): k for k, v in tk.items()}; ab.update({k: k for k in tk})
+    ab = {str(v.get("ab") or v.get("s")): k for k, v in tk.items()}; ab.update({k: k for k in tk}); ab.update({"MCI": ab.get("MNC"), "MUN": ab.get("MAN")} if sp == "epl" else {})      # the league and ESPN shorten the Manchester clubs differently
     iz = lambda x: None if x is None or pd.isna(x) else int(x)
     for _, r in T.iterrows():
         st = [None if v is None or (isinstance(v, float) and not math.isfinite(v)) else (v if isinstance(v, str) else round(float(v), d)) for v, d in ((r.get(c[0]), c[3]) for c in cols)]
-        p = {"i": str(r.pid), "n": r.n, "t": r.tm or "", "g": r.grp, "o": round(ovr(r.z), 1), "rk": iz(r.rk), "rp": iz(r.rp), "s": None if pd.isna(r.zs) or not r.sq else round(ovr(r.zs), 1), "rks": iz(r.rks), "rps": iz(r.rps), "st": st}
+        p = {"i": str(r.pid), "n": re.sub(r" ESPN ", " ", r.n), "t": r.tm or "", "g": r.grp, "o": round(ovr(r.z), 1), "rk": iz(r.rk), "rp": iz(r.rp), "s": None if pd.isna(r.zs) or not r.sq else round(ovr(r.zs), 1), "rks": iz(r.rks), "rps": iz(r.rps), "st": st}
         t = r.get("tid"); t = t if isinstance(t, str) and t in tk else ab.get(r.tm)
         if t: p["ti"] = t; p["t"] = tk[t].get("ab") or p["t"]
         for a, b in (("e", "espn"), ("p", "pos"), ("age", "age"), ("out", "out"), ("im", "img")):
@@ -451,13 +463,13 @@ def epl_table(y, now):
         d = grab(f"{VAAS}{y - 1}-{y % 100:02d}/players_raw.csv", f"fpl_raw_{y}.csv", now, csv=True)
         if d is None: return None
         d["pid"] = d.code; d["grp"] = d.element_type.map(EP); d["tm"] = ""
-    d = d[num(d, "minutes") > 0].copy(); o = pd.DataFrame({"pid": d.pid.astype(int), "nm": d.web_name, "full": d.first_name.astype(str) + " " + d.second_name.astype(str), "grp": d.grp, "tm": d.tm, "den": num(d, "minutes") / 90, "status": d.status if "status" in d else "a", "news": d.news if "news" in d else ""})
+    d = d[num(d, "minutes") > 0].copy(); o = pd.DataFrame({"pid": d.pid.astype(int), "nm": d.web_name, "full": d.first_name.astype(str) + " " + d.second_name.astype(str), "grp": d.grp, "tm": d.tm, "den": num(d, "minutes") / 90, "status": d.status if "status" in d else "a", "news": d.news if "news" in d else "", "price": num(d, "now_cost")})
     for c, k in (("bps", "bps"), ("expected_goals", "xg"), ("expected_assists", "xa"), ("goals_scored", "g"), ("assists", "a"), ("influence", "inf"), ("creativity", "cre"), ("threat", "thr"), ("goals_conceded", "gc"), ("expected_goals_conceded", "xgc"), ("saves", "sv"), ("clean_sheets", "cs"), ("defensive_contribution", "dc"), ("starts", "st"), ("yellow_cards", "yc")): o[k] = num(d, c).values
     o["gs"] = o.xgc - o.gc; o["full"] = o.full.astype(str); o["status"] = o.status.astype(str); o["news"] = o.news.fillna("").astype(str); return o[o.grp.notna()]
 
 
 def epl(cur):
-    M = MODEL["epl"]; D = seasons("epl", cur, epl_table); m = {g: {"w": v["w"], "dec": v["dec"], "reg": v["reg"], "acc": v["acc"]} for g, v in M.items()}
+    M = MODEL["epl"]; D = seasons("epl", cur, epl_table); m = {g: {"w": v["w"], "dec": v["dec"], "reg": v["reg"], "acc": v["acc"], "preg": v.get("preg")} for g, v in M.items()}
     R, info = rate(D, cur, m, {"GK": 20, "DEF": 90, "MID": 100, "FWD": 30}); c = D[D.season == cur].set_index("pid"); T = R.join(c.drop(columns=["grp", "den", "season"]), on="pid", how="inner"); mx = c.den.max()
     T["n"] = T.nm; T["mins"] = 90 * T.den; T["xg90"] = T.xg / T.den; T["xa90"] = T.xa / T.den; T["dc90"] = T.dc / T.den; T["out"] = np.where(T.status == "i", "Injured", np.where(T.status == "s", "Suspended", None)); gk = T.grp == "GK"; T["b90"] = T.bps / T.den
     for f in ("xg90", "xa90", "g", "a"): T.loc[gk, f] = np.nan

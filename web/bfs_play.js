@@ -10,11 +10,12 @@ const B=BFS,E=esc,st=B.st,$=id=>document.getElementById(id);
 // gap = seconds a real play takes at least; both are also in firestore.rules)
 const G={
  bb:{n:'BFS Baseball',sp:'mlb',k:'arcade',max:100,gap:120,np:1,d:'3D. Run your own club: hit, pitch and play full games of 3, 5 or 9 innings, train your players, sign free agents and climb four leagues.'},
- ft:{n:'Around the World',sp:'nba',k:'arcade',max:100,gap:25,d:'3D. Ten spots, free-throw line to the logo. Hold to rise, keep your aim on the rim against the drift, release in the green.'},
- pk:{n:'Penalty Shootout',sp:'soccer',k:'arcade',max:100,gap:25,d:'3D. Five penalties against keepers with their own styles. Read his lean, pick your corner, strike it clean.'},
- hr:{n:'Home Run Derby',sp:'mlb',k:'arcade',max:100,gap:25,d:'3D. Ten pitches under the lights. Read the pitch, tap where it crosses the plate and time the swing.'},
- fg:{n:'Field Goal',sp:'nfl',k:'arcade',max:100,gap:25,d:'3D. Eight kicks from 25 to 60 yards. Aim into the wind, swing for power, then tap the accuracy needle.'},
- so:{n:'Shootout',sp:'nhl',k:'arcade',max:100,gap:20,d:'3D. Five breakaways. Deke to make the goalie bite, settle, then flick a clean shot to the open spot.'},
+ ft:{n:'Around the World',sp:'nba',k:'arcade',max:100,gap:25,d:'3D. Ten spots, free-throw line to the logo. Hold to rise, keep your aim on the rim against the drift, release in the green. Plus a career with 12 events a season, upgrades, a daily challenge, a 3-point contest and Heat check.'},
+ pk:{n:'Penalty Shootout',sp:'soccer',k:'arcade',max:100,gap:25,d:'3D. Five penalties against keepers with their own styles. Read his lean, pick your corner, strike it clean. Plus a career with 12 events a season, upgrades, a daily challenge, a cup you play at both ends, and a mode where you are the keeper.'},
+ hr:{n:'Home Run Derby',sp:'mlb',k:'arcade',max:100,gap:25,d:'3D. Ten pitches under the lights. Read the pitch, tap where it crosses the plate and time the swing. Plus a career with 12 events a season, upgrades, a daily challenge, a knockout bracket and a seven-outs mode.'},
+ dr:{n:'BFS Football',sp:'nfl',k:'arcade',max:100,gap:60,np:1,d:'3D. You are the quarterback: pick a play, read the coverage, throw it as he comes open, then run with it. Eleven against eleven, with real routes and coverages. A 12-event career, upgrades, a two-minute drill, fourth and long, and a drive of the day.'},
+ fg:{n:'Field Goal',sp:'nfl',k:'arcade',max:100,gap:25,d:'3D. Eight kicks from 25 to 60 yards. Aim into the wind, swing for power, then tap the accuracy needle. Plus a career with 12 events a season, upgrades, a daily challenge, sudden death and a long-ball mode.'},
+ so:{n:'Shootout',sp:'nhl',k:'arcade',max:100,gap:20,d:'3D. Five breakaways. Deke to make the goalie bite, settle, then flick a clean shot to the open spot. Plus a career with 12 events a season, upgrades, a daily challenge, sudden death and style points.'},
  fd:{n:'Flappy Dunk',sp:'nba',k:'arcade',max:100,gap:20,np:1,d:'Tap to bounce the ball through each hoop. Swishes count double; three in a row and you are on fire.'},
  hl:{n:'Higher or Lower',sp:'all',k:'know',max:150,gap:20,d:'Pick a sport. Two real numbers at a time, from this season and from great single seasons back to 2004: higher or lower? 10 a right answer, up to 15 in a row.'},
  gp:{n:'Guess the Player',sp:'all',k:'know',max:100,gap:20,d:'Like Weddle: guess a player, and each guess shows how close you are (team, conference, division, position, age, number). Current players, all-time player-seasons, or the daily puzzle. Eight guesses.'},
@@ -269,7 +270,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-play
 // ------------------------------------------------------------------ the game screen
 let RUN=null,PLAY=0;
 function openGame(g){const def=G[g];if(!def)return;closeGame();const my=++PLAY;
- const o=document.createElement('div');o.id='pgame';o.className='pgame';o.innerHTML=`<div class="pgbar"><b>${E(def.n)}</b><span id="pghud"></span>${/^(bb|ft|pk|hr|fg|so|fd)$/.test(g)?'<button type="button" class="pgrot" aria-label="Turn the game sideways">⟲ Sideways</button>':''}<button type="button" class="bfsx" aria-label="Close game">×</button></div><div class="pgstage" id="pgstage"></div>`;
+ const o=document.createElement('div');o.id='pgame';o.className='pgame';o.innerHTML=`<div class="pgbar"><b>${E(def.n)}</b><span id="pghud"></span>${/^(bb|dr|ft|pk|hr|fg|so|fd)$/.test(g)?'<button type="button" class="pgrot" aria-label="Turn the game sideways">⟲ Sideways</button>':''}<button type="button" class="bfsx" aria-label="Close game">×</button></div><div class="pgstage" id="pgstage"></div>`;
  document.body.appendChild(o);document.body.classList.add('noscroll');o.querySelector('.bfsx').onclick=closeGame;
  // sideways: turning the phone is enough; this button also fills the screen and turns it for you where the phone allows it (iPhones don't)
  const rot=o.querySelector('.pgrot');if(rot)rot.onclick=async()=>{const so=screen.orientation;try{if(document.fullscreenElement){so&&so.unlock&&so.unlock();await document.exitFullscreen();return}
