@@ -272,7 +272,8 @@ def build(sport):
         Rd, _ = M.ratings(g_fit, teams_all, d, season)
         Ed = elo_at(EH, d, start, PARAMS[sport]["elo"]["revert"])
         Ad, _ = aux(d)
-        Pd = M.power(Rd, Ed, ranked, Ad); snap[d] = Pd
+        Pd = M.power(Rd, Ed, ranked, Ad); mud = float(np.mean(list(Pd.values()))) if Pd else 0.0
+        Pd = {t: v - mud for t, v in Pd.items()}; snap[d] = Pd      # 0 = the average team that week, like the rankings themselves
         day = (T0 + pd.Timedelta(days=float(d))).tz_convert(ET).strftime("%Y-%m-%d")
         for t in ranked: hist[t].append([day, r1(Pd[t], 2)])
     def ranks(Pd): return {t: i + 1 for i, t in enumerate(sorted(ranked, key=lambda x: -Pd[x]))}
@@ -415,8 +416,9 @@ def build(sport):
             for t in (g[2], g[3]):
                 if t in xs: xs[t] += 1
     xs = {t: xs[t] - TT[t]["gp"] for t in TT}
-    for g in reversed(games):
-        if g[7] == 0 and (g[8] or sport == "wnba") and xs.get(g[2], 0) > 0 and xs.get(g[3], 0) > 0:
+    cup = {str(i) for i in cs.loc[cs["xs"].fillna(False).astype(bool), "id"]} if "xs" in cs else set()     # the schedule names the cup final itself; without that, the latest meeting
+    for g in sorted(games, key=lambda g: (g[0] in cup, g[1]), reverse=True):
+        if g[7] == 0 and (g[8] or sport == "wnba" or g[0] in cup) and xs.get(g[2], 0) > 0 and xs.get(g[3], 0) > 0:
             g[7] = 2; xs[g[2]] -= 1; xs[g[3]] -= 1
     out = {"sport": sport, "label": LABEL[sport], "unit": UNIT[sport], "season": season, "slabel": season_label(sport, season), "state": "in" if in_season else "off",
            "at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes"), "asof": r1(asof, 3),

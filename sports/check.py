@@ -22,6 +22,8 @@ def team_sport(D, s):
     assert all(finite(p) for p in ps) and all(a >= b for a, b in zip(ps, ps[1:])), "power not sorted"
     assert abs(sum(ps) / len(ps)) < 0.05, "power is not centred on 0"
     for t in O:
+        if T[t].get("hist"): assert abs(T[t]["hist"][-1][1] - T[t]["P"]) < 0.06, f"team {t}: its rating chart ends at {T[t]['hist'][-1][1]}, its rating is {T[t]['P']}"
+    for t in O:
         m = T[t]
         assert m.get("n") and m.get("rec"), f"team {t} has no name or record"
         assert m["w"] + m["l"] + m.get("t", 0) == m["gp"], f"team {t} record does not add up"
@@ -45,6 +47,8 @@ def soccer(D, s):
     ps = [T[t]["P"] for t in O]
     assert all(finite(p) for p in ps) and all(a >= b for a, b in zip(ps, ps[1:])), "power not sorted"
     assert abs(sum(ps) / len(ps)) < 0.02, "power is not centred on 0"
+    for t in O:
+        if T[t].get("hist"): assert abs(T[t]["hist"][-1][1] - T[t]["P"]) < 0.06, f"team {t}: its rating chart ends at {T[t]['hist'][-1][1]}, its rating is {T[t]['P']}"
     for t in O:
         m = T[t]
         assert m.get("n"), f"team {t} has no name"
