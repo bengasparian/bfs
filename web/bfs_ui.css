@@ -250,3 +250,7 @@ body.bfs2.lite .top,.lite body.bfs2 .top,.lite .appbar,.lite .cmtabs{background:
 .tmx{margin:10px 0}
 /* weekly calls: each number stands inside its own bar, so they never sit on each other */
 .wcbars{max-width:none}.wcbb i em{top:7px;writing-mode:vertical-rl;transform:translateX(-50%) rotate(180deg);line-height:1;color:#07130a;font-size:.72rem;font-weight:800}
+/* community: a welcome that looks like one, and tabs you can read */
+.cmjoin{margin:12px 0;padding:18px!important;border:1px solid var(--line)!important;border-radius:var(--r);background:radial-gradient(420px 200px at 0 0,color-mix(in srgb,var(--sp) 20%,transparent),transparent 75%),var(--panel)}.cmjoin>b{font:800 1.35rem var(--cond)}.cmjoin .m{margin:4px 0 12px}.cmgo{display:flex;gap:8px;flex-wrap:wrap;margin:0}
+.cmtop .cmtb{font-size:.82rem!important}
+#lrn_accc svg{max-width:560px;height:auto;margin-inline:auto;display:block}

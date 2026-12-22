@@ -1274,9 +1274,6 @@ details.bfold>summary .lv{color:#ef4444}
 .a3intro.m3{background:radial-gradient(ellipse at 50% 20%,rgba(8,14,34,.88),rgba(2,4,12,.96))}
 .m3box{width:min(460px,100%)!important;display:block!important}
 .m3box button{touch-action:manipulation}
-.m3tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 8px;padding:2px 0}.m3tabs::-webkit-scrollbar{display:none}
-.m3tabs button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#e2e8f0;font:800 .82rem Inter,system-ui,sans-serif;cursor:pointer}
-.m3tabs button.on{background:var(--acc,#ff4fd8);border-color:var(--acc,#ff4fd8);color:#04060e}
 .m3dd{margin:0 0 8px;color:#cbd5e1;font:500 .88rem/1.4 Inter,system-ui,sans-serif}
 .m3box .m3how{margin-top:12px}.m3how,.m3up{border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:0 12px;margin:0 0 10px;background:rgba(255,255,255,.03)}
 .m3how summary,.m3up summary{cursor:pointer;min-height:42px;display:flex;align-items:center;justify-content:space-between;gap:8px;font:800 .85rem Inter,system-ui,sans-serif;color:#fff}

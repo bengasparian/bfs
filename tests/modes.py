@@ -14,9 +14,9 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
     for g in GAMES:
         # the menu, on a phone: every tab fits, and an upgrade can be bought
-        cx,pg,er=page(b,'phone');pg.add_init_script("if(!localStorage.getItem('bfsm_%s'))localStorage.setItem('bfsm_%s',JSON.stringify({tp:9,up:{},st:[],best:{},day:{}}))"%(g,g));go(pg,g);pg.wait_for_selector('.m3box',timeout=60000);n=pg.locator('.m3tabs button').count()
+        cx,pg,er=page(b,'phone');pg.add_init_script("if(!localStorage.getItem('bfsm_%s'))localStorage.setItem('bfsm_%s',JSON.stringify({tp:9,up:{},st:[],best:{},day:{}}))"%(g,g));go(pg,g);pg.wait_for_selector('.m3box',timeout=60000);n=pg.locator('.m3modes button').count()
         for i in range(n):
-            pg.locator('.m3tabs button').nth(i).click();pg.wait_for_timeout(150);w=pg.evaluate("(()=>{const e=document.querySelector('.m3box');return [e.scrollWidth-e.clientWidth,e.getBoundingClientRect().right-innerWidth]})()")
+            pg.locator('.m3modes button').nth(i).click();pg.wait_for_timeout(150);w=pg.evaluate("(()=>{const e=document.querySelector('.m3box');return [e.scrollWidth-e.clientWidth,e.getBoundingClientRect().right-innerWidth]})()")
             if w[0]>1 or w[1]>1:bad+=1;print('BAD',g,'menu tab',i,'too wide',w)
             u=pg.locator('[data-up]:not([disabled])')
             if u.count():u.first.click();pg.wait_for_timeout(100)
