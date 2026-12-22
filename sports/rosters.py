@@ -51,6 +51,7 @@ def roster(sp, tm):
         p = {"id": a.get("id"), "n": a.get("fullName") or a.get("displayName"), "tm": tm["ab"], "pos": (a.get("position") or {}).get("abbreviation")}
         if a.get("jersey") not in (None, ""): p["jer"] = a["jersey"]
         if a.get("age"): p["age"] = int(a["age"])
+        if a.get("dateOfBirth"): p["dob"] = str(a["dateOfBirth"])[:10]                    # (the Calder Trophy has an age limit)
         if a.get("displayHeight"): p["ht"] = a["displayHeight"]
         if a.get("height"): p["hti"] = float(a["height"])
         c = a.get("college") or {}

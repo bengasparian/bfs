@@ -184,6 +184,10 @@ def one(sp, k):
             if v[i] > best - .02: break
             s, best = tr[i], v[i]
         return hy(s[3])
+    if os.environ.get("LOGONLY"):                                              # only the walk forward with the settings already in the model file (for the calibration)
+        m = json.load(open(OUT))[sp][k]; O = contests(sp, k, T, old=True)[0] if m["use"] == "old" else None; cc = [c for c in allc if any(c in w for w in m["w"].values())]
+        for fr in R.FR: walk(O, O, ["idx"], .1, 0, 0, ys[5:], fr, f"{sp}-{k}") if O else W((m["lam"], m["half"], m["al"], cc), ys if sp == "mlb" else ys[5:], fr, f"{sp}-{k}")
+        return k, m, list(LOG), f"{sp} {k} logged"
     first = pick(sel); test = {str(fr): {**score(W(first, te, fr)), "seasons": [te[0], te[-1]]} for fr in R.FR}; det = W(first, te, 1.0); base = {}
     for fr in R.FR:
         o = [x for x in (old(sp, k, y, fr, T, None) for y in te) if x is not None] if sp not in ("mlb", "ncaaf") else []
@@ -220,5 +224,6 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["calibrate"]: calibrate(); sys.exit()
     for sp in sys.argv[1:]:
         LOG.clear(); m = run(sp); pickle.dump(LOG, open(os.path.join(C, f"race_log_{sp}.pkl"), "wb")); import fcntl
+        if os.environ.get("LOGONLY"): continue
         with open(OUT + ".lock", "w") as l:
             fcntl.flock(l, fcntl.LOCK_EX); J = json.load(open(OUT)) if os.path.exists(OUT) else {}; J[sp] = m; json.dump(J, open(OUT, "w"), indent=1)

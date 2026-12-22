@@ -175,7 +175,7 @@ def nfl(sp, y, frac=1.0, now=False, G=None):
 OFFP = {"QB", "RB", "WR", "TE", "FB", "HB"}
 
 
-AFC = {"BAL", "BUF", "CIN", "CLE", "DEN", "HOU", "IND", "JAX", "KC", "LAC", "LV", "MIA", "NE", "NYJ", "PIT", "TEN"}
+AFC = {"BAL", "BUF", "CIN", "CLE", "DEN", "HOU", "IND", "JAX", "KC", "LAC", "LV", "MIA", "NE", "NYJ", "PIT", "TEN", "OAK", "SD"}
 
 
 def best_in_conf(T):
