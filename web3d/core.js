@@ -11,6 +11,7 @@ import {EffectComposer} from '../vendor/three/examples/jsm/postprocessing/Effect
 import {RenderPass} from '../vendor/three/examples/jsm/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from '../vendor/three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from '../vendor/three/examples/jsm/postprocessing/OutputPass.js';
+import {Lens} from './lens.js';
 import * as M from './cloth.js';
 import {crowd,seatMat,turfMat,blades,floorMat,mirror,surroundings,glare,nightSky,soccerBall,netTexture} from './venue.js';
 export {crowd,seatMat,turfMat,blades,floorMat,glare,nightSky,soccerBall,netTexture};
@@ -71,8 +72,8 @@ export async function stage(el,opt={}){
  if(opt.env)scene.environment=surroundings(renderer,opt.env,opt.ground||'#22301f');else{const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(renderer),.04).texture}
  const camera=new THREE.PerspectiveCamera(opt.fov||50,1,.05,600);const S0={fov:opt.fov||50,hfov:opt.hfov||0};  // hfov: the narrowest side-to-side view, so portrait phones still see the target
  const low=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
- const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:low?2:4}));   // smooth edges: the picture is multisampled before the glow is added
- composer.addPass(new RenderPass(scene,camera));
+ const crt=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:low?2:4});crt.depthTexture=new THREE.DepthTexture(4,4,THREE.UnsignedIntType);const composer=new EffectComposer(renderer,crt);   // smooth edges: the picture is multisampled before the glow is added
+ composer.addPass(new RenderPass(scene,camera));const lens=new Lens(camera,low);Object.assign(lens.o,opt.lens||{});composer.addPass(lens);let foc=0;
  const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),opt.bloom??.3,.4,2.4);   // only real highlights bloom (lamps, glints, sun on chrome), never lit skin, white shorts or shoes
  composer.addPass(bloom);composer.addPass(new OutputPass());
  const ui=document.createElement('div');ui.className='a3ui';ui.innerHTML=`<div class="a3bug"><b></b><span></span></div><div class="a3call"><b></b><small></small></div><div class="a3tip"></div><button class="a3snd" type="button" aria-label="Sound">${MUTE?'🔇':'🔊'}</button>`;wrap.appendChild(ui);
@@ -80,7 +81,7 @@ export async function stage(el,opt={}){
   camera.aspect=w/h;camera.fov=baseFov();camera.updateProjectionMatrix()};
  const baseFov=()=>S0.hfov?Math.max(S0.fov,2*Math.atan(Math.tan(S0.hfov*Math.PI/360)/camera.aspect)*180/Math.PI):S0.fov;
  const ro=new ResizeObserver(fit);ro.observe(wrap);
- const S={scene,camera,renderer,ui,t:0,alive:true,onFrame:null,onDown:null,onMove:null,onUp:null,onKey:null,
+ const S={scene,camera,renderer,ui,lens,focus:null,t:0,alive:true,onFrame:null,onDown:null,onMove:null,onUp:null,onKey:null,
   bug(l,r){ui.querySelector('.a3bug b').textContent=l||'';ui.querySelector('.a3bug span').textContent=r||''},
   call(big,cls='',sub=''){const c=ui.querySelector('.a3call');c.className='a3call show '+cls;c.querySelector('b').textContent=big;c.querySelector('small').textContent=sub;clearTimeout(c._t);c._t=setTimeout(()=>c.classList.remove('show'),1600)},
   tip(t){const e=ui.querySelector('.a3tip');e.textContent=t||'';e.classList.toggle('show',!!t)},
@@ -165,7 +166,7 @@ export async function stage(el,opt={}){
    if(best){cam.position.copy(best.pos);cam.lookAt(best.look);cam.fov=best.fv;cam.updateProjectionMatrix();S._fov=best.fv}else{cam.fov=fov0;cam.updateProjectionMatrix();S._fov=null}S._look=best?best.look:null;return best},
   confetti(p,n=120,cols=['#ff4fd8','#22d3ee','#facc15','#ffffff']){for(let i=0;i<n&&conf.length<600;i++){const m=new THREE.Mesh(cgeo,new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide}));m.material.userData.lamp=1;m.position.copy(p);scene.add(m);
    conf.push({m,v:new THREE.Vector3(rand(-3,3),rand(2,7),rand(-3,3)),r:new THREE.Vector3(rand(-9,9),rand(-9,9),rand(-9,9)),l:rand(1.6,2.6)})}},
-  stop(){if(!S.alive)return;S.alive=false;if(window.__bfs3dCur===S)window.__bfs3dCur=null;ro.disconnect();S._unkey();try{renderer.dispose();composer.dispose&&composer.dispose()}catch(e){}wrap.remove()},
+  stop(){if(!S.alive)return;S.alive=false;if(window.__bfs3dCur===S)window.__bfs3dCur=null;ro.disconnect();S._unkey();try{lens.dispose();renderer.dispose();composer.dispose&&composer.dispose()}catch(e){}wrap.remove()},
   intro(o){return new Promise(res=>{const C=career(o.id);S._first=!C.plays&&!window.__bfs3dAuto;if(window.__bfs3dAuto){res(o.level||1);return}
    const d=document.createElement('div');d.className='a3intro';const start=clamp(C.last||1,1,5);
    d.innerHTML=`<div class="a3ibox"><small>${o.sport}</small><h3>${o.title}</h3><ul>${o.how.map(h=>`<li>${h}</li>`).join('')}${o.touch&&S.touch?`<li class="a3tb">${o.touch}</li>`:''}</ul>${o.keys&&!S.touch?`<div class="a3keys">${o.keys.map(([k,t])=>`<span>${k.split(' ').map(x=>`<kbd>${x}</kbd>`).join('')}<i>${t}</i></span>`).join('')}</div>`:''}
@@ -221,7 +222,7 @@ export async function stage(el,opt={}){
  const ku=e=>{HELD.delete(e.code);const a=which(e.code);if(a&&S[a])fire(a,false)},kb=()=>{HELD.clear();fire('act',false);fire('act2',false)};
  addEventListener('keydown',kd);addEventListener('keyup',ku);addEventListener('blur',kb);S._unkey=()=>{removeEventListener('keydown',kd);removeEventListener('keyup',ku);removeEventListener('blur',kb)};
  // S.pads([{a:'act',label:'SHOOT'},...]) puts the thumb buttons up (touch screens only); S.pad('act',{label,off}) changes one
- S.pads=L=>{if(!TOUCH)return;ui.classList.add('haspads');for(const q of L){const b=document.createElement('button');b.type='button';b.className='a3pad '+q.a;b.dataset.a=q.a;b.textContent=q.label;const dn=e=>{e.preventDefault();e.stopPropagation();try{b.setPointerCapture(e.pointerId)}catch(x){}b.classList.add('on');S.haptic(8);fire(q.a,true)},up_=e=>{e.preventDefault();b.classList.remove('on');fire(q.a,false)};
+ S.pads=L=>{if(!TOUCH)return;ui.querySelectorAll('.a3pad').forEach(b=>b.remove());ui.classList.add('haspads');for(const q of L){const b=document.createElement('button');b.type='button';b.className='a3pad '+q.a;b.dataset.a=q.a;b.textContent=q.label;const dn=e=>{e.preventDefault();e.stopPropagation();try{b.setPointerCapture(e.pointerId)}catch(x){}b.classList.add('on');S.haptic(8);fire(q.a,true)},up_=e=>{e.preventDefault();b.classList.remove('on');fire(q.a,false)};
    b.addEventListener('pointerdown',dn);b.addEventListener('pointerup',up_);b.addEventListener('pointercancel',up_);b.addEventListener('contextmenu',e=>e.preventDefault());ui.appendChild(b)}};
  S.pad=(a,o)=>{const b=ui.querySelector('.a3pad.'+a);if(b){if(o.label)b.textContent=o.label;if(o.off!=null)b.classList.toggle('off',!!o.off)}};
  // effects
@@ -254,7 +255,7 @@ export async function stage(el,opt={}){
    if(Math.abs(want-camera.fov)>.05){camera.fov=lerp(camera.fov,want,Math.min(1,dt*(want>camera.fov?8:2.5)));camera.updateProjectionMatrix()}}catch(e){}}
   let sv=null;if(shk>.001){sv=camera.position.clone();camera.position.add(new THREE.Vector3(rand(-1,1),rand(-1,1),rand(-1,1)).multiplyScalar(shk));shk*=Math.pow(.02,dt)}
   if(window.__bfs3dFast&&frames%20){requestAnimationFrame(loop);return}
-  if(S._mir){if(Q===2)S._mir.render();else S._mir.on.value=0}if(Q===2)composer.render();else renderer.render(scene,camera);S._drawn();if(sv)camera.position.copy(sv);if(dolly0)camera.position.copy(dolly0);
+  if(S._mir){if(Q===2)S._mir.render();else S._mir.on.value=0}if(Q===2){const f=S.focus?S.focus()||0:0,F=f>0?f:400;foc=foc?lerp(foc,F,Math.min(1,dt*4)):F;lens.focus=foc>300?0:foc;composer.render()}else renderer.render(scene,camera);S._drawn();if(sv)camera.position.copy(sv);if(dolly0)camera.position.copy(dolly0);
   requestAnimationFrame(loop)};
  fit();requestAnimationFrame(loop);return S}
 
@@ -417,7 +418,10 @@ export function kicking(ath){const HIT=new THREE.Vector3(-.55,0,.13),GO=new THRE
   go(){ath.snap(.28);ath.obj.position.copy(A);ath.move('kick',{at:-LEAD,rate:0,hold:true,snap:true});setPose(ath,{},0);on=true},
   at(t){if(!on||!ath.mv)return;const m=ath.mv.m,x=t<0?t*RATE:t;ath.mv.t=Math.max(0,m.key/m.fps+x);if(t>1.05&&!st){st=true;on=false;ath.settle(.45);ath.rate=8;setPose(ath,'stand',1,true)}},
   get done(){return st}}}
-export function setPose(ath,p,w=1,snap=false){const P=typeof p==='string'?POSES[p]:p;ath.pose=P?{...P}:{};/* a copy: IK writes into it */ath.tw=P&&Object.keys(P).length?clamp(w,0,1):0;ath.w=ath.tw;ath.tdrop=(P&&P.drop||0)*clamp(w,0,1);
+export function setPose(ath,p,w=1,snap=false){const P=typeof p==='string'?POSES[p]:p,O=ath.pose;ath.pose=P?{...P}:{};
+ // arms placed by the hands (hR, hL) keep last frame's answer until the solver runs again, so a pose can be set anew every frame
+ if(P&&O)for(const [h,s] of [['hR','Right'],['hL','Left']])if(P[h]&&O[h])for(const b of ['Arm','ForeArm'])if(!P[s+b]&&O[s+b])ath.pose[s+b]=O[s+b];
+ /* a copy: IK writes into it */ath.tw=P&&Object.keys(P).length?clamp(w,0,1):0;ath.w=ath.tw;ath.tdrop=(P&&P.drop||0)*clamp(w,0,1);
  if(snap){ath.drop=ath.tdrop;for(const n of CHAIN){const t=ath.pose[n];if(t)ath.cur[n]={d:new THREE.Vector3(...t).normalize(),w:ath.tw};else delete ath.cur[n]}}}
 
 // ------------------------------------------------------------------ gear: uniforms with numbers, helmets, faces, worn on the skeleton

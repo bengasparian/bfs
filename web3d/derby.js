@@ -27,7 +27,7 @@ const EV=[
 const RIV=[['Cody Vance',5],['Mateo Ibarra',7],['Trent Okafor',9],['"Moose" Halloran',11]];   // the bracket: made-up hitters and what they hit
 const PITCH=[{n:'Fastball',k:1,brk:[0,0]},{n:'Changeup',k:.84,brk:[0,-1.5]},{n:'Curveball',k:.8,brk:[1.2,-6.5]},{n:'Cutter',k:.95,brk:[-2.6,-.8]},{n:'Sinker',k:.97,brk:[1.8,-3.2]}];
 export async function start(el,done,hud,cfg){
- const S=await stage(el,{bg:'#02040c',bloom:.38,exposure:1.02,fov:38,hfov:30,envI:.6,env:'night',ground:'#4a3a28'});const {scene,camera}=S;scene.fog=new THREE.Fog('#02040c',90,260);
+ const S=await stage(el,{lens:{grade:[1.03,1,.97]},bg:'#02040c',bloom:.38,exposure:1.02,fov:38,hfov:30,envI:.6,env:'night',ground:'#4a3a28'});const {scene,camera}=S;scene.fog=new THREE.Fog('#02040c',90,260);
  const {fans}=park(S,{board:(c,w,h)=>{const g=c.createLinearGradient(0,0,w,0);g.addColorStop(0,'#ff4fd8');g.addColorStop(1,'#22d3ee');c.fillStyle=g;c.font='italic 900 150px "Barlow Condensed",Impact,sans-serif';c.textAlign='center';c.fillText('BFS',w/2,190);c.font='900 92px "Barlow Condensed",Impact,sans-serif';c.fillStyle='#f8fafc';c.fillText('HOME RUN DERBY',w/2,330);}});
  const {ball,trail,add:trailAdd,reset:trailReset}=ballAndZone(scene);
  const pitcher=await player('pitcher','#b91c1c','#f8fafc',Math.floor(rand(11,59)));scene.add(pitcher.obj);const P0=onMound(pitcher);
@@ -84,6 +84,7 @@ camHome();
   if(sq>.8&&la>18&&la<40)S.slowmo(.35,.5);return true};
  const stance=()=>{HT.stance(.4);pitcher.move('pitch',{at:-1.3,rate:0,hold:true,fade:.5})};
  const nextPitch=()=>{n++;hit=null;pitch=null;bug();if(over()){finish();return}phase='wait';waitT=S.t;ball.visible=false;stance();swing=null;pitch=null;camHome();trail.visible=false};
+ S.focus=()=>hit?0:camera.position.z+24;
  S.onFrame=(dt,t)=>{if(wx)wx.tick(dt);
   {const a=S.axis();if(!swing&&(a.x||a.y))pci.position.set(clamp(pci.position.x+a.x*dt*.95,-.6,.6),clamp(pci.position.y+a.y*dt*.95,.25,1.4),.01);pci.visible=(!S.touch||!!swing)&&!hit&&(phase==='wait'||phase==='pitch')}
   if(swing){swing.t+=dt;HT.bt=swing.t<SWING?lerp(swing.b0,0,swing.t/SWING):Math.min(.72,HT.bt+dt)}else if(phase==='pitch'&&pitch)HT.bt=clamp(pitch.t-pitch.T,SET,LOAD);else HT.bt=Math.max(SET,HT.bt-dt*.7);

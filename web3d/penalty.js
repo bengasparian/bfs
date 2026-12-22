@@ -28,7 +28,7 @@ function pitch(){return canvasTex(2048,2048,(c,w,h)=>{const s=w/60;      // 60 x
  c.beginPath();c.moveTo(0,Z(0));c.lineTo(w,Z(0));c.stroke();c.strokeRect(X(-20.16),Z(0),40.32*s,16.5*s);c.strokeRect(X(-9.16),Z(0),18.32*s,5.5*s);
  c.beginPath();c.arc(X(0),Z(SPOT),9.15*s,Math.asin(5.5/9.15),Math.PI-Math.asin(5.5/9.15));c.stroke();c.fillStyle='rgba(255,255,255,.85)';c.beginPath();c.arc(X(0),Z(SPOT),s*.11,0,7);c.fill()},{})}
 export async function start(el,done,hud,cfg){
- const S=await stage(el,{bg:'#050a18',bloom:.3,exposure:.98,fov:34,hfov:34,envI:.55,env:'night',ground:'#2c4a22'});const {scene,camera}=S;scene.fog=new THREE.Fog('#050a18',40,110);
+ const S=await stage(el,{lens:{fall:.45,grade:[.99,1.01,1.0]},bg:'#050a18',bloom:.3,exposure:.98,fov:34,hfov:34,envI:.55,env:'night',ground:'#2c4a22'});const {scene,camera}=S;scene.fog=new THREE.Fog('#050a18',40,110);
  nightSky(scene,{haze:'#1a2743'});
  const field=new THREE.Mesh(new THREE.PlaneGeometry(60,60),turfMat(pitch()));field.rotation.x=-Math.PI/2;field.position.set(0,0,24);field.receiveShadow=true;scene.add(field);const gb=blades(scene,{color:'#4a7a32',light:1.25,r:5});gb.position.set(0,0,SPOT+.6);
  const out=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:'#2c4a22',roughness:1}));out.rotation.x=-Math.PI/2;out.position.y=-.02;scene.add(out);
@@ -39,8 +39,8 @@ export async function start(el,done,hud,cfg){
  const lampM=new THREE.MeshBasicMaterial({color:'#fffdf2'}),steel=new THREE.MeshStandardMaterial({color:'#374151',metalness:.7,roughness:.4});
  for(const [x,z] of [[-30,-14],[30,-14],[-34,30],[34,30]]){const m=new THREE.Mesh(new THREE.CylinderGeometry(.35,.5,34,8),steel);m.position.set(x,17,z);scene.add(m);const p=new THREE.Mesh(new THREE.BoxGeometry(6,3.2,.4),lampM);p.position.set(x,34.5,z);p.lookAt(0,0,10);scene.add(p);glare(scene,new THREE.Vector3(x*.98,34.5,z*.98),22,.55)}
  const tier=seatMat(70,'#1c3a78'),tier2=seatMat(50,'#1c3a78');const rows=[];
- for(let r=0;r<14;r++){const y=2.2+r*1.05,z=-15-r*1.25;const a=new THREE.Mesh(new THREE.BoxGeometry(70,1.05,1.25),tier);a.position.set(0,y-.5,z);scene.add(a);rows.push({n:95,at:t=>new THREE.Vector3(lerp(-33,33,t),y,z)});
-  for(const sx of [-1,1]){const b=new THREE.Mesh(new THREE.BoxGeometry(50,1.05,1.25),tier2);b.rotation.y=-sx*Math.PI/2;b.position.set(sx*(30+r*1.25),y-.5,18);scene.add(b);rows.push({n:45,face:-sx*Math.PI/2,at:t=>new THREE.Vector3(sx*(30+r*1.25),y,lerp(-12,42,t))})}}
+ for(let r=0;r<14;r++){const y=2.2+r*1.05,z=-15-r*1.25;const a=new THREE.Mesh(new THREE.BoxGeometry(70,1.05,1.25),tier);a.position.set(0,y-.5,z);scene.add(a);rows.push({n:128,at:t=>new THREE.Vector3(lerp(-33,33,t),y,z)});
+  for(const sx of [-1,1]){const b=new THREE.Mesh(new THREE.BoxGeometry(50,1.05,1.25),tier2);b.rotation.y=-sx*Math.PI/2;b.position.set(sx*(30+r*1.25),y-.5,18);scene.add(b);rows.push({n:72,face:-sx*Math.PI/2,at:t=>new THREE.Vector3(sx*(30+r*1.25),y,lerp(-12,42,t))})}}
  const roofM=new THREE.MeshStandardMaterial({color:'#0b1020',roughness:.7,metalness:.4});const rf=new THREE.Mesh(new THREE.BoxGeometry(110,.6,22),roofM);rf.position.set(0,18.6,-26);rf.rotation.x=-.12;scene.add(rf);
  for(let i=-12;i<=12;i++){const l=new THREE.Mesh(new THREE.BoxGeometry(1.6,.25,.5),lampM);l.position.set(i*4.2,17.2,-15.6);scene.add(l)}
  const wall=new THREE.Mesh(new THREE.BoxGeometry(90,1.7,.4),new THREE.MeshStandardMaterial({color:'#111827',roughness:.8}));wall.position.set(0,.85,-14.6);scene.add(wall);
@@ -167,6 +167,7 @@ const strike=()=>{mode=null;const v=chg.stop();dots.visible=false;ring.visible=f
   if(!kp.dive)return segD(x,y,o.x,0,o.x,2.25*rc)<R+.15;
   const d=kp.dive,k=clamp(d.t/d.dur,0,1),dir=new THREE.Vector2(d.x-d.x0,d.y-.9+.001).normalize();const hx=o.x,hy=o.y+.9;
   const L=lerp(.6,1.25,k)*rc;return segD(x,y,hx-dir.x*.7,hy-dir.y*.7,hx+dir.x*L,hy+dir.y*L)<R+.12};
+ S.focus=()=>turn==='save'?SPOT+camera.position.length()+4:camera.position.z+2.5;
  S.onFrame=(dt,t)=>{wx.tick(dt);if(NET){netTick(t);if(shot&&shot.net&&shot.net.dive&&!kp.dive&&shot.t>=shot.net.dive[3])diveTo(...shot.net.dive.slice(0,3))}keeper.update(dt);kicker.update(dt);if(turn==='save'){const a=S.axis();if(!kp.dive&&(a.x||a.y))aim.set(clamp(aim.x-a.x*dt*5.2,-GW/2+.12,GW/2-.12),clamp(aim.y+a.y*dt*3,.15,GH-.1));
    if(phase==='save'&&!shot&&foe&&t>foe.t0&&!S.ui.querySelector('.a3call.show.gold')){launch(foe.x,foe.y,.9,0,!!foe.chip);shot.T=foe.T;phase='save'}
    if(kp.early&&shot&&!shot.launched&&!shot.flip){shot.flip=1;if(Math.abs(aim.x)>.8&&Math.sign(aim.x)===Math.sign(shot.tx))shot.tx=-shot.tx*.95}

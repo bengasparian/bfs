@@ -33,7 +33,7 @@ function field(){return canvasTex(1536,2048,(c,w,h)=>{const s=w/48.8,X=m=>(m+24.
  c.fillStyle='rgba(255,255,255,.9)';c.font=`700 ${s*1.75}px "Barlow Condensed",Impact,sans-serif`;c.textAlign='center';c.textBaseline='middle';
  for(let y=10;y<=50;y+=10)for(const sx of [-1,1]){c.save();c.translate(X(sx*16.5),Z(9.144+y*YD));c.rotate(sx*Math.PI/2);c.fillText(String(y).split('').join(' '),0,0);c.restore()}},{})}
 export async function start(el,done,hud,cfg){VMAX=28.5;
- const S=await stage(el,{bg:'#060b1a',bloom:.32,exposure:.98,fov:34,hfov:24,envI:.55,env:'night',ground:'#2c4a22'});const {scene,camera}=S;scene.fog=new THREE.Fog('#060b1a',70,190);
+ const S=await stage(el,{lens:{fall:.4,grade:[1,1,1.02]},bg:'#060b1a',bloom:.32,exposure:.98,fov:34,hfov:24,envI:.55,env:'night',ground:'#2c4a22'});const {scene,camera}=S;scene.fog=new THREE.Fog('#060b1a',70,190);
  nightSky(scene,{haze:'#1d2a47'});
  const f=new THREE.Mesh(new THREE.PlaneGeometry(48.8,65),turfMat(field()));f.rotation.x=-Math.PI/2;f.position.set(0,0,32.5);f.receiveShadow=true;scene.add(f);const gb=blades(scene,{color:'#4a7632',light:1.25,r:5});
  const out=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshStandardMaterial({color:'#2c4a22',roughness:1}));out.rotation.x=-Math.PI/2;out.position.set(0,-.02,40);scene.add(out);
@@ -41,8 +41,8 @@ export async function start(el,done,hud,cfg){VMAX=28.5;
  const key=new THREE.DirectionalLight('#fff6e4',2.5);key.position.set(15,30,45);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-20,right:20,top:25,bottom:-50,near:1,far:120});key.shadow.bias=-.0004;scene.add(key);
  // the stands on three sides, the roof and its lights, a ribbon board
  const tier=seatMat(80,'#1c3474'),tier2=seatMat(90,'#1c3474');const rows=[];
- for(let r=0;r<13;r++){const y=1.8+r*.95;const a=new THREE.Mesh(new THREE.BoxGeometry(80,.95,1.3),tier);a.position.set(0,y-.47,-10-r*1.3);scene.add(a);rows.push({n:118,at:t=>new THREE.Vector3(lerp(-38,38,t),y,-10-r*1.3)});
-  for(const sx of [-1,1]){const b=new THREE.Mesh(new THREE.BoxGeometry(90,.95,1.3),tier2);b.rotation.y=-sx*Math.PI/2;b.position.set(sx*(30+r*1.3),y-.47,35);scene.add(b);rows.push({n:84,face:-sx*Math.PI/2,at:t=>new THREE.Vector3(sx*(30+r*1.3),y,lerp(-8,80,t))})}}
+ for(let r=0;r<13;r++){const y=1.8+r*.95;const a=new THREE.Mesh(new THREE.BoxGeometry(80,.95,1.3),tier);a.position.set(0,y-.47,-10-r*1.3);scene.add(a);rows.push({n:145,at:t=>new THREE.Vector3(lerp(-38,38,t),y,-10-r*1.3)});
+  for(const sx of [-1,1]){const b=new THREE.Mesh(new THREE.BoxGeometry(90,.95,1.3),tier2);b.rotation.y=-sx*Math.PI/2;b.position.set(sx*(30+r*1.3),y-.47,35);scene.add(b);rows.push({n:130,face:-sx*Math.PI/2,at:t=>new THREE.Vector3(sx*(30+r*1.3),y,lerp(-8,80,t))})}}
  const fans=crowd(scene,rows,{dim:.2,pal:['#1e3a8a','#f8fafc','#1e3a8a','#facc15','#dc2626','#111827','#1e3a8a']});
  const lampM=new THREE.MeshBasicMaterial({color:'#fffdf0'});for(let i=-9;i<=9;i++){const l=new THREE.Mesh(new THREE.BoxGeometry(2.6,.3,.5),lampM);l.position.set(i*4.4,19.6,-30.5);scene.add(l)}
  for(const sx of [-1,1])for(let i=0;i<10;i++){const l=new THREE.Mesh(new THREE.BoxGeometry(.5,.3,2.6),lampM);l.position.set(sx*51,19.6,-4+i*9);scene.add(l)}
@@ -145,6 +145,7 @@ const accDone=()=>{const e=acc.stop();const g=acc.green;let curl,tx=aimX;
   if(Math.abs(ax-HALF)<.16&&y<BAR+UP){SND.post();if(ax<HALF){kick.v.x*=-.35;good('DOINK... GOOD!','Off the upright and in')}else{kick.v.x*=-.4;kick.v.z*=.3;fail('DOINK!','Off the upright')}return}
   if(ax<HALF)good(ax<.5?'RIGHT DOWN THE MIDDLE':'IT IS GOOD!',`${DIST[i]} yards`);
   else fail(x<0?'WIDE LEFT':'WIDE RIGHT',Math.abs(lastCurl)>.5&&Math.sign(lastCurl)===Math.sign(x)?(lastCurl<0?'Hooked it: tap right as the needle hits the middle':'Pushed it: tap a touch sooner'):Math.abs(wind.x)>2.5?'Aim into the wind':'Line the dotted path up on the posts')};
+ S.focus=()=>Math.abs(camera.position.z)+3.5;
  S.onFrame=(dt,t)=>{wx.tick(dt,wind||undefined);kicker.update(dt);holder.update(dt);line.forEach(L=>L.a.update(dt));fans.update(t,dt);ribT.offset.x=(t*.03)%1;
   if(phase==='acc'&&acc.on&&S.t-acc.t0>1.8)accDone();
   if(window.__bfs3dAuto&&phase==='aim'&&!kick)launch(-wind.x*.09*spot.z/20,Math.min(1,needPw()+.05));   // test hook

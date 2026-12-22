@@ -8,23 +8,25 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
 // worked out on the graphics chip, so a cheering crowd costs no more than a quiet one.
 let CT=null;const crowdTex=()=>{if(!CT){CT=new THREE.TextureLoader().load(new URL('../assets3d/crowd.webp',import.meta.url).href);CT.colorSpace=THREE.SRGBColorSpace;CT.anisotropy=4}return CT};
 export function crowd(scene,rows,o={}){const pal=(o.pal||['#1d4ed8','#f8fafc','#dc2626','#facc15','#111827','#16a34a','#7c3aed','#f97316']).map(c=>new THREE.Color(c));
- const P=[],C=[],R=[];for(const r of rows)for(let i=0;i<r.n;i++){if(Math.random()<.05)continue;const p=r.at((i+.15+Math.random()*.5)/r.n),c=pal[Math.floor(Math.random()*pal.length)],k=rnd(.75,1.1);P.push(p.x,p.y,p.z);C.push(c.r*k,c.g*k,c.b*k);R.push(Math.random(),Math.random(),Math.random(),Math.random())}
+ // what people really wear to a game: about half are in a team shirt (never quite the same shade), the rest in coats, denim, greys and earth tones
+ const STREET=['#2b2f36','#4a4e57','#8b8f96','#c9c6bf','#6b5b4a','#3b4a63','#5a6b7d','#44392f','#7a3b36','#4c5a45','#a89a86','#1c1f26'].map(c=>new THREE.Color(c)),tc=new THREE.Color(),hs={},tint=pal=>{const team=Math.random()<.52,c=(team?pal:STREET)[Math.floor(Math.random()*(team?pal:STREET).length)];tc.copy(c).getHSL(hs);tc.setHSL(hs.h+rnd(-.012,.012),hs.s*rnd(.55,.9),hs.l*rnd(.85,1.1))};
+ const P=[],C=[],R=[];for(const r of rows)for(let i=0;i<r.n;i++){if(Math.random()<.05)continue;const p=r.at((i+.15+Math.random()*.5)/r.n),k=rnd(.6,1.05);tint(pal);P.push(p.x,p.y,p.z);C.push(tc.r*k,tc.g*k,tc.b*k);R.push(Math.random(),Math.random(),Math.random(),Math.random())}
  const g=new THREE.InstancedBufferGeometry(),q=new THREE.PlaneGeometry(1.2,1.5);q.translate(0,.75,0);g.index=q.index;g.setAttribute('position',q.attributes.position);g.setAttribute('uv',q.attributes.uv);
  g.setAttribute('aP',new THREE.InstancedBufferAttribute(new Float32Array(P),3));g.setAttribute('aC',new THREE.InstancedBufferAttribute(new Float32Array(C),3));g.setAttribute('aR',new THREE.InstancedBufferAttribute(new Float32Array(R),4));g.instanceCount=P.length/3;
  const u=THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{uT:{value:0},uH:{value:0},uL:{value:new THREE.Color(o.light||'#ffffff').multiplyScalar((o.dim??.2)*2.6)},uMap:{value:null}}]);u.uMap.value=crowdTex();
- const m=new THREE.ShaderMaterial({uniforms:u,fog:true,vertexShader:`attribute vec3 aP,aC;attribute vec4 aR;uniform float uT,uH;varying vec2 vU,vM;varying vec3 vC;varying float vF,vK;
+ const m=new THREE.ShaderMaterial({uniforms:u,fog:true,vertexShader:`attribute vec3 aP,aC;attribute vec4 aR;uniform float uT,uH;varying vec2 vU,vM;varying vec3 vC;varying float vF,vK,vY;
 #include <fog_pars_vertex>
 void main(){float up=smoothstep(aR.x*.55,aR.x*.55+.3,uH),ph=aR.y*6.283;vec3 c=aP;vec2 d=normalize(cameraPosition.xz-c.xz);float s=.93+aR.z*.14;
 c.y+=.75-.46*(1.-up)+up*abs(sin(uT*(5.+aR.z*3.)+ph))*.13*uH-.06*aR.w;c.xz+=vec2(d.y,-d.x)*sin(uT*(.5+aR.z*.6)+ph)*.022;
 float side=aR.w<.5?1.:-1.;c+=vec3(d.y,0.,-d.x)*position.x*s*side;c.y+=position.y*s;c.xz+=d*.12;
-float cell=floor(aR.z*7.999);vec2 f=vec2((uv.x+cell)*.125,uv.y*.25);float row=step(.5,up);vU=f+vec2(0.,.75-.25*row);vM=f+vec2(0.,.25-.25*row);vC=aC;vK=.62+.5*aR.w;
+float cell=floor(aR.z*7.999);vec2 f=vec2((uv.x+cell)*.125,uv.y*.25);float row=step(.5,up);vU=f+vec2(0.,.75-.25*row);vM=f+vec2(0.,.25-.25*row);vC=aC;vK=.62+.5*aR.w;vY=uv.y;
 vF=step(.9993-uH*.004,fract(sin(dot(vec2(floor(uT*7.+aR.x*9.),aR.y*91.7),vec2(12.9898,78.233)))*43758.5453));
 vec4 mvPosition=viewMatrix*vec4(c,1.);gl_Position=projectionMatrix*mvPosition;
 #include <fog_vertex>
-}`,fragmentShader:`uniform sampler2D uMap;uniform vec3 uL;varying vec2 vU,vM;varying vec3 vC;varying float vF,vK;
+}`,fragmentShader:`uniform sampler2D uMap;uniform vec3 uL;varying vec2 vU,vM;varying vec3 vC;varying float vF,vK,vY;
 #include <common>
 #include <fog_pars_fragment>
-void main(){vec4 t=texture2D(uMap,vU);if(t.a<.38)discard;float m=texture2D(uMap,vM).r;vec3 c=mix(t.rgb,t.rgb*vC*1.25,m)*uL*vK;vec2 p=fract(vU*vec2(8.,4.))-vec2(.5,.52);c+=vF*vec3(3.4,3.6,4.)*exp(-dot(p*vec2(1.2,1.5),p*vec2(1.2,1.5))/.0045);
+void main(){vec4 t=texture2D(uMap,vU);if(t.a<.38)discard;float m=texture2D(uMap,vM).r;vec3 c=mix(t.rgb,t.rgb*vC*1.25,m)*uL*vK*mix(.34,1.3,smoothstep(.12,.8,vY));vec2 p=fract(vU*vec2(8.,4.))-vec2(.5,.52);c+=vF*vec3(3.4,3.6,4.)*exp(-dot(p*vec2(1.2,1.5),p*vec2(1.2,1.5))/.0045);
 gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -56,7 +58,7 @@ vec4 mvPosition=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mvPositi
 }`,fragmentShader:`uniform vec3 uC;uniform float uK;varying float vY,vN;
 #include <common>
 #include <fog_pars_fragment>
-void main(){vec3 c=uC*(.42+.95*vY)*(.75+.55*fract(vN*13.))*mix(vec3(1.),vec3(1.25,1.08,.62),step(.86,fract(vN*29.)))*uK;gl_FragColor=vec4(c,1.);
+void main(){vec3 c=uC*(.42+.95*clamp(vY,0.,1.))*(.75+.55*fract(vN*13.))*mix(vec3(1.),vec3(1.25,1.08,.62),step(.86,fract(vN*29.)))*uK;gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 #include <fog_fragment>

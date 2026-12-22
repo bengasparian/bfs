@@ -32,7 +32,7 @@ function ice(){return canvasTex(1024,1536,(c,w,h)=>{const s=w/26,X=m=>(m+13)*s,Z
  for(const sx of [-1,1]){c.beginPath();c.arc(X(sx*6.7),Z(6.1),4.57*s,0,7);c.stroke();c.fillStyle='rgba(200,16,46,.85)';c.beginPath();c.arc(X(sx*6.7),Z(6.1),.3*s,0,7);c.fill();c.beginPath();c.arc(X(sx*6.7),Z(23.7),.3*s,0,7);c.fill()}
  c.save();c.translate(X(0),Z(26));c.font=`italic 900 ${s*3.2}px "Barlow Condensed",Impact,sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillStyle='rgba(30,58,138,.75)';c.fillText('BFS',0,0);c.restore()},{})}
 export async function start(el,done,hud,cfg){
- const S=await stage(el,{bg:'#04060e',bloom:.3,exposure:.92,fov:44,hfov:40,envI:.6,env:'arena',ground:'#c9d6e2'});const {scene,camera}=S;const mir=S.mirror();scene.fog=new THREE.Fog('#04060e',45,110);
+ const S=await stage(el,{lens:{fall:.55,grade:[.96,1,1.05],con:1.06,sat:1.08},bg:'#04060e',bloom:.3,exposure:.92,fov:44,hfov:40,envI:.6,env:'arena',ground:'#c9d6e2'});const {scene,camera}=S;const mir=S.mirror();scene.fog=new THREE.Fog('#04060e',45,110);
  const iceM=floorMat(ice(),'ice',mir);iceM.color.set('#c3ced8');const fl=new THREE.Mesh(new THREE.PlaneGeometry(26,38),iceM);fl.rotation.x=-Math.PI/2;fl.position.set(0,0,15);fl.receiveShadow=true;scene.add(fl);mir.hide.push(fl);
  scene.add(new THREE.HemisphereLight('#c9dcff','#1b2433',.5));
  const key=new THREE.DirectionalLight('#ffffff',1.3);key.position.set(4,22,14);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-12,right:12,top:12,bottom:-24,near:1,far:60});key.shadow.bias=-.0004;scene.add(key);
@@ -46,8 +46,8 @@ export async function start(el,done,hud,cfg){
  strip(1.07,1.12,new THREE.MeshStandardMaterial({color:'#ef4444',roughness:.5,side:THREE.DoubleSide}));
  strip(1.12,3.0,new THREE.MeshStandardMaterial({color:'#dbeafe',roughness:.05,metalness:.2,transparent:true,opacity:.1,side:THREE.DoubleSide,depthWrite:false}));
  const rows=[];const tier=seatMat(44,'#1d2f5c'),tier2=seatMat(40,'#1d2f5c');
- for(let r=0;r<12;r++){const y=1.5+r*.8,dz=1.6+r*1.05;const b=new THREE.Mesh(new THREE.BoxGeometry(44,.8,1.05),tier);b.position.set(0,y-.4,ZB-dz);scene.add(b);rows.push({n:70,at:t=>new THREE.Vector3(lerp(-20,20,t),y,ZB-dz)});
-  for(const sx of [-1,1]){const s2=new THREE.Mesh(new THREE.BoxGeometry(40,.8,1.05),tier2);s2.rotation.y=-sx*Math.PI/2;s2.position.set(sx*(RW+dz),y-.4,18);scene.add(s2);rows.push({n:55,face:-sx*Math.PI/2,at:t=>new THREE.Vector3(sx*(RW+dz),y,lerp(0,38,t))})}}
+ for(let r=0;r<12;r++){const y=1.5+r*.8,dz=1.6+r*1.05;const b=new THREE.Mesh(new THREE.BoxGeometry(44,.8,1.05),tier);b.position.set(0,y-.4,ZB-dz);scene.add(b);rows.push({n:86,at:t=>new THREE.Vector3(lerp(-20,20,t),y,ZB-dz)});
+  for(const sx of [-1,1]){const s2=new THREE.Mesh(new THREE.BoxGeometry(40,.8,1.05),tier2);s2.rotation.y=-sx*Math.PI/2;s2.position.set(sx*(RW+dz),y-.4,18);scene.add(s2);rows.push({n:74,face:-sx*Math.PI/2,at:t=>new THREE.Vector3(sx*(RW+dz),y,lerp(0,38,t))})}}
  const fans=crowd(scene,rows,{dim:.2,pal:['#1e3a8a','#f8fafc','#dc2626','#1e3a8a','#facc15','#111827']});
  const jt=canvasTex(512,256,(c,w,h)=>{c.fillStyle='#020617';c.fillRect(0,0,w,h);const g=c.createLinearGradient(0,0,w,0);g.addColorStop(0,'#22d3ee');g.addColorStop(1,'#ff4fd8');c.fillStyle=g;c.font='italic 900 96px "Barlow Condensed",Impact,sans-serif';c.textAlign='center';c.fillText('BFS',w/2,120);c.font='900 52px "Barlow Condensed",Impact,sans-serif';c.fillStyle='#f8fafc';c.fillText('SHOOTOUT',w/2,195)});
  const jb=new THREE.Group();for(let k=0;k<4;k++){const m=new THREE.Mesh(new THREE.PlaneGeometry(6,3),new THREE.MeshBasicMaterial({map:jt,toneMapped:false}));m.rotation.y=k*Math.PI/2;m.position.set(Math.sin(k*Math.PI/2)*3,0,Math.cos(k*Math.PI/2)*3);jb.add(m)}jb.position.set(0,13,32);scene.add(jb);
@@ -142,6 +142,7 @@ export async function start(el,done,hud,cfg){
   if(dx<0&&dx>-.7*GS&&y>.4&&y<.95)return 'blocker';
   return null};
  const result=(kind,big,sub)=>{res=kind;resT=S.t;S.call(big,kind==='goal'?'good':'bad',sub);tick()};
+ S.focus=()=>Math.abs(camera.position.z)+3;
  S.onFrame=(dt,t)=>{me.update(dt);gk.update(dt);fans.update(t,dt);jb.rotation.y+=dt*.15;
   if(window.__bfs3dAuto&&phase==='skate'&&run.z<9&&!shot)shoot(gx>0?-.75:.75,.25,.95);   // test hook
   if(phase==='skate'||phase==='shot'){

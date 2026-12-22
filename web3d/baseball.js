@@ -21,7 +21,7 @@ export function demoTeam(n,ab,c1,c2,a=50){const L=['Marsh','Okafor','Delgado','W
  return {n,ab,c1,c2,hit:pos.map((p,i)=>({n:L[i],pos:p,no:2+i*5,con:r(i<5?5:-4),pow:r(i>1&&i<6?7:-5),spd:r(),glv:r(),hot:[rand(-.7,.7),rand(-.6,.6)]})),pit:[0,1,2].map(k=>({n:L[9+k],no:31+k*9,vel:r(5),ctl:r(),mov:r(),sta:k?25:60,mix:['FB',['SL','CB','CH'][k],['CH','SI','CT'][k],['CB','SL','CB'][k]]}))}}
 export async function start(el,done,hud,cfg){
  const demo=!cfg||cfg.demo;cfg=cfg||{};const T=[cfg.away||demoTeam('Harbor City Gulls','HCG','#0e7490','#f8fafc'),cfg.home||demoTeam('Riverside Foxes','RIV','#c2410c','#f8fafc')],U=cfg.user??1,play_=cfg.play||'both';
- const S=await stage(el,{bg:'#02040c',bloom:.38,exposure:1.04,fov:38,hfov:30,envI:.6,env:'night',ground:'#4a3a28'});const {scene,camera}=S;scene.fog=new THREE.Fog('#02040c',90,260);S.maxFov=70;
+ const S=await stage(el,{lens:{grade:[1.03,1,.97]},bg:'#02040c',bloom:.38,exposure:1.04,fov:38,hfov:30,envI:.6,env:'night',ground:'#4a3a28'});const {scene,camera}=S;scene.fog=new THREE.Fog('#02040c',90,260);S.maxFov=70;
  const g=cfg.g||B.newGame(cfg.inn||(demo?3:9));let LV=cfg.level||1,D=0;
  // ---- the board, the players
  const drawBoard=(c,w,h)=>{c.textAlign='left';c.textBaseline='middle';const n=Math.max(g.len,g.inn),lo=Math.max(0,n-9),cols=Math.min(9,n);c.font='900 44px "Barlow Condensed",Impact,sans-serif';c.fillStyle='#94a3b8';for(let i=0;i<cols;i++)c.fillText(String(lo+i+1),250+i*56,70);c.fillStyle='#facc15';c.fillText('R',800,70);c.fillText('H',890,70);
@@ -187,6 +187,7 @@ export async function start(el,done,hud,cfg){
  const skipHalf=()=>{if(skipping||g.over||phase==='card'&&S.ui.querySelector('.bbcard'))return;if(phase==='play'){endPlay();if(g.over){finish();return}if(g.outs>=3){nextStep();return}}skipping=true;after=null;pw.hide();const h=g.half,s0=g.score[h];g.mem=null;
   const bt={...T[h]},fl={...T[1-h]};if(h!==U)bt.hit=bt.hit.map(x=>({...x,con:clamp(x.con+lerp(-14,8,D),5,99)}));if(g.outs<3)B.simHalf(g,bt,fl);else B.endHalf(g);skipping=false;const r=g.score[h]-s0;say(r?`${r} RUN${r>1?'S':''} IN`:'NO RUNS',h===U?(r?'gold':'bad'):(r?'bad':'gold'),`${T[h].n}`);if(g.over)finish();else change(h)};
  // ---- every frame
+ S.focus=()=>phase==='play'?0:batting()?Math.abs(camera.position.z)+24:Math.abs(camera.position.z)+6;
  S.onFrame=(dt,t)=>{const d2=phase==='play'?dt*fast:dt;
   if(phase==='aim'){const a=S.axis();if(a.x||a.y){aimT.x=clamp(aimT.x-a.x*dt*.8,-.5,.5);aimT.y=clamp(aimT.y+a.y*dt*.8,.25,1.35)}ring.position.set(aimT.x,aimT.y,.22);
    if(window.__bfs3dAuto&&t-waitT>.4){const b=g.half,w=B.cpuPitch(who(1-b,'P'),T[b].hit[g.up[b]],g,mem,D);typ=w.type;aimT={x:w.x,y:w.y};bar.classList.remove('show');deliver(typ,w.x,w.y)}}
