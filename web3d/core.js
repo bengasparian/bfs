@@ -12,8 +12,8 @@ import {RenderPass} from '../vendor/three/examples/jsm/postprocessing/RenderPass
 import {UnrealBloomPass} from '../vendor/three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from '../vendor/three/examples/jsm/postprocessing/OutputPass.js';
 import * as M from './cloth.js';
-import {crowd,seatMat,turfMat,blades,floorMat,mirror,surroundings,glare} from './venue.js';
-export {crowd,seatMat,turfMat,blades,floorMat,glare};
+import {crowd,seatMat,turfMat,blades,floorMat,mirror,surroundings,glare,nightSky} from './venue.js';
+export {crowd,seatMat,turfMat,blades,floorMat,glare,nightSky};
 import {RoomEnvironment} from '../vendor/three/examples/jsm/environments/RoomEnvironment.js';
 export {THREE};
 
@@ -250,7 +250,10 @@ export async function athlete(kit={}){
  const ath={obj,model,bones,mixer,parts,pose:{},cur:{},w:0,tw:0,drop:0,tdrop:0,gear:[],lift:kit.lift||0,grip:{L:.22,R:.22},_grip:{L:.22,R:.22},
   // play a recorded move. o.at: where in it to start (seconds before its key moment: the release, the contact, the strike), o.rate:
   // speed, o.hold: stay on the last frame, o.root: how much of his travel to keep (0..1), o.fade: seconds to blend in
-  move(name,o={}){const m=moves.moves[name];if(!m){ath.mv=null;return false}ath.mv={m,t:(o.at??-m.key/m.fps)+m.key/m.fps,rate:o.rate??1,w:ath.mv?ath.mv.w:0,fade:o.fade??.15,hold:o.hold,root:o.root??1,end:(o.end??1e9)+m.key/m.fps,out:false,q0:ath.mv&&ath.mv.w>.5?ath.mv.last:null,x:0};return true},
+  move(name,o={}){const m=moves.moves[name];if(!m){ath.mv=null;return false}const from=ath.mv&&ath.mv.w>.5&&!o.cut?{q:moves.bones.map(n=>bones[n]&&bones[n].quaternion.clone()),h:bones.Hips.position.clone(),x:0}:null;ath.mv={m,t:(o.at??-m.key/m.fps)+m.key/m.fps,rate:o.rate??1,w:ath.mv?ath.mv.w:0,fade:o.fade??.15,hold:o.hold,root:o.root??1,end:(o.end??1e9)+m.key/m.fps,out:false,from};if(o.cut)ath.mv.w=1;return true},
+  // where one of his bones will be at a moment of a recorded move, in the world, as he stands now (the release point, the contact)
+  at(name,t,bone){const k=[ath.mv,ath._gw,model.position.y],q=moves.bones.map(n=>bones[n]&&bones[n].quaternion.clone()),h=bones.Hips.position.clone();ath.mv=null;ath.move(name,{at:t,rate:0,hold:true,cut:true});model.position.y=ath.lift;playMove(0);const v=bones[bone].getWorldPosition(new THREE.Vector3());
+   [ath.mv,ath._gw,model.position.y]=k;moves.bones.forEach((n,i)=>{if(q[i])bones[n].quaternion.copy(q[i])});bones.Hips.position.copy(h);model.updateMatrixWorld(true);return v},
   moveOut(fade=.25){if(ath.mv){ath.mv.out=true;ath.mv.fade=fade}},
   play(name,fade=.2){const a=acts[name];if(!a||cur===a)return;a.reset().setEffectiveWeight(1).fadeIn(fade).play();if(cur)cur.fadeOut(fade);cur=a},
   stopAnim(){if(cur){cur.fadeOut(.15);cur=null}},
@@ -291,6 +294,7 @@ export async function athlete(kit={}){
   for(let b=0;b<nb;b++){const n=moves.bones[b],B=bones[n];if(!B)continue;_m1.fromArray(m.q,(i*nb+b)*4);_m2.fromArray(m.q,(j*nb+b)*4);_m1.slerp(_m2,f).normalize();const q=(W[n]=new THREE.Quaternion()).copy(_m1).multiply(T0[n]);
    const pn=B.parent.name.replace(/^mixamorig:?/,'');_m3.copy(W[pn]||T0[pn]||frame._q0||(frame._q0=frame.getWorldQuaternion(new THREE.Quaternion()).premultiply(model.getWorldQuaternion(new THREE.Quaternion()).invert()))).invert().multiply(q);B.quaternion.slerp(_m3,w)}
   const h=k=>lerp(m.h[i*3+k],m.h[j*3+k],f);_v1.set(h(0)*V.root,h(1),h(2)*V.root);ath.mvPos=_v1.clone();model.updateMatrixWorld(true);model.localToWorld(_v1);frame.worldToLocal(_v1);bones.Hips.position.lerp(_v1,w);
+  if(V.from){V.from.x=Math.min(1,V.from.x+dt/V.fade);const u=1-ease(V.from.x);if(u>0){moves.bones.forEach((n,b)=>{if(V.from.q[b])bones[n].quaternion.slerp(V.from.q[b],u)});bones.Hips.position.lerp(V.from.h,u)}else V.from=null}
   if(!V.keepDrop)model.position.y=lerp(model.position.y,ath.lift,w);model.updateMatrixWorld(true)};
  // the hands close round what they hold, and turn at the wrist (pose.upR / upL: where the back of the hand looks)
  const hands=k=>{for(const s of ['L','R'])ath._grip[s]+=((ath.pose['g'+s]??ath.grip[s])-ath._grip[s])*k;for(const F of FING){_m1.setFromAxisAngle(F.ax,F.a*ath._grip[F.sd]);F.b.quaternion.copy(F.base).multiply(_m1)}

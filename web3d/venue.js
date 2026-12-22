@@ -39,8 +39,8 @@ export function seatMat(len,color='#16233f'){const c=document.createElement('can
 // ------------------------------------------------------------------ grass
 const WP={vpars:'varying vec3 vW;',vert:'vW=(modelMatrix*vec4(position,1.)).xyz;',pars:'varying vec3 vW;'};
 // o.dirt: the painted map already shows bare earth (baseball), so brownish places get grit and not blades
-export function turfMat(map,o={}){return hook(new THREE.MeshStandardMaterial({map,roughness:.95,color:o.color||'#ffffff'}),'bfs-turf'+(o.dirt?1:0),`
-vec4 mp=texture2D(map,vMapUv);col*=mp.rgb;ao=1.;vec3 w=vW;float fr=length(fwidth(w.xz)),near=1.-smoothstep(.004,.022,fr),mid=1.-smoothstep(.03,.16,fr);float soil=${o.dirt?'smoothstep(.02,.10,mp.r-mp.g*.92)':'0.'},line=smoothstep(.55,.8,min(mp.r,mp.b));
+export function turfMat(map,o={}){return hook(new THREE.MeshStandardMaterial({map,roughness:.95,color:o.color||'#ffffff',transparent:!!o.fade}),'bfs-turf'+(o.dirt?1:0)+(o.fade?1:0),`
+vec4 mp=texture2D(map,vMapUv);col*=mp.rgb;ao=1.;${o.fade?'diffuseColor.a*=mp.a;':''}vec3 w=vW;float fr=length(fwidth(w.xz)),near=1.-smoothstep(.004,.022,fr),mid=1.-smoothstep(.03,.16,fr);float soil=${o.dirt?'smoothstep(.02,.10,mp.r-mp.g*.92)':'0.'},line=smoothstep(.55,.8,min(mp.r,mp.b));
 float bl=vn(vec3(w.x*210.,w.z*70.,1.))*.6+vn(vec3(w.x*80.+3.,w.z*34.,2.))*.4,tuft=fbm(vec3(w.x*7.,w.z*7.,3.)),patchy=fbm(vec3(w.x*.42,w.z*.42,5.));
 vec3 g=col*(1.+(patchy-.5)*.42);g*=mix(1.,.45+1.1*bl,near*.85*(1.-line*.6));g*=mix(1.,.74+.52*tuft,mid*(1.-line*.5));g=mix(g,g*vec3(1.22,1.06,.72),smoothstep(.55,.85,vn(vec3(w.x*3.1,w.z*3.1,8.)))*.30*(1.-line));
 float gr=vn(vec3(w.x*150.,w.z*150.,4.)),cl=fbm(vec3(w.x*11.,w.z*11.,6.));vec3 s=col*(.72+.56*cl)*mix(1.,.7+.6*gr,near);col=mix(g,s,soil);hgt=mix((bl-.5)*.010*near+(tuft-.5)*.02*mid,(gr-.5)*.004*near+(cl-.5)*.02*mid,soil);rgh=.96;`,{},{...WP,keepMap:true})}
@@ -86,3 +86,12 @@ let HT=null;
 // the glare round a bank of floodlights
 export function glare(scene,p,size=9,k=.55,color='#fff3dc'){if(!HT){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.12,'rgba(255,255,255,.55)');g.addColorStop(.35,'rgba(255,255,255,.14)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);HT=new THREE.CanvasTexture(c)}
  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:HT,color,transparent:true,opacity:k,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));s.position.copy(p);s.scale.setScalar(size);scene.add(s);return s}
+// a night sky over a lit ground: dark overhead, a soft haze from the lights lower down, thin cloud and a few faint stars
+export function nightSky(scene,o={}){const m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{uA:{value:new THREE.Color(o.top||'#02040b')},uB:{value:new THREE.Color(o.haze||'#1b2740')}},vertexShader:'varying vec3 vD;void main(){vD=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`varying vec3 vD;uniform vec3 uA,uB;float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n1(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
+#include <common>
+void main(){vec3 d=normalize(vD);float e=max(d.y,0.);vec2 q=d.xz/(e+.18);float c=n1(q*1.3)*.55+n1(q*3.1+4.)*.3+n1(q*7.+9.)*.15;vec3 col=mix(uB,uA,1.-exp(-e*5.5));col+=uB*smoothstep(.45,.95,c)*.42*exp(-e*1.4);
+vec2 g=vec2(atan(d.x,d.z)*70.,d.y*90.);float s=h1(floor(g));col+=vec3(.55,.6,.7)*step(.9955,s)*smoothstep(.32,.05,length(fract(g)-.5))*smoothstep(.12,.5,e)*.5;gl_FragColor=vec4(col+(h1(gl_FragCoord.xy)-.5)*.004,1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`});const s=new THREE.Mesh(new THREE.SphereGeometry(o.r||400,32,16),m);s.renderOrder=-9;scene.add(s);return s}
