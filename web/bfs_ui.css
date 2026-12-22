@@ -254,3 +254,6 @@ body.bfs2.lite .top,.lite body.bfs2 .top,.lite .appbar,.lite .cmtabs{background:
 .cmjoin{margin:12px 0;padding:18px!important;border:1px solid var(--line)!important;border-radius:var(--r);background:radial-gradient(420px 200px at 0 0,color-mix(in srgb,var(--sp) 20%,transparent),transparent 75%),var(--panel)}.cmjoin>b{font:800 1.35rem var(--cond)}.cmjoin .m{margin:4px 0 12px}.cmgo{display:flex;gap:8px;flex-wrap:wrap;margin:0}
 .cmtop .cmtb{font-size:.82rem!important}
 #lrn_accc svg{max-width:560px;height:auto;margin-inline:auto;display:block}
+/* the updates bar is dark in both themes, so its quieter text is light in both */
+.nbt :not(b):not(strong){color:rgba(255,255,255,.78)!important}
+.cmgrid .panel .ghost,.panel>a.ghost{display:inline-flex;align-items:center;padding:8px 14px!important;margin-top:4px}

@@ -1,4 +1,4 @@
-# Handoff: the site-wide recheck and the second round (December 22, 2026)
+# Handoff: the site-wide recheck, the second and the third round (December 22, 2026)
 
 The job: recheck the whole site, make it more accurate, improve formulas where testing supports it, remove code that isn't
 needed, make the articles better and more human, make the games' models, graphics and mechanics better, then run a full check
@@ -33,10 +33,18 @@ and fix every error it finds.
   a club to build. Articles from the player rankings, deeper stat races, and no repeats within days. README explains each.
 - Ideas taken from the owner's own the-football-franchise repository: the play-calling and down, distance and clock logic, and
   players who develop and age.
+- **Third round.** A new look (clean and bold, the graffiti kept for the BFS logo and a few big moments) with motion on every tab.
+  Online play: friends, game codes, Quick Match, an online ranking, no chat (`web/bfs_online.js`). Games rebuilt around each sport's
+  big title: broadcast cameras and score bugs, new bodies, faces, gear and cloth that wrinkles (`web3d/cloth.js`), momentum in the
+  movement, one start screen for every game, One on One basketball, a thumb stick on phones, the bat goes where you point and there
+  are about 4.5 seconds between pitches. Award races, player ratings (hitters are adjusted for their ballpark) and the rating charts
+  (college football's sat 47 points too high) corrected; `tests/audit.py` recomputes the shown numbers from the games. Articles know
+  a finished trade from trade talk.
 
 ## Left to do
 1. **Firestore (owner only).** Publish `firestore.rules`: Firebase console > Firestore Database > Rules > paste > Publish.
-   Until then the leaderboards for BFS Baseball and BFS Football (`bb`, `dr`) don't take scores; the games play normally.
+   Until then online play and friends say they aren't switched on yet, and the leaderboards for BFS Baseball and BFS Football
+   (`bb`, `dr`) don't take scores; everything else works.
 
 ## Checks
 ```
@@ -51,7 +59,11 @@ python3 tests/controls.py                # the games' buttons, keys and sideways
 python3 tests/modes.py                   # every career, mode and daily to its result screen (slow; name games to split it up)
 python3 tests/scroll.py                  # swipes and wheels through every page, overlay and panel
 python3 tests/tools.py                   # playoff odds, comparison, filters, injury report, downloads (ESPN stood in for)
-node tests/ball_sim.mjs; node tests/drive_sim.mjs 420     # the baseball and football rules, played out by the thousand
+node tests/ball_sim.mjs; node tests/drive_sim.mjs 420; node tests/street_sim.mjs   # the baseball, football and One on One rules, played out by the thousand
+python3 tests/audit.py                   # the site's records, margins, tables and pick record recomputed from the games
+python3 tests/stick.py; python3 tests/bat_aim.py   # the thumb stick, and the bat going where you point
+python3 tests/rules.py; python3 tests/online.py    # the database rules and two members playing each other, in Google's emulator
+python3 tests/covers.py                  # retakes the pictures on the game cards
 BFS_OUT=data python3 -m sports.check
 ```
 Before committing, delete the `bfs*.js` and `bfs*.css` files the local build leaves in the repo root (the site's own job writes
@@ -67,7 +79,7 @@ changes. ESPN's sites may be blocked where the tests run; they work in the workf
   settings and accounts are the owner's to change.
 - Articles are about real events, in plain human wording, with no forced slang. Every chart keeps its "How to read this chart"
   dropdown.
-- Games kept: Around the World, Penalty Shootout, Home Run Derby, Field Goal, Shootout, Flappy Dunk, the trivia and knowledge
+- Games kept: BFS Football, BFS Baseball, Around the World, Penalty Shootout, Home Run Derby, Field Goal, Shootout, Flappy Dunk, the trivia and knowledge
   games, and Pick'em. All skill, no luck, every difficulty unlocked.
 - Daily Grid rarity stays BFS's own estimate.
 - Ask the owner before a change when it isn't clear what they want.

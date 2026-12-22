@@ -41,8 +41,8 @@ function bars(c){
  for(const t of ticks(y0,y1,4))o+=`<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" class="${t===0?'bz':'bg'}"/><text x="${L-5}" y="${Y(t)+4}" class="bl" text-anchor="end">${neg&&t>0?'+':''}${+t.toFixed(2)}</text>`;
  D.forEach((d,i)=>{const x=L+i*bw+bw*.12,w=Math.max(bw*.76,1.5),y=Y(Math.max(d.v,0)),h=Math.max(Math.abs(Y(d.v)-Y(0)),1);
   o+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" class="${d.v>=0?'bp':'bn'}${d.hi?' bh':''}"><title>${esc((d.x||'')+': '+(neg?sgn(d.v,Number.isInteger(d.v)?0:1):+(+d.v).toFixed(Math.abs(d.v)<1?3:1))+(d.tip?' ('+d.tip+')':''))}</title></rect>`});
- const every=Math.ceil(D.length/8);D.forEach((d,i)=>{if((i%every&&i!==D.length-1)||(i!==D.length-1&&D.length-1-i<every*.6))return;   // the last label never collides with the one before it
- o+=`<text x="${L+i*bw+bw/2}" y="${H-12}" class="bl" text-anchor="middle">${esc(d.x)}</text>`});
+ const every=Math.ceil(D.length/8),room=Math.max(4,Math.floor(every*bw/5));D.forEach((d,i)=>{if((i%every&&i!==D.length-1)||(i!==D.length-1&&D.length-1-i<every*.6))return;   // the last label never collides with the one before it
+ const t=String(d.x==null?'':d.x);o+=`<text x="${L+i*bw+bw/2}" y="${H-12}" class="bl" text-anchor="middle">${esc(t.length>room?t.slice(0,room-1).replace(/[-. ]+$/,'')+'…':t)}</text>`});   // a long name is cut to its own column
  if(c.y)o+=`<text x="10" y="${T+(H-T-B)/2}" class="bl" transform="rotate(-90 10 ${T+(H-T-B)/2})" text-anchor="middle">${esc(c.y)}</text>`;
  return wrap(c.title,o+'</svg>',c.note)}
 

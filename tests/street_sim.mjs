@@ -20,7 +20,7 @@ function play(opp,b,D){const G=S.match({opp,D,rnd});let n=0,st={},why={};const d
   if(!G.res)G.res='stuck';const w=cut+G.res;why[w]=(why[w]||0)+1;if(G.over)break;S.next(G)}
  return {win:G.s[0]>G.s[1],s:G.s,n,why}}
 const B={beginner:{err:.075,rt:.42,plan:'mix'},decent:{err:.045,rt:.30,plan:'mix'},good:{err:.028,rt:.24,plan:'mix',steal:1},chucker:{err:.03,rt:.3,plan:'chuck'},'drive only':{err:.03,rt:.3,plan:'drive'},'cross only':{err:.03,rt:.3,plan:'cross'}};
-const N=+(process.argv[2]||150);let bad=0;
-for(const k in B){if(process.argv[4]&&!k.startsWith(process.argv[4]))continue;const row=S.OPP.map(o=>{let w=0,why={},a=0,b=0,n=0;for(let i=0;i<N;i++){const r=play(o,B[k],.3);w+=r.win;a+=r.s[0];b+=r.s[1];n+=r.n;for(const q in r.why)why[q]=(why[q]||0)+r.why[q]}if(why['0stuck']||why['1stuck'])bad++;return {w:w/N,why,a:a/N,b:b/N,n:n/N}});
+const N=+(process.argv[2]||150),DD=+(process.env.D||.3);let bad=0;
+for(const k in B){if(process.argv[4]&&!k.startsWith(process.argv[4]))continue;const row=S.OPP.map(o=>{let w=0,why={},a=0,b=0,n=0;for(let i=0;i<N;i++){const r=play(o,B[k],DD);w+=r.win;a+=r.s[0];b+=r.s[1];n+=r.n;for(const q in r.why)why[q]=(why[q]||0)+r.why[q]}if(why['0stuck']||why['1stuck'])bad++;return {w:w/N,why,a:a/N,b:b/N,n:n/N}});
  console.log(k.padEnd(11),row.map(r=>{const W=r.why,s=t=>Object.keys(W).filter(k=>k[0]===t).reduce((a,k)=>a+W[k],0)||1;return `${String(Math.round(r.w*100)).padStart(3)}% ${(100*(W['0made']||0)/s('0')).toFixed(0)}/${(100*(W['1made']||0)/s('1')).toFixed(0)}`}).join(' | '));if(process.argv[3])console.log(JSON.stringify(row[+process.argv[3]].why))}
 if(bad)console.log('STUCK possessions',bad);

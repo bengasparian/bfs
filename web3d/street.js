@@ -57,7 +57,7 @@ export function step(G,dt,inp){if(G.res)return;G.t+=dt;const A=G.A,B=G.B,me=G.tu
 // the computer's defence: it plays what it saw a moment ago, stays between you and the rim, and gets a hand up
 function guard(G,p,q,dt){
  // the same crossover over and over: he starts sitting on it (a step back or a fake makes him honest again)
- const sit=cl(((G.xs||0)-2)*.25,0,1),rt=cl(G.opp.rt-G.lv*.04,.13,.5)*(q.kind==='cross'?1-.75*sit:1);
+ const sit=cl(((G.xs||0)-2)*.25,0,1),rt=cl(G.opp.rt-G.lv*.055,.125,.5)*(q.kind==='cross'?1-.75*sit:1);
  // stand still with the ball in front of him and he picks your pocket
  const nr=hyp(p.x-q.x,p.z-q.z)<1.35&&hyp(q.vx,q.vz)<1.1&&!G.shot&&q.kind!=='fake'&&p.stun<=0;G.idle=nr?(G.idle||0)+dt:0;if(G.idle>lp(2.6,1.15,cl(G.sk,0,1))){G.idle=0;end(G,'poke');return}
  let h=G.hist[0];for(const k of G.hist)if(k.t<=G.t-rt)h=k;const r=hyp(h.x,h.z)||1,top=G.opp.top+G.lv*.25;
@@ -85,5 +85,5 @@ function attack(G,p,q,dt){const a=G.ai,r=hyp(p.x,p.z)||1,c=cover(p,q,handUp(q)),
  if(a.mode==='drive'&&r<6.6&&G.sk>.3&&(q.vx*p.x+q.vz*p.z)/r<-2.2&&dd<1.7&&a.n!==a.sb&&G.rnd()<dt*lp(.6,3.2,G.sk)){a.sb=a.n;G.cd=0;stepBack(G,p);a.t=.35;return}
  const ux=-p.x/r,uz=-p.z/r,past=((q.x-p.x)*ux+(q.z-p.z)*uz)<.15&&dd<2.5;   // you are beaten: go
  if(past){go(p,ux,uz,top*1.03,15,dt);return}
- if(a.t<=0){if(a.mode==='drive'&&a.n<3||a.mode==='probe'){a.n++;a.load=lp(.36,.22,G.sk);a.feint=(a.fn||0)<2&&G.rnd()<lp(.1,.4,cl(G.sk,0,1))+.15*(G.stolen||0);if(a.feint)a.load*=.8;const lean=Math.abs(q.vx)>1?-Math.sign(q.vx):off>0?1:-1;a.side=G.rnd()<.18?-lean:lean;return}a.mode='probe';a.n=0;a.t=.5}
+ if(a.t<=0){if(a.mode==='drive'&&a.n<3||a.mode==='probe'){a.n++;a.load=lp(.36,.22,G.sk)*(1-G.lv*.22);a.feint=(a.fn||0)<2&&G.rnd()<lp(.1,.4,cl(G.sk,0,1))+G.lv*.14+(.15+G.lv*.1)*(G.stolen||0);if(a.feint)a.load*=.8;const lean=Math.abs(q.vx)>1?-Math.sign(q.vx):off>0?1:-1;a.side=G.rnd()<.18?-lean:lean;return}a.mode='probe';a.n=0;a.t=.5}
  if(a.mode==='probe'){const w=a.side*.55;go(p,w,-.18,top*.62,12,dt)}else{const s=Math.abs(off)>.22?Math.sign(off):a.side,tx=ux+(-uz)*-s*.75,tz=uz+ux*-s*.75;go(p,tx,tz,top,14,dt)}}

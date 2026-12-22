@@ -159,11 +159,24 @@ per game, `gridiron.js` (the rules and physics of BFS Football, with no graphics
 drives) and `ballgame.js` (the same for BFS Baseball, `tests/ball_sim.mjs`). Clubs in BFS Baseball live in `web/bfs_ball.js`.
 Only Classic counts for the shared leaderboards, so upgrades never decide them.
 
+What each game looks to: BFS Football to Madden (pick a play, read the defense, throw from the stick), Around the World and One on One
+to 2K (hold to rise, let go in the green, crossover and defend), baseball to The Show (put the bat where the ball will be), the
+penalties to EA FC and the shootout to NHL. Teams, names and art are BFS's own. The five difficulty levels change how fast and how
+smart the other side is and how much help the screen gives; every level is open from the start. On phones a thumb stick and buttons
+appear, and the games can be played sideways. `python tests/covers.py` retakes the pictures on the game cards.
+
+## Online play and friends
+`web/bfs_online.js` plays the games against other people: a friend, a six-letter code, or Quick Match with anybody. It needs no server of
+its own: a match is a document in Firestore (`matches`), both players get the same seed so they face the same shots or questions, and
+`firestore.rules` says who may write what. There is no chat, only ready-made reactions. Results count toward a separate online
+ranking. The rules are tested in Google's own emulator (`tests/rules.py`), and two browsers play each other in `tests/online.py`.
+
 ## Checks
 Every run, `sports/check.py` checks each data file before it is saved: the ranked teams, ranks 1..n in order, BFS Power
 sorted and centred, records that add up, every win chance between 0 and 1, enough players and fighters, no missing
 numbers in stories, no NaN anywhere. A file that fails goes back to its last good version, so the site never shows a
-broken number.
+broken number. `python tests/audit.py` recomputes the site's records, margins, streaks, schedules, tables and pick record from the
+finished games and compares.
 
 ---
 

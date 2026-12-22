@@ -60,7 +60,7 @@
 .bxspk{display:block}
 .bfilt{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
 .bfilt .find{max-width:240px}
-.bfilt select{padding:6px 10px;border-radius:10px;border:1px solid var(--line2);background:var(--bg2);color:var(--ink)}
+.bfilt select{padding:6px 10px;border-radius:10px;border:1px solid var(--line2);background:var(--bg2);color:var(--ink)}.bfilt select{width:auto;max-width:100%;flex:0 1 auto}
 .bexp{padding:12px 16px}
 .bexp summary{cursor:pointer}
 .bexp p,.bexp li{line-height:1.5}
@@ -1328,8 +1328,8 @@ details.bfold>summary .lv{color:#ef4444}
 @media (min-width:900px) and (min-height:521px){.a3bug.bd.nfl{top:auto;bottom:16px;left:50%;transform:translateX(-50%);animation:none;height:40px}.a3wrap:has(.a3bug.nfl) .a3tip{bottom:auto;top:16px}.a3wrap:has(.a3bug.nfl) .a3pow{bottom:74px}.a3wrap:has(.a3bug.nfl) .m3plays{padding-bottom:68px}.a3tag b{font-size:.92rem}
  .m3box{width:min(920px,100%)!important}.m3box:has(.m3l){display:grid!important;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;align-items:start}.m3box:has(.m3l) .m3how{margin-top:26px}}
 @media (min-width:1180px) and (min-height:521px){.a3bug.bd.nba{top:auto;bottom:16px;left:auto;right:16px;height:40px}}
-@media (max-width:640px) and (min-height:521px){.a3bug.bd .cl{padding:0 8px;font-size:.88rem}.a3bug.bd .tm em{max-width:74px}.a3read{width:176px;top:calc(100px + env(safe-area-inset-top));right:10px;padding:8px 10px}.a3read dl{font-size:.74rem}}
-@media (orientation:landscape) and (max-height:520px){.a3bug.bd{height:28px;max-width:min(62vw,520px)}.a3bug.bd .cl{font-size:.82rem;padding:0 8px}.a3bug.bd .tm strong{font-size:1.1rem}.a3read{top:50px;right:calc(66px + env(safe-area-inset-right));width:178px;padding:6px 10px}.a3read dl{font-size:.72rem;gap:2px 8px}}
+@media (max-width:640px) and (min-height:521px){.a3bug.bd .cl{padding:0 8px;font-size:.88rem}.a3bug.bd .tm em{max-width:74px}}
+@media (orientation:landscape) and (max-height:520px){.a3bug.bd{height:28px;max-width:min(62vw,520px)}.a3bug.bd .cl{font-size:.82rem;padding:0 8px}.a3bug.bd .tm strong{font-size:1.1rem}.a3read{top:50px;right:calc(66px + env(safe-area-inset-right));width:178px;padding:6px 10px}.a3read dl{font-size:.72rem;gap:2px 8px}.a3wrap:has(.a3bug.nfl) .a3tip{bottom:auto;top:calc(44px + env(safe-area-inset-top))}}
 /* the start menu: pick a way to play, pick a level, play */
 .m3modes{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 10px}.m3modes button{flex:1 1 30%;min-height:52px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#fff;text-align:left;cursor:pointer;transition:background .15s,border-color .15s,transform .12s}
 .m3modes button:hover{background:rgba(255,255,255,.1)}.m3modes button:active{transform:scale(.97)}.m3modes b{display:block;font:800 .9rem/1.15 Inter,system-ui,sans-serif}.m3modes span{display:block;margin-top:3px;font:600 .72rem/1.2 Inter,system-ui,sans-serif;color:#a8b3c5}
