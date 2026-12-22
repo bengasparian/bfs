@@ -260,7 +260,7 @@ def without_story(D, T, S, Gd, per, L, t, a, names, story, NOW, FAN):
                         f"He was in on {pc((me.g + me.a) / max(tg, 1), 0)} of the team's goals in those games, with {int(me.sog)} shots and a {sg(me.pm, 0)} plus-minus."})
     bl.append({"h": "How big is the drop, really?" if worse else "Have they really been fine without him?"})
     oppw = float(np.mean([opp_power(D, o) for o in w_rows.opp])); oppx = float(np.mean([opp_power(D, o) for o in x_rows.opp]))
-    bl.append({"p": f"Their opponents without him have averaged {sg(oppx, 2)} goals a game better than average in BFS Power, against {sg(oppw, 2)} before. Adjusted for that, their goal margin went from "
+    bl.append({"p": f"Their opponents without him have averaged {sg(oppx, 2)} in BFS Power (goals a game against an average team), against {sg(oppw, 2)} before. Adjusted for that, their goal margin went from "
                     f"{sg(aw, 2)} to {sg(ax, 2)} a game, a swing of {sg(swing, 2)}. " + (f"Kept up for a full season, that would be worth about {plural(round(abs(swing) * 82 / 6), 'loss' if worse else 'win', 'losses' if worse else 'wins')} (roughly six goals to a win)." if abs(swing) < .7 else
                        f"For scale, the distance between the best and worst team in hockey this season is {n1(max(v['m'] for v in per.values()) - min(v['m'] for v in per.values()))} goals a game, so no team stays this different from itself for long.")})
     if pv: bl.append({"p": f"Could that just be hockey being hockey? We took all {len(w_rows) + missed} of those games, shuffled them, and dealt out random groups of {missed} thousands of times. A gap this big turned up {chance(pv)}. "
