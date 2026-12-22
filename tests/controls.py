@@ -1,13 +1,13 @@
 # plays each 3D game with real keys (a computer) and real thumb buttons (a phone, upright and sideways), and checks each way gets a shot off
 # controls.py [game ...]
-import sys
+import sys,os
 from playwright.sync_api import sync_playwright
 er=[]
-GAMES=sys.argv[1:] or ['hoops','derby','fieldgoal','penalty','shootout','flappy'];bad=0
+GAMES=sys.argv[1:] or ['hoops','derby','fieldgoal','penalty','shootout','flappy','bat','mound'];bad=0
 def run(b,g,mode):
     o=dict(viewport={"width":1280,"height":720}) if mode=='keys' else dict(viewport={"width":390,"height":760} if mode=='phone' else {"width":780,"height":360},has_touch=True,is_mobile=True)
     cx=b.new_context(**o);cx.set_default_timeout(28000);pg=cx.new_page();global er;er=[];pg.on("pageerror",lambda e:er.append(str(e)));pg.on("console",lambda m:er.append(m.text[:300]) if m.type=="error" else None)
-    pg.goto(f"http://127.0.0.1:8790/tests/game.html?g={g}&q=0");pg.wait_for_selector('.a3go',timeout=28000);pg.wait_for_timeout(300);pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}_intro.png')
+    pg.goto("http://127.0.0.1:8790/tests/game.html?"+({'bat':'g=baseball&user=0','mound':'g=baseball&user=1'}.get(g) or 'g='+g)+"&q=0");pg.wait_for_selector('.a3go',timeout=28000);pg.wait_for_timeout(300);pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}_intro.png')
     # the intro must fit: the Play button is on the screen or can be scrolled to
     if mode=='keys': pg.keyboard.press('Enter')
     else: pg.tap('.a3go')
@@ -21,6 +21,15 @@ def run(b,g,mode):
     elif g in('penalty','fieldgoal','shootout'):
         down();ch(.6);pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png');ch(.74);up()
         if g=='fieldgoal':pg.wait_for_timeout(400);down();up()
+    elif g=='mound':
+        if mode=='keys': pg.keyboard.press('Digit2');pg.keyboard.down('ArrowDown');pg.wait_for_timeout(250);pg.keyboard.up('ArrowDown')
+        else: pg.tap('.bbpick button >> nth=1')
+        down();ch(.55);pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png');ch(.8);up()
+    elif g=='bat':
+        pg.wait_for_function(f"{S}.state().phase=='pitch'&&{S}.state().pt&&{S}.state().pt.t>-.05",timeout=25000);pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png')
+        if mode=='wide':pg.touchscreen.tap(380,190)
+        else:down();up()
+        pg.wait_for_timeout(2500)
     elif g=='derby':
         pg.wait_for_timeout(300);pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png')
         if mode=='keys':down();up()
@@ -36,7 +45,7 @@ def run(b,g,mode):
 with sync_playwright() as p:
     b=p.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
     for g in GAMES:
-        for m in('keys','phone','wide'):
+        for m in os.environ.get('MODES','keys phone wide').split():
             try: bad+=not run(b,g,m)
             except Exception as e: bad+=1;print('BAD',g,m,str(e)[:160],er[:2])
 sys.exit(bad>0)

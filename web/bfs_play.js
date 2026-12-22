@@ -9,6 +9,7 @@ const B=BFS,E=esc,st=B.st,$=id=>document.getElementById(id);
 // ------------------------------------------------------------------ the games (max = most points one play can pay;
 // gap = seconds a real play takes at least; both are also in firestore.rules)
 const G={
+ bb:{n:'BFS Baseball',sp:'mlb',k:'arcade',max:100,gap:120,np:1,d:'3D. Run your own club: hit, pitch and play full games of 3, 5 or 9 innings, train your players, sign free agents and climb four leagues.'},
  ft:{n:'Around the World',sp:'nba',k:'arcade',max:100,gap:25,d:'3D. Ten spots, free-throw line to the logo. Hold to rise, keep your aim on the rim against the drift, release in the green.'},
  pk:{n:'Penalty Shootout',sp:'soccer',k:'arcade',max:100,gap:25,d:'3D. Five penalties against keepers with their own styles. Read his lean, pick your corner, strike it clean.'},
  hr:{n:'Home Run Derby',sp:'mlb',k:'arcade',max:100,gap:25,d:'3D. Ten pitches under the lights. Read the pitch, tap where it crosses the plate and time the swing.'},
@@ -21,7 +22,7 @@ const G={
  gr:{n:'Daily Grid',sp:'all',k:'know',max:200,gap:72000,d:'Pick a league: a new 3x3 grid every day of teams, awards, league leads, colleges and draft spots. Rarer right answers score more.'},
  pick:{n:"Pick'em",sp:'all',k:'predict',srv:1,d:"Pick today's winners. A right pick pays more the less BFS believed in it (up to 40 a game)."},
 };
-const KINDS=[['arcade','Arcade','Timing and aim. Pure skill, a minute a game.'],['know','Know your stuff','Built from BFS\'s real, current numbers.'],['predict','Predict','Picks on real games, scored when they finish.']];
+const KINDS=[['arcade','Arcade','Timing and aim. Pure skill, from a minute a game to a full nine innings.'],['know','Know your stuff','Built from BFS\'s real, current numbers.'],['predict','Predict','Picks on real games, scored when they finish.']];
 const SPI=s=>`<svg viewBox="0 0 24 24" aria-hidden="true">${B.ICON[s]||B.ICON.all}</svg>`;
 
 // ------------------------------------------------------------------ the shop (id = category_name_price; the rules read the price from the id)
@@ -268,7 +269,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-play
 // ------------------------------------------------------------------ the game screen
 let RUN=null,PLAY=0;
 function openGame(g){const def=G[g];if(!def)return;closeGame();const my=++PLAY;
- const o=document.createElement('div');o.id='pgame';o.className='pgame';o.innerHTML=`<div class="pgbar"><b>${E(def.n)}</b><span id="pghud"></span>${/^(ft|pk|hr|fg|so|fd)$/.test(g)?'<button type="button" class="pgrot" aria-label="Turn the game sideways">⟲ Sideways</button>':''}<button type="button" class="bfsx" aria-label="Close game">×</button></div><div class="pgstage" id="pgstage"></div>`;
+ const o=document.createElement('div');o.id='pgame';o.className='pgame';o.innerHTML=`<div class="pgbar"><b>${E(def.n)}</b><span id="pghud"></span>${/^(bb|ft|pk|hr|fg|so|fd)$/.test(g)?'<button type="button" class="pgrot" aria-label="Turn the game sideways">⟲ Sideways</button>':''}<button type="button" class="bfsx" aria-label="Close game">×</button></div><div class="pgstage" id="pgstage"></div>`;
  document.body.appendChild(o);document.body.classList.add('noscroll');o.querySelector('.bfsx').onclick=closeGame;
  // sideways: turning the phone is enough; this button also fills the screen and turns it for you where the phone allows it (iPhones don't)
  const rot=o.querySelector('.pgrot');if(rot)rot.onclick=async()=>{const so=screen.orientation;try{if(document.fullscreenElement){so&&so.unlock&&so.unlock();await document.exitFullscreen();return}
