@@ -1,10 +1,10 @@
 {
- "date": "2026-12-21",
+ "date": "2026-12-22",
  "failing_since": null,
- "last_good": "2026-12-21",
+ "last_good": "2026-12-22",
  "ok": true,
  "season": {
-  "asof": "2026-12-21",
+  "asof": "2026-12-22",
   "phase": "season",
   "schedule": true,
   "season": 2026
@@ -15,7 +15,6 @@
   "check": "success",
   "ext": "success",
   "fetch": "success",
-  "game": "success",
   "kdst": "success",
   "lines": "success",
   "page": "success",
