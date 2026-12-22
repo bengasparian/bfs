@@ -6,7 +6,9 @@ g,n,ms=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]);q=sys.argv[4] if len(sys.ar
 vp={"width":390,"height":760} if ph else {"width":960,"height":560}
 with sync_playwright() as p:
     b=p.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]);pg=b.new_page(viewport=vp);er=[];pg.on("pageerror",lambda e:er.append(str(e)))
-    pg.goto(f"http://127.0.0.1:8790/tests/game.html?g={g}&q={q}&auto=1");pg.wait_for_selector('.a3go',timeout=90000);pg.wait_for_timeout(500);pg.click('.a3go');pg.wait_for_timeout(1500)
+    pg.goto(f"http://127.0.0.1:8790/tests/game.html?g={g}&q={q}");pg.wait_for_selector('.a3go',timeout=90000);pg.wait_for_timeout(500);pg.click('.a3go');pg.evaluate('window.__bfs3dAuto=1')
+    if g=='flappy': pg.add_script_tag(path='tests/flapbot.js');pg.evaluate('flapbot()')
+    pg.wait_for_timeout(1500)
     F=[]
     for i in range(n): F.append(Image.open(io.BytesIO(pg.screenshot())).convert('RGB'));pg.wait_for_timeout(ms)
     c=4;w,h=F[0].size;s=.5 if not ph else .6;w2,h2=int(w*s),int(h*s);sh=Image.new('RGB',(c*w2,((n+c-1)//c)*h2))

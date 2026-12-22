@@ -11,7 +11,7 @@ with sync_playwright() as p:
     pg.goto(U);pg.wait_for_timeout(5000)
     W=pg.evaluate("innerWidth"); ow=pg.evaluate("document.documentElement.scrollWidth")
     ok(ow<=W+1,f"home fits the screen ({ow} <= {W})")
-    S=json.load(open('/home/claude/bfs/data/stories.json'))['stories']
+    S=json.load(open('data/stories.json'))['stories']
     picks={}
     for s in S:
         k=s['kind'] if s['kind']!='deep' else 'deep-'+s['sport']+'-'+s.get('sub','')
@@ -35,7 +35,7 @@ with sync_playwright() as p:
             pg.locator('#bfsov .bfsx').first.tap();pg.wait_for_timeout(400)
             ok(pg.evaluate("document.getElementById('bfsov').hidden"),f"story {k}: X closes it")
     # the older NFL news and fantasy articles (their own viewer)
-    A=json.load(open('/home/claude/bfs/articles.json'))['items']
+    A=json.load(open('articles.json'))['items']
     kinds={}
     for a in A: kinds.setdefault(a.get('kind'),a)
     for k,a in list(kinds.items())[:6]:
