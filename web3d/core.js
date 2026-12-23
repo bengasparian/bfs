@@ -39,9 +39,10 @@ export function canvasTex(w,h,draw,o={}){const c=document.createElement('canvas'
  if(o.repeat){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(o.repeat[0],o.repeat[1])}return t}
 export function noise(c,w,h,a=.05,n=4000,rgb='255,255,255'){for(let i=0;i<n;i++){c.fillStyle=`rgba(${rgb},${Math.random()*a})`;const s=Math.random()*2+.5;c.fillRect(Math.random()*w,Math.random()*h,s,s)}}
 
+const CALM=()=>{try{return matchMedia('(prefers-reduced-motion:reduce)').matches}catch(e){return false}};
 // ------------------------------------------------------------------ sound, made on the fly (no files)
-let AC=null,MUTE=false;try{MUTE=localStorage.getItem('bfs3dmute')==='1'}catch(e){}
-const ac=()=>{if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC};
+let AC=null,MUTE=false,HUSH=false;try{MUTE=localStorage.getItem('bfs3dmute')==='1'}catch(e){}
+const ac=()=>{if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(HUSH)return null;/* (paused: a cheer that was on its way stays quiet) */if(AC&&AC.state==='suspended')AC.resume();return AC};
 function env(g,t0,a,d,v){g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v,t0+a);g.gain.exponentialRampToValueAtTime(.0001,t0+a+d)}
 function tone(f,d=.15,v=.2,type='sine',f2){const A=ac();if(!A||MUTE)return;const o=A.createOscillator(),g=A.createGain(),t=A.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);env(g,t,.005,d,v);o.connect(g).connect(A.destination);o.start(t);o.stop(t+d+.05)}
 function hiss(d=.4,v=.2,lo=400,hi=3000,a=.02){const A=ac();if(!A||MUTE)return;const n=Math.floor(A.sampleRate*(d+a)),b=A.createBuffer(1,n,A.sampleRate),x=b.getChannelData(0);for(let i=0;i<n;i++)x[i]=Math.random()*2-1;
@@ -109,7 +110,7 @@ export async function stage(el,opt={}){
    ticks.push(P);return P},
   // a different lens: fov top to bottom, and the narrowest side-to-side view
   lens(f,h=0){S0.fov=f;S0.hfov=h;S._fov=null;camera.fov=baseFov();camera.updateProjectionMatrix()},
-  shake(a){shk=Math.max(shk,a);PAD.rumble(90+a*900,Math.min(1,.3+a*5))},
+  shake(a){if(!CALM())shk=Math.max(shk,a);PAD.rumble(90+a*900,Math.min(1,.3+a*5))},
   // a true reflection for a polished floor at y = 0 (drawn at full quality only): pass what must not appear in it
   mirror(...hide){const m=mirror(S);m.hide=hide;S._mir=m;return m},
   // phone vibration (ignored where unsupported, and when the sound is muted)
@@ -177,9 +178,9 @@ export async function stage(el,opt={}){
     for(const q of T){pr(q);if(v.z>1||v.y>top-.04||v.y<-.35||Math.abs(v.x)>.94)ok=false}
     if(ok){const sz=(pr(head).y-pr(p).y);let gw=0;if(o.wide){const xs=T.map(q=>pr(q).x);gw=(Math.max(...xs)-Math.min(...xs))*o.wide-Math.max(0,.24-Math.abs(pr(head).x-(Math.max(...xs)+Math.min(...xs))/2))*5}const sc=-sz-gw+(o.wide?0:(fv-fov0)*.004)+Math.abs(an)*.12-(o.high?hh*.012:0);if(!best||sc<best.sc)best={sc,pos:cam.position.clone(),look,fv}}}}}   // the biggest player that still fits, as straight behind him as possible
    if(best){cam.position.copy(best.pos);cam.lookAt(best.look);cam.fov=best.fv;cam.updateProjectionMatrix();S._fov=best.fv}else{cam.fov=fov0;cam.updateProjectionMatrix();S._fov=null}S._look=best?best.look:null;return best},
-  confetti(p,n=120,cols=['#ff4fd8','#22d3ee','#facc15','#ffffff']){for(let i=0;i<n&&conf.length<600;i++){const m=new THREE.Mesh(cgeo,new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide}));m.material.userData.lamp=1;m.position.copy(p);scene.add(m);
+  confetti(p,n=120,cols=['#ff4fd8','#22d3ee','#facc15','#ffffff']){if(CALM())return;for(let i=0;i<n&&conf.length<600;i++){const m=new THREE.Mesh(cgeo,new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide}));m.material.userData.lamp=1;m.position.copy(p);scene.add(m);
    conf.push({m,v:new THREE.Vector3(rand(-3,3),rand(2,7),rand(-3,3)),r:new THREE.Vector3(rand(-9,9),rand(-9,9),rand(-9,9)),l:rand(1.6,2.6)})}},
-  stop(){if(!S.alive)return;S.alive=false;S._unpause&&S._unpause();if(window.__bfs3dCur===S)window.__bfs3dCur=null;ro.disconnect();S._unkey();try{if(lens)lens.dispose();if(S._mir)S._mir.dispose&&S._mir.dispose();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose()});renderer.dispose();renderer.forceContextLoss()}catch(e){}wrap.remove()},
+  stop(){if(!S.alive)return;S.alive=false;later.length=0;if(window.__bfs3dCur===S){CREW.clear();GEN++}S._unpause&&S._unpause();if(window.__bfs3dCur===S)window.__bfs3dCur=null;ro.disconnect();S._unkey();try{if(lens)lens.dispose();if(S._mir)S._mir.dispose&&S._mir.dispose();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose()});renderer.dispose();renderer.forceContextLoss()}catch(e){}wrap.remove()},
   intro(o){return new Promise(res=>{const C=career(o.id);S._first=!C.plays&&!window.__bfs3dAuto;if(window.__bfs3dAuto){res(o.level||1);return}
    const d=document.createElement('div');d.className='a3intro';const start=clamp(C.last||1,1,5);const line=k=>o.ramp?o.ramp[k-1]:'Every level is open. Each one is harder than the last.';
    // the same start screen as the games with ways to play (web3d/modes.js): levels and Play on one side, how to play on the other
@@ -240,11 +241,12 @@ export async function stage(el,opt={}){
    b.addEventListener('pointerdown',dn);b.addEventListener('pointerup',up_);b.addEventListener('pointercancel',up_);b.addEventListener('contextmenu',e=>e.preventDefault());ui.appendChild(b)}};
  S.pad=(a,o)=>{const q=S._acts[a];if(q)Object.assign(q,o);const b=ui.querySelector('.a3pad.'+a);if(b){if(o.label)b.textContent=o.label;if(o.off!=null)b.classList.toggle('off',!!o.off)}};
  // effects
- const cgeo=new THREE.PlaneGeometry(.06,.1),conf=[],ticks=[],late=[];broadcast(S,late);let tsc=1,slowUntil=0,shk=0;
+ const later=[];S.after=(f,ms)=>{if(S.netted&&S.netted())return setTimeout(f,ms);later.push({f,t:ms/1000})};
+  const cgeo=new THREE.PlaneGeometry(.06,.1),conf=[],ticks=[],late=[];broadcast(S,late);let tsc=1,slowUntil=0,shk=0;
  // what is drawn, step by step (quality.js); nothing here rebuilds a shader
  let shN=1,frames=0;const QY=quality(S,{pipe,low,fix:window.__bfs3dQ,gl:renderer.getContext(),apply:q=>{pr=Math.max(.4,Math.min(window.devicePixelRatio||1,FULL?1.75:low?1.6:1.5)*q.res);renderer.setPixelRatio(pr);HALF=q.cpu>0&&!!S.warm;if(lens)lens.on={ao:q.ao,dof:q.dof,bloom:q.bloom};
   shN=q.sh;S._mirOn=FULL&&!!q.mir;scene.traverse(o=>{const k=o.userData.thin;if(k)o.geometry.instanceCount=Math.round(k*q.crowd)});fit()}});S.q=QY;
-  if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;S.opt=opt;pausing(S,{kb,ac,get sound(){return !MUTE},hush:on=>{if(AC&&AC.state!=='closed')on?AC.suspend():AC.resume()}});CREW.clear();S.clipping=()=>{const o=overlap([...CREW]);if(S.ballIs&&S.ballIs[0].visible)o.ball=ballIn([...CREW],S.ballIs[0].position,S.ballIs[1]);return o};S.hover=()=>[...CREW].filter(a=>a.obj.parent&&a.obj.visible&&!a.rag).map(a=>({y:a.sole(true),mv:a.mv?a.mv.name:'',at:a.obj.position.toArray(),a}));   // how far each man's lower sole is off the ground, for the tests
+  if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;S.opt=opt;pausing(S,{kb,ac,get sound(){return !MUTE},hush:on=>{HUSH=on;if(AC&&AC.state!=='closed')on?AC.suspend():AC.resume()}});CREW.clear();GEN++;S.clipping=()=>{const o=overlap([...CREW]);if(S.ballIs&&S.ballIs[0].visible)o.ball=ballIn([...CREW],S.ballIs[0].position,S.ballIs[1]);return o};S.hover=()=>[...CREW].filter(a=>a.obj.parent&&a.obj.visible&&!a.rag).map(a=>({y:a.sole(true),mv:a.mv?a.mv.name:'',at:a.obj.position.toArray(),a}));   // how far each man's lower sole is off the ground, for the tests
  S.tick=()=>ticks.forEach(p=>p.tick());S.apart=dt=>{const C=[...CREW],R=C.filter(a=>a.rag&&a.obj.parent);if(R.length){fallStep(R.map(a=>a.rag),dt,C.filter(a=>!a.rag&&a.obj.visible&&a._near));for(const a of R)selfContact(a)}if(!window.__noContact){if(S.warm)warmUp(C,dt);contacts(C,dt);if(S.warm)for(const a of C)if(a._bs){a._of.subVectors(a.obj.position,a._bs).setY(0);if(a._of.lengthSq()>.36)a._of.setLength(.6);a._af.copy(a.obj.position)}}for(const a of R){a.afterContact();if(a.dyn)M.swing(a,dt)}};S.faults=()=>[...CREW].filter(a=>a.rag).map(a=>faults(a.rag));   // one 3D game at a time; the play page stops it through this
  let last=performance.now(),busy=0,built=0;let shown=false,up_t=0;renderer.domElement.style.opacity=0;   // nothing shows until the camera has been put somewhere
  const loop=now=>{if(!S.alive)return;const raw=(now-last)/1000;last=now;let dt=Math.min(.05,raw);
@@ -252,6 +254,7 @@ export async function stage(el,opt={}){
   // to the graphics chip, so nothing has to stop for it later. The game waits behind its curtain until that is done
   if(built<2){if(!built&&(S.onFrame||ui.querySelector('.a3intro'))){built=1;QY.put();ready().then(()=>{built=2;last=performance.now()})}if(built<2){requestAnimationFrame(loop);return}}
   PAD.poll(now);if(S.paused&&!S.netted()){if(S._resized){S._resized=false;paint(0)}requestAnimationFrame(loop);return}
+   if(later.length){const g=Math.min(raw,.25);for(const q of later)q.t-=g;const due=later.filter(q=>q.t<=0);for(const q of due){const i=later.indexOf(q);if(i>=0){later.splice(i,1);q.f()}}if(!S.alive)return}
    const t0=performance.now();if(shown)QY.tick(raw,busy);
   // what nobody can see is not drawn: lashes and teeth of men further off, eyes of men who are only specks, half the layers of their hair
   if(frames%6===0){const k=Math.tan(camera.fov*Math.PI/360);for(const a of CREW){if(!a.obj.parent)continue;const d=camera.position.distanceTo(a.obj.position)*k,P=a.parts,px=1.85/(2*d)*renderer.domElement.height,lim=window.__bfs3dFar??([80,140,200][QY.cpu]||80);   /* (__bfs3dFar: for the tests) */
@@ -572,7 +575,10 @@ export const clubMan=(s,m,c1,c2,ab='',base={},build)=>player(s,c1,c2,m.no,ab,bui
 // stay on their own sides. Only for games that put their men down afresh every frame (S.warm); a man who has been moved somewhere else starts anew
 const warmUp=(C,dt)=>{const k=Math.exp(-dt*5);for(const a of C){const p=a.obj.position;if(a.rag||a.down||!a.obj.visible){a._bs=null;continue}if(!a._bs){a._bs=p.clone();a._of=new THREE.Vector3();a._af=p.clone();continue}
  const b=p.distanceToSquared(a._bs),f=p.distanceToSquared(a._af);a._bs.copy(p);if(b>.12||f<b)continue;p.addScaledVector(a._of,k)}};
-const CREW=new Set();let HALF=false,odd=0;
+const CREW=new Set();let HALF=false,odd=0,GEN=0;
+// a man who is not needed any more: out of the count, and his cloth and skin off the graphics chip
+export const leave=a=>CREW.delete(a),crewSize=()=>CREW.size;
+export function forget(a){CREW.delete(a);if(!a||!a.obj)return;a.obj.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.geometry&&o.geometry.dispose();for(const m of [].concat(o.material||[]))m.dispose&&m.dispose()}})}
 // the same man in another shirt: football's two sides change ends without loading anybody again
 export function recolor(a,sport,col,trim,num='',name=''){a.kits??={};const k=a.kits[col+trim+num+name]??=kit(sport,col,trim,num,name,a.build_||{}).mats;for(const p of ['shirt','pants','sock','belt','helmet','glove'])if(a.parts[p]&&k[p]&&!(p==='glove'&&!/hockey|goalie|keeper/.test(sport)))a.parts[p].material=k[p];a.tint&&a.tint()}
-export function player(sport,col,trim,num='',name='',build,body){const b=shape(sport,body),k=kit(sport,col,trim,num,name,b);return athlete({...k,moves:MOVES[sport],build:build||BUILD[sport]||'base',tall:b.tall}).then(a=>{a.build_=b;bodyOf(a,sport,b);a.afterContact=()=>{if(a.gear.length)syncGear(a)};CREW.add(a);return a})}
+export function player(sport,col,trim,num='',name='',build,body){const gen=GEN;const b=shape(sport,body),k=kit(sport,col,trim,num,name,b);return athlete({...k,moves:MOVES[sport],build:build||BUILD[sport]||'base',tall:b.tall}).then(a=>{a.build_=b;bodyOf(a,sport,b);a.afterContact=()=>{if(a.gear.length)syncGear(a)};if(gen===GEN)CREW.add(a);return a})}

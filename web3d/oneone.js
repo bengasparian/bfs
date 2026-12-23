@@ -43,7 +43,7 @@ export async function play({S,scene,camera,GM,me,ball,fans,hud,step,physics}){S.
  const nextUp=()=>{P.forEach(p=>p.cel=0);if(!g.over){R.next(g);poss();return}
   if(g.s[0]>g.s[1]){k++;SND.cheer(1.3);S.confetti(V(0,3,2),140);if(k>=OP.length){finish();return}foe_(k).then(()=>{if(S.alive)start()});phase='idle';S.call('YOU WIN','good',`${g.s[0]}-${g.s[1]}. ${OP[k].n} is next`);return}finish()};
  const foe_=async n=>{const f=await player('basketball',['#b91c1c','#7c3aed','#0f766e','#c2410c','#111827'][n],['#f8fafc','#fde047','#f8fafc','#fef3c7','#facc15'][n],OP[n].num,'',undefined,BODY[n]);await new Promise(r=>setTimeout(r,1500));scene.remove(P[1].a.obj);P[1].a=f;scene.add(f.obj);f.play('idle');P[1].st=''};
- const finish=()=>{if(phase==='done')return;phase='done';S.stick(false);setTimeout(()=>GM.finish(k,k>=OP.length?'You beat all five. The court is yours.':`${k?`You beat ${OP.slice(0,k).map(o=>o.n).join(', ')}. `:''}${OP[k].n} took you ${g.s[1]}-${g.s[0]}.`),900)};
+ const finish=()=>{if(phase==='done')return;phase='done';S.stick(false);S.after(()=>GM.finish(k,k>=OP.length?'You beat all five. The court is yours.':`${k?`You beat ${OP.slice(0,k).map(o=>o.n).join(', ')}. `:''}${OP[k].n} took you ${g.s[1]}-${g.s[0]}.`),900)};
  // ---------------------------------------------------------------- bodies: legs from the recorded run, the rest posed by what he is doing
  const RG=rig({g:()=>g,ball,fly:()=>fly,shot:()=>g.shot,legs:p=>[P[1-p.s].a],style:(p,q)=>p.s?({set:['set','set2','set2','set','pull2'][k],pull:['pull','pull','pull2','pull','pull2'][k]})[q]||q:q==='pull'?'pull2':q}),{man,carry,up}=RG,_w=V(0,0,0),_l=V(0,0,0),_r=V(0,0,0);
  S.focus=()=>camP.length()+1.6;

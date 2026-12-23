@@ -71,7 +71,7 @@ export async function start(el,done,hud,cfg){
  const dive=()=>{if(turn!=='save'||kp.dive||phase!=='save'||NET&&!shot)return;const early=!shot||shot.t<-.16,d=Math.hypot(aim.x-kpos.x,(aim.y-.9)*.7),sp=5.6;ring.visible=false;S.tip('');diveTo(aim.x,aim.y,clamp(d/sp,.26,.75));kp.early=!NET&&early&&(!shot||shot.t<-.16);if(NET)netD=[aim.x,aim.y,clamp(d/sp,.26,.75),shot.t]};
  K.reachMe=1.02;
  setTimeout(()=>S.alive&&reset(),0);
- const hello=()=>S.call(`YOU v ${NET.name.toUpperCase()}`,'gold','Five kicks each. You both kick, then you both keep goal');hello();setTimeout(()=>{if(S.alive)nextNet()},1400);setTimeout(()=>SND.whistle(),300);
+ const hello=()=>S.call(`YOU v ${NET.name.toUpperCase()}`,'gold','Five kicks each. You both kick, then you both keep goal');hello();S.after(()=>{if(S.alive)nextNet()},1400);setTimeout(()=>SND.whistle(),300);
  // aiming: where the swipe ends, through the camera, onto the plane of the goal
  const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),0),hit=new THREE.Vector3();
  
@@ -209,6 +209,6 @@ const strike=()=>{mode=null;const v=chg.stop();dots.visible=false;ring.visible=f
   if(turn==='kick'&&shot&&shot.launched){camera.position.x=lerp(camera.position.x,camera.position.x*.75,dt*1.1);camera.position.z=lerp(camera.position.z,Math.max(SPOT+2.2,camera.position.z-1.2),dt*1.2);camera.lookAt(S._look||new THREE.Vector3(-.1,1.45,0))}};
  S.launch=launch; S.state=()=>({phase,n,goals,plan:kp.plan,aim,res,turn,saves,mine,theirs,shot,foe});   // (read by the test scripts)
  const after=m=>{const was=turn;{const r=res;shot=null;res=null;if(was==='save'){theirs.push(r==='goal');NET.answer(rn,pack([r==='save'?1:0,...(netD||[0,0,0,0])]));tick();turn='kick';phase='wait2';S.tip(`Now your kick: waiting for ${NET.name}'s keeper`)}else{mine.push(!m);tick();nextNet()}return}};
- const finish=()=>{phase='done';setPose(kicker,cnt(mine)>cnt(theirs)?'celebrate':'stand',1);setTimeout(()=>{const a=cnt(mine),b=cnt(theirs);
+ const finish=()=>{phase='done';setPose(kicker,cnt(mine)>cnt(theirs)?'celebrate':'stand',1);S.after(()=>{const a=cnt(mine),b=cnt(theirs);
   GM.finish(a,`${a>b?'You won':a<b?'You lost':'All square'} ${a}-${b} on penalties.`)},1300)};
  return {stop:()=>S.stop()}}

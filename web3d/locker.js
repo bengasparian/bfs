@@ -1,5 +1,5 @@
 // The locker room: your player for each sport, turning on a stand under the lights while you change him. Look, skills and career in one place.
-import {THREE,stage,myMan,floorMat,canvasTex,noise,setPose,clamp,lerp,rand,SND} from './core.js';
+import {THREE,stage,forget,myMan,floorMat,canvasTex,noise,setPose,clamp,lerp,rand,SND} from './core.js';
 import * as ME from './me.js';
 import * as BK from './book.js';
 const E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -14,7 +14,7 @@ export async function start(el,done,hud,cfg={}){let sp=ME.SPORTS[cfg.sport]?cfg.
  const wall=new THREE.Mesh(new THREE.CylinderGeometry(5.6,5.6,3.2,48,1,true,Math.PI*.55,Math.PI*.9),new THREE.MeshStandardMaterial({map:lk,roughness:.5,metalness:.35,side:THREE.BackSide}));lk.wrapS=THREE.RepeatWrapping;lk.repeat.set(3,1);wall.position.y=1.6;scene.add(wall);
  scene.add(new THREE.HemisphereLight('#c7d3ff','#1a1512',.35));const key=new THREE.SpotLight('#fff3e0',36,14,.5,.6,1.5);key.position.set(2.4,4.6,3.6);key.target.position.set(0,1,0);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.bias=-.0003;key.shadow.radius=5;scene.add(key,key.target);
  const rim=new THREE.SpotLight('#9db8ff',42,14,.6,.7,1.5);rim.position.set(-3,4.2,-3);rim.target.position.set(0,1.1,0);scene.add(rim,rim.target);const fill=new THREE.SpotLight('#ffd9f0',14,14,.7,.8,1.5);fill.position.set(-3.6,2.4,3.2);fill.target.position.set(0,1.1,0);scene.add(fill,fill.target);
- const build=async()=>{const my=++job,a=await myMan(sp);if(my!==job||!S.alive)return;if(man)scene.remove(man.obj);man=a;a.look=null;a.obj.rotation.y=yaw;scene.add(a.obj);a.play('idle');stand()};
+ const build=async()=>{const my=++job,a=await myMan(sp);if(my!==job||!S.alive){forget(a);return}if(man){const old=man;scene.remove(old.obj);S.after(()=>forget(old),900)}man=a;a.look=null;a.obj.rotation.y=yaw;scene.add(a.obj);a.play('idle');stand()};
  const stand=()=>{if(!man)return;setPose(man,POSE[sp]||{},POSE[sp]?1:0);man.rate=9};
  let bt=0;const later=()=>{clearTimeout(bt);bt=setTimeout(build,140)};
  // ---------------------------------------------------------------- the panel

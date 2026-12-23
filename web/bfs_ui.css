@@ -144,7 +144,7 @@ input[type=checkbox]{accent-color:var(--acc)}
 .hob canvas{width:104%;height:auto!important;aspect-ratio:1;opacity:0}.hob.live canvas{opacity:1}.hob.live :is(img,svg){opacity:0}.hob svg{grid-area:1/1;transition:opacity .45s}
 .nlead .hob{margin:-22px -26px -22px 10px}.nlead .nlp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.nsecs:not(:has(>:nth-child(2))){grid-template-columns:1fr}
 .nlead .nk2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.nlead .nk2 img{width:30px;height:30px;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}.nlead .nk2 b{color:#fff}
-.nlead .nlp{color:#d9e2f6}.nlead .nread{color:#fff;margin-top:6px;padding:10px 16px;border-radius:12px;background:color-mix(in srgb,var(--tc,var(--sp)) 55%,rgba(255,255,255,.10));box-shadow:0 1px 0 rgba(255,255,255,.25) inset}
+.nlead .nlp{color:#d9e2f6}.nlead .nread{color:#0a1020;margin-top:6px;padding:10px 16px;border-radius:12px;background:#f4f7ff;box-shadow:0 0 0 1px rgba(255,255,255,.4),0 10px 26px -10px color-mix(in srgb,var(--tc,var(--sp)) 80%,#000)}.nlead h2{padding-right:14px}
 .nlead::after{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,var(--tc,var(--sp)),transparent);z-index:3}
 .nlead h2{color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.55);font:800 clamp(1.8rem,3.3vw,2.95rem)/1.0 var(--cond)!important;letter-spacing:-.005em!important;text-wrap:balance}
 .nsec{border-top:1px solid var(--line);overflow:hidden;background:radial-gradient(300px 150px at 100% 0,color-mix(in srgb,var(--tc,var(--sp)) 18%,transparent),transparent 72%),var(--panel)}
@@ -167,10 +167,13 @@ input[type=checkbox]{accent-color:var(--acc)}
 @media(min-width:761px){.mphero{padding:0 26px 0 14px;min-height:300px}.mpj.hob{width:240px;height:300px;align-self:flex-end}.mpj.hob svg{width:150px}.mpj.hob canvas{width:240px;height:300px!important;aspect-ratio:auto}}
 
 /* ------------------------------------------------------------------ the title of a page, on its own small stage (web/bfs_ui.js) */
-:is(.bday,.vh).stg{position:relative;isolation:isolate;min-height:112px;margin:14px 0 18px;padding:22px 190px 20px 24px;border-radius:20px;color:#f4f7ff;--ink:#f4f7ff;--mute:#c3cee6;align-content:center;box-shadow:0 1px 0 rgba(255,255,255,.12) inset,0 0 0 1px color-mix(in srgb,var(--sp) 24%,rgba(255,255,255,.07)) inset,0 24px 44px -28px color-mix(in srgb,var(--sp) 60%,#000);
+:is(.bday,.vh).stg{position:relative;isolation:isolate;min-height:112px;margin:14px 0 18px;padding:22px 190px 20px 24px;border-radius:20px;color:#f4f7ff;--ink:#f4f7ff;--mute:#c3cee6;--bg:#070b18;--bg2:#0e1528;--line:rgba(255,255,255,.14);--line2:rgba(255,255,255,.24);align-content:center;box-shadow:0 1px 0 rgba(255,255,255,.12) inset,0 0 0 1px color-mix(in srgb,var(--sp) 24%,rgba(255,255,255,.07)) inset,0 24px 44px -28px color-mix(in srgb,var(--sp) 60%,#000);
  background:radial-gradient(300px 150px at calc(100% - 95px) 74%,color-mix(in srgb,var(--sp) 46%,transparent),transparent 72%),linear-gradient(90deg,#070b18 30%,rgba(7,11,24,.62) 66%,rgba(7,11,24,.30)),var(--hall) 60% 42%/cover no-repeat #070b18}
-:is(.bday,.vh).stg :is(h1,h2){color:#fff}.stg .hob.hob{position:absolute;right:22px;bottom:-6px;width:150px;height:150px}.stg .hob.hob img,.stg .hob.hob canvas{width:100%}.stg .hob.hob img{filter:drop-shadow(0 18px 14px rgba(0,0,0,.55))}
+:is(.bday,.vh).stg :is(h1,h2){color:#fff}.bday.stg h2{padding-left:0}.bday.stg h2::before{display:none}.stg .hob.hob{position:absolute;right:22px;bottom:-6px;width:150px;height:150px}.stg .hob.hob img,.stg .hob.hob canvas{width:100%}.stg .hob.hob img{filter:drop-shadow(0 18px 14px rgba(0,0,0,.55))}
 @media(max-width:760px){:is(.bday,.vh).stg{min-height:84px;padding:14px 104px 14px 16px;border-radius:16px;margin:10px 0 14px}.stg .hob.hob{right:6px;bottom:-2px;width:96px;height:96px}}
+/* the scores page: one low line, the games start right under it */
+:is(.bday,.vh).stg.slim{min-height:0;padding:10px 92px 10px 20px;margin:10px 0 12px;border-radius:16px}.stg.slim .hob.hob{width:72px;height:72px;right:12px;bottom:auto;top:50%;transform:translateY(-50%)}.stg.slim :is(h1,h2){font-size:clamp(1.35rem,2.4vw,1.8rem)!important}
+@media(max-width:760px){:is(.bday,.vh).stg.slim{padding:9px 74px 9px 14px;margin:6px 0 10px}.stg.slim .hob.hob{width:58px;height:58px;right:8px}.stg.slim p{display:none}}
 
 /* ------------------------------------------------------------------ scores */
 .sg{padding:13px 14px}.sgs{font-size:1.55rem;font-variant-numeric:tabular-nums}.sgr .tl{width:30px;height:30px}

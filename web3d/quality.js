@@ -11,10 +11,12 @@ const KEY='bfs3dl',read=()=>{try{const v=JSON.parse(localStorage.getItem(KEY));r
 // what the graphics chip is called says roughly what it can do: a first guess, put right within seconds by measuring
 export const guess=(gl,low)=>{let n='';try{const e=gl.getExtension('WEBGL_debug_renderer_info');n=e?String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)):''}catch(e){}return low?1:/SwiftShader|Basic Render|llvmpipe/i.test(n)?9:/Intel(?!.*Arc)|Iris|UHD|Radeon\(TM\) (Vega|Graphics)|Mali|Adreno|PowerVR/i.test(n)?3:0};
 // before anything is drawn: which of the two ways. fix (tests): 0 the lowest of all, 1 direct at its best, 2 full at its best
-export function choose(low,fix){if(fix!=null)return fix>=2?'full':'direct';const v=read();return low?'direct':v.p==='direct'?'direct':'full'}
+export function choose(low,fix){if(fix!=null)return fix>=2?'full':'direct';const v=read();return low?'direct':v.p==='direct'&&!again(v)?'direct':'full'}
+// a computer that once could not hold the full look (hot, on battery, busy) gets another try after two days, and after twice as long each time
+export const again=v=>v.p==='direct'&&(!v.at||Date.now()-v.at>1728e5*2**Math.min(4,(v.n||1)-1));
 export function quality(S,{pipe,low,fix,gl,apply}){const L=pipe==='full'?FULL:DIRECT,v=read(),st=v.p===pipe&&v.l>=0?v.l:guess(gl,low);
  let lv=fix!=null?(fix===0?L.length-1:0):Math.min(L.length-1,Math.max(0,st|0)),cpu=0,n=0,sum=0,js=0,skip=.4,good=0,bad=0,age=0,upAt=-99,wait=40,cap=-1,capT=0;
- const save=()=>{if(fix==null)try{localStorage.setItem(KEY,JSON.stringify(pipe==='full'&&lv>=L.length-1?{p:'direct',l:1}:{p:pipe,l:lv}))}catch(e){}},put=()=>{const q={...L[lv],pipe,lv,cpu};q.sh=Math.max(q.sh,1+cpu);if(cpu)q.mir=0;apply(q);skip=.25;n=sum=js=good=0};
+ const save=()=>{if(fix==null)try{localStorage.setItem(KEY,JSON.stringify(pipe==='full'&&lv>=L.length-1?{p:'direct',l:1,at:Date.now(),n:(v.n||0)+1}:{p:pipe,l:lv,...(v.n?{n:v.n,...(pipe==='direct'?{at:v.at||Date.now()}:{})}:pipe==='direct'&&!low?{at:Date.now(),n:1}:{})}))}catch(e){}},put=()=>{const q={...L[lv],pipe,lv,cpu};q.sh=Math.max(q.sh,1+cpu);if(cpu)q.mir=0;apply(q);skip=.25;n=sum=js=good=0};
  const Qy={get lv(){return lv},get steps(){return L.length},get cpu(){return cpu},put,set(i){lv=Math.max(0,Math.min(L.length-1,i));put()},
   // before the curtain goes up: draws a few frames and waits for the graphics chip to finish them, which gives its real speed (the screen's own
  // 60 a second hides it), then goes to the best step it can hold with a third to spare for the busy moments

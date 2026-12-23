@@ -1,6 +1,6 @@
 // The night ballpark the baseball games share: the field, the wall, the stands and the lights, the ball and its trail, the hitter
 // with his bat and the pitcher on the mound. derby.js and baseball.js are played in it.
-import {THREE,turfMat,glare,sky,daylight,canvasTex,noise,crowd,seatMat,clamp,lerp,setPose,swapMitt} from './core.js';
+import {THREE,netTexture,turfMat,glare,sky,daylight,canvasTex,noise,crowd,seatMat,clamp,lerp,setPose,swapMitt} from './core.js';
 import {FT,fence,MOUND,ZONE,BR} from './ballgame.js';
 // the ground right around home plate, drawn again at eight times the detail
 const HOME=9;function plate(){return canvasTex(2048,2048,(c,w,h)=>{const s=w/HOME,X=m=>(m+HOME/2)*s,Z=m=>(m+HOME/2)*s;c.fillStyle='#8f5f41';c.fillRect(0,0,w,h);noise(c,w,h,.05,60000,'60,30,10');
@@ -61,6 +61,12 @@ export function park(S,o={}){const {scene}=S;
  deck(arc,175,60,12,2.2,1.42,.93,.2);deck(arc,200,60,12,18.4,1.42,1.04,15.2);band(arc,60,[[17.3,13.3],[17.8,17],[15,17],[15,18.6]],'#121a2e');band(arc,60,[[32.2,30.8],[33.5,35.5]],'#121a2e');
  deck(side.at,side.len,150,13,1.2,1.0,.62,.35);deck(side.at,side.len*1.1,150,10,13.6,1.05,.8,10.6);band(side.at,150,[[13.4,8.8],[13.6,12],[10.4,12],[10.4,13.8]],'#121a2e');band(side.at,150,[[21.2,21],[22,25]],'#121a2e');
  {const sp=[],uv=[],si=[],M=150;for(let i=0;i<=M;i++){const [x,z]=side.at(i/M);sp.push(x,0,z,x,1.2,z);uv.push(i/M*30,0,i/M*30,1);if(i<M){const b=i*2;si.push(b,b+2,b+1,b+1,b+2,b+3)}}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(si);g.computeVertexNormals();scene.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:wallT,side:THREE.DoubleSide,roughness:.8})))}
+ // behind the plate: a strip of dirt, a padded wall in the park's colors, and the net over it that keeps foul balls off the front rows
+ {const M=56,strip=(o0,y0,o1,y1,m)=>{const P=[],U=[],I=[];for(let i=0;i<=M;i++){const u=i/M,[x,z,nx,nz]=side.at(.5+(u-.5)*54/side.len),k=-1.2*Math.min(1,Math.sin(Math.PI*u)*2.4)-.05,a=k+o0*Math.min(1,Math.sin(Math.PI*u)*3),b=k+o1;P.push(x+nx*a,y0,z+nz*a,x+nx*b,y1,z+nz*b);U.push(u,0,u,1);if(i<M){const b=i*2;I.push(b,b+2,b+1,b+1,b+2,b+3)}}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();const q=new THREE.Mesh(g,m);scene.add(q);return q};
+  strip(-4,.012,0,.012,new THREE.MeshStandardMaterial({color:'#8d5f3c',roughness:1,side:THREE.DoubleSide})).receiveShadow=true;
+  const pad=canvasTex(2048,128,(c,w,h)=>{c.fillStyle='#17356b';c.fillRect(0,0,w,h);noise(c,w,h,.10,9000);for(let x=0;x<w;x+=128){const g=c.createLinearGradient(x,0,x+128,0);g.addColorStop(0,'rgba(0,0,0,.42)');g.addColorStop(.08,'rgba(255,255,255,.10)');g.addColorStop(.9,'rgba(0,0,0,.05)');g.addColorStop(1,'rgba(0,0,0,.42)');c.fillStyle=g;c.fillRect(x,0,128,h)}c.fillStyle='#e8ecf2';c.fillRect(0,0,w,5);c.font='italic 800 62px "Barlow Condensed",sans-serif';c.textAlign='center';c.textBaseline='middle';for(let k=0;k<4;k++)c.fillText('BFS BASEBALL',w*(k+.5)/4,h*.56)},{});
+  strip(0,0,0,1.35,new THREE.MeshStandardMaterial({map:pad,roughness:.75,side:THREE.DoubleSide,emissive:'#ffffff',emissiveMap:pad,emissiveIntensity:H.k==='day'?.10:.22}));
+  const nt=netTexture(1,1);nt.wrapS=nt.wrapT=THREE.RepeatWrapping;nt.repeat.set(130,19);strip(0,1.35,0,9,new THREE.MeshBasicMaterial({map:nt,color:'#1a2030',transparent:true,opacity:.30,depthWrite:false,side:THREE.DoubleSide}))}
  const fans=crowd(scene,rows,{dim:H.fans||.2,pal:['#1d4ed8','#e8ecf2','#b91c1c','#e8ecf2','#1d4ed8','#475569','#facc15','#1f2937']});
  // light towers and the big board
  const lampM=new THREE.MeshBasicMaterial({color:H.lamp||'#fffdf0'}),steel=new THREE.MeshStandardMaterial({color:'#334155',metalness:.6,roughness:.4});

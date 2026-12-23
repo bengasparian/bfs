@@ -64,7 +64,7 @@ function menu(s){if(s){for(const q of ['.a3pause','.a3intro','.lkp','.bbcard','.
 const CAN='button,a[href],select,input:not([type=hidden]),summary,[role=button],[role=tab],[tabindex="0"]';
 const spots=M=>[...M.querySelectorAll(CAN)].filter(vis);
 function focus(e,M){document.querySelectorAll('.padf').forEach(x=>x!==e&&x.classList.remove('padf'));if(!e)return;e.classList.add('padf');try{e.focus({preventScroll:true})}catch(x){}const r=e.getBoundingClientRect(),h=innerHeight;if(r.top<150||r.bottom>h-90)e.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
-function go(M,d){const L=spots(M),c=M.querySelector('.padf');if(!L.length)return;if(!c||!vis(c)){focus(L.find(e=>e.matches('.a3go,.a3go2,.btn'))||L.find(e=>e.getBoundingClientRect().top>=0)||L[0],M);return}
+function go(M,d){const L=spots(M),c=M.querySelector('.padf');if(!L.length)return;if(!c||!vis(c)){focus(L.find(e=>e.matches('.a3go,.a3go2,.btn,.m3pl button'))||L.find(e=>e.getBoundingClientRect().top>=0)||L[0],M);return}
  const r=c.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,h=d==='left'||d==='right',q=d==='right'||d==='down'?1:-1;let best=null,b=1e9;
  for(const e of L){if(e===c||c.contains(e)&&!e.matches('button'))continue;const k=e.getBoundingClientRect(),ex=k.left+k.width/2,ey=k.top+k.height/2;
   // how far it is that way, edge to edge, and how far off the line
@@ -97,9 +97,10 @@ export function relabel(){const s=game(),U=s?s.ui:document.body;if(!on){if(hint)
  if(s)for(const e of U.querySelectorAll('.a3keys'))if(g&&e._g!==kind+g){if(e.dataset.was==null)e.dataset.was=e.innerHTML;e._g=kind+g;e.innerHTML=mapOf(g).map(([,n,b])=>`<span>${glyph(b[0])}<i>${n}</i></span>`).join('')}
  if(s)for(const e of U.querySelectorAll('[data-code]')){const m=mapOf(g).find(([c])=>c===e.dataset.code);if(m){if(e.dataset.was==null)e.dataset.was=e.innerHTML;const n=glyph(m[2][0]);if(e._g!==n||!e.firstElementChild){e._g=n;e.innerHTML=n}}}}
 // ---------------------------------------------------------------- the controls screen (from pause)
-export function controls(box,g,back){const L=mapOf(g);box.innerHTML=`<h3>Controller</h3><p class="m3n">Pick a line, then press the button you want for it. The left stick moves.</p><div class="padl">${L.map(([c,n,b],i)=>`<button type="button" class="padr" data-r="${i}"><span>${n}</span><em>${b.map(glyph).join('')}</em></button>`).join('')}</div>
+export const nevermind=()=>{catching=null};
+export function controls(box,g,back){catching=null;const L=mapOf(g);box.innerHTML=`<h3>Controller</h3><p class="m3n">Pick a line, then press the button you want for it. The left stick moves.</p><div class="padl">${L.map(([c,n,b],i)=>`<button type="button" class="padr" data-r="${i}"><span>${n}</span><em>${b.map(glyph).join('')}</em></button>`).join('')}</div>
  <div class="padl two"><button type="button" class="padr" data-o="vib"><span>Vibration</span><em>${SET.vib?'On':'Off'}</em></button><button type="button" class="padr" data-o="dz"><span>Stick dead zone</span><em>${['Small','Medium','Large'][SET.dz]}</em></button></div><div class="a3pbt"><button type="button" class="m3b" data-o="reset">Put the buttons back</button><button type="button" class="a3go2" data-pad="back">Done</button></div>`;
- box.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.pad){back();return}if(b.dataset.o==='vib'){SET.vib=!SET.vib;save();rumble(120,.7)}else if(b.dataset.o==='dz')SET.dz=(SET.dz+1)%3;else if(b.dataset.o==='reset')delete SET.map[g];
+ box.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.pad){catching=null;back();return}if(b.dataset.o==='vib'){SET.vib=!SET.vib;save();rumble(120,.7)}else if(b.dataset.o==='dz')SET.dz=(SET.dz+1)%3;else if(b.dataset.o==='reset')delete SET.map[g];
   if(b.dataset.r!=null){const [c]=L[+b.dataset.r],em=b.querySelector('em');em.textContent='Press a button';b.classList.add('wait');catching=i=>{if(i!==MENU&&i<UP){const m=SET.map[g]||(SET.map[g]={});
     // a button does one thing: whoever had it gives it up, and gets the old one if he would be left with none
     const mine=(m[c]||L[+b.dataset.r][2]).slice();for(const [k,,q] of mapOf(g)){if(k===c||!q.includes(i)||sameAllowed(g,k,c))continue;const r=q.filter(z=>z!==i);m[k]=r.length?r:[mine[0]]}m[c]=[i];save()}controls(box,g,back);focus(box.querySelector(`[data-r="${b.dataset.r}"]`))};return}
@@ -107,7 +108,8 @@ export function controls(box,g,back){const L=mapOf(g);box.innerHTML=`<h3>Control
 // in baseball a pitch and a swing may share a button: you never do both at once
 const sameAllowed=(g,a,b)=>g==='baseball'&&a.startsWith('Digit')!==b.startsWith('Digit');
 // ---------------------------------------------------------------- coming and going
-function lost(){letGoAll();sx=sy=rx=ry=0;const s=game();if(on&&s&&!s.ui.querySelector('.a3intro')){waiting=true;s.pause&&s.pause(true,'Controller unplugged')}live(false)}
+// (the game stands still first: a shot being wound up must not go off because a plug came out)
+function lost(){sx=sy=rx=ry=0;const s=game();if(on&&s&&!s.ui.querySelector('.a3intro')){waiting=true;s.pause&&s.pause(true,'Controller unplugged')}letGoAll();live(false)}
 const tick=now=>{raf=0;poll(now);if(pads.length||who)raf=requestAnimationFrame(tick)},wake=()=>{if(!raf)raf=requestAnimationFrame(tick)};
 let begun=false;export function begin(){if(begun)return;begun=true;addEventListener('gamepadconnected',wake);addEventListener('gamepaddisconnected',wake);
  // a key or a finger takes over at once (what this file sends itself is not trusted, so it is left out)

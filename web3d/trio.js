@@ -159,6 +159,8 @@ function bodies(G,dt){for(const p of G.P)S.put(p,dt);const R=.62;for(let i=0;i<6
     if(G.A&&hyp(e.x-G.A.x,e.z-G.A.z)<2.6)swap(G,h,e)}}}
  for(const p of G.P){p.x=cl(p.x,-7.7,7.7);p.z=cl(p.z,-.9,11.4)}}
 // your buttons
+// your pump fake: how soon the man in front of you bites is up to him
+export const fakeMe=G=>as(G,G.B,true,()=>S.fake(G,G.A,G.B));
 export const jumpMe=G=>{const p=G.P[G.me];return p&&(G.mode==='loose'||p.t!==G.turn)&&S.jump(p)};
 export function switchMe(G){if(G.turn!==1&&G.mode!=='loose')return;const L=G.P.filter(p=>p.t===0&&p.i!==G.me).sort((a,b)=>hyp(a.x,a.z)-hyp(b.x,b.z));G.me=L[0].i;G.sw=G.mode!=='ball'||L[0]!==G.B;return true}
 export function reachMe(G){if(G.mode!=='ball'||G.turn!==1||G.shot)return false;const p=G.P[G.me],q=G.A,o=G.B;if(p!==o){if(p.stun>0||G.rc>0)return false;G.rc=.5;if(hyp(p.x-q.x,p.z-q.z)<1.2&&(q.kind==='cross'&&q.busy>.12||G.ai.load>0&&!G.ai.feint)){G.B=p;lost(G,'steal');return true}p.stun=.45;G.ev.push(['reach',p.i]);return false}const was=G.ev.length;const r=S.reach(G);if(!r)for(let i=was;i<G.ev.length;i++)if(G.ev[i]==='reach')G.ev[i]=['reach',p.i];return r}

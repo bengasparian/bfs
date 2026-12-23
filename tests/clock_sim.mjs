@@ -17,4 +17,8 @@ for(const [n,g] of Object.entries(GAMES)){const out={};let moved=0;
    if(!g.bodies(G).filter(Boolean).every((b,i)=>b.x===at[i][0]&&b.y===at[i][1]&&b.z===at[i][2])){ok(false,`${n}: drawing moved somebody for real`);k=N}}
   out[s]=JSON.stringify(g.bodies(G).filter(Boolean).map(b=>[b.x,b.y,b.z,b.vx,b.vz]))+g.score(G)}
  const v=new Set(Object.values(out));ok(v.size===1,`${n}: ${Object.keys(out).length} screens, ${v.size} result${v.size>1?'s: '+Object.keys(out).map(k=>k+' '+out[k].length+out[k].slice(0,60)).join(' | '):''}`);ok(moved>.0005&&moved<1.19,`${n}: drawn between the steps (up to ${(moved*100).toFixed(1)} cm)`)}
+// a fallen man is carried by his own body's physics, which writes his place while the picture is drawn: that place must stand (he used to slide back)
+{const K=clock(),b={x:0,y:0,z:0,vx:3};for(let i=0;i<30;i++){K.run(1/100,h=>{b.x+=b.vx*h},()=>[b]);K.show();K.hide()}
+ const x0=b.x;K.run(1/100,h=>{b.x+=b.vx*h},()=>[b]);K.show();b.x=x0+.4;K.hide();ok(b.x===x0+.4,'moved while drawn: he stays where his fall put him');
+ K.run(1/100,h=>{b.z+=.01},()=>[b]);const z=b.z;K.show();b.x+=.2;K.hide();ok(b.z===z,'and what was only glided goes back to its real place')}
 process.exit(bad?1:0);
