@@ -84,7 +84,7 @@ export function choose(S,o,cfg,restart,done){const p=progress(o.id),C=career(o.i
   // your player in this sport, one tap from the locker room
   const pl=()=>{const s=OF[o.id];return `<button type="button" class="m3me" data-o="locker"><b class="ofo a">${rating(o.id)}</b><span><strong>${E(myName(s)||'Your player')}</strong><small>${made(s)?'Change the look, train, see the career':'Name, number, face, build, gear: make this one yours'}</small></span><i>›</i></button>`};
   const locker=()=>{const el=S.ui.parentNode.parentNode;d.remove();S.stop();import('./locker.js').then(m=>m.start(el,done,()=>{},{sport:OF[o.id],back:()=>restart({menu:k,se})}))};
-  const OF_=office(o.id,top=>{draw();if(top){const r=box.querySelector('.a3r');if(r)d.scrollTop+=r.getBoundingClientRect().top-d.getBoundingClientRect().top-14}},()=>SND.tone(560,.05,.05));
+  const OF_=o.season&&office(o.id,top=>{draw();if(top){const r=box.querySelector('.a3r');if(r)d.scrollTop+=r.getBoundingClientRect().top-d.getBoundingClientRect().top-14}},()=>SND.tone(560,.05,.05));
   const draw=()=>{const m=MODES.find(z=>z.k===k),row=p.st[se]||[];if(k==='career'){let mx=0;while(mx<NEV-1&&row[mx]>0)mx++;if(ev==null||ev>mx)ev=mx}
    let b='';
    if(k==='career'){const mx=(()=>{let i=0;while(i<NEV&&row[i]>0)i++;return i})(),x=o.events[ev];
