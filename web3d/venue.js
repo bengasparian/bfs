@@ -18,17 +18,17 @@ export function crowd(scene,rows,o={}){const pal=(o.pal||['#1d4ed8','#f8fafc','#
  const u=THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{uT:{value:0},uH:{value:0},uL:{value:new THREE.Color(o.light||'#ffffff').multiplyScalar((o.dim??.2)*2.6)},uMap:{value:null}}]);u.uMap.value=crowdTex();
  const m=new THREE.ShaderMaterial({uniforms:u,fog:true,vertexShader:`attribute vec3 aP,aC;attribute vec4 aR;uniform float uT,uH;varying vec2 vU,vM;varying vec3 vC;varying float vF,vK,vY;
 #include <fog_pars_vertex>
-void main(){float up=smoothstep(aR.x*.55,aR.x*.55+.3,uH),ph=aR.y*6.283;vec3 c=aP;vec2 d=normalize(cameraPosition.xz-c.xz);float s=.93+aR.z*.14;
+void main(){float up=smoothstep(aR.x*.55,aR.x*.55+.3,uH),ph=aR.y*6.283;vec3 c=aP;vec2 d=normalize(cameraPosition.xz-c.xz);float s=.93+fract(aR.z*7.)*.14;
 c.y+=.75-.46*(1.-up)+up*abs(sin(uT*(5.+aR.z*3.)+ph))*.13*uH-.06*aR.w;c.xz+=vec2(d.y,-d.x)*sin(uT*(.5+aR.z*.6)+ph)*.022;
 float side=aR.w<.5?1.:-1.;c+=vec3(d.y,0.,-d.x)*position.x*s*side;c.y+=position.y*s;c.xz+=d*.12;
-float cell=floor(aR.z*7.999);vec2 f=vec2((uv.x+cell)*.125,uv.y*.25);float row=step(.5,up);vU=f+vec2(0.,.75-.25*row);vM=f+vec2(0.,.25-.25*row);vC=aC;vK=.62+.5*aR.w;vY=uv.y;
+float cell=floor(aR.z*15.999);vec2 f=vec2((uv.x+cell)*.0625,uv.y*.25);float row=step(.5,up);vU=f+vec2(0.,.75-.25*row);vM=f+vec2(0.,.25-.25*row);vC=aC;vK=.62+.5*aR.w;vY=uv.y;
 vF=step(.9993-uH*.004,fract(sin(dot(vec2(floor(uT*7.+aR.x*9.),aR.y*91.7),vec2(12.9898,78.233)))*43758.5453));
 vec4 mvPosition=viewMatrix*vec4(c,1.);gl_Position=projectionMatrix*mvPosition;
 #include <fog_vertex>
 }`,fragmentShader:`uniform sampler2D uMap;uniform vec3 uL;varying vec2 vU,vM;varying vec3 vC;varying float vF,vK,vY;
 #include <common>
 #include <fog_pars_fragment>
-void main(){vec4 t=texture2D(uMap,vU);if(t.a<.38)discard;float m=texture2D(uMap,vM).r;vec3 c=mix(t.rgb,t.rgb*vC*1.25,m)*uL*vK*mix(.34,1.3,smoothstep(.12,.8,vY));vec2 p=fract(vU*vec2(8.,4.))-vec2(.5,.52);c+=vF*vec3(3.4,3.6,4.)*exp(-dot(p*vec2(1.2,1.5),p*vec2(1.2,1.5))/.0045);
+void main(){vec4 t=texture2D(uMap,vU);if(t.a<.38)discard;float m=texture2D(uMap,vM).r;vec3 c=mix(t.rgb,t.rgb*vC*1.25,m)*uL*vK*mix(.34,1.3,smoothstep(.12,.8,vY));vec2 p=fract(vU*vec2(16.,4.))-vec2(.5,.52);c+=vF*vec3(3.4,3.6,4.)*exp(-dot(p*vec2(1.2,1.5),p*vec2(1.2,1.5))/.0045);
 gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -37,8 +37,9 @@ gl_FragColor=vec4(c,1.);
  const mesh=new THREE.Mesh(g,m);mesh.userData.thin=g.instanceCount;mesh.frustumCulled=false;scene.add(mesh);let hype=0,show=0;
  return {mesh,cheer(x=1){hype=Math.max(hype,x)},update(t,dt){hype=Math.max(0,hype-dt*.24);show+=(hype-show)*Math.min(1,dt*5);u.uT.value=t;u.uH.value=Math.min(1,show)}}}
 // rows of folding seats, for the steps the crowd sits on
-export function seatMat(len,color='#16233f'){const c=document.createElement('canvas');c.width=128;c.height=128;const x=c.getContext('2d');x.fillStyle='#0a0d14';x.fillRect(0,0,128,128);
- for(let i=0;i<2;i++){const g=x.createLinearGradient(0,20,0,110);g.addColorStop(0,color);g.addColorStop(1,'#05070c');x.fillStyle=g;x.beginPath();x.roundRect(6+i*64,16,52,92,9);x.fill();x.fillStyle='rgba(255,255,255,.10)';x.fillRect(10+i*64,20,44,3)}
+// (lit: how much of the day reaches them, 0 under the lights at night)
+export function seatMat(len,color='#16233f',lit=0){const mix=(a,b)=>'#'+new THREE.Color(a).lerp(new THREE.Color(b),lit).getHexString();const c=document.createElement('canvas');c.width=128;c.height=128;const x=c.getContext('2d');x.fillStyle=mix('#0a0d14','#5b6068');x.fillRect(0,0,128,128);
+ for(let i=0;i<2;i++){const g=x.createLinearGradient(0,20,0,110);g.addColorStop(0,color);g.addColorStop(1,mix('#05070c',color));x.fillStyle=g;x.beginPath();x.roundRect(6+i*64,16,52,92,9);x.fill();x.fillStyle='rgba(255,255,255,.10)';x.fillRect(10+i*64,20,44,3)}
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.RepeatWrapping;t.repeat.set(len/1.1,1);return new THREE.MeshStandardMaterial({map:t,roughness:.75})}
 // ------------------------------------------------------------------ grass
 const WP={vpars:'varying vec3 vW;',vert:'vW=(modelMatrix*vec4(position,1.)).xyz;',pars:'varying vec3 vW;'};
@@ -106,8 +107,8 @@ vec2 g=vec2(atan(d.x,d.z)*70.,d.y*90.);float s=h1(floor(g));col+=vec3(.55,.6,.7)
 // An outdoor game is played under the lights, on a sunny afternoon or as the sun goes down: hour() picks one (__bfs3dHour: for the tests). It
 // only changes how the place looks. st: what the stage is told; the rest is what sky(), daylight() and the games' own lamps read
 const HOUR={night:{k:'night'},
- day:{k:'day',st:{bg:'#a8c4e0',env:'day',envI:.5,exposure:.86,bloom:.12},fog:['#b3c9de',150,520],hemi:['#cfe0f7','#55613d',.55],key:['#fff0d6',4.7],fans:.50,lamp:'#8d96a3',sky:['#2f6fc4','#c3dbf0','#ffffff',.9]},
- dusk:{k:'dusk',st:{bg:'#4a4766',env:'dusk',envI:.62,exposure:.95,bloom:.28},fog:['#5d5b78',120,400],hemi:['#a9b2e0','#2f3626',.70],key:['#ffdfbd',2.9],fans:.30,lamp:'',sky:['#26356b','#d9977c','#f0a58e',.7]}};
+ day:{k:'day',lit:.8,st:{bg:'#a8c4e0',env:'day',envI:.5,exposure:.86,bloom:.12},fog:['#b3c9de',150,520],hemi:['#cfe0f7','#55613d',.55],key:['#fff0d6',4.7],fans:.50,lamp:'#8d96a3',sky:['#2f6fc4','#c3dbf0','#ffffff',.9]},
+ dusk:{k:'dusk',lit:.3,st:{bg:'#4a4766',env:'dusk',envI:.62,exposure:.95,bloom:.28},fog:['#5d5b78',120,400],hemi:['#a9b2e0','#2f3626',.70],key:['#ffdfbd',2.9],fans:.30,lamp:'',sky:['#26356b','#d9977c','#f0a58e',.7]}};
 export const hour=()=>HOUR[window.__bfs3dHour]||HOUR[(r=>r<.4?'night':r<.76?'day':'dusk')(Math.random())];
 // the sky for that hour, the haze far off, and the two lights of the game set to it
 export function sky(scene,H,o={}){if(H.k==='night')return nightSky(scene,o);scene.fog=new THREE.Fog(...H.fog);const [a,b,c,k]=H.sky;

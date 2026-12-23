@@ -76,11 +76,11 @@ def smooth_curve(P, n, k=None):   # a rounded line through a list of points
 
 # ---------------------------------------------------------------- the things themselves (about one unit in radius, z up, the front toward -y)
 def basketball():
-    o = sphere(8, mat('leather', (.5, .15, .04), .52, bump=[('pebble', 46, .0075), ('noise', 9, .010)], attr='Col')); p = pts(o)
+    o = sphere(8, mat('leather', (.40, .082, .014), .46, bump=[('pebble', 62, .0062), ('noise', 9, .010)], attr='Col')); p = pts(o)
     seam = np.minimum(np.abs(np.arcsin(np.clip(p[:, 0], -1, 1))), np.abs(np.arcsin(np.clip(p[:, 2], -1, 1))))
     for s in (1, -1):   # the two curved channels: rounder than circles, flatter at the middle
         a = np.arccos(np.clip(p[:, 1] * s, -1, 1)); az = np.arctan2(p[:, 2], p[:, 0]); seam = np.minimum(seam, np.abs(a - (.88 + .10 * np.cos(2 * az))))
-    w = 1 - ss(.012, .034, seam); put(o, p * (1 - .020 * w)[:, None]); n = np.sin(p[:, 0] * 5 + 1) * np.sin(p[:, 1] * 4) * np.sin(p[:, 2] * 6 + 2); c = np.array([.56, .165, .040]) * (1 + n * .10)[:, None]; k = ss(.35, .75, w)[:, None]; paint(o, c * (1 - k) + np.array([.012, .010, .010]) * k)
+    w = 1 - ss(.012, .034, seam); put(o, p * (1 - .020 * w)[:, None]); n = np.sin(p[:, 0] * 5 + 1) * np.sin(p[:, 1] * 4) * np.sin(p[:, 2] * 6 + 2); c = np.array([.40, .082, .014]) * (1 + n * .10)[:, None]; k = ss(.35, .75, w)[:, None]; paint(o, c * (1 - k) + np.array([.012, .010, .010]) * k)
     return [o]
 
 

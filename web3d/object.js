@@ -32,7 +32,7 @@ function frame(now){const g=G;g.raf=0;if(!g.on||!g.seen||document.hidden)return;
  const e=new THREE.Euler(g.y*.32,g.x*.62-g.sp*2.2,0);g.hold.quaternion.setFromEuler(e).multiply(g.base);g.r.render(g.scene,g.cam);if(!g.shown){g.shown=true;g.slot.classList.add('live')}
  if(g.sp>.002||g.stay>0||Math.abs(g.mx-g.x)+Math.abs(g.my-g.y)>.002)g.raf=requestAnimationFrame(frame);else g.last=0}
 const kick=()=>{if(G&&G.on&&!G.raf&&G.seen)G.raf=requestAnimationFrame(frame)};
-function size(){const g=G,b=g.slot.clientWidth,h=g.slot.clientHeight;if(!b||!h)return;g.r.setPixelRatio(Math.min(devicePixelRatio||1,1.5));g.r.setSize(b,h,false);g.cam.aspect=b/h;g.cam.updateProjectionMatrix();if(!g.raf&&g.shown)g.r.render(g.scene,g.cam);kick()}
+function size(){const g=G,b=g.cv.clientWidth,h=g.cv.clientHeight;/* (its own size on the page, not the frame's: a ball stays round) */if(!b||!h)return;g.r.setPixelRatio(Math.min(devicePixelRatio||1,1.5));g.r.setSize(b,h,false);g.cam.aspect=b/h;g.cam.updateProjectionMatrix();if(!g.raf&&g.shown)g.r.render(g.scene,g.cam);kick()}
 let io=null,ro=null,bound=false,ask=0,want=null,own=null;
 // your own player is kept for as long as he looks the same
 const LOOK=()=>{let s='';try{for(const k of Object.keys(localStorage).sort())if(/^bfs(m|me|p)/.test(k))s+=k+localStorage.getItem(k)}catch(e){}return s};

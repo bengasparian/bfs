@@ -35,7 +35,7 @@ export async function start(el,done,hud,cfg){
  const hemi=new THREE.HemisphereLight('#a7c0ff','#14250f',.42);scene.add(hemi);const key=new THREE.DirectionalLight('#fff6e4',2.5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:110});key.shadow.bias=-.0005;scene.add(key,key.target);daylight(H,key,hemi);
  const lightAt=(x,z)=>{key.target.position.set(x,0,z);key.position.set(x+18,40,z+14)};
  // the bowl
- const tier=seatMat(90,'#1c3474'),tier2=seatMat(140,'#1c3474'),rows=[],mid=Z(50);
+ const tier=seatMat(90,'#1c3474',H.lit),tier2=seatMat(140,'#1c3474',H.lit),rows=[],mid=Z(50);
  for(let r=0;r<12;r++){const y=1.8+r*.95;for(const e of [-1,1]){const zc=mid+e*(63+r*1.3),a=new THREE.Mesh(new THREE.BoxGeometry(84,.95,1.3),tier);a.position.set(0,y-.47,zc);if(e>0)a.rotation.y=Math.PI;scene.add(a);rows.push({n:120,face:e>0?Math.PI:0,at:t=>new THREE.Vector3(lerp(-40,40,t),y,zc)});
    const xs=e*(32+r*1.3),b=new THREE.Mesh(new THREE.BoxGeometry(140,.95,1.3),tier2);b.rotation.y=-e*Math.PI/2;b.position.set(xs,y-.47,mid);scene.add(b);rows.push({n:150,face:-e*Math.PI/2,at:t=>new THREE.Vector3(xs,y,mid+lerp(-68,68,t))})}}
  const fans=crowd(scene,rows,{dim:H.fans||.2,pal:['#1e3a8a','#f8fafc','#1e3a8a','#facc15','#1d4ed8','#dc2626','#e2e8f0']});
