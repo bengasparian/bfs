@@ -1,7 +1,8 @@
 // BFS Boxing: the 3D side. ring.js has the rules, the punches and the computer's brain; this file puts two men, a referee and a crowd round
 // them. Punches are recorded ones (assets3d/moves_boxing.json); the feet stay where they are set down, the glove is taken to the spot the rules
 // say it hits, heads and chests are moved by the momentum of the punch, and a man who is knocked out falls by physics (ragdoll.js).
-import {THREE,stage,player,setPose,crowd,seatMat,canvasTex,noise,SND,clamp,lerp,ease,rand} from './core.js';
+import {THREE,stage,player,setPose,crowd,seatMat,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,mine,rival} from './core.js';
+import {UPS} from './me.js';
 import {choose,goalBar} from './modes.js';
 import * as R from './ring.js';
 import {handTo,footTo,readNow,selfContact} from './contact.js';
@@ -25,7 +26,7 @@ const EV=[
 const HOW=['Three rounds, or less. A knockout pays most, then a win on the cards, and every clean punch counts.','You always face him. Move in and out to find your range: straight punches reach furthest, hooks and uppercuts need you close.','Punches are thrown with your weight behind them, so a miss leaves you open and costs more breath than a hit. Throw in twos and threes, not all night.','Hold BLOCK to take punches on your gloves. Push a direction while you hold it to slip, duck or lean back, then hit him before his hand is home: a counter hurts most.','Body punches take his wind and bring his hands down. The green bar is breath: with none left you are slow, and your punches have nothing on them.','Knocked down? Stop the needle in the green to get up before ten. It takes more tries every time. Three knockdowns in a round and it is stopped.'];
 const KEYS=[['← → ↑ ↓','move'],['J','jab'],['K','right hand'],['L','hook'],['I','uppercut'],['Shift','hold: to the body'],['Space','hold: block'],['Space ↑ → ↓ ←','slip, slip, duck, lean back']];
 const MENU={id:'bx',sport:'Boxing',title:'Title Fight',how:HOW,keys:KEYS,touch:'Left thumb moves. Hold BODY and punch to go downstairs. Hold BLOCK and push a way to slip.',unit:PTS,events:EV,
- up:[{k:'pw',n:'Power',d:'Heavier hands'},{k:'sp',n:'Hand speed',d:'Quicker punches and feet'},{k:'chin',n:'Chin',d:'Takes a better shot'},{k:'eng',n:'Engine',d:'More breath, and it comes back sooner'}],
+ up:UPS.bx,
  modes:[{k:'gaunt',n:'Gauntlet',d:'One round with each man, one after another, each better than the last. How many can you beat?',unit:cnt('win'),how:['You keep the damage from one man to the next, with only a short rest.']}],
  daily:r=>{const e=EV[2+Math.floor(r()*10)],s=Math.floor(r()*4);return {...e,n:'Daily: '+e.n,s}}};
 export async function start(el,done,hud,cfg){
@@ -57,8 +58,8 @@ export async function start(el,done,hud,cfg){
  const GM=await choose(S,MENU,cfg,c=>{S.stop();start(el,done,hud,c)},done),EVT=GM.ev,NET=GM.on||null,LK=NET&&NET.link||null,GA=GM.k==='gaunt',TY=EVT?EVT.t:'pts';
  // ---------------------------------------------------------------- who is in it
  const seedFoe=()=>EVT?FOES.find(f=>f.s===EVT.s&&(EVT.lv<.5||FOES.indexOf(f)>1))||FOES[EVT.s]:FOES[Math.floor(GM.rnd()*FOES.length)];let foe=LK?{n:NET.name,c:['#b91c1c','#111827'],g:'#b3121d',s:0,tone:4}:seedFoe();
- const me_={pw:1+.03*GM.up('pw'),sp:1+.014*GM.up('sp'),chin:1+.04*GM.up('chin'),eng:1+.06*GM.up('eng'),rec:1+.04*GM.up('eng')},YOU={n:'You',c:['#1d4ed8','#f8fafc'],g:'#1e3a8a'};
- const A=[null,null,null],mkFoe=()=>player('boxing',foe.c[0],foe.c[1],'',foe.n,undefined,{tone:foe.tone,glove:foe.g,tall:1.0,weight:0});[A[0],A[1],A[2]]=await Promise.all([player('boxing',...YOU.c,'','BFS',undefined,{tone:2,glove:YOU.g,tall:1.0,weight:0}),mkFoe(),player('pitcher','#dfe5ea','#111827','','',undefined,{tall:.985,muscle:.4,weight:.1})]);
+ const me_={pw:1+.03*GM.up('pw'),sp:1+.014*GM.up('sp'),chin:1+.04*GM.up('chin'),eng:1+.06*GM.up('eng'),rec:1+.04*GM.up('eng')},YB=mine('boxing'),YOU={n:YB.m.n||'You',c:[YB.c1,YB.c2]};if(!LK&&foe.c[0]===YB.c1)foe={...foe,c:['#e2e8f0',YB.c1]};
+ const A=[null,null,null],mkFoe=()=>player('boxing',foe.c[0]===YB.c1?'#e2e8f0':foe.c[0],foe.c[1],'',foe.n,undefined,{tone:foe.tone,glove:foe.g,tall:1.0,weight:0});[A[0],A[1],A[2]]=await Promise.all([myMan('boxing'),mkFoe(),player('pitcher','#dfe5ea','#111827','','',undefined,{tall:.985,muscle:.4,weight:.1})]);
  const REF=A[2];for(const p of ['mitt','cap'])if(REF.parts[p])REF.parts[p].visible=false;for(const n in REF.bones)if(/^LeftHand(Thumb|Index|Middle|Ring|Pinky)1$/.test(n))REF.bones[n].scale.setScalar(1);if(REF.parts.pants)REF.parts.pants.material=new THREE.MeshStandardMaterial({color:'#15171c',roughness:.8});if(REF.parts.sock)REF.parts.sock.material=REF.parts.pants.material;
  for(const a of A)scene.add(a.obj);
  let D=GM.D,G,ended=false,wins=0,carry=null;const newBout=()=>{const st=R.STYLES[foe.s];G=R.bout({D,rnd:GM.rnd,style:st,rounds:EVT?EVT.r:GA?1:3,a:{...me_},b:{},auto:{D:.62,S:R.STYLES[0]},net:LK?{guest:!NET.host,tell(id,r){LK.send({e:'hit',id,k:G.F[1].act?G.F[1].act.k:'jab',r:r.k,w:r.why,E:r.E,T:r.T,c:r.ctr?1:0,b:r.bl,v:r.mph})}}:null});if(LK)G.hold=1;if(EVT&&EVT.tired)G.F[0].sta=EVT.tired;if(carry){const f=G.F[0];f.head=Math.min(1,carry.head+.12);f.body=Math.min(1,carry.body+.12);f.max=.55+.45*f.body;f.sta=Math.max(.6,carry.sta)*f.max}return G};newBout();

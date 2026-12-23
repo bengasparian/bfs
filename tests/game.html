@@ -4,6 +4,6 @@
 <script type="module">
 const q=new URLSearchParams(location.search);if(q.get('auto'))window.__bfs3dAuto=+q.get('auto');if(q.get('q'))window.__bfs3dQ=+q.get('q');
 const m=await import('../web3d/'+q.get('g')+'.js');window.__done=null;
-const cfg=q.get('user')!=null&&m.demoTeam?{user:+q.get('user'),inn:+(q.get('inn')||9)}:undefined;if(cfg)Object.assign(cfg,{demo:1});const kc=q.get('k')?{k:q.get('k'),lv:+(q.get('lv')||2)}:null;
-m.start(document.getElementById('st'),(s,l)=>{window.__done={s,l}},t=>{document.getElementById('hud').textContent=t},kc||cfg);
+const cfg=q.get('user')!=null&&m.demoTeam?{user:+q.get('user'),inn:+(q.get('inn')||9)}:undefined;if(cfg)Object.assign(cfg,{demo:1});const lc=q.get('sport')?{sport:q.get('sport'),tab:q.get('tab')}:null,kc=q.get('k')?{k:q.get('k'),lv:+(q.get('lv')||2)}:null;
+m.start(document.getElementById('st'),(s,l)=>{window.__done={s,l}},t=>{document.getElementById('hud').textContent=t},lc||kc||cfg);
 </script></body></html>

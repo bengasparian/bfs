@@ -2,7 +2,8 @@
 // the ribbons on the uprights. Swipe from the ball toward the posts: where you swipe aims it, how fast you swipe sets the leg (swipe
 // too hard and you hook it), a curved swipe draws or fades it. Doink it off the upright and it might still go in.
 // Real sizes: uprights 18 feet 6 inches apart, a 10-foot crossbar; the kick is the line of scrimmage plus 17 yards.
-import {THREE,stage,lvD,player,setPose,kicking,crowd,seatMat,turfMat,blades,nightSky,glare,canvasTex,noise,SND,clamp,lerp,ease,rand} from './core.js';
+import {THREE,stage,lvD,player,setPose,kicking,crowd,seatMat,turfMat,blades,nightSky,glare,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,mine,rival} from './core.js';
+import {UPS} from './me.js';
 import {choose,goalBar,weather,snowCover} from './modes.js';
 const YD=.9144,G=9.81,KD=.005,HALF=2.82,BAR=3.05,UP=10.7;let VMAX=28.5;
 const DIST0=[25,32,38,43,47,51,55,60],VAL=[8,10,11,12,13,14,15,17];
@@ -65,12 +66,12 @@ export async function start(el,done,hud,cfg){VMAX=28.5;
  const bg=new THREE.LatheGeometry(bp_,32);bg.rotateX(Math.PI/2);const ball=new THREE.Mesh(bg,new THREE.MeshStandardMaterial({map:ballT,bumpMap:ballB,bumpScale:1,roughness:.55}));ball.castShadow=true;scene.add(ball);
  const TR=70,trP=new Float32Array(TR*3),trail=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(trP,3)),new THREE.LineBasicMaterial({color:'#fde68a',transparent:true,opacity:.75,blending:THREE.AdditiveBlending}));trail.frustumCulled=false;scene.add(trail);let trN=0;
  // the players: the kicker, the holder and the line in front of them
- const kicker=await player('football','#1e3a8a','#facc15',3,'BFS'),holder=await player('football','#1e3a8a','#facc15',8,'');
+ const kicker=await myMan('football'),Y_=mine('football'),RV=rival('football'),holder=await player('football',Y_.c1,Y_.c2,Y_.num===8?9:8,'');
  scene.add(kicker.obj,holder.obj);holder.play('idle');const kk=kicking(kicker);
  const _kh=new THREE.Vector3(0,1.95,0),_kp=a=>[a.obj.position,a.obj.position.clone().add(_kh)];S.keep=()=>kick&&kick.launched?[]:[].concat(_kp(kicker),_kp(holder)).filter(Boolean);   // keep the players on screen
- const line=[];for(let k=0;k<10;k++){const def=k>=5;const a=await player('football',def?'#b91c1c':'#1e3a8a',def?'#f8fafc':'#facc15',def?[90,94,97,55,99][k-5]:[62,55,71,64,78][k],'','football_far',{tall:1.06,weight:def?.5:.8,muscle:.9,neck:1.1,limb:.75});scene.add(a.obj);a.play('idle');line.push({a,def,dx:(k%5-2)*.95+(def?.42:0),k:k%5})}
+ const line=[];for(let k=0;k<10;k++){const def=k>=5;const a=await player('football',def?RV[0]:Y_.c1,def?RV[1]:Y_.c2,def?[90,94,97,55,99][k-5]:[62,55,71,64,78][k],'','football_far',{tall:1.06,weight:def?.5:.8,muscle:.9,neck:1.1,limb:.75});scene.add(a.obj);a.play('idle');line.push({a,def,dx:(k%5-2)*.95+(def?.42:0),k:k%5})}
  const GM=await choose(S,{id:'fg',sport:'Football',title:'Field Goal',how:['Eight kicks, from 25 to 60 yards, off the hashes and the middle.','Step 1: drag left or right to set the ring on the posts. Read the ribbons on the uprights and aim into the wind (the dotted line shows the flight at the lower levels). Let go to lock it.','Step 2: hold anywhere to swing. Let go in the green: it starts at just enough leg, and the top of it is a PERFECT kick. Into the red you overswing and hook it.','Step 3: the accuracy needle sweeps. Tap as it crosses the middle line: early hooks it left, late pushes it right. It moves faster on longer kicks and higher levels.','From Pro up the play clock runs. Let it reach zero and it is delay of game: five yards back.'],keys:[['← →','aim'],['Space','hold and let go for power, tap for accuracy']],touch:'The KICK button does steps 2 and 3, so your left thumb can keep aiming.',unit:MAKES,events:EV,
-  up:[{k:'leg',n:'Leg strength',d:'More distance: about two extra yards a level.'},{k:'acc',n:'Accuracy',d:'A wider middle on the accuracy needle.'},{k:'nerve',n:'Nerves',d:'The needle moves slower.'}],
+  up:UPS.fg,
   modes:[{k:'winner',n:'Game winner',d:'Every kick is for the win, and each one is harder than the last. One miss and it is over.',unit:v=>`${v} game${v===1?'':'s'} won`},
    {k:'long',n:'Longest kick',d:'Start at 35 yards. Every make moves you back three. Two misses and you are done.',unit:v=>v?`${v} yards`:'no makes'}],
   daily:r=>{const sky=['','','rain','snow'][Math.floor(r()*4)],w=Math.floor(r()*16);return {n:sky==='snow'?'Snow bowl':sky==='rain'?'Mud bowl':w>10?'Gale force':'Six for the day',d:`Six kicks${sky?` in the ${sky}`:''}, wind up to ${w+3} miles an hour.`,lv:.35,dist:Array.from({length:6},(_,i)=>Math.round(26+i*5+r()*5)),wind:[w,w+3],sky,g:[3,5,6]}}},cfg,c=>{S.stop();start(el,done,hud,c)},done);
@@ -81,7 +82,7 @@ export async function start(el,done,hud,cfg){VMAX=28.5;
  let i=0,pts=0,makes=0,long=0,phase='intro',kick=null,res=null,resT=0,wind=null,spot=null;
  const DIST=EVT?[...EVT.dist]:CL?[...DIST0]:MO==='long'?[35]:[33];
  const right=()=>CL?`${pts} PTS`:MO==='long'?(long?`LONG ${long}`:'')+` · ${2-misses} MISS${misses===1?'':'ES'} LEFT`:MO==='winner'?`${makes} WON`:`${makes}/${N}`;
- const tick=()=>{hud(`${N<1e9?`Kick ${Math.min(i+1,N)}/${N} · `:''}${CL?pts+' pts':makes+' made'}`);S.board({style:'nfl',t:[{n:'BFS',v:CL?pts:makes,c:'#1e3a8a'}],c:[N<1e9?`Kick ${Math.min(i+1,N)}/${N}`:MO==='long'?(long?`Long ${long}`:'')||null:null,[`${DIST[Math.min(i,DIST.length-1)]} yards`,'hi'],['Middle','Left hash','Right hash'][spot?spot.h:0],MO==='long'?`${2-misses} miss${misses===1?'':'es'} left`:null]});goal(makes);if(CL)GM.say(Math.min(GM.on?200:100,pts))};
+ const tick=()=>{hud(`${N<1e9?`Kick ${Math.min(i+1,N)}/${N} · `:''}${CL?pts+' pts':makes+' made'}`);S.board({style:'nfl',t:[{n:'BFS',v:CL?pts:makes,c:Y_.c1}],c:[N<1e9?`Kick ${Math.min(i+1,N)}/${N}`:MO==='long'?(long?`Long ${long}`:'')||null:null,[`${DIST[Math.min(i,DIST.length-1)]} yards`,'hi'],['Middle','Left hash','Right hash'][spot?spot.h:0],MO==='long'?`${2-misses} miss${misses===1?'':'es'} left`:null]});goal(makes);if(CL)GM.say(Math.min(GM.on?200:100,pts))};
  const windTxt=w=>{if(w.mph<1)return 'No wind';const ang=Math.atan2(w.x,-w.z)*180/Math.PI;const dir=Math.abs(ang)<30?'in your face':Math.abs(ang)>150?'at your back':ang>0?'left to right':'right to left';return `Wind ${w.mph} mph ${dir}`};
  // the holder: down on his right knee, left foot planted, one finger on top of the ball
  const HOLD={Spine:[.05,.62,.80],RightUpLeg:[-.12,-1,.06],RightLeg:[0,-.16,-1],LeftUpLeg:[.16,-.10,1],LeftLeg:[.02,-1,-.10],hR:[.06,.36,.50],hL:[.17,.40,.42],eR:[-1,-.1,-.3],eL:[1,.1,-.2],gR:.45,gL:.4,Head:[0,1,.5]};

@@ -3,7 +3,7 @@
 import sys,os
 from playwright.sync_api import sync_playwright
 er=[]
-GAMES=sys.argv[1:] or ['hoops','derby','fieldgoal','penalty','shootout','flappy','bat','mound','football'];bad=0
+GAMES=sys.argv[1:] or ['hoops','derby','fieldgoal','penalty','shootout','flappy','bat','mound','football','boxing'];bad=0
 def run(b,g,mode):
     o=dict(viewport={"width":1280,"height":720}) if mode=='keys' else dict(viewport={"width":390,"height":760} if mode=='phone' else {"width":780,"height":360},has_touch=True,is_mobile=True)
     cx=b.new_context(**o);cx.set_default_timeout(28000);pg=cx.new_page();global er;er=[];pg.on("pageerror",lambda e:er.append(str(e)));pg.on("console",lambda m:er.append(m.text[:300]) if m.type=="error" else None)
@@ -38,6 +38,21 @@ def run(b,g,mode):
             pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png');q=pg.locator('.m3rec button').nth(1).bounding_box();pg.touchscreen.tap(q['x']+26,q['y']+26)
         pg.wait_for_function(f"{S}.state().P.air||{S}.state().P.done||{S}.state().P.res",timeout=8000);st=pg.evaluate(f"(()=>{{const P={S}.state().P;return [!!P.air,P.done&&P.done.k,P.res&&P.res.k]}})()")
         ok=not er and (st[0] or bool(st[1]) or st[2] in('inc','pbu','int'));print('OK ' if ok else 'BAD',g,mode,st,er[:2]);cx.close();return ok
+    elif g=='boxing':      # a jab, a right hand and the guard, each from its own key or button; the fighter has to do what was pressed
+        pg.wait_for_function(f"{S}.state().phase=='fight'",timeout=25000);G=S+'.state().G.F[0]';got=[]
+        lab={'KeyJ':'JAB','KeyK':'RIGHT','KeyL':'HOOK','ShiftLeft':'BLOCK'}
+        for k in ('KeyJ','KeyK','KeyL'):
+            n=pg.evaluate(G+'.st.t')
+            if mode=='keys':pg.keyboard.press(k)
+            else:pg.evaluate("t=>{const b=[...document.querySelectorAll('.a3pad')].find(x=>x.textContent.trim()===t);for(const e of ['pointerdown','pointerup'])b.dispatchEvent(new PointerEvent(e,{bubbles:true,pointerId:7}))}",lab[k])
+            try:pg.wait_for_function(f"{G}.st.t>{n}",timeout=6000);got.append(lab[k])
+            except Exception:pass
+            pg.wait_for_function(f"!{G}.act",timeout=9000)
+        if mode=='keys':pg.keyboard.down('Space')
+        else:pg.evaluate("()=>{const b=[...document.querySelectorAll('.a3pad')].find(x=>x.textContent.trim()==='BLOCK');b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:8}))}")
+        try:pg.wait_for_function(f"{G}.blk>.6",timeout=6000);got.append('BLOCK')
+        except Exception:pass
+        pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png');ok=not er and len(got)==4;print('OK ' if ok else 'BAD',g,mode,got,er[:2]);cx.close();return ok
     elif g=='bat':
         pg.wait_for_function(f"{S}.state().phase=='pitch'&&{S}.state().pt&&{S}.state().pt.t>-.05",timeout=25000);pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png')
         if mode=='wide':pg.touchscreen.tap(380,190)

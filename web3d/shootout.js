@@ -1,7 +1,8 @@
 // Shootout (hockey, 3D): five breakaways from the blue line. Hold and drag side to side to deke (the goalie has to slide with you,
 // and a quick move leaves him behind), then flick up at the net to shoot. Shoot before you run out of ice. Every goalie reads the
 // game a little differently, and they get sharper as the shootout goes on. 20 points a goal. A real net: 6 feet by 4 feet.
-import {THREE,stage,lvD,player,setPose,POSES,crowd,seatMat,floorMat,netTexture,canvasTex,noise,SND,clamp,lerp,ease,rand} from './core.js';
+import {THREE,stage,lvD,player,setPose,POSES,crowd,seatMat,floorMat,netTexture,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,mine,rival} from './core.js';
+import {UPS} from './me.js';
 import {flight,goalNet} from './flight.js';
 import {choose,goalBar} from './modes.js';
 const GW=1.83,GH=1.22,ZB=-3.35,RW=13,RC=8.5,START=21;
@@ -24,7 +25,7 @@ const EV=[
  {n:'Game seven',d:'Eight tries for the cup.',lv:.8,k:2,m:8,g:[3,5,7]}];
 const HOW3=['Skaters keep their speed: build it with long strides, and start your turns early.','PASS goes to the man you point at. A quick pass across the front makes the goalie move, and a goalie who is moving is beaten.','SHOOT: hold, let go in the green, and point at a corner. A short hold keeps it low, a full one goes upstairs. Shooting in the middle of a hard turn drags it wide.','Push sideways and press PASS with a man on you to DEKE round his stick.','Without the puck, skate INTO the man who has it and CHECK: with speed it knocks him over, without it is a poke at the puck, and from behind it misses.','A faceoff is won by the first to move after the puck drops. Go early and you lose it.'],K3=[['← → ↑ ↓','skate'],['Space','shoot, or check'],['Shift','pass, or change man']];
 const MENU={id:'so',season:{d:'Three on three for your club, full ice: seven or fourteen games, then the playoffs. An overtime loss still earns a point.',how:HOW3,keys:K3,touch:'Left thumb skates. The two buttons change with what you can do.'},sport:'Hockey',title:'Shootout',how:['Five breakaways. Hold and drag to skate side to side. Fake one way sharply when you get close and the goalie bites.','Flick up to shoot: up-left or up-right picks that side, straight up the middle. A long flick goes high, a short one low.','Flick crisply for a SNIPE: a lazy flick is a soft wrister he can get across to, a wild one sprays. Shooting while still cutting hard costs accuracy, so settle the puck after the deke.','The ring shows your spot while you flick: green is open, red he has it. Shoot before you run out of ice.'],keys:[['← →','skate and deke'],['Space','hold to wind up, let go in the green'],['← → ↑ ↓','pick your spot while you wind up']],touch:'Or use the buttons: hold HIGH or LOW, let go in the green, and pull your left thumb to a side to pick the corner.',unit:GO,events:EV,
-  up:[{k:'shot',n:'Shot speed',d:'The puck gets there sooner.'},{k:'hands',n:'Soft hands',d:'A wider green on the wind-up, and you can shoot while you are still turning.'},{k:'edge',n:'Edges',d:'You cut across the ice faster, so your dekes pull him further.'}],
+  up:UPS.so,
   modes:[{k:'three',n:'Three on three',d:'One full game on a full sheet of ice: three periods against a side at your level.',unit:v=>v>0?`Won by ${v}`:'No win yet',how:HOW3,only:1,keys:K3},{k:'sudden',n:'Sudden death',d:'Score and you go again, against a new and sharper goalie. One miss ends it.',unit:GO},
    {k:'style',n:'Style points',d:'Ten for a goal, ten more if he bites on your deke, five for a top corner, five for the five hole. Three misses and you are done.',unit:PT}],
   daily:r=>{const k=Math.floor(r()*4),o=[null,null,'hi','lo'][Math.floor(r()*4)],f=r()<.4?1.2:0;return {n:GOALIES[k].n,d:`Seven tries against ${GOALIES[k].n}${o==='hi'?', and only high goals count':o==='lo'?', and only low goals count':''}${f?', at full speed':''}.`,lv:.35,k,m:7,only:o,fast:f,g:[2,4,6]}}};
@@ -79,9 +80,9 @@ export async function start(el,done,hud,cfg){
   G.bl.rotation.z=Math.asin(clamp(-_sx.y,-.9,.9))};   // the blade lies flat whatever the angle of the shaft
  const stick=mkStick(0),gstick=mkStick(1,1.12);
  const spray=[];const sprayM=new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.7});for(let k=0;k<40;k++){const m=new THREE.Mesh(new THREE.SphereGeometry(.025,6,4),sprayM.clone());m.visible=false;scene.add(m);spray.push({m,v:new THREE.Vector3(),l:0})}
- const me=await player('hockey','#1e3a8a','#f8fafc',19,'BFS');scene.add(me.obj);me.play('idle');me.grip={L:.85,R:.85};
+ const me=await myMan('hockey');scene.add(me.obj);me.play('idle');me.grip={L:.85,R:.85};
  const _kh=new THREE.Vector3(0,1.95,0),_kp=a=>[a.obj.position,a.obj.position.clone().add(_kh)];S.keep=()=>[].concat(_kp(me),_kp(gk)).filter(Boolean);   // keep the players on screen
- const gk=await player('goalie','#b91c1c','#f8fafc',31);scene.add(gk.obj);gk.play('idle');
+ const gk=await player('goalie',...rival('hockey'),31);scene.add(gk.obj);gk.play('idle');
  const GM=await choose(S,MENU,cfg,c=>{S.stop();start(el,done,hud,c)},done);
  if(GM.k==='season'||GM.k==='three'){S.stop();return iceGame({k:GM.k,lv:GM.lv})}
  const LV=GM.lv,MO=GM.k,EVT=GM.ev,CL=MO==='classic',D=GM.D,M=EVT?EVT.m:5,STY=MO==='style'||!!(EVT&&EVT.style),goal=goalBar(S,GM,{unit:GO}),HND=GM.up('hands'),LAT=3.2+HND*.25,VX=5.5+GM.up('edge')*.4;let misses=0,sty=0,cnt=0;
@@ -91,7 +92,7 @@ export async function start(el,done,hud,cfg){
  const camLook=new THREE.Vector3(0,.7,-6);
  // over his shoulder: on a wide screen a longer lens from further back, so the goalie is big enough to read and never hidden behind the shooter
  const camAt=v=>camera.aspect<.9?v.set(run.x*.5+1.05,2.7,run.z+3.8):v.set(run.x*.5+1.75,2.55,run.z+6.2);let wideL=null;const lensFor=()=>{const w=camera.aspect>=.9;if(w!==wideL){wideL=w;S.lens(w?29:44,w?0:40)}};const took_=[];let n=0,goals=0,phase='intro',run=null,shot=null,res=null,resT=0,gx=0,gvx=0,gDown=0,hold=null,bite=null,lastTx=0;
- const val=()=>STY?sty:EVT&&EVT.only?cnt:goals,tick=()=>{hud(CL?`Shot ${Math.min(n+1,5)}/5 · ${goals*20} pts`:STY?PT(sty):GO(val()));S.board({style:'nhl',t:[{n:'BFS',v:STY?sty:val(),c:'#1e3a8a',k:STY||MO==='sudden'?null:took_,of:M}],c:[[`v ${GK.n}`,'hi'],MO==='sudden'?'One miss ends it':MO==='style'?`${3-misses} miss${misses===2?'':'es'} left`:`Shooter ${Math.min(n+1,M)}/${M}`]});goal(val());if(CL)GM.say(goals*20)};
+ const val=()=>STY?sty:EVT&&EVT.only?cnt:goals,tick=()=>{hud(CL?`Shot ${Math.min(n+1,5)}/5 · ${goals*20} pts`:STY?PT(sty):GO(val()));S.board({style:'nhl',t:[{n:'BFS',v:STY?sty:val(),c:mine('hockey').c1,k:STY||MO==='sudden'?null:took_,of:M}],c:[[`v ${GK.n}`,'hi'],MO==='sudden'?'One miss ends it':MO==='style'?`${3-misses} miss${misses===2?'':'es'} left`:`Shooter ${Math.min(n+1,M)}/${M}`]});goal(val());if(CL)GM.say(goals*20)};
  const EZ=D<.15?.03:0,ZL=.74-D*.01-HND*.012-EZ,ZH=.92-D*.05+HND*.01+EZ,chg=S.charge({fill:.62-D*.1,label:'SHOT'});chg.zones([[0,.5,'amber'],[ZL,ZH,'green'],[1,1.15,'red']]);let wind=null;
  // skating, worked out every frame: one leg drives out and back while the other glides under him, knees deep, hips swaying over
  // the gliding skate; both hands on the stick, which rolls the puck from side to side (his own frame: x left, y up, z ahead)

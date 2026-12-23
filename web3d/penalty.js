@@ -1,7 +1,8 @@
 // Penalty Shootout (soccer, 3D): swipe from the ball to the spot in the goal you want. A fast swipe hits it hard (too fast and it
 // flies over), a curved swipe bends it. Every keeper is different (a guesser, a reactor, a wall, one who studies you) and he
 // learns where you like to shoot. Five kicks, 20 points a goal. Real sizes: a goal 7.32 m by 2.44 m, the spot 11 m out.
-import {THREE,stage,lvD,player,setPose,kicking,crowd,seatMat,turfMat,blades,nightSky,glare,soccerBall,netTexture,canvasTex,noise,SND,clamp,lerp,ease,rand} from './core.js';
+import {THREE,stage,lvD,player,setPose,kicking,crowd,seatMat,turfMat,blades,nightSky,glare,soccerBall,netTexture,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,mine as mineOf,rival} from './core.js';
+import {UPS} from './me.js';
 import {choose,goalBar,weather} from './modes.js';
 import {flight,goalNet} from './flight.js';
 const GW=7.32,GH=2.44,SPOT=11,BR=.11;
@@ -60,9 +61,9 @@ export async function start(el,done,hud,cfg){
  const ball=soccerBall(BR);scene.add(ball);S.ballIs=[ball,BR];
  let keeper=await player('keeper','#15803d','#0b0f19',1);scene.add(keeper.obj);keeper.play('idle');const kpos=new THREE.Vector3(0,0,.35);   // kpos: where the keeper is as far as the save is concerned
  const _kh=new THREE.Vector3(0,1.95,0),_kp=a=>[a.obj.position,a.obj.position.clone().add(_kh)];S.keep=()=>[].concat(_kp(kicker),_kp(keeper)).filter(Boolean);   // keep the players on screen
- let kicker=await player('soccer','#1d4ed8','#f8fafc',10,'BFS');scene.add(kicker.obj);let kk=kicking(kicker);
+ const MYC=mineOf('soccer').c1;let kicker=await myMan('soccer');scene.add(kicker.obj);let kk=kicking(kicker);
  const GM=await choose(S,{id:'pk',sport:'Soccer',title:'Penalty Shootout',how:['Step 1: drag anywhere to place the ring where you want to shoot, as slowly as you like. Let go to lock it in.','Step 2: hold anywhere to strike. Let go in the green: dead center is a PERFECT strike that goes exactly where you aimed. Too early is soft, too late flies.','Read the keeper: a guesser leans toward the side he will dive to, and crouches if he is going low. A keeper who stands square will wait and react, so hit the corners hard. Keepers also learn your favorite side.','Ring high plus a soft touch is a chip, deadly when the keeper goes early.'],keys:[['← → ↑ ↓','aim'],['Space','hold and let go to strike']],touch:'The STRIKE button does step 2, so your left thumb can keep aiming.',unit:GO,events:EV,
-  up:[{k:'pow',n:'Shot power',d:'The ball gets there sooner, so the keeper has less time.'},{k:'plc',n:'Placement',d:'A wider green on the strike meter.'},{k:'glv',n:'Goalkeeping',d:'You dive faster and reach further.'}],
+  up:UPS.pk,
   modes:[{k:'cup',n:'Cup',d:'Four shootouts to lift the cup. You take your kicks and you go in goal.',unit:v=>v>=4?'Cup winner':`${v} round${v===1?'':'s'} won`,how:['In goal: drag to where you think the ball is going (the ring shows your gloves) and let go to dive. His run-up bends toward the side he will shoot. Dive before he strikes the ball and he will see it and go the other way.']},
    {k:'keep',n:'In goal',d:'Only saves. The shots get harder, and three goals against you end it.',unit:SV,how:['In goal: drag to where you think the ball is going (the ring shows your gloves) and let go to dive. His run-up bends toward the side he will shoot. Dive before he strikes the ball and he will see it and go the other way.']}],
   daily:r=>{const w=Math.floor(r()*3),k=Math.floor(r()*4);return w===0?{n:'Keeper of the day',d:'Seven shots at your goal.',lv:.35,kind:'save',m:7,unit:SV,g:[2,3,5]}:{n:KEEPERS[k].n,d:`Seven kicks. He ${KEEPERS[k].d.replace('huge reach, slow to move','has a huge reach but is slow to move')}.`,lv:.35,kind:'kick',k,m:7,g:[3,5,7]}}},cfg,c=>{S.stop();start(el,done,hud,c)},done);
@@ -70,7 +71,7 @@ export async function start(el,done,hud,cfg){
  const SKY=EVT&&EVT.sky,wx=weather(S,SKY);if(SKY){field.material.roughness=.42}
  let cupR=0,mine=[],theirs=[],saves=0,against=0,turn=KIND==='save'?'save':'kick',team=EVT&&EVT.team||CUP[0],D2=D;
  // your own keeper and their penalty taker, for the shots you have to save; and the stand at the far end, which only they face
- const A={kick:{keeper,kicker,kk}};if(KIND!=='kick'){const g=await player('keeper','#f97316','#0b0f19',1,'BFS'),t=await player('soccer','#b91c1c','#f8fafc',9);scene.add(g.obj,t.obj);A.save={keeper:g,kicker:t,kk:kicking(t)};g.play('idle');
+ const A={kick:{keeper,kicker,kk}};if(KIND!=='kick'){const g=await player('keeper','#f97316','#0b0f19',1,'BFS'),t=await player('soccer',...rival('soccer'),9);scene.add(g.obj,t.obj);A.save={keeper:g,kicker:t,kk:kicking(t)};g.play('idle');
   const far=[];for(let r=0;r<12;r++){const y=2.2+r*1.05,z=46+r*1.25,a=new THREE.Mesh(new THREE.BoxGeometry(70,1.05,1.25),tier);a.position.set(0,y-.5,z);scene.add(a);far.push({n:80,face:Math.PI,at:t=>new THREE.Vector3(lerp(-33,33,t),y,z)})}const f2=crowd(scene,far,{dim:.19,pal:['#b91c1c','#f8fafc','#b91c1c','#111827','#dc2626','#e5e7eb']});const u0=fans.update.bind(fans);fans.update=(t,dt)=>{u0(t,dt);f2.update(t,dt)};
   const r2=new THREE.Mesh(new THREE.BoxGeometry(110,.6,20),roofM);r2.position.set(0,17,56);scene.add(r2);for(let i=-12;i<=12;i++){const l=new THREE.Mesh(new THREE.BoxGeometry(1.6,.25,.5),lampM);l.position.set(i*4.2,16,46.4);scene.add(l)}}
  const cast=()=>{for(const q in A){A[q].keeper.obj.visible=A[q].kicker.obj.visible=q===turn}({keeper,kicker,kk}=A[turn])};cast();
@@ -80,9 +81,9 @@ export async function start(el,done,hud,cfg){
  let n=0,goals=0,phase='intro',shot=null,res=null,resT=0,hist=[],kp={dive:null},streak=0;const kicks_=[];
  const cnt=a=>a.filter(Boolean).length;
  const score_=()=>KIND==='save'?saves:KIND==='duel'?0:goals;
- const tick=()=>{if(NET){hud(`${cnt(mine)}-${cnt(theirs)}`);S.board({style:'fc',t:[{n:'You',v:cnt(mine),c:'#1d4ed8',k:mine},{n:NET.name,v:cnt(theirs),c:'#b91c1c',k:theirs}]});GM.say(cnt(mine));return}if(KIND==='duel'){hud(`${cnt(mine)}-${cnt(theirs)} v ${team}`);S.board({style:'fc',t:[{n:'BFS',v:cnt(mine),c:'#1d4ed8',k:mine},{n:team,v:cnt(theirs),c:'#b91c1c',k:theirs}]});return}
+ const tick=()=>{if(NET){hud(`${cnt(mine)}-${cnt(theirs)}`);S.board({style:'fc',t:[{n:'You',v:cnt(mine),c:MYC,k:mine},{n:NET.name,v:cnt(theirs),c:'#b91c1c',k:theirs}]});GM.say(cnt(mine));return}if(KIND==='duel'){hud(`${cnt(mine)}-${cnt(theirs)} v ${team}`);S.board({style:'fc',t:[{n:'BFS',v:cnt(mine),c:'#1d4ed8',k:mine},{n:team,v:cnt(theirs),c:'#b91c1c',k:theirs}]});return}
   if(KIND==='save'){hud(`${saves} saved`);S.board({style:'fc',t:[{n:'BFS',v:saves,c:'#f97316'}],c:[['Saves','hi'],MO==='keep'?`${3-against} goal${against===2?'':'s'} to give`:`Shot ${Math.min(n+1,M)}/${M}`]});goal(saves);return}
-  hud(`Kick ${Math.min(n+1,M)}/${M} · ${CL?goals*20+' pts':GO(goals)}`);S.board({style:'fc',t:[{n:'BFS',v:goals,c:'#1d4ed8',k:kicks_,of:M}],c:[[`v ${K.n}`,'hi']]});goal(goals)};
+  hud(`Kick ${Math.min(n+1,M)}/${M} · ${CL?goals*20+' pts':GO(goals)}`);S.board({style:'fc',t:[{n:'BFS',v:goals,c:MYC,k:kicks_,of:M}],c:[[`v ${K.n}`,'hi']]});goal(goals)};
  let joy=null;const reset=()=>{joy=null;if(turn==='save'){resetSave();return}nm.opacity=1;led.visible=true;cast();if(KIND!=='kick')S.lens(34,34);ball.position.set(0,BR,SPOT);ball.rotation.set(0,0,0);kk.ready(new THREE.Vector3(0,0,SPOT),Math.PI);
   kp={dive:null,plan:null};kpos.set(0,0,.35);keeper.obj.position.copy(kpos);keeper.up();keeper.obj.rotation.set(0,0,0);keeper.play('idle',.1);keeper.rate=12;setPose(keeper,'gkSet',1,true);
   if(!S.frameShot(new THREE.Vector3(-.97,0,SPOT+2.35),[new THREE.Vector3(-3.66,2.44,0),new THREE.Vector3(3.66,2.44,0),new THREE.Vector3(0,.2,0)],{side:camera.aspect<.9?1.15:.6,look:.6,hmin:camera.aspect<.9?2.3:1.5,hmax:3.4,dmin:2.5,dmax:17,wide:1.1,fovs:camera.aspect<.9?null:[16,19,22,26,30,34]})){camera.position.set(1.3,1.8,SPOT+5.4);camera.lookAt(-.1,1.45,0)}back.geometry.attributes.position.array.set(back0);back.geometry.attributes.position.needsUpdate=true;bulge=null;tick();const lean=hist.length>=2?hist.reduce((a,b)=>a+b,0)/hist.length:0;S.tip(Math.abs(lean)>.3&&!NET?`${K.n} has noticed you like the ${lean<0?'left':'right'}. Drag to aim, let go to lock it in`:'Drag to aim · let go to lock it in')};

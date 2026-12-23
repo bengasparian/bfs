@@ -1,6 +1,7 @@
 // Seasons for basketball, football and hockey: eight clubs, a schedule, a table and a playoff bracket, kept on this device. You play your
 // club's games; the rest of the round is worked out from how good the clubs are. No graphics in here (tests/season_sim.mjs plays
-// hundreds of seasons on it); the menu and the page after a game are drawn by modes.js from what hub() and after() give back.
+// hundreds of seasons on it). Who plays for each club, the draft and the free agents are in club.js; the menu and the page after a game are drawn by modes.js from what hub() and after() give back.
+import * as FO from './club.js';
 const cl=(x,a,b)=>Math.max(a,Math.min(b,x));
 const C=(ab,city,c1,c2,b,f,h,s)=>({ab,city,c1,c2,nick:{ft:b,dr:f,so:h},star:s});
 export const CLUBS=[
@@ -10,7 +11,7 @@ export const CLUBS=[
  C('RED','Redwood','#166534','#fef9c3','Stags','Timbermen','Moose',['Eli Marsh',15]),C('BAY','Bay Point','#6d28d9','#f5f3ff','Sails','Gulls','Foghorns',['Rome Ellis',1])];
 export const clubName=(i,id)=>`${CLUBS[i].city} ${CLUBS[i].nick[id]}`;
 // how each sport runs its season. bo: games it takes to win a series; ot: an overtime loss earns a point in the table
-const RULES={ft:{bo:2,len:[7,14],w:'to eleven, win by two'},dr:{bo:1,len:[7,14],w:'four drives each'},so:{bo:2,len:[7,14],ot:true,w:'three on three'}};
+const RULES={ft:{bo:2,len:[7,14],w:'three on three, to 21'},dr:{bo:1,len:[7,14],w:'four drives each'},so:{bo:2,len:[7,14],ot:true,w:'three on three'}};
 export const seasonRules=id=>RULES[id];
 const rng=s=>{let h=s>>>0;return ()=>{h=h+0x6D2B79F5|0;let t=Math.imul(h^h>>>15,1|h);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}};
 const mix=(a,b)=>Math.imul((a^0x9E3779B9)+b*2654435761,1597334677)>>>0;
@@ -19,14 +20,20 @@ export function schedule(len,seed){const n=8,r=rng(mix(seed,11)),o=[...Array(n).
  const W=[],H=Array(n).fill(0);for(let k=0;k<n-1;k++){const a=[o[0],...Array.from({length:n-1},(_,i)=>o[1+(i+k)%(n-1)])],g=[];for(let i=0;i<n/2;i++){const x=a[i],y=a[n-1-i];const f=H[x]===H[y]?(k+i)%2:H[x]<H[y];H[f?x:y]++;g.push(f?[x,y]:[y,x])}W.push(g)}
  return len>7?W.concat(W.map(g=>g.map(([x,y])=>[y,x]))):W}
 const table=()=>CLUBS.map(()=>({w:0,l:0,o:0,f:0,a:0,s:''}));
-export function create(id,me,{len=7,lv=2,seed=(Math.random()*1e9)|0}={}){const L={v:1,id,me,len,lv,seed,no:1,titles:0,hist:[]};return begin(L)}
+export function create(id,me,{len=7,lv=2,seed=(Math.random()*1e9)|0}={}){const L={v:2,id,me,len,lv,seed,no:1,titles:0,hist:[],you:{ov:66,yr:2}};return begin(L)}
 function begin(L){const r=rng(mix(L.seed,L.no)),q=[.08,.22,.36,.5,.62,.76,.92].sort(()=>r()-.5);
- // the clubs carry some of last year over: a strong side seldom falls to the bottom in one summer
- L.r=CLUBS.map((_,i)=>{if(i===L.me)return .5;const x=q.pop();return +cl(L.r&&L.no>1?L.r[i]*.45+x*.55:x,.05,.95).toFixed(3)});L.wk=0;L.t=table();L.sch=schedule(L.len,mix(L.seed,L.no));L.po=null;L.res=[];L.st={g:0};L.done=null;return L}
+ // year one: seven other clubs from poor to very good. After that a club is as good as the players it has kept, drafted and signed
+ if(!L.ro)FO.found(L,CLUBS.map((_,i)=>i===L.me?.42:q.pop()),mix(L.seed,77));else if(L.off)FO.ready(L);else FO.rate(L);
+ L.wk=0;L.t=table();L.sch=schedule(L.len,mix(L.seed,L.no));L.po=null;L.res=[];L.st={g:0};L.done=null;return L}
 export const again=L=>{L.no++;return begin(L)};
+// the year is over: the awards and your line go in the book, everybody is a summer older, and the front office opens
+export function wrap(L,name){if(!L.done||L.off)return null;const rec=L.t.map(t=>t.w/Math.max(1,t.w+t.l+t.o)),W=FO.leaders(L,rec,L.st,name),h=L.hist[L.hist.length-1];if(h){h.aw=W.aw;h.st={...L.st};h.club=L.me;h.ov=L.you.ov;h.len=L.len;h.lv=L.lv}
+ L.lead=W.rows;FO.summer(L,standings(L));return h}
+// you enter the draft: how high you go is how good you are against the other seven best prospects, and the worst club picks first
+export function enter(id,o={}){const seed=o.seed??(Math.random()*1e9)|0,r=rng(mix(seed,5)),ov=o.ov||66,cls=Array.from({length:7},()=>60+r()*14),n=1+cls.filter(x=>x>ov+3).length;const c=CLUBS.map((_,i)=>i).sort((a,b)=>mix(seed,a+40)-mix(seed,b+40));const L=create(id,c[n-1],{...o,seed});L.you.ov=ov;L.pk=n;FO.rate(L);return L}
 // one game between two of the other clubs: the better side wins more often, by scores its sport really has
 export function sim(id,ra,rb,r){const ed=(ra-rb)*2.1+.12,pa=1/(1+Math.exp(-ed)),aw=r()<pa;let x,y,ot=false;
- if(id==='ft'){const m=r();y=Math.round(cl(9.4-m*m*8-Math.abs(ra-rb)*1.5,1,9));x=11;if(y===9&&r()<.55){const k=Math.floor(r()*3);x=12+k;y=10+k}}
+ if(id==='ft'){const m=r(),e=Math.abs(ra-rb);if(m<.62){x=21+(r()<.3?1:0);y=Math.round(cl(19.6-r()*r()*12-e*4,6,20))}else{x=Math.round(15+r()*5.4);y=Math.round(cl(x-1-r()*r()*8-e*3,5,x-1));if(y===x-1&&r()<.22){y=x-2;ot=true}}}
  else if(id==='dr'){const T=[0,3,6,7,10,13,14,17,20,21,24,27,28];const a=T[Math.floor(cl(3+r()*8+Math.abs(ra-rb)*2,0,12))];let b=T[Math.floor(cl(r()*7,0,12))];if(b===a)b=Math.max(0,a-(r()<.5?3:7));x=Math.max(a,b)||3;y=Math.min(a,b);if(x===y)x+=3}
  else{const P=m=>{let L_=Math.exp(-m),k=0,p=1;do{k++;p*=r()}while(p>L_);return k-1};x=P(3.2+Math.abs(ra-rb));y=P(2.6);if(x<y)[x,y]=[y,x];if(x===y){x++;ot=true}}
  return aw?[x,y,ot]:[y,x,ot]}
@@ -56,6 +63,10 @@ export function result(L,x,y,{ot=false,st=null}={}){const g=next(L);if(!g||x===y
 // how hard this opponent plays, 0 to about 1.1: your level, his club, and a little more in the playoffs
 export const strength=(L,base)=>{const g=next(L);return cl(base+(L.r[g.opp]-.5)*.34+(g.po?.05*g.po:0),0,1.15)};
 // a save from another version, or one somebody has edited, must never break the page
-export function read(id){let L=null;try{L=JSON.parse(localStorage.getItem('bfss_'+id))}catch(e){}try{if(!L||L.v!==1||L.id!==id||!CLUBS[L.me]||!Array.isArray(L.t)||L.t.length!==8||!Array.isArray(L.sch))return null;standings(L);next(L);return L}catch(e){return null}}
+export function read(id){let L=null;try{L=JSON.parse(localStorage.getItem('bfss_'+id))}catch(e){}try{if(L&&L.v===1&&L.id===id&&Array.isArray(L.t)&&L.t.length===8&&CLUBS[L.me]){/* a season from before clubs had players */L.v=2;L.you={ov:66,yr:2};L.hist=Array.isArray(L.hist)?L.hist:[];const q=L.r;FO.found(L,CLUBS.map((_,i)=>i===L.me?.42:(q&&+q[i])||.5),mix(L.seed||1,77))}
+ if(!L||L.v!==2||L.id!==id||!CLUBS[L.me]||!Array.isArray(L.t)||L.t.length!==8||!Array.isArray(L.sch)||!Array.isArray(L.ro)||L.ro.length!==8||!Array.isArray(L.fa)||!L.you)return null;FO.rate(L);standings(L);next(L);return L}catch(e){return null}}
 export const write=L=>{try{localStorage.setItem('bfss_'+L.id,JSON.stringify(L))}catch(e){}};
+// your book: every season you have played in this sport, whichever club or league it was in
+export const book=id=>{let b=null;try{b=JSON.parse(localStorage.getItem('bfsk_'+id))}catch(e){}return Array.isArray(b)?b.filter(x=>x&&typeof x==='object'):[]};
+export const enterBook=(id,h)=>{const b=book(id);b.push({...h,at:Date.now()});try{localStorage.setItem('bfsk_'+id,JSON.stringify(b.slice(-80)))}catch(e){}};
 export const drop=id=>{try{localStorage.removeItem('bfss_'+id)}catch(e){}};

@@ -3,7 +3,8 @@
 // green. From Pro up there is a shot clock. Three makes in a row and you're ON FIRE: a bigger window and a bonus on every make.
 // Real dimensions: a 10-foot rim 18 inches across, the free-throw line 15 feet from the backboard, the corner three at 22 feet.
 import {offLegs} from './contact.js';
-import {THREE,stage,lvD,player,setPose,crowd,seatMat,floorMat,canvasTex,noise,SND,clamp,lerp,ease,rand} from './core.js';
+import {THREE,stage,lvD,player,setPose,crowd,seatMat,floorMat,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,mine,rival} from './core.js';
+import {UPS} from './me.js';
 import {choose,goalBar} from './modes.js';
 const G=9.81,RIM_H=3.048,RIM_R=.2286,BALL_R=.12,BOARD_Z=-.38;
 const MK=v=>`${v} make${v===1?'':'s'}`,PT=v=>`${v} point${v===1?'':'s'}`;
@@ -78,10 +79,10 @@ const y=.6+r*.75,z=-3.4-r*.95;const b=new THREE.Mesh(new THREE.BoxGeometry(26,.7
  const fireP=[];const fireM=new THREE.MeshBasicMaterial({color:'#ff7a18',transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false});
  for(let i=0;i<60;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.06,8,6),fireM.clone());m.visible=false;scene.add(m);fireP.push({m,l:0})}
  // the shooter
- const me=await player('basketball','#1d4ed8','#facc15',30,'BFS',undefined,{tall:1.07});scene.add(me.obj);me.play('idle');
+ const me=await myMan('basketball');scene.add(me.obj);me.play('idle');
  const _kh=new THREE.Vector3(0,2.08,0),_kp=a=>[a.obj.position,a.obj.position.clone().add(_kh)];S.keep=()=>[].concat(_kp(me)).filter(Boolean);   // keep the players on screen
  const GM=await choose(S,{id:'ft',season:{d:'One on one for your club: seven or fourteen games to eleven, win by two, then the playoffs.',how:ONEHOW,keys:[['← → ↑ ↓','dribble, or slide on defense'],['Space','hold to shoot, or jump'],['Shift','a move, or reach for the steal']]},sport:'Basketball',title:'Around the World',how:['Ten spots, a new set every game, from the free-throw line to way downtown: worth more the further out you go, and one MONEY SPOT is worth double.','Shot meter, 2K style: press and hold to rise into your jumper, slide left or right to aim (the dotted line shows the shot), and let go at the top, in the green.','Your aim drifts as you rise (more from deep): slide against it to keep the dotted line green on the rim.','Dead center is an EXCELLENT release. The green shrinks from deep and at higher levels. Three makes in a row and you are ON FIRE: a bigger green, a steadier aim and a bonus.'],keys:[['Space','hold to rise, let go in the green'],['← →','aim while you rise']],touch:'The SHOOT button works too: hold it with your right thumb and slide your left thumb to aim.',unit:MK,events:EV,
-  up:[{k:'rel',n:'Release',d:'A wider green on the shot meter.'},{k:'range',n:'Steady aim',d:'Your aim drifts less as you rise, most of all from deep.'},{k:'touch',n:'Soft touch',d:'Shots that catch the rim roll in more often.'}],
+  up:UPS.ft,
   modes:[{k:'one',n:'One on one',d:'First to seven against five players, each better than the last. Dribble, shake him, shoot over him, then guard him.',unit:v=>v>=5?'Court champion':`${v} beaten`,how:ONEHOW,only:1},{k:'contest',n:'3-point contest',d:'Five racks, 25 balls, 70 seconds. The last ball on every rack counts double, and one rack is all money balls. The score to beat is 26.',unit:PT,how:['In the contest the next ball is ready while the last one is still in the air. Keep shooting.']},
    {k:'heat',n:'Heat check',d:'Keep shooting until you miss twice. Every make moves you further out, and past eight the green starts closing in.',unit:MK}],
   daily:r=>{const c='sm3cdm3c3'.split('');const set=Array.from({length:8},()=>c[Math.floor(r()*c.length)]).join(''),k=r()<.5?5:0;return {n:'Eight for the day',d:`The same eight spots for everybody${k?', with a five-second clock':''}.`,lv:.35,set,clock:k,g:[4,6,8]}}},cfg,c=>{S.stop();start(el,done,hud,c)},done);
@@ -119,7 +120,7 @@ const y=.6+r*.75,z=-3.4-r*.95;const b=new THREE.Mesh(new THREE.BoxGeometry(26,.7
  const HOT=()=>MO==='heat'?Math.max(0,made_-8):0;      // Heat check: past eight makes the green closes in and the drift grows with every one, so nobody shoots forever
  const zoneW=()=>{const d=dist();return clamp(.078-d*.0034,.028,.072)*(1-D*.5)*(D<.15?1.3:1)*(onFire()?1.35:1)*(1+GM.up('rel')*.055)/(1+HOT()*.06)};   // half-width of the green: smaller from deep and at higher levels
  const chg=S.charge({fill:.62,label:'RELEASE'});S.arc(chg,()=>[_f0.copy(me.obj.position),_f1.copy(me.obj.position).setY(me.obj.position.y+1.98)]);const setZones=()=>{const w=zoneW();chg.zones([[GC-w,GC+w,'green'],[GC-w-.06,GC-w,'amber'],[GC+w,GC+w+.06,'amber'],[1.06,1.15,'red']])};
- const tick=()=>{hud(CT?`Ball ${Math.min(n+1,N())}/${N()} · ${pts} pts`:MO==='heat'?`${made_} made`:`Spot ${Math.min(n+1,N())}/${N()} · ${CL?pts+' pts':made_+' made'}`);S.board({style:'nba',t:[{n:'BFS',v:CT||CL?pts:made_,c:'#1d4ed8'}],c:[MO==='heat'?`${2-misses} miss${misses===1?'':'es'} left`:CT?`Ball ${Math.min(n+1,N())}/${N()}`:`Shot ${Math.min(n+1,N())}/${N()}`,[spot().n,'hi'],CL?`${spot().v} pts`:spot().money?['Money ball','gold']:null,onFire()?['On fire','hot']:null]});goal(CT?pts:made_);if(CL)GM.say(Math.min(GM.on?200:100,pts))};
+ const tick=()=>{hud(CT?`Ball ${Math.min(n+1,N())}/${N()} · ${pts} pts`:MO==='heat'?`${made_} made`:`Spot ${Math.min(n+1,N())}/${N()} · ${CL?pts+' pts':made_+' made'}`);S.board({style:'nba',t:[{n:'BFS',v:CT||CL?pts:made_,c:mine('basketball').c1}],c:[MO==='heat'?`${2-misses} miss${misses===1?'':'es'} left`:CT?`Ball ${Math.min(n+1,N())}/${N()}`:`Shot ${Math.min(n+1,N())}/${N()}`,[spot().n,'hi'],CL?`${spot().v} pts`:spot().money?['Money ball','gold']:null,onFire()?['On fire','hot']:null]});goal(CT?pts:made_);if(CL)GM.say(Math.min(GM.on?200:100,pts))};
  // from Pro up there's a shot clock: start your jumper before it runs out or the spot is gone
  const violation=()=>{if(phase!=='aim'||drag)return;streak=0;S.combo(0);SND.buzz?SND.buzz():SND.groan();S.call('SHOT CLOCK','bad','No shot, no points');phase='late';misses++;setTimeout(()=>{if(!S.alive)return;n++;if(n>=N()){finish();return}phase='aim';place()},1300)};
  const SC=()=>EVT?EVT.clock||0:CT||MO==='heat'?0:D>0?lerp(10,5,D):0;
