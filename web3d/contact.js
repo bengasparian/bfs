@@ -100,6 +100,8 @@ export function offLegs(a,p,r){if(!a.body)return p;read(a);const J=a._J.p,k=a.bo
   _u.subVectors(B,A);const t=clamp(_d.subVectors(p,A).dot(_u)/_u.lengthSq(),0,1);_c.copy(A).addScaledVector(_u,t);_d.subVectors(p,_c);const R=q*k+r,l=_d.length();if(l>=R)continue;_d.y=0;let h=_d.length();if(h<.015){_d.copy(J.LeftUpLeg).sub(J.RightUpLeg).setY(0).multiplyScalar(sd==='Left'?1:-1);h=_d.length()||1}const dy=p.y-_c.y,w=Math.sqrt(Math.max(0,R*R-dy*dy));if(w>h)p.addScaledVector(_d.divideScalar(h),w-h)}
  outOf(a,p,r*.9,_e5);p.x=_e5.x;p.z=_e5.z}return p}
 const _e5=V();
+// the ball never sits inside anybody: out of every body near it, arms left alone because they may be holding it
+export function clearOf(list,p,r){for(const a of list)if(a.body&&a.obj.visible&&a.obj.position.distanceToSquared(p)<6)offLegs(a,p,r);return p}
 // for the tests: how deep anything is in anything right now, in centimetres (what the solver would still have to push)
 export function overlap(list){let sw='';const L=list.filter(a=>a.body&&a.obj.visible&&a.obj.parent);let self=0,pair=0,who='',part='';for(const a of L){a.obj.updateMatrixWorld(true);read(a)}
  const arm=(a,o,own)=>{let m=0;for(const sd of ['Left','Right']){const p=a._J.p;for(const u of [.3,.6,1]){e3.lerpVectors(p[sd+'ForeArm'],p[sd+'Hand'],u);m=Math.max(m,outOf(o,e3,.022*a.body.k,e1))}if(!own)m=Math.max(m,outOf(o,p[sd+'ForeArm'],.03,e1))}return m},leg=(a,o)=>{let m=0;for(const sd of ['Left','Right']){const p=a._J.p;for(const u of [0,.35,.7,1]){e3.lerpVectors(p[sd+'Leg'],p[sd+'Foot'],u);m=Math.max(m,outOf(o,e3,.035*a.body.k,e1))}}return m};
