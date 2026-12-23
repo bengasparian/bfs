@@ -141,7 +141,7 @@ input[type=checkbox]{accent-color:var(--acc)}
 .nlead>.hob::after{content:"";position:absolute;z-index:-1;inset:-60px -30px -60px -40%;mix-blend-mode:screen;opacity:.85;background:conic-gradient(from 196deg at 88% -6%,transparent 0,color-mix(in srgb,var(--tc,var(--sp)) 62%,transparent) 9deg,transparent 22deg),conic-gradient(from 152deg at 30% -8%,transparent 0,color-mix(in srgb,var(--tc,var(--sp)) 40%,transparent) 8deg,transparent 19deg),radial-gradient(46% 40% at 60% 60%,color-mix(in srgb,var(--tc,var(--sp)) 42%,transparent),transparent 72%)}
 .hob{position:relative;z-index:1;align-self:stretch;min-width:0;display:grid;place-items:center;pointer-events:none}
 .hob img,.hob canvas{grid-area:1/1;transition:opacity .45s}.hob img{width:104%;max-width:none;height:auto;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 34px 30px rgba(0,0,0,.6))}
-.hob canvas{width:104%;height:auto!important;aspect-ratio:1;opacity:0}.hob.live canvas{opacity:1}.hob.live img{opacity:0}
+.hob canvas{width:104%;height:auto!important;aspect-ratio:1;opacity:0}.hob.live canvas{opacity:1}.hob.live :is(img,svg){opacity:0}.hob svg{grid-area:1/1;transition:opacity .45s}
 .nlead .hob{margin:-22px -26px -22px 10px}.nlead .nlp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.nsecs:not(:has(>:nth-child(2))){grid-template-columns:1fr}
 .nlead .nk2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.nlead .nk2 img{width:30px;height:30px;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}.nlead .nk2 b{color:#fff}
 .nlead .nlp{color:#d9e2f6}.nlead .nread{color:#fff;margin-top:6px;padding:10px 16px;border-radius:12px;background:color-mix(in srgb,var(--tc,var(--sp)) 55%,rgba(255,255,255,.10));box-shadow:0 1px 0 rgba(255,255,255,.25) inset}
@@ -161,6 +161,16 @@ input[type=checkbox]{accent-color:var(--acc)}
 /* a dark badge on a dark panel keeps a thin light edge */
 :root[data-theme="dark"] :is(.bmini,.ntop,.btm,.sgr,.nvis) img{filter:drop-shadow(0 0 .7px rgba(255,255,255,.75))}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) :is(.bmini,.ntop,.btm,.sgr,.nvis) img{filter:drop-shadow(0 0 .7px rgba(255,255,255,.75))}}
+
+/* your player: the real one stands in front of his arena where the device can draw him, his shirt everywhere else */
+.mphero{isolation:isolate;border-radius:22px;background:radial-gradient(300px 220px at 150px 82%,color-mix(in srgb,var(--c1) 70%,transparent),transparent 72%),linear-gradient(90deg,rgba(7,11,24,.35),rgba(7,11,24,.88) 46%,#070b18),var(--hall,url(assets3d/ob/hall_hoops.webp)) 20% 40%/cover no-repeat #070b18}
+@media(min-width:761px){.mphero{padding:0 26px 0 14px;min-height:300px}.mpj.hob{width:240px;height:300px;align-self:flex-end}.mpj.hob svg{width:150px}.mpj.hob canvas{width:240px;height:300px!important;aspect-ratio:auto}}
+
+/* ------------------------------------------------------------------ the title of a page, on its own small stage (web/bfs_ui.js) */
+:is(.bday,.vh).stg{position:relative;isolation:isolate;min-height:112px;margin:14px 0 18px;padding:22px 190px 20px 24px;border-radius:20px;color:#f4f7ff;--ink:#f4f7ff;--mute:#c3cee6;align-content:center;box-shadow:0 1px 0 rgba(255,255,255,.12) inset,0 0 0 1px color-mix(in srgb,var(--sp) 24%,rgba(255,255,255,.07)) inset,0 24px 44px -28px color-mix(in srgb,var(--sp) 60%,#000);
+ background:radial-gradient(300px 150px at calc(100% - 95px) 74%,color-mix(in srgb,var(--sp) 46%,transparent),transparent 72%),linear-gradient(90deg,#070b18 30%,rgba(7,11,24,.62) 66%,rgba(7,11,24,.30)),var(--hall) 60% 42%/cover no-repeat #070b18}
+:is(.bday,.vh).stg :is(h1,h2){color:#fff}.stg .hob.hob{position:absolute;right:22px;bottom:-6px;width:150px;height:150px}.stg .hob.hob img,.stg .hob.hob canvas{width:100%}.stg .hob.hob img{filter:drop-shadow(0 18px 14px rgba(0,0,0,.55))}
+@media(max-width:760px){:is(.bday,.vh).stg{min-height:84px;padding:14px 104px 14px 16px;border-radius:16px;margin:10px 0 14px}.stg .hob.hob{right:6px;bottom:-2px;width:96px;height:96px}}
 
 /* ------------------------------------------------------------------ scores */
 .sg{padding:13px 14px}.sgs{font-size:1.55rem;font-variant-numeric:tabular-nums}.sgr .tl{width:30px;height:30px}

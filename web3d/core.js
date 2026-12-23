@@ -7,6 +7,7 @@ import * as ME from './me.js';
 import {quality,choose,guess} from './quality.js';
 import {quick,pose as posing} from './bones.js';
 import {farBody,weld} from './far.js';
+import {built as shaders} from './built.js';
 export {weld};
 import {bodyOf,selfContact,contacts,overlap,ballIn} from './contact.js';
 import {ragdoll,remember,step as fallStep,faults} from './ragdoll.js';
@@ -279,7 +280,7 @@ export async function stage(el,opt={}){
   busy=(performance.now()-t0)/1000;requestAnimationFrame(loop)};
  const _px=new Uint8Array(4),paint=S.paint=dt=>{if(S._mir){if(S._mirOn&&frames%2===0)S._mir.render();S._mir.on.value=S._mirOn?1:0}if(FULL){const f=S.focus?S.focus()||0:0,F=f>0?f:400;foc=foc?lerp(foc,F,Math.min(1,dt*4)):F;lens.focus=foc>300?0:foc;lens.render()}else renderer.render(scene,camera)};
  const ready=async()=>{try{camera.updateMatrixWorld();const spare=new THREE.Mesh(cgeo,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));spare.visible=false;add0(spare);/* (confetti) */const T=new Set();scene.traverse(o=>{for(const m of o.material?[].concat(o.material):[]){for(const k in m)if(m[k]&&m[k].isTexture)T.add(m[k]);const U=m.uniforms||m.userData.uni;for(const k in U||{})if(U[k]&&U[k].value&&U[k].value.isTexture)T.add(U[k].value)}});
-  await Promise.race([Promise.all([...T].map(t=>t.ready)),new Promise(r=>setTimeout(r,6000))]);const rt=renderer.getRenderTarget();if(lens)renderer.setRenderTarget(lens.main);const go=renderer.compileAsync(scene,camera);renderer.setRenderTarget(rt);await Promise.race([go,new Promise(r=>setTimeout(r,25000))]);
+  await Promise.race([Promise.all([...T].map(t=>t.ready)),new Promise(r=>setTimeout(r,6000))]);const rt=renderer.getRenderTarget();if(lens)renderer.setRenderTarget(lens.main);const go=shaders(renderer,scene,camera,()=>S.alive);renderer.setRenderTarget(rt);await Promise.race([go,new Promise(r=>setTimeout(r,25000))]);
   for(const t of T)if(!t.isRenderTargetTexture&&t.image&&(t.image.data||t.image.width))renderer.initTexture(t)}catch(e){console.warn(e)}};
  fit();requestAnimationFrame(loop);return S}
 
