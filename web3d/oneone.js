@@ -6,7 +6,7 @@ import * as R from './street.js';
 import {rig} from './hands.js';
 const G9=9.81,RIM=3.048,V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const BD={HBR:{tall:1.06,muscle:.6},RDG:{tall:1.03,muscle:.45},LAK:{tall:1.01,muscle:.4},IRN:{tall:1.10,weight:.25,muscle:.9,neck:.7},SUN:{tall:1.06,muscle:.6},NTH:{tall:1.08,muscle:.6},RED:{tall:1.09,muscle:.8},BAY:{tall:1.04,muscle:.55}},LEAN={IRN:-.6,LAK:-.3,SUN:.8,BAY:.4,RED:-.4,NTH:.2,RDG:.3,HBR:0};
-export async function play({S,scene,camera,GM,me,ball,fans,goal,hud,step,physics}){
+export async function play({S,scene,camera,GM,me,ball,fans,goal,hud,step,physics}){S.warm=true;
  const BODY=[{tall:1.03,weight:.35,muscle:.4},{tall:1.05,weight:0,muscle:.4},{tall:1.04,muscle:.7},{tall:1.09,muscle:.8},{tall:1.13,muscle:1.1,neck:.8,limb:.35}];   // Ty is soft in the middle, the Champ is 6'8" and built
  // in a season it is one man a club: yours against theirs, to eleven, win by two
  const SEA=GM.k==='season',X=GM.opp,OP=SEA?[{n:X.star[0],num:X.star[1],d:X.r>.7?'One of the best in the league.':X.r>.4?'A tough night.':'You should have the edge.',...R.clubMan(X.r,LEAN[X.ab]||0)}]:R.OPP,TO=SEA?{to:11,by:2,cap:15}:{to:7},NM=SEA?GM.mine.star:['Carter',30],ST={pts:0,deep:0,dunks:0,stops:0};

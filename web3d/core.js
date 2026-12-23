@@ -244,7 +244,7 @@ export async function stage(el,opt={}){
  let Q;try{Q=+(window.__bfs3dQ??localStorage.getItem('bfs3dq')??(low?1:2))}catch(e){Q=low?1:2}if(!(Q>=0&&Q<=2))Q=low?1:2;
  S.quality=q=>{Q=clamp(q,0,2);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,Q===2?(low?1.5:2):Q===1?(low?1.25:1.5):.8));bloom.enabled=Q===2;renderer.toneMapping=Q===2?THREE.AgXToneMapping:THREE.CustomToneMapping;   // (below full quality there is no lens pass, so the same contrast is part of the tone mapping)
   const sh=Q>0;if(renderer.shadowMap.enabled!==sh){renderer.shadowMap.enabled=sh;scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true)})}fit();try{localStorage.setItem('bfs3dq',Q)}catch(e){}};
- S.quality(Q);if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;CREW.clear();S.clipping=()=>{const o=overlap([...CREW]);if(S.ballIs&&S.ballIs[0].visible)o.ball=ballIn([...CREW],S.ballIs[0].position,S.ballIs[1]);return o};S.tick=()=>ticks.forEach(p=>p.tick());S.apart=dt=>{const C=[...CREW],R=C.filter(a=>a.rag&&a.obj.parent);if(R.length){fallStep(R.map(a=>a.rag),dt,C.filter(a=>!a.rag&&a.obj.visible&&a._near));for(const a of R)selfContact(a)}if(!window.__noContact)contacts(C,dt);for(const a of R){a.afterContact();if(a.dyn)M.swing(a,dt)}};S.faults=()=>[...CREW].filter(a=>a.rag).map(a=>faults(a.rag));   // one 3D game at a time; the play page stops it through this
+ S.quality(Q);if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;CREW.clear();S.clipping=()=>{const o=overlap([...CREW]);if(S.ballIs&&S.ballIs[0].visible)o.ball=ballIn([...CREW],S.ballIs[0].position,S.ballIs[1]);return o};S.tick=()=>ticks.forEach(p=>p.tick());S.apart=dt=>{const C=[...CREW],R=C.filter(a=>a.rag&&a.obj.parent);if(R.length){fallStep(R.map(a=>a.rag),dt,C.filter(a=>!a.rag&&a.obj.visible&&a._near));for(const a of R)selfContact(a)}if(!window.__noContact){if(S.warm)warmUp(C,dt);contacts(C,dt);if(S.warm)for(const a of C)if(a._bs){a._of.subVectors(a.obj.position,a._bs).setY(0);if(a._of.lengthSq()>.36)a._of.setLength(.6);a._af.copy(a.obj.position)}}for(const a of R){a.afterContact();if(a.dyn)M.swing(a,dt)}};S.faults=()=>[...CREW].filter(a=>a.rag).map(a=>faults(a.rag));   // one 3D game at a time; the play page stops it through this
  let last=performance.now(),fr=0,ft=0,checks=0,frames=0;let shown=false;renderer.domElement.style.opacity=0;   // nothing shows until the camera has been put somewhere
  const loop=now=>{if(!S.alive)return;const raw=(now-last)/1000;last=now;let dt=Math.min(.05,raw);
   if(raw<.5){fr++;ft+=raw;if(fr>=45){const avg=ft/fr;fr=0;ft=0;if(avg>.024&&Q>0&&checks<4&&window.__bfs3dQ==null)S.quality(Q-1);checks++}}
@@ -339,7 +339,7 @@ export async function athlete(kit={}){
   moveOut(fade=.25){if(ath.mv){ath.mv.out=true;ath.mv.fade=fade}},
   play(name,fade=.2){const a=acts[name];if(!a||cur===a)return;a.reset().setEffectiveWeight(1).fadeIn(fade).play();if(cur)cur.fadeOut(fade);cur=a},
   // feet match the ground: a walk below a jog, then the run, each at the speed he is really moving
-  stride(s,back=false,fade=.14){if(s<.45){ath.play('idle',fade);mixer.timeScale=1;return}const w=ath._wk?s<2.7:s<2.2;ath._wk=w;ath.play(w?'walk':'run',fade);mixer.timeScale=(back?-1:1)*(w?clamp(s/1.45,.5,1.9):clamp(s/6.2,.42,1.5))},
+  stride(s,back=false,fade=.14){const sl=ath._sl?s<.62:s<.38;ath._sl=sl;if(sl){ath.play('idle',fade);mixer.timeScale=1;return}const w=ath._wk?s<2.7:s<2.2;ath._wk=w;ath.play(w?'walk':'run',fade);mixer.timeScale=(back?-1:1)*(w?clamp(s/1.45,.5,1.9):clamp(s/6.2,.42,1.5))},
   stopAnim(){if(cur){cur.fadeOut(.15);cur=null}},
   // momentum: he leans into a cut or a start and back against a stop, as far as it takes to stay over his feet (tan = a/g)
   lean(dt){const M=ath._mo||(ath._mo={p:null,v:new THREE.Vector3(),a:new THREE.Vector3(),x:0,z:0,vx:0,vz:0});if(dt<=0)return;if(!M.p||M.p.distanceToSquared(obj.position)>1.2){M.p=obj.position.clone();M.v.set(0,0,0);M.a.set(0,0,0)}
@@ -538,6 +538,10 @@ export const myMan=(s,o={})=>{const y=mine(s),c1=o.c1||y.c1,c2=o.c2||y.c2;return
 // a man from a club's list (club.js): his own face, number and size
 export const clubMan=(s,m,c1,c2,ab='',base={},build)=>player(s,c1,c2,m.no,ab,build,{...base,tone:m.t,seed:m.f+1,tall:(base.tall||1.03)+(m.h||0)*.025});
 // everybody on the stage: core keeps them apart after each frame has been posed
+// Where contact had pushed a man a moment ago is where he starts this time, easing back as room opens up, so two men who lean on each other
+// stay on their own sides. Only for games that put their men down afresh every frame (S.warm); a man who has been moved somewhere else starts anew
+const warmUp=(C,dt)=>{const k=Math.exp(-dt*5);for(const a of C){const p=a.obj.position;if(a.rag||a.down||!a.obj.visible){a._bs=null;continue}if(!a._bs){a._bs=p.clone();a._of=new THREE.Vector3();a._af=p.clone();continue}
+ const b=p.distanceToSquared(a._bs),f=p.distanceToSquared(a._af);a._bs.copy(p);if(b>.12||f<b)continue;p.addScaledVector(a._of,k)}};
 const CREW=new Set();
 // the same man in another shirt: football's two sides change ends without loading anybody again
 export function recolor(a,sport,col,trim,num='',name=''){a.kits??={};const k=a.kits[col+trim+num+name]??=kit(sport,col,trim,num,name,a.build_||{}).mats;for(const p of ['shirt','pants','sock','belt','helmet','glove'])if(a.parts[p]&&k[p]&&!(p==='glove'&&!/hockey|goalie|keeper/.test(sport)))a.parts[p].material=k[p]}

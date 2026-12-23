@@ -117,6 +117,6 @@ export async function start(el,done,hud,cfg,MENU,home){
   for(const n of NET)if(n.a>.002||n.on){n.on=n.a>.002;n.a*=Math.exp(-dt*4);const P=n.back.geometry.attributes.position;for(let k=0;k<P.count;k++){const x=n.p0[k*3],y=n.p0[k*3+1]+GH/2;P.setZ(k,-Math.exp(-((x-n.x)**2+(y-n.y)**2)/.15)*n.a)}P.needsUpdate=true}};
  // the sticks go to the hands after everybody has been kept out of everybody
  const apart=S.apart;S.apart=dt=>{apart(dt);for(let k=0;k<6;k++)lay(k);layG(0);layG(1)};
- S.state=()=>({phase:ended?'done':G.phase,G,s:G.s});S.season=()=>({side:0,sc:G.s,nd:[G.per]});S.crewA=[...M,...GK];
+ S.warm=true; S.state=()=>({phase:ended?'done':G.phase,G,s:G.s});S.season=()=>({side:0,sc:G.s,nd:[G.per]});S.crewA=[...M,...GK];
  S.call(SEA?`${home_?GM.opp.name+' AT '+GM.mine.name:GM.mine.name+' AT '+GM.opp.name}`.toUpperCase():'THREE ON THREE','gold',SEA?`${GM.game.label}. Three periods, no offside`:'Three periods, no offside');
  return {stop:()=>S.stop()}}

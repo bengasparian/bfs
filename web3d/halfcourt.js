@@ -3,12 +3,12 @@
 import {THREE,player,recolor,setPose,SND,clamp,lerp,rand,clubMan,POSES} from './core.js';
 import * as S1 from './street.js';
 import * as R from './trio.js';
-import {rig} from './hands.js';
+import {rig,steady} from './hands.js';
 import {clearOf} from './contact.js';
 const G9=9.81,RIM=3.048,V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),H=Math.hypot,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const mmss=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 /* men: {a:[you, two team-mates], b:[three]}: {n, no, a:{sho,fin,def,spd}, h, m (the club's own record of him)} */
-export async function play({S,scene,camera,GM,me,ball,fans,hud,step,physics,men}){
+export async function play({S,scene,camera,GM,me,ball,fans,hud,step,physics,men}){S.warm=true;
  const X=GM.opp,Y=GM.mine,D=GM.D;recolor(me,'basketball',Y.c1,Y.c2,men.a[0].no,Y.ab);
  const BIG=m=>{const o=m.a.fin+m.a.def-m.a.sho-m.a.spd;return o>16?{tall:1.12,muscle:.85,weight:.16,neck:.7,limb:.25}:o>-4?{tall:1.07,muscle:.65,weight:.05}:{tall:1.03,muscle:.5}};
  const A=[me,...await Promise.all([men.a[1],men.a[2],...men.b].map((m,i)=>clubMan('basketball',{...m.m,no:m.no},i<2?Y.c1:X.c1,i<2?Y.c2:X.c2,i<2?Y.ab:X.ab,BIG(m))))];
@@ -54,7 +54,7 @@ export async function play({S,scene,camera,GM,me,ball,fans,hud,step,physics,men}
    p.pt-=dt;stop(a,.08);a.rate=22;const u=clamp(1-p.pt/.42,0,1),e=clamp(u/.32,0,1),lob=p.lob;setPose(a,{Spine:[0,1,.12+.18*e],hR:lob?[-.14,lerp(1.95,2.02,e),lerp(.02,.42,e)]:[-.13,1.36,lerp(.26,.62,e)],hL:lob?[.14,lerp(1.95,2.02,e),lerp(.02,.42,e)]:[.13,1.36,lerp(.26,.62,e)],eR:[-1,-.5,0],eL:[1,-.5,0],gR:.1,gL:.1,RightUpLeg:[-.12,-1,.10],RightLeg:[0,-1,-.24],LeftUpLeg:[.12,-1,.10+.3*e],LeftLeg:[0,-1,-.30]},1);at(p,b,Math.atan2(p.fx-b.x,p.fz-b.z),0,dt,16);return}
   const near=L&&H(ball.position.x-b.x,ball.position.z-b.z)<1.1&&ball.position.y<2.3,reach=inc||near,of=b.t===g.turn&&!L;
   const face=sp>2.6&&!inc?dir:of||L?bw:Math.atan2(g.P[b.as].x*.5+ball.position.x*.5-b.x,g.P[b.as].z*.5+ball.position.z*.5-b.z);const fx=Math.sin(p.yaw),fz=Math.cos(p.yaw),fw=b.vx*fx+b.vz*fz,lt=b.vx*fz-b.vz*fx;
-  if(sp>.6){a.rate=12;if(Math.abs(lt)>Math.abs(fw)*1.4)a.gait(lt>0?'slide_m':'slide',Math.max(sp,1.5));else if(sp>3)a.gait('sprint',sp);else{if(a.mv&&!a.mv.out)a.moveOut(.2);a.stride(sp,fw<-.3)}if(reach){const q=local(p,ball.position);setPose(a,{hR:[q[0]-.10,q[1],q[2]],hL:[q[0]+.10,q[1],q[2]],eR:[-1,-.5,-.1],eL:[1,-.5,-.1],gR:0,gL:0},1)}else setPose(a,{},0);}
+  if(steady(p,'go',sp>.6?1:0,dt,sp>1.2?0:.25)){a.rate=12;const w=steady(p,'m',Math.abs(lt)>Math.abs(fw)*1.4?(lt>0?'slide_m':'slide'):sp>3?'sprint':fw<-.3?'back':'on',dt);if(w[0]==='s')a.gait(w,w==='sprint'?sp:Math.max(sp,1.5));else{if(a.mv&&!a.mv.out)a.moveOut(.2);a.stride(sp,w==='back')}if(reach){const q=local(p,ball.position);setPose(a,{hR:[q[0]-.10,q[1],q[2]],hL:[q[0]+.10,q[1],q[2]],eR:[-1,-.5,-.1],eL:[1,-.5,-.1],gR:0,gL:0},1)}else setPose(a,{},0);}
   else{stop(a,.18);a.rate=11;const br=Math.sin(t*2.1+p.i)*.012;if(reach){const q=local(p,ball.position),low=q[1]<.9;setPose(a,{Spine:[0,1,low?.95:.2],hR:[q[0]-.10,q[1],q[2]],hL:[q[0]+.10,q[1],q[2]],eR:[-1,-.5,-.1],eL:[1,-.5,-.1],gR:0,gL:0,...LOWB},1)}
    else if(of&&p.open>0)setPose(a,{Spine:[0,1,.10],hR:[-.34,1.98,.16],eR:[-1,.2,.1],hL:[.26,1.10,.34],eL:[1,-.6,-.2],gR:.1,gL:.2,RightUpLeg:[-.18,-1,.16],RightLeg:[0,-1,-.20],LeftUpLeg:[.18,-1,.16],LeftLeg:[0,-1,-.20]},1);
    else if(of)setPose(a,{Spine:[0,1,.18+br],...ARMS,gR:.25,gL:.25,RightUpLeg:[-.20,-1,.26],RightLeg:[-.02,-1,-.30],LeftUpLeg:[.20,-1,.26],LeftLeg:[.02,-1,-.30]},1);

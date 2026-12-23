@@ -4,6 +4,8 @@ import {THREE,setPose,SND,clamp,lerp} from './core.js';
 import {offLegs,clearOf} from './contact.js';
 const RIM=3.048,V=(x,y,z)=>new THREE.Vector3(x,y,z),UP=V(0,1,0),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 /* C: {g() the match, ball, fly() the shot in the air, shot(p) his shot or null, legs(p) whose legs the dribble goes round, style(p,kind)} */
+// a step once begun is finished: which way he slides, or whether he walks or runs, does not change its mind more than three or four times a second
+export const steady=(p,slot,k,dt,hold=.28)=>{const o=(p._st||(p._st={}))[slot]||(p._st[slot]={k,t:0});o.t+=dt;if(k!==o.k&&o.t>hold){o.k=k;o.t=0}return o.k};
 export function rig(C){const ball=C.ball;
  const up=p=>{const s=C.shot(p);p.st=s.kind;p.x_=null;p.kd='';p.mvT=0;p.a.play('idle',.1);if(s.kind==='jumper'){p.js=JS[style(p,s.st)]||JS.set;p.a.move(p.js[0],{at:p.js[1],rate:0,hold:true,root:.2,fade:.12})}
   else{p.fs=s.st;p.hang=s.kind==='dunk'&&(s.st==='two'||s.st==='reverse')?.5:0;p.tw=0;p.lm='layup';p.a.move('layup',{at:-.62,rate:0,hold:true,root:0,fade:.12,skip:'arms'});SND.tone(200,.05,.05)}};
@@ -30,8 +32,8 @@ export function rig(C){const ball=C.ball;
   else if(off&&!g.res)handle(p,b,o,sp,fw,lt,dt,t);
   else if(!off&&!g.res){a.rate=14;const h=b.stun>0;
    if(h){if(a.mv&&!a.mv.out)a.moveOut(.1);a.play('idle',.12);const f=Math.sin(t*17)*.22;setPose(a,{Spine:[clamp(b.vx*.12,-.4,.4),1,.55],hR:[-.6,.95+f*.4,.2],hL:[.6,1.05-f*.4,.1],eR:[-1,-.4,-.4],eL:[1,-.4,-.4],RightUpLeg:[-.30,-1,.5+f],RightLeg:[-.04,-1,-.45],LeftUpLeg:[.30,-1,.4-f],LeftLeg:[.04,-1,-.45]},1)}
-   else if(sp>.7){// recorded defensive slides, to either side; flat out he turns and runs
-    if(fw>3.4&&fw>Math.abs(lt)*1.6)a.gait('sprint',sp);else a.gait(lt>0?'slide_m':'slide',Math.max(sp,1.5));setPose(a,{},0)}
+   else if(steady(p,'go',sp>.7?1:0,dt,sp>1.3?0:.2)){// recorded defensive slides, to either side; flat out he turns and runs
+    const w=steady(p,'d',fw>3.4&&fw>Math.abs(lt)*1.6?'sprint':lt>0?'slide_m':'slide',dt,.22);a.gait(w,w==='sprint'?sp:Math.max(sp,1.5));setPose(a,{},0)}
    else{if(a.mv&&!a.mv.out)a.moveOut(.22);a.play('idle',.16);const br=Math.sin(t*2.2)*.012,q=Math.sin(t*5)*.03;setPose(a,{Spine:[0,1,.44+br],Head:[0,1,.05],hR:[-.72,1.40+q,.30],hL:[.66,1.10-q,.46],eR:[-1,-.5,-.3],eL:[1,-.5,-.3],upR:[-.2,.3,-1],upL:[.2,.2,-1],gR:.08,gL:.08,RightUpLeg:[-.36,-1,.62+q],RightLeg:[-.04,-1,-.58],LeftUpLeg:[.36,-1,.62-q],LeftLeg:[.04,-1,-.58]},1)}}
   else{a.rate=9;if(a.mv&&!a.mv.out)a.moveOut(.3);if(sp>1.1)a.stride(sp,fw<-.4);else a.play('idle',.2);setPose(a,{Spine:[0,1,.12]},.6)}
   if(!(off&&p.st==='jumper'&&s&&s.st==='fade'))p.fd=lerp(p.fd||0,0,1-Math.exp(-dt*6));
@@ -47,7 +49,7 @@ export function rig(C){const ball=C.ball;
   p.kd=kd;p.mvT=Math.max(0,(p.mvT||0)-dt);
   const lo=g.ai.load>0&&!mine&&!g.ai.feint,shk=g.ai.load>0&&!mine&&g.ai.feint?Math.sin(t*26)*.16:0;
   if(p.mvT>0&&a.mv&&!a.mv.out){setPose(a,{},0)}
-  else{const side=Math.abs(lt)>Math.abs(fw)*1.3&&sp>.5&&sp<2.4;const near=Math.hypot(o.x-b.x,o.z-b.z)<2.1;a.gait(sp<.45||lo||shk?(near?'driblow':'dribstand')+m:fw<-.5&&!side?'dribback'+m:side&&(lt>0)===R_?'dribside'+m:sp>2.5?'dribrun'+m:'dribwalk'+m,sp,{max:1.6});
+  else{const side=Math.abs(lt)>Math.abs(fw)*1.3&&sp>.5&&sp<2.4;const near=Math.hypot(o.x-b.x,o.z-b.z)<2.1;a.gait(sp<.45||lo||shk?(near?'driblow':'dribstand')+m:steady(p,'o'+m,fw<-.5&&!side?'dribback':side&&(lt>0)===R_?'dribside':sp>2.5?'dribrun':'dribwalk',dt,.24)+m,sp,{max:1.6});
    // the dip before he crosses over (steal it now), and the shoulder shake that is only a fake
    setPose(a,lo?{Spine:[0,1,.72]}:shk?{Spine:[shk,1,.40]}:{},lo||shk?1:0);if(a.mv)a.mv.skip=lo||shk?LOW:null}};
  const LOW=new Set(['Spine']),ALLKEY=n=>({cross:.35,tween:.35,back:.425,spin:.575})[n];
