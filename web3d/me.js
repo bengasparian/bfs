@@ -42,7 +42,7 @@ export const label=(s,m=read(s))=>(m.n||'').toUpperCase();
 const paid=n=>{let s=0;for(let i=0;i<cl(Math.floor(+n)||0,0,MAXUP);i++)s+=COST[i];return s};
 export function settleOld(){try{const add=(id,n)=>{if(n>0){const p=ls.get('bfsm_'+id)||{};p.tp=cl(Math.floor(+p.tp)||0,0,9999)+n;ls.set('bfsm_'+id,p)}};
  const k=ls.get('bfsm_pk');if(k&&k.up&&k.up.glv!=null){const n=paid(k.up.glv);delete k.up.glv;ls.set('bfsm_pk',k);add('pk',n)}
- for(const [o,to] of [['fg','dr'],['hr','bb']]){const p=ls.get('bfsm_'+o);if(!p)continue;const n=(Math.floor(+p.tp)||0)+Object.values(p.up||{}).reduce((s,x)=>s+paid(x),0);if(to==='dr')add('dr',n);else{const c=ls.get('bfsb_club');if(c&&typeof c==='object'&&c.coins!=null){c.coins+=n*40;ls.set('bfsb_club',c)}}localStorage.removeItem('bfsm_'+o);localStorage.removeItem('bfs3d_'+o)}}catch(e){}}
+ for(const [o,to] of [['fg','dr'],['hr','bb']]){const p=ls.get('bfsm_'+o);if(!p)continue;const n=(Math.floor(+p.tp)||0)+Object.values(p.up||{}).reduce((s,x)=>s+paid(x),0);if(to==='dr')add('dr',n);else{const c=ls.get('bfs_ball');if(!c||typeof c!=='object'||!Number.isFinite(c.coins))continue;c.coins+=n*40;ls.set('bfs_ball',c)}localStorage.removeItem('bfsm_'+o);localStorage.removeItem('bfs3d_'+o)}}catch(e){}}
 settleOld();
 export const levels=id=>{const p=ls.get('bfsm_'+id),u=p&&p.up&&typeof p.up==='object'?p.up:{};return UPS[id].map(x=>cl(Math.floor(+u[x.k])||0,0,MAXUP))};
 export const rating=id=>{const L=levels(id);return Math.round(64+30*L.reduce((a,b)=>a+b,0)/(L.length*MAXUP))};

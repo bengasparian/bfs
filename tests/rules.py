@@ -90,15 +90,20 @@ def main():
     # ---- clearing up
     yes("an open game", new("uc", "Cy", "SWAAA2", r("uc"), open="ft")); no("sweeping a fresh one", commit("ub", D("matches/SWAAA2"))); yes("(time passes)", old("SWAAA2", "h.p", 700)); yes("sweeping a dead one", commit("ub", D("matches/SWAAA2")))
     yes("deleting a finished game", commit("ua", D("matches/TYEAA2"))); yes("a game", new("ua", "Ann", "WPAAA2", r("ua"))); yes("joined", join("uc", "Cy", "WPAAA2", "ua", r("uc"))); no("dodging a game", commit("uc", D("matches/WPAAA2"))); yes("deleting the account", commit("uc", D("online/uc"), D("matches/WPAAA2")))
-    # ---- a boxing match, and points: paid plays only, nothing to buy, only looks you own
+    # ---- every game with an online side, and the ones that are gone
+    for i, g in enumerate(("pk", "so", "dr", "bb", "tr")):
+        c = "GM" + "ABCDE"[i] + "AA2"; yes(f"an open {g} game", new("ua", "Ann", c, r("ua"), game=g, open=g)); yes("joined", join("ub", "Bob", c, "ua", r("ub"))); yes("a pitch and an answer", commit("ua", W("matches/" + c, {"h": {"m": "3|FB,0.120,0.700", "k": "2|h,98.2,24,-12.5,0.812,0.010"}}, ["h.m", "h.k"], ["h.p"])))
+    for g in ("hr", "fg"): no(f"{g} is gone", new("ua", "Ann", "GZAAA2", r("ua"), game=g, open=g))
+    # ---- a boxing match, the looks members own, and best scores: no points anywhere
     yes("an open boxing match", new("ua", "Ann", "BXAAA2", r("ua"), game="bx")); yes("joined", join("ub", "Bob", "BXAAA2", "ua", r("ub"))); yes("a boxing score", play("ua", "BXAAA2", "h", s=60, m="0101"))
-    wk = int((time.time() + 259200) // 604800)
-    yes("a wallet", commit("ua", W("wallets/ua", {"pts": 0, "earned": 0, "wk": wk, "wkPts": 0, "last": {}, "items": [], "eq": {}, "uname": "Ann", "game": "", "buy": ""}, None, ["updated"], True)))
-    no("a wallet that starts with points", commit("ub", W("wallets/ub", {"pts": 500, "earned": 500, "wk": wk, "wkPts": 0, "last": {}, "items": [], "eq": {}, "uname": "Bob", "game": "", "buy": ""}, None, ["updated"], True)))
-    def earn(g, inc, tot): return commit("ua", W("wallets/ua", {"pts": tot, "earned": tot, "wk": wk, "wkPts": tot, "game": g, "uname": "Ann"}, ["pts", "earned", "wk", "wkPts", "game", "uname"], ["last." + g, "updated"]), W(f"best/{g}/s/ua", {"score": inc, "uname": "Ann"}, None, ["at"]), W(f"weeks/{wk}/pts/ua", {"pts": tot, "uname": "Ann"}))
-    no("more than a fight pays", earn("bx", 101, 101)); yes("a paid fight", earn("bx", 80, 80)); no("another one straight away", earn("bx", 90, 170)); no("a game that does not exist", earn("zz", 10, 90))
-    no("buying something", commit("ua", W("wallets/ua", {"pts": 30, "items": ["bd_mic_50"], "buy": "bd_mic_50"}, ["pts", "items", "buy"], ["updated"]))); no("wearing what you do not own", commit("ua", W("wallets/ua", {"eq": {"fr": "fr_goat_60000"}}, ["eq"], ["updated"])))
+    w0 = {"pts": 0, "earned": 0, "wk": 1, "wkPts": 0, "last": {}, "items": [], "eq": {}, "uname": "Ann", "game": "", "buy": ""}
+    no("a new wallet", commit("ua", W("wallets/ua", w0, None, ["updated"], True))); commit("owner", W("wallets/ua", w0))
+    no("giving yourself points", commit("ua", W("wallets/ua", {"pts": 50}, ["pts"], ["updated"]))); no("giving yourself a frame", commit("ua", W("wallets/ua", {"items": ["fr_goat_60000"]}, ["items"], ["updated"]))); no("a weekly score", commit("ua", W("weeks/2960/pts/ua", {"pts": 5, "uname": "Ann"})))
+    no("wearing what you do not own", commit("ua", W("wallets/ua", {"eq": {"fr": "fr_goat_60000"}}, ["eq"], ["updated"])))
     commit("owner", W("wallets/ua", {"items": ["fr_tape_500"]}, ["items"])); yes("wearing what you do own", commit("ua", W("wallets/ua", {"eq": {"fr": "fr_tape_500"}}, ["eq"], ["updated"]))); yes("taking it off", commit("ua", W("wallets/ua", {"eq": {}}, ["eq"], ["updated"])))
+    best = lambda who, g, sc, n: commit(who, W(f"best/{g}/s/ua", {"score": sc, "uname": n}, None, ["at"]))
+    yes("a best score", best("ua", "tr", 60, "Ann")); no("another straight away", best("ua", "tr", 70, "Ann")); yes("(a minute passes)", commit("owner", {"update": {"name": NAME + "best/tr/s/ua", "fields": {"at": {"timestampValue": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 60))}}}, "updateMask": {"fieldPaths": ["at"]}}))
+    no("a lower one", best("ua", "tr", 50, "Ann")); no("more than there is", best("ua", "tr", 101, "Ann")); no("somebody else's", best("ub", "tr", 80, "Ann")); no("under another name", best("ua", "tr", 80, "Bob")); yes("a better one", best("ua", "tr", 80, "Ann")); no("a sports game", best("ua", "bx", 80, "Ann")); no("no such game", best("ua", "zz", 8, "Ann")); yes("deleting it", commit("ua", D("best/tr/s/ua")))
     print("rules OK" if not BAD else f"{len(BAD)} WRONG: {BAD}"); return bool(BAD)
 
 

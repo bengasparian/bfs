@@ -1,27 +1,26 @@
-/* BFS Play: skill games for every sport that earn account points, My Player (your own player in each sport, his upgrades and his
-   seasons) and the leaderboards. Nothing is for sale: points only count on the boards.
-   Points live in Firestore (wallets/{uid}); the database rules (firestore.rules) are what keep them honest: a play can
-   pay at most what its game allows, no faster than a real play takes. Until those rules are live, games run in practice mode (scores show, no points are saved).
+/* BFS Play: games for every sport, My Player (your own player in each sport, his upgrades and his seasons) and the records.
+   There are no points to earn and nothing is for sale: a game is a game, and training points only make your own player better.
+   The quiz games and Flappy Dunk keep a best score, on this device and in Firestore (best/{game}/s/{uid}); sports games keep wins and losses.
    Loaded after bfs_social.js: it uses the page's account and Firestore helpers (ACC, PROF, FSB, fsName, fsFetch...). */
 (()=>{
 const B=BFS,E=esc,st=B.st,$=id=>document.getElementById(id);
-// ------------------------------------------------------------------ the games (max = most points one play can pay;
-// gap = seconds a real play takes at least; both are also in firestore.rules)
+// ------------------------------------------------------------------ the games (max: the highest score there is, for games that keep a record;
+// the database rules, firestore.rules, list the same games)
 const G={
- dr:{n:'BFS Football',sp:'nfl',c:"Pick the plays, throw it, run it. Then call the defense.",w:'Game or season',k:'arcade',max:100,gap:60,np:1,d:'3D. Eleven against eleven with real routes and coverages. Call the play, read the defense, throw it as he comes open or hand it off and run, then stop them on the other side. Play one game against the computer or run a club through a whole season.'},
- ft:{n:'BFS Basketball',sp:'nba',c:"Three on three, or one on one. Shake him and shoot.",w:'Game, one on one or season',k:'arcade',max:100,gap:45,d:'3D. Three on three to the arc: dribble moves, screens, passes, dunks and jump shots you time yourself. Play one game against the computer, go one on one, or run a club through a whole season.'},
- bb:{n:'BFS Baseball',sp:'mlb',c:"Hit, pitch and run the bases in a full game.",w:'Game or season',k:'arcade',max:100,gap:120,np:1,d:'3D. Read the pitch, pick your spot, run the bases. Play one game of 3, 5 or 9 innings against the computer, or run your own club: train your players, draft, sign free agents and climb four leagues.'},
- so:{n:'BFS Hockey',sp:'nhl',c:"Three on three on a full sheet of ice.",w:'Game or season',k:'arcade',max:100,gap:90,d:'3D. Three on three: pass, deke, check and pick your corner. Play one game against the computer or run a club through a whole season.'},
- pk:{n:'BFS Soccer',sp:'soccer',c:"Five a side: pass it round them, pick your corner.",w:'Game or season',k:'arcade',max:100,gap:60,np:1,d:'3D. Five a side with corners, free kicks and penalties. Play one game against the computer, run a club through a whole season, or face somebody real from the penalty spot.'},
- bx:{n:'BFS Boxing',sp:'box',c:"Jab, slip, counter. One fight, or the road to the title.",w:'Fight or career',k:'arcade',max:100,gap:60,np:1,d:'3D boxing. Find your range, throw in combinations, block, slip and counter, and mind your breath. Body shots slow him down, a clean counter can drop him. One fight against the computer, a career from unranked to champion, or a live fight against somebody real.'},
- fd:{n:'Flappy Dunk',sp:'nba',c:"Tap to bounce the ball through every hoop.",k:'arcade',max:100,gap:20,np:1,d:'Tap to bounce the ball through each hoop. Swishes count double; three in a row and you are on fire.'},
- hl:{n:'Higher or Lower',sp:'all',c:"Two real numbers. Is the next one higher or lower?",k:'know',max:150,gap:20,d:'Pick a sport. Two real numbers at a time, from this season and from great single seasons back to 2004: higher or lower? 10 a right answer, up to 15 in a row.'},
- gp:{n:'Guess the Player',sp:'all',c:"Find the player in eight guesses.",w:'Daily puzzle',k:'know',max:100,gap:20,d:'Like Weddle: guess a player, and each guess shows how close you are (team, conference, division, position, age, number). Current players, all-time player-seasons, or the daily puzzle. Eight guesses.'},
- tr:{n:'Trivia Blitz',sp:'all',c:"Ten questions in 90 seconds.",k:'know',max:100,gap:30,d:'Pick a sport. 10 questions from thousands: champions and MVPs back to 1980, World Cups back to 1930, Heisman winners, stat leaders and awards back to 2004, where players went to college, were born and were drafted, and this season\'s numbers. 90 seconds, and no repeats until you\'ve seen them all.'},
- gr:{n:'Daily Grid',sp:'all',c:"Fill the 3×3 with players who fit both clues.",w:'New every day',k:'know',max:200,gap:72000,d:'Pick a league: a new 3x3 grid every day of teams, awards, league leads, colleges and draft spots. Rarer right answers score more.'},
- pick:{n:"Pick'em",sp:'all',c:"Pick today's winners. Upsets pay more.",k:'predict',srv:1,d:"Pick today's winners. A right pick pays more the less BFS believed in it (up to 40 a game)."},
+ dr:{n:'BFS Football',sp:'nfl',c:"Pick the plays, throw it, run it. Then call the defense.",w:'Game or season',k:'arcade',np:1,d:'3D. Eleven against eleven with real routes and coverages. Call the play, read the defense, throw it as he comes open or hand it off and run, then stop them on the other side. Play one game against the computer or run a club through a whole season.'},
+ ft:{n:'BFS Basketball',sp:'nba',c:"Three on three, or one on one. Shake him and shoot.",w:'Game, one on one or season',k:'arcade',d:'3D. Three on three to the arc: dribble moves, screens, passes, dunks and jump shots you time yourself. Play one game against the computer, go one on one, or run a club through a whole season.'},
+ bb:{n:'BFS Baseball',sp:'mlb',c:"Hit, pitch and run the bases in a full game.",w:'Game or season',k:'arcade',np:1,d:'3D. Read the pitch, pick your spot, run the bases. Play one game of 3, 5 or 9 innings against the computer, or run your own club: train your players, draft, sign free agents and climb four leagues.'},
+ so:{n:'BFS Hockey',sp:'nhl',c:"Three on three on a full sheet of ice.",w:'Game or season',k:'arcade',d:'3D. Three on three: pass, deke, check and pick your corner. Play one game against the computer or run a club through a whole season.'},
+ pk:{n:'BFS Soccer',sp:'soccer',c:"Five a side: pass it round them, pick your corner.",w:'Game or season',k:'arcade',np:1,d:'3D. Five a side with corners, free kicks and penalties. Play one game against the computer, run a club through a whole season, or face somebody real from the penalty spot.'},
+ bx:{n:'BFS Boxing',sp:'box',c:"Jab, slip, counter. One fight, or the road to the title.",w:'Fight or career',k:'arcade',np:1,d:'3D boxing. Find your range, throw in combinations, block, slip and counter, and mind your breath. Body shots slow him down, a clean counter can drop him. One fight against the computer, a career from unranked to champion, or a live fight against somebody real.'},
+ fd:{n:'Flappy Dunk',sp:'nba',c:"Tap to bounce the ball through every hoop.",k:'arcade',max:500,np:1,d:'Tap to bounce the ball through each hoop. Swishes count double; three in a row and you are on fire.'},
+ hl:{n:'Higher or Lower',sp:'all',c:"Two real numbers. Is the next one higher or lower?",k:'know',max:150,d:'Pick a sport. Two real numbers at a time, from this season and from great single seasons back to 2004: higher or lower? See how long you can keep it going, up to 15 in a row.'},
+ gp:{n:'Guess the Player',sp:'all',c:"Find the player in eight guesses.",w:'Daily puzzle',k:'know',max:100,d:'Like Weddle: guess a player, and each guess shows how close you are (team, conference, division, position, age, number). Current players, all-time player-seasons, or the daily puzzle. Eight guesses.'},
+ tr:{n:'Trivia Blitz',sp:'all',c:"Ten questions in 90 seconds.",k:'know',max:100,d:'Pick a sport. 10 questions from thousands: champions and MVPs back to 1980, World Cups back to 1930, Heisman winners, stat leaders and awards back to 2004, where players went to college, were born and were drafted, and this season\'s numbers. 90 seconds, and no repeats until you\'ve seen them all.'},
+ gr:{n:'Daily Grid',sp:'all',c:"Fill the 3×3 with players who fit both clues.",w:'New every day',k:'know',max:200,d:'Pick a league: a new 3x3 grid every day of teams, awards, league leads, colleges and draft spots. Rarer right answers score more.'},
+ pick:{n:"Pick'em",sp:'all',c:"Pick today's winners and keep your record.",k:'predict',srv:1,d:"Pick today's winners. Your picks are checked when the games finish, and your record is kept."},
 };
-const KINDS=[['arcade','Arcade','Timing and aim. One game against the computer, a season with your own club, or somebody real.'],['know','Know your stuff','Built from BFS\'s real, current numbers.'],['predict','Predict','Picks on real games, scored when they finish.']];
+const KINDS=[['arcade','Arcade','One game against the computer, a season with your own club, or somebody real.'],['know','Know your stuff','Built from BFS\'s real, current numbers.'],['predict','Predict','Picks on real games, checked when they finish.']];
 const SPI=s=>`<svg viewBox="0 0 24 24" aria-hidden="true">${B.ICON[s]||B.ICON.all}</svg>`;
 
 // ------------------------------------------------------------------ profile looks. There used to be a shop; what members got there is still
@@ -52,8 +51,8 @@ async function getDoc(p){try{return dj(await fsFetch(`${FSB()}/${p}?key=${KEY()}
 async function query(parent,sq){const j=await fsFetch(`${FSB()}${parent?'/'+parent:''}:runQuery?key=${KEY()}`,{method:'POST',body:JSON.stringify({structuredQuery:sq})});return (j||[]).filter(x=>x.document).map(x=>dj(x.document))}
 const top=(parent,coll,field,n=25)=>query(parent,{from:[{collectionId:coll}],orderBy:[{field:{fieldPath:field},direction:'DESCENDING'}],limit:n});
 
-// ------------------------------------------------------------------ the wallet
-const weekNow=()=>Math.floor((Date.now()+259200000)/604800000);          // weeks since 1970 starting on Mondays (UTC); same in the rules
+// ------------------------------------------------------------------ what a member wears (wallets/{uid}: only the looks they already own)
+
 const W={doc:null,live:null,busy:false,cache:new Map()};
 const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 const uid=()=>ACC.user&&ACC.user.uid;
@@ -64,25 +63,12 @@ async function wallet(force){
  if(!signedIn()||!(await rulesLive())){W.doc=null;return null}
  if(W.doc&&!force&&W.doc._uid===uid())return W.doc;
  let d=await getDoc('wallets/'+uid());
- if(!d){try{await fsCommit([Object.assign(upd('wallets/'+uid(),{pts:0,earned:0,wk:weekNow(),wkPts:0,last:{},items:[],eq:{},uname:PROF.me.username,game:'',buy:''},null,['updated']),{currentDocument:{exists:false}})]);d=await getDoc('wallets/'+uid())}catch(e){console.warn('wallet',e);return null}}
- d._uid=uid();d.last=d.last||{};d.items=d.items||[];d.eq=d.eq||{};if(ADMW(uid()))d.__adm=true;W.doc=d;W.cache.set(uid(),d);applyMine();paintPts();return d}
-// one play's points: written with the time the server stamps (the rules check it against the game's minimum gap)
-async function award(g,score,onWait){
- const def=G[g],pts=Math.max(0,Math.min(def.max,Math.round(score||0)));
- const best=LS('bfs_best')||{};const isBest=pts>(best[g]||0);if(isBest){best[g]=pts;LS('bfs_best',best)}
- const w=await wallet().catch(()=>null);
- if(!w)return {pts,saved:false,isBest,why:!signedIn()?'signin':'practice'};
- if(!pts)return {pts:0,saved:true,isBest:false};
- // back-to-back plays: the database pays a game at most once per real play's length, so wait out the rest of it
- const last=w.last[g]&&new Date(w.last[g]).getTime(),wait=last?def.gap*1000-(Date.now()-last)+2500:0;
- if(wait>0){if(wait>120000)return {pts,saved:false,isBest,why:'fast'};if(onWait)onWait(Math.ceil(wait/1000));await new Promise(r=>setTimeout(r,wait))}
- const go=async w=>{const wk=weekNow(),wkPts=(w.wk===wk?w.wkPts||0:0)+pts,un=PROF.me.username;
-  const writes=[upd('wallets/'+uid(),{pts:(w.pts||0)+pts,earned:(w.earned||0)+pts,wk,wkPts,game:g,uname:un},['pts','earned','wk','wkPts','game','uname'],['last.'+g,'updated']),
-   upd(`weeks/${wk}/pts/${uid()}`,{pts:wkPts,uname:un},null,null)];
-  const pb=W.best&&W.best[g];if(pts>(pb||0))writes.push(upd(`best/${g}/s/${uid()}`,{score:pts,uname:un},null,['at']));
-  await fsCommit(writes);W.best=Object.assign(W.best||{},{[g]:Math.max(pts,pb||0)})};
- try{await go(w)}catch(e){try{await go(await wallet(true))}catch(e2){console.warn('award',e2);return {pts,saved:false,isBest,why:def.np?'practice':'error'}}}   // a new game the published database rules don't list yet: a practice play
- await wallet(true);return {pts,saved:true,isBest}}
+ if(!d)d={items:[],eq:{}};
+ d._uid=uid();d.items=d.items||[];d.eq=d.eq||{};if(ADMW(uid()))d.__adm=true;W.doc=d;W.cache.set(uid(),d);applyMine();return d}
+// a best score: kept on this device, and in the member's account when it beats the last one
+async function keepBest(g,score){const def=G[g],v=Math.max(0,Math.min(def.max||0,Math.round(score||0)));if(!v)return false;const best=LS('bfs_best')||{},is=v>(best[g]||0);if(is){best[g]=v;LS('bfs_best',best)}
+ if(signedIn()&&await rulesLive().catch(()=>false)){await myBests().catch(()=>{});if(v>((W.best||{})[g]||0))try{await fsCommit([upd(`best/${g}/s/${uid()}`,{score:v,uname:PROF.me.username},null,['at'])]);W.best=Object.assign(W.best||{},{[g]:v});LB.clear()}catch(e){console.warn('best score',e)}}
+ return is}
 async function myBests(){if(!signedIn()||!W.live)return;if(W.best)return;W.best={};
  await Promise.all(Object.keys(G).filter(g=>G[g].max).map(async g=>{const d=await getDoc(`best/${g}/s/${uid()}`).catch(()=>null);if(d)W.best[g]=d.score}))}
 async function equip(slot,id){const w=await wallet(true);if(!w)return;const eq=Object.assign({},w.eq);
@@ -168,17 +154,9 @@ const pennant=it=>`<span class="pnx" style="--p1:#${E(it.col||'334155')};--p2:#$
 function badgeHtml(id){const it=ITEM[id];if(!it)return '';if(it.c==='bd'){const b=BADGE[it.k];return b?`<span class="bdx" title="${E(b[1])}">${b[0]} ${E(b[1])}</span>`:''}
  if(it.c==='tp')return `<span class="bdx bdtp" title="${E(it.n)}">${pennant(it)}</span>`;if(it.c==='mo'){const m=MOI[it.k];return m?`<span class="bdx bdmo" title="${E(m[2])} · ${E(m[4])}">${m[3]} ${E(m[2])}</span>`:''}return ''}
 function momentCard(id,small){const it=ITEM[id],m=it&&MOI[it.k];if(!m)return '';return `<div class="mocard${small?' sm':''} t-${tierOf(m[1])[1]}"><span class="moyr">${E(m[4])}</span><span class="moic">${m[3]}</span><b>${E(m[2])}</b>${small?'':`<p>${E(m[5])}</p>`}</div>`}
-// achievements: earned by playing
-const ACH=[['first','First points','Earn your first points',w=>(w.earned||0)>0],['k1','1,000 club','Earn 1,000 points',w=>(w.earned||0)>=1000],['k10','10K club','Earn 10,000 points',w=>(w.earned||0)>=1e4],
- ['k50','50K club','Earn 50,000 points',w=>(w.earned||0)>=5e4],['k100','Six figures','Earn 100,000 points',w=>(w.earned||0)>=1e5],
- ['g5','Tried a few','Score in five different games',w=>Object.keys(w.last||{}).length>=5],['g10','All-rounder','Score in ten different games',w=>Object.keys(w.last||{}).length>=10],
- ['gall','Played everything','Score in every game BFS has',w=>Object.entries(G).every(([k,g])=>!g.max||(w.last||{})[k])]];
-function achHtml(w,mine){if(!w)return '';const got=ACH.filter(a=>a[3](w));
- return `<div class="achs">${ACH.map(a=>{const ok=got.includes(a);return (ok||mine)?`<span class="ach${ok?' on':''}" title="${E(a[2])}"><i>${ok?'🏅':'🔒'}</i><b>${E(a[1])}</b><small>${E(a[2])}</small></span>`:''}).join('')}</div><p class="bmut">${got.length} of ${ACH.length} achievements, all earned by playing.</p>`}
 // trophy case for a member's profile (Community), from their public wallet
 async function trophyHtml(u,mine){const w=await walletOf(u);if(!w)return '';await teamItems();const items=w.items||[];const mo=items.filter(i=>i.startsWith('mo_')&&ITEM[i]),bd=String((w.eq||{}).bd||'').split(',').filter(i=>i&&ITEM[i]&&(items.includes(i)||w.__adm));
- return `${bd.length?`<div class="tpbd">${bd.map(badgeHtml).join('')}</div>`:''}<details class="panel tcase"${mine?' open':''}><summary><b>Trophy case</b> <small class="bmut">${mo.length?`${mo.length} moment${mo.length===1?'':'s'} · `:''}${ACH.filter(a=>a[3](w)).length} achievements</small></summary>
-  ${mo.length?`<div class="mogrid">${mo.map(i=>momentCard(i,true)).join('')}</div>`:''}${achHtml(w,mine)}</details>`}
+ return `${bd.length?`<div class="tpbd">${bd.map(badgeHtml).join('')}</div>`:''}${mo.length?`<details class="panel tcase"${mine?' open':''}><summary><b>Trophy case</b> <small class="bmut">${mo.length} moment${mo.length===1?'':'s'}</small></summary><div class="mogrid">${mo.map(i=>momentCard(i,true)).join('')}</div></details>`:''}`}
 
 // how someone's name, avatar and extras look with what they have equipped (only items they own)
 function cos(w){const eq=(w&&w.eq)||{},own=new Set((w&&w.items)||[]);const ok=id=>id&&ITEM[id]&&(own.has(id)||!!(w&&w.__adm));
@@ -188,7 +166,7 @@ function nameHtml(name,c){return `<span class="nmx${c.ne?' ne-'+c.ne:''}" data-t
 function framed(html,c){return c.fr?`<span class="frx fr-${c.fr}">${html}</span>`:html}
 // my theme and frame on my own screen
 function applyMine(){const c=cos(W.doc);document.documentElement.dataset.bfsth=c.th||'';document.body.dataset.myfr=c.fr||''}
-function paintPts(){const el=$('ptsbadge');const w=W.doc;if(el){el.hidden=!w;if(w)el.innerHTML=`<b>${(w.earned||0).toLocaleString()}</b><small>pts</small>`}}
+
 
 // ------------------------------------------------------------------ Community: frames, name effects, titles and flair on posts
 function decorate(root){if(!W.live)return;(root||document).querySelectorAll('.cmpost[data-uid]:not([data-cx])').forEach(async el=>{el.dataset.cx='1';const w=await walletOf(el.dataset.uid);if(!w)return;const c=cos(w);
@@ -205,12 +183,13 @@ const COVER={bb:'baseball',ft:'hoops',pk:'soccer',dr:'football',so:'hockey',bx:'
 const PART={fd:['#f97316','<ellipse cx="12" cy="15" rx="6" ry="1.8"/><path d="M6.4 15.6l1.6 5M17.6 15.6l-1.6 5M9.6 16.6l.8 4M14.4 16.6l-.8 4"/><circle cx="12" cy="6.5" r="3.6"/><path d="M8.4 6.5h7.2M12 2.9v7.2M3.4 7.5c1.6-1 2.8-1 4 0M20.6 7.5c-1.6-1-2.8-1-4 0"/>'],
  hl:['#22c55e','<path d="M7 20V5M3.4 8.6L7 5l3.6 3.6M17 4v15M13.4 15.4L17 19l3.6-3.6"/>'],gp:['#3b82f6','<circle cx="12" cy="8" r="3.8"/><path d="M4.6 20.5c.9-4.3 3.8-6.4 7.4-6.4s6.5 2.1 7.4 6.4"/><path d="M10.9 7a1.2 1.2 0 1 1 1.5 1.2c-.3.1-.4.3-.4.7M12 10.4v.1"/>'],
  tr:['#eab308','<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/>'],gr:['#ec4899','<path d="M4 4h16v16H4zM9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/><path d="M5.6 6.6l.9.9 1.6-1.8M10.9 12l.9.9 1.6-1.8"/>'],pick:['#14b8a6','<path d="M7 4h10v4a5 5 0 0 1-10 0zM7 5.5H4c0 3 1.2 4.5 3.4 4.8M17 5.5h3c0 3-1.2 4.5-3.4 4.8M12 13v4M8.5 20.5c0-2.2 1.5-3.5 3.5-3.5s3.5 1.3 3.5 3.5z"/>']};
-const ptsLine=(w,here)=>w?`<div class="pwal"><div><small>Your points</small><b>${(w.earned||0).toLocaleString()}</b></div><div><small>This week</small><b>${(w.wk===weekNow()?w.wkPts||0:0).toLocaleString()}</b></div>${here?'<a class="btn" href="#s/play/lboard">Leaderboards</a>':'<a class="btn" href="#s/play/me">My Player</a>'}</div>`:'';
-function gate(){if(!MEMBERS())return '<div class="pnote">Points need BFS accounts, which are not set up on this copy of the site. Every game still plays.</div>';
- if(!signedIn())return `<div class="pnote pn1"><span><b>Sign in to earn points.</b> Every game plays without an account; with one, each play adds to your points, your best scores go on the leaderboards, and your players and seasons follow you to any device.</span><button class="btn" type="button" onclick="openAcc()">Sign in or join</button></div>`;
- if(W.live===false)return '<div class="pnote"><b>Practice mode for now.</b> The points system is being switched on; until then your scores show but no points are saved.</div>';return ''}
+function gate(){if(!MEMBERS()||signedIn())return '';
+ return `<div class="pnote pn1"><span><b>Every game plays without an account.</b> Sign in and your players, seasons and best scores follow you to any device, and you can play other members online.</span><button class="btn" type="button" onclick="openAcc()">Sign in or join</button></div>`}
+// what a game remembers about you: a best score, or wins and losses
+const bestOf=(g,v)=>g==='hl'?`${Math.round(v/10)} in a row`:String(v);
+const wlLine=(g,ls)=>{const w=[0,0,0];try{const c=JSON.parse(localStorage.getItem('bfs3d_'+g)||'null');for(const l of Object.values(c&&c.wl||{}))if(Array.isArray(l))l.forEach((x,i)=>{if(i<3)w[i]+=+x||0})}catch(e){}return w[0]+w[1]+w[2]?`${w[0]}-${w[1]}${w[2]?'-'+w[2]:''}`:''};
 B.render.games=async()=>{await wallet().catch(()=>null);await myBests().catch(()=>{});const best=Object.assign({},LS('bfs_best')||{},W.best||{});
- return `${gate()}<a class="onban" href="#s/play/online"><span><b>Play somebody real</b><small>Challenge a friend, share a code, or take a Quick Match against any member. Every sport, one online rating.</small></span><i>Play online</i></a>${ptsLine(W.doc)}${KINDS.map(([k,n,sub])=>`<section class="psec"><div class="bsech"><h3>${E(n)}</h3><span class="bmut">${E(sub)}</span></div><div class="plgrid">${Object.entries(G).filter(([,g])=>g.k===k).map(([id,g])=>`<button class="plcard pc-${id}" type="button" data-play="${id}">${COVER[id]?`<span class="pcart"><img src="img/games/${COVER[id]}.webp" alt="" loading="lazy" width="640" height="360"><span class="pci">${SPI(g.sp)}</span></span>`:`<span class="pcart no" style="--sp:${(PART[id]||['#a855f7'])[0]}"><svg class="big" viewBox="0 0 24 24" aria-hidden="true">${(PART[id]||[])[1]||B.ICON.play}</svg></span>`}<b>${E(g.n)}</b><small>${E(g.c||g.d)}</small><span class="pcf">${g.w?`<i class="pcw">${E(g.w)}</i>`:''}${g.srv?'<i>Scored after the games</i>':g.max?`<i>${g.max} pts max</i>`:''}${g.np?'<i>New</i>':''}${best[id]?`<i>Best ${best[id]}</i>`:''}</span></button>`).join('')}</div></section>`).join('')}`};
+ return `${gate()}<a class="onban" href="#s/play/online"><span><b>Play somebody real</b><small>Challenge a friend, share a code, or take a Quick Match against any member. Every sport, one online rating.</small></span><i>Play online</i></a>${KINDS.map(([k,n,sub])=>`<section class="psec"><div class="bsech"><h3>${E(n)}</h3><span class="bmut">${E(sub)}</span></div><div class="plgrid">${Object.entries(G).filter(([,g])=>g.k===k).map(([id,g])=>`<button class="plcard pc-${id}" type="button" data-play="${id}">${COVER[id]?`<span class="pcart"><img src="img/games/${COVER[id]}.webp" alt="" loading="lazy" width="640" height="360"><span class="pci">${SPI(g.sp)}</span></span>`:`<span class="pcart no" style="--sp:${(PART[id]||['#a855f7'])[0]}"><svg class="big" viewBox="0 0 24 24" aria-hidden="true">${(PART[id]||[])[1]||B.ICON.play}</svg></span>`}<b>${E(g.n)}</b><small>${E(g.c||g.d)}</small><span class="pcf">${g.w?`<i class="pcw">${E(g.w)}</i>`:''}${g.srv&&pickRec()?`<i>${pickRec()}</i>`:''}${g.max?(best[id]?`<i>Best ${bestOf(id,best[id])}</i>`:''):wlLine(id)?`<i>${wlLine(id)}</i>`:g.np?'<i>New</i>':''}</span></button>`).join('')}</div></section>`).join('')}`};
 // ------------------------------------------------------------------ My Player: one player a sport, yours to dress and to train, with every season
 // he has played. The player himself lives in web3d/me.js (the games read the same thing), his record in web3d/book.js
 const M3=()=>Promise.all(['me','book'].map(f=>import('./web3d/'+f+'.js')));
@@ -222,7 +201,7 @@ B.render.me=async()=>{let w,ME,BK;try{[w,[ME,BK]]=await Promise.all([wallet().ca
  return `<div class="mypl"><div class="pills btog mpsp">${Object.entries(S).map(([k,x])=>`<button type="button" data-mesp="${k}" class="${k===sp?'on':''}">${E(x.n)}</button>`).join('')}</div>
  <section class="mphero" style="--c1:${c[0]};--c2:${c[1]}"><div class="mpj">${jersey(c[0],c[1],m.num,sp==='boxing')}</div><div class="mpwho"><small>${E(X.role)}</small><h2>${E(m.n||'Your '+X.role.toLowerCase())}</h2><p>${E(facts)}</p><div class="mpbtns"><button class="btn" type="button" data-lock="${sp}">${ME.made(sp)?'Change your look':'Create your player'}</button>${gs.map(g=>`<button class="ghost" type="button" data-play="${g}">Play ${E(G[g].n)}</button>`).join('')}</div></div></section>
  <div class="mp2"><section class="panel mpup"><h3>Upgrades</h3>${BK.skills(sp)}</section><section class="panel mpcar"><h3>Career</h3>${club}${BK.sheet(sp)}</section></div>
- ${gate()}${w?`<section class="psec"><div class="bsech"><h3>Your points</h3><span class="bmut">Every game pays points for how well you play. They put you on the leaderboards.</span></div>${ptsLine(w,true)}${achHtml(w,true)}</section>${await kept(w)}`:''}</div>`};
+ ${gate()}${w?await kept(w):''}</div>`};
 // profile frames, badges and the rest that members already own from before: still theirs to wear
 async function kept(w){const has=(w.items||[]).length;if(!has&&!w.__adm)return '';await teamItems();const L=(w.__adm?Object.keys(ITEM):w.items).filter(i=>ITEM[i]),eq=w.eq||{},me=PROF.me||{};if(!L.length)return '';
  const isOn=id=>{const it=ITEM[id];return it.c==='av'?me.av===id:['bd','mo','tp'].includes(it.c)?(eq.bd||'').split(',').includes(id):eq[it.c]===id};
@@ -244,23 +223,17 @@ setInterval(gsync,12000);document.addEventListener('visibilitychange',()=>{if(do
 const LB=new Map();
 async function board(k,f){const h=LB.get(k);if(h&&Date.now()-h.t<60000)return h.r;const r=await Promise.race([f(),new Promise((_,x)=>setTimeout(()=>x(Error('slow')),9000))]);LB.set(k,{t:Date.now(),r});return r}
 B.render.lboard=async()=>{const live=MEMBERS()&&await rulesLive();
- if(!live&&W.live===false)return '<div class="pnote">Leaderboards start when the points system is switched on.</div>';
- const tab=st.lbt||'week',g=st.lbg||'',GS=Object.entries(G).filter(([,x])=>x.max),mine=LS('bfs_best')||{};let rows=[],err=!live;
- if(live)try{rows=tab==='week'?await board('w'+weekNow(),()=>top(`weeks/${weekNow()}`,'pts','pts')):tab==='all'?await board('all',()=>top('','wallets','earned')):g?await board('g'+g,()=>top(`best/${g}`,'s','score',20))
-  :await board('rec',async()=>(await Promise.all(GS.map(([k])=>top(`best/${k}`,'s','score',1).then(r=>({k,r:r[0]}))))))}catch(e){err=true}
- const val=r=>tab==='week'?r.pts:tab==='all'?r.earned:r.score,rec=tab==='game'&&!g;
- setTimeout(()=>{document.querySelectorAll('#hubbody [data-lbt]').forEach(b=>b.onclick=()=>{st.lbt=b.dataset.lbt;B.refresh()});const s=$('lbg');if(s)s.onchange=()=>{st.lbg=s.value;B.refresh()};const r=$('lbretry');if(r)r.onclick=()=>B.refresh()},0);
- if(!rec)rows=rows.filter(r=>val(r)>0);
- const me=signedIn()&&!rec?rows.findIndex(r=>r._id===uid()):-1,who=r=>`<a href="#u/${E(r.uname||'')}">${E(r.uname||'member')}</a>`;
- const body=err?'<div class="pnote">The leaderboard did not load. Check your connection. <button class="ghost" type="button" id="lbretry">Try again</button></div>'
-  :rec?`<div class="tblw"><table class="lbrec"><thead><tr><th>Game</th><th>Record</th><th>Held by</th><th>Your best</th><th></th></tr></thead><tbody>${rows.map(({k,r})=>`<tr><td>${E(G[k].n)}</td><td><b>${r?r.score:'–'}</b><small> of ${G[k].max}</small></td><td>${r?who(r):'<span class="bmut">Open</span>'}</td><td>${mine[k]||'–'}</td><td><button class="ghost" type="button" data-play="${k}">Play</button></td></tr>`).join('')}</tbody></table></div>`
-  :`<ol class="lbx">${rows.map((r,i)=>`<li class="${r._id===uid()?'me':''}"><i>${i+1}</i>${who(r)}<b>${(val(r)||0).toLocaleString()}</b></li>`).join('')||`<li class="bmut">No scores ${tab==='week'?'this week':'here'} yet. The top spot is open.</li>`}</ol>`;
- const need=!err&&!rec&&rows.length&&me!==0?rows[0]:null,mv=me>0?val(rows[me]):0;
- return `<div class="pills btog">${[['week','This week'],['all','All time'],['game','Game records']].map(([k,n])=>`<button class="${tab===k?'on':''}" data-lbt="${k}" type="button">${n}</button>`).join('')}</div>${tab==='game'?`<select id="lbg" class="lbsel" aria-label="Game"><option value="">Every game</option>${GS.map(([k,x])=>`<option value="${k}"${k===g?' selected':''}>${E(x.n)}</option>`).join('')}</select>`:''}
- ${me===0?'<p class="lbyou">You are in first.</p>':me>0?`<p class="lbyou">You are <b>${ordi(me+1)}</b>, ${(val(rows[me-1])-mv).toLocaleString()} behind ${ordi(me)} and ${(val(need)-mv).toLocaleString()} behind the lead.</p>`:''}
- <div class="${rec||err?'':'lb2'}"><div>${body}</div>
- ${rec||err?'':`<aside><a class="onban lbon" href="#s/play/online"><span><b>Online ranking</b>Beat other members head to head and your rating goes up.</span><i class="btn">See it</i></a><div class="lbhow"><h4>How to climb</h4><p>Every game pays points for skill: up to ${Math.max(...GS.map(([,x])=>x.max))} a play, and only what you score counts. ${tab==='week'?'The board resets every Monday (UTC), so a new member can win any week.':tab==='all'?'This counts every point ever earned.':'Only your best single play counts here.'}${signedIn()?'':' Sign in and pick a username to put your scores on the board.'}</p><p><a class="btn" href="#s/play/games">Play a game</a></p></div></aside>`}</div>
- ${rec?'<p class="bmut bfoot">Records are the best single play by a member. Your best is saved on this device.</p>':''}`};
+ const g=G[st.lbg]&&G[st.lbg].max?st.lbg:'',GS=Object.entries(G).filter(([,x])=>x.max),mine=Object.assign({},LS('bfs_best')||{});let rows=[],err=false;
+ const on=`<a class="onban lbon" href="#s/play/online"><span><b>Online ranking</b>Beat other members head to head in any sport and your rating goes up.</span><i class="btn">See it</i></a>`;
+ if(!live)return `${on}<div class="pnote">${MEMBERS()&&W.live===null?'The records did not load. Check your connection. <button class="ghost" type="button" onclick="BFS.refresh()">Try again</button>':'Records need BFS accounts, which are not switched on here.'}</div>`;
+ try{rows=g?(await board('g'+g,()=>top(`best/${g}`,'s','score',20))).filter(r=>r.score>0):await board('rec',async()=>(await Promise.all(GS.map(([k])=>top(`best/${k}`,'s','score',1).then(r=>({k,r:r[0]}))))))}catch(e){err=true}
+ setTimeout(()=>{const s=$('lbg');if(s)s.onchange=()=>{st.lbg=s.value;B.refresh()};const r=$('lbretry');if(r)r.onclick=()=>B.refresh()},0);
+ const me=g&&signedIn()?rows.findIndex(r=>r._id===uid()):-1,who=r=>`<a href="#u/${E(r.uname||'')}">${E(r.uname||'member')}</a>`;
+ const body=err?'<div class="pnote">The records did not load. Check your connection. <button class="ghost" type="button" id="lbretry">Try again</button></div>'
+  :!g?`<div class="scroll"><table class="lbrec"><thead><tr><th>Game</th><th>Record</th><th>Held by</th><th>Your best</th><th></th></tr></thead><tbody>${rows.map(({k,r})=>`<tr><td>${E(G[k].n)}</td><td><b>${r?bestOf(k,r.score):'–'}</b></td><td>${r?who(r):'<span class="bmut">Open</span>'}</td><td>${mine[k]?bestOf(k,mine[k]):'–'}</td><td><button class="ghost" type="button" data-play="${k}">Play</button></td></tr>`).join('')}</tbody></table></div>`
+  :`<ol class="lbx">${rows.map((r,i)=>`<li class="${r._id===uid()?'me':''}"><i>${i+1}</i>${who(r)}<b>${bestOf(g,r.score)}</b></li>`).join('')||'<li class="bmut">No scores here yet. The top spot is open.</li>'}</ol>`;
+ return `${on}<div class="bsech"><h3>Records</h3><span class="bmut">The best single play by a member in the quiz games and Flappy Dunk.</span></div><select id="lbg" class="lbsel" aria-label="Game"><option value="">Every game</option>${GS.map(([k,x])=>`<option value="${k}"${k===g?' selected':''}>${E(x.n)}</option>`).join('')}</select>
+ ${me===0?'<p class="lbyou">You are in first.</p>':me>0?`<p class="lbyou">You are <b>${ordi(me+1)}</b>.</p>`:''}${body}`};
 const ordi=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-play],[data-eq],[data-ce]');if(!b)return;
  if(b.dataset.play){const g=G[b.dataset.play];if(g.link){location.hash=g.link;return}openGame(b.dataset.play);return}
@@ -278,20 +251,19 @@ function openGame(g){const def=G[g];if(!def)return;closeGame();const my=++PLAY;
  const rot=o.querySelector('.pgrot');if(rot)rot.onclick=async()=>{const so=screen.orientation;try{if(document.fullscreenElement){so&&so.unlock&&so.unlock();await document.exitFullscreen();return}
    if(!o.requestFullscreen||!so||!so.lock)throw 0;await o.requestFullscreen({navigationUI:'hide'});await so.lock('landscape')}catch(e){if(document.fullscreenElement&&innerWidth>innerHeight)return;toast('Turn your phone sideways to play wide. If nothing happens, switch off rotation lock.')}};
   const done=async(score,line,keep)=>{const r0=RUN;RUN=null;if(r0&&r0.stop)setTimeout(()=>r0.stop(),0);
-  if(my!==PLAY)return;result(g,null,score,line,keep);const r=await award(g,score,secs=>{const m=$('pgmsg');if(m&&my===PLAY)m.innerHTML=`<small>Saving your points in ${secs}s (one paid play per ${G[g].gap}s)…</small>`});if(my===PLAY)result(g,r,score,line,keep)};
+  if(my!==PLAY)return;if(score&&typeof score==='object'){result(g,score,line,keep);if(score.w>0)celebrate(cos(W.doc).ce||'confetti');return}
+  const prev=(LS('bfs_best')||{})[g]||0,is=Math.round(score)>prev;result(g,{sc:bestOf(g,Math.round(score)),t:g==='hl'?'':'Score',rec:is?'':prev?`Your best: ${bestOf(g,prev)}`:'',is},line,keep);if(is)celebrate(cos(W.doc).ce||'confetti');keepBest(g,score)};
  const fn=(window.BFSARC||{})[g.toUpperCase()]||GAMES[g];
  RUN=(fn||(()=>({})))($('pgstage'),done,t=>{const h=$('pghud');if(h)h.innerHTML=t})}
 addEventListener('hashchange',()=>{if($('pgame'))closeGame()});      // going anywhere else (or Back) leaves the game
 function closeGame(){try{if(document.fullscreenElement&&$('pgame')&&document.fullscreenElement===$('pgame')){screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock();document.exitFullscreen()}}catch(e){}
  if(RUN&&RUN.stop)RUN.stop();RUN=null;const o=$('pgame');if(o)o.remove();if(!$('bfsov')||$('bfsov').hidden)document.body.classList.remove('noscroll');const f=AFTER;AFTER=null;if(f&&o)f()}
-function result(g,r,score,line,keep){const def=G[g],el=$('pgstage');if(!el)return;
- if(r&&$('pgmsg')&&el.querySelector('.pgend')){/* the screen is up: only the points line changes */}
- const msg=!r?'<small>Saving your points…</small>':r.saved?`<b class="pgpts${r.pts?'':' zero'}">+${r.pts} point${r.pts===1?'':'s'}</b>`:r.why==='signin'?`<b class="pgpts${r.pts?'':' zero'}">${r.pts} points</b><small>Sign in and every play like this one adds to your points.</small>`:r.why==='practice'?`<b class="pgpts">${r.pts}</b><small>Practice mode: the points system is being switched on.</small>`:r.why==='fast'?`<small>Too quick since your last paid play of this game. This one did not count.</small>`:`<small>The points did not save. Check your connection and play again.</small>`;
- el.innerHTML=`<div class="pgend"><div class="pgsc">${Math.round(score)}<small>/ ${def.max}</small></div>${line?`<p>${line}</p>`:''}${r&&r.isBest?'<p class="pgnew">New personal best!</p>':''}<div id="pgmsg">${msg}</div>
- <div class="pgbtns"><button class="btn" type="button" id="pgagain">Play again</button><button class="ghost" type="button" id="pgshare">Share in Community</button><a class="ghost" href="#s/play/lboard">Leaderboards</a></div>${keep?`<div class="pgkeep">${keep}</div>`:''}</div>`;
- $('pgagain').onclick=()=>openGame(g);
- $('pgshare').onclick=()=>{closeGame();location.hash='community';setTimeout(()=>{const t=document.querySelector('#cm_form textarea');if(t){t.value=`I scored ${Math.round(score)} in ${def.n} on BFS Play. Beat that. #bfsplay`;t.focus();t.dispatchEvent(new Event('input',{bubbles:true}))}},900)};
- if(r&&r.isBest)celebrate(cos(W.doc).ce||'confetti')}
+// the end of a game. r: {t: 'You won', sc: the score, ot, rec: your record, tp: training points, sp: the sport, w, is: a new best}
+function result(g,r,line,keep){const def=G[g],el=$('pgstage');if(!el)return;
+ el.innerHTML=`<div class="pgend">${r.t?`<p class="pgt${r.w>0?' won':r.w<0?' lost':''}">${E(r.t)}</p>`:''}${r.sc?`<div class="pgsc">${E(r.sc)}</div>`:''}${r.ot?`<p class="bmut">${E(r.ot)}</p>`:''}${line?`<p>${line}</p>`:''}${r.is?'<p class="pgnew">New personal best!</p>':''}${r.rec?`<p class="bmut">${E(r.rec)}</p>`:''}${r.tp?`<p class="pgtp">+${r.tp} training point for your player</p>`:''}
+ <div class="pgbtns"><button class="btn" type="button" id="pgagain">Play again</button>${r.sp?`<button class="ghost" type="button" id="pgme">${r.sp==='baseball'?'Your player':'Upgrade your player'}</button>`:''}<button class="ghost" type="button" id="pgshare">Share in Community</button>${def.max?'<a class="ghost" href="#s/play/lboard">Records</a>':''}</div>${keep?`<div class="pgkeep">${keep}</div>`:''}</div>`;
+ $('pgagain').onclick=()=>openGame(g);if($('pgme'))$('pgme').onclick=()=>{closeGame();st.mesp=r.sp;LS('bfs_mesp',r.sp);if(location.hash==='#s/play/me')B.refresh();else location.hash='s/play/me'};
+ $('pgshare').onclick=()=>{closeGame();location.hash='community';setTimeout(()=>{const t=document.querySelector('#cm_form textarea');if(t){t.value=`${r.w!=null?`${r.w>0?'Won':r.w<0?'Lost':'Drew'}${r.sc?' '+r.sc:''} in ${def.n}.`:`${r.sc} in ${def.n}. Beat that.`} #bfsplay`;t.focus();t.dispatchEvent(new Event('input',{bubbles:true}))}},900)}}
 function celebrate(kind){const c=document.createElement('div');c.className='celx ce-'+kind;const n=kind==='fireworks'?5:kind==='lightning'?4:kind==='goat'?18:46;
  for(let i=0;i<n;i++){const s=document.createElement('i');s.style.left=(Math.random()*100)+'%';s.style.animationDelay=(Math.random()*.5)+'s';s.style.setProperty('--h',Math.floor(Math.random()*360));s.style.setProperty('--x',(Math.random()*2-1).toFixed(2));c.appendChild(s)}
  document.body.appendChild(c);setTimeout(()=>c.remove(),2600)}
@@ -409,7 +381,7 @@ function matchQs(Q,H,seed){const h=s=>{let x=2166136261;for(const c of s){x^=c.c
 function TR(el,done,hud,sp,on){let alive=true,score=0,i=0,end=0,timer=0,streak=0;
  (async()=>{const [Q,H]=await Promise.all([qbank(sp),B.data('trivia').catch(()=>null)]);const qs=on?matchQs(Q,H,on.seed):histMix(Q,H,sp);if(!alive)return;if(qs.length<5){card(el,'<p>Not enough questions for this sport right now. Try All sports.</p>');return}
   end=performance.now()+90000;
-  const clock=()=>{if(!alive)return;const left=Math.max(0,Math.ceil((end-performance.now())/1000));hud(`${left}s · ${i}/${qs.length} · ${score} pts`);const b=el.querySelector('.trbar i');if(b)b.style.width=(100*left/90)+'%';if(left<=0){alive=false;done(score,`${score/10} right before the clock ran out.`);return}timer=setTimeout(clock,250)};clock();
+  const clock=()=>{if(!alive)return;const left=Math.max(0,Math.ceil((end-performance.now())/1000));hud(`${left}s · ${i}/${qs.length} · score ${score}`);const b=el.querySelector('.trbar i');if(b)b.style.width=(100*left/90)+'%';if(left<=0){alive=false;done(score,`${score/10} right before the clock ran out.`);return}timer=setTimeout(clock,250)};clock();
   const ask=()=>{if(!alive)return;if(i>=qs.length){alive=false;clearTimeout(timer);done(score,`${score/10} of ${qs.length} right.`);return}const q=qs[i];
    card(el,`<div class="trbar"><i></i></div><div class="trhd"><span class="trd d${q.d}">${DL[q.d]}</span><span class="bmut">Question ${i+1} of ${qs.length}${streak>1?` · ${streak} in a row 🔥`:''}</span></div><div class="trq">${E(q.q)}</div><div class="tro">${q.o.map(o=>`<button class="ghost" type="button" data-o="${E(o)}">${E(o)}</button>`).join('')}</div><div class="trex" aria-live="polite"></div>`);
    el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const ok=b.dataset.o===q.a;b.classList.add(ok?'good':'bad');if(ok){score+=10;streak++;if(on)on.live(score)}else{streak=0;const r=[...el.querySelectorAll('[data-o]')].find(x=>x.dataset.o===q.a);if(r)r.classList.add('good')}
@@ -428,7 +400,7 @@ function HL(el,done,hud,sp){let streak=0,alive=true;
   const draw=()=>{if(!alive)return;const S=AT.length&&(!sets.length||Math.random()<.55)?rnd(AT):rnd(sets),N=S.items.length,gap=streak<3?5+Math.floor(Math.random()*6):streak<7?2+Math.floor(Math.random()*3):1;
    let i=Math.floor(Math.random()*Math.max(1,N-gap)),a=S.items[i],b=S.items[Math.min(N-1,i+gap)];if(Math.random()<.5)[a,b]=[b,a];if(a.v===b.v){setTimeout(draw,0);return}
    const img=o=>o.img?`<img src="${E(o.img)}" alt="" loading="lazy" onerror="this.remove()">`:'';
-   hud(`Streak ${streak} · ${Math.min(150,streak*10)} pts`);
+   hud(`${streak} in a row`);
    card(el,`<div class="hlstat">${E(S.lab)}</div><div class="hltier">${streak<3?'Warm-up: far apart':streak<7?'Pro: getting close':'Expert: neighbors in the rankings'}</div><div class="hlrow"><div class="hlc">${img(a)}<b>${E(a.n)}</b><small>${E(a.sub)}</small><span class="hlv">${E(String(a.dv))}</span></div><div class="hlvs">vs</div><div class="hlc">${img(b)}<b>${E(b.n)}</b><small>${E(/ · /.test(b.sub)?b.sub.replace(/ · .*$/,''):b.sub)}</small><span class="hlv">?</span></div></div>
    <div class="pgbtns"><button class="btn" data-hl="1" type="button">Higher</button><button class="btn" data-hl="-1" type="button">Lower</button></div>`);
    el.querySelectorAll('[data-hl]').forEach(x=>x.onclick=()=>{const up=+x.dataset.hl>0,ok=up?b.v>a.v:b.v<a.v;const hv=el.querySelectorAll('.hlv')[1];{const dec=(String(b.dv).split('.')[1]||'').replace(/[^0-9]/g,'').length,suf=String(b.dv).replace(/^[−+\-]?[\d,.]+/,''),t0=performance.now();const run=()=>{const k=Math.min(1,(performance.now()-t0)/650),v=b.v*(1-Math.pow(1-k,3));hv.textContent=k<1?v.toFixed(dec)+suf:String(b.dv);if(k<1)requestAnimationFrame(run)};run()}el.querySelectorAll('.hlc small')[1].textContent=b.sub;el.querySelectorAll('[data-hl]').forEach(y=>y.disabled=true);
@@ -515,12 +487,12 @@ function GRD(el,done,hud,sp){let alive=true;
   const finish=()=>{const got=Object.values(st.cells);const pts=got.reduce((s,c)=>s+c.pts,0);const bk=got.length?Math.round(100*got.reduce((s,c)=>s+(1-c.sh),0)/9):0;
    // the finished grid stays on screen: your answers (with how rare each was) and, for squares you missed, the most common answer
    const keep=`<div class="pq grd2"><div class="wdhd">Your grid</div><div class="grdb"><span></span>${cols.map(c=>`<b class="grh">${lab(c)}</b>`).join('')}${rows.map((a,i)=>`<b class="grh">${lab(a)}</b>${cols.map((b,j)=>{const x=st.cells[i+'_'+j];
-     if(x)return `<div class="grc2 ok"><b>${E(x.n)}</b><small>${Math.max(1,Math.round(100*x.sh))}% · +${x.pts}</small></div>`;
+     if(x)return `<div class="grc2 ok"><b>${E(x.n)}</b><small>${Math.max(1,Math.round(100*x.sh))}% rarity</small></div>`;
      const F=fits(a,b).sort((p,q)=>q.f-p.f);return `<div class="grc2 miss"><small>Most common</small><b>${E(F[0]?F[0].n:'–')}</b><small>${F.length} answer${F.length===1?'':'s'}</small></div>`}).join('')}`).join('')}</div></div>`;
    done(Math.min(200,pts),`${got.length}/9 squares · ball knowledge ${bk}% (rarer answers score more).`,keep)};
-  const paint=msg=>{if(!alive)return;const got=Object.values(st.cells),pts=got.reduce((s,c)=>s+c.pts,0);hud(`${LGN[sp]} grid · ${got.length}/9 · ${pts} pts · ${st.left} guesses left`);
+  const paint=msg=>{if(!alive)return;const got=Object.values(st.cells),pts=got.reduce((s,c)=>s+c.pts,0);hud(`${LGN[sp]} grid · ${got.length}/9 · score ${pts} · ${st.left} guesses left`);
    el.innerHTML=`<div class="pq grd2"><p class="bmut">${LGN[sp]} · ${E(B.niceDay(day))} · a new grid every day. Name a player who fits the row and the column. Every player since 2004 who led a leaderboard or won an award counts.</p>
-    <div class="grdb"><span></span>${cols.map(c=>`<b class="grh">${lab(c)}</b>`).join('')}${rows.map((a,i)=>`<b class="grh">${lab(a)}</b>${cols.map((b,j)=>{const x=st.cells[i+'_'+j];return `<button type="button" class="grc2${x?' ok':''}${active===i+'_'+j?' on':''}" data-c="${i}_${j}"${x?' disabled':''}>${x?`<b>${E(x.n)}</b><small>${Math.max(1,Math.round(x.sh*100))}% rarity · +${x.pts}</small>`:'?'}</button>`}).join('')}`).join('')}</div>
+    <div class="grdb"><span></span>${cols.map(c=>`<b class="grh">${lab(c)}</b>`).join('')}${rows.map((a,i)=>`<b class="grh">${lab(a)}</b>${cols.map((b,j)=>{const x=st.cells[i+'_'+j];return `<button type="button" class="grc2${x?' ok':''}${active===i+'_'+j?' on':''}" data-c="${i}_${j}"${x?' disabled':''}>${x?`<b>${E(x.n)}</b><small>${Math.max(1,Math.round(x.sh*100))}% rarity</small>`:'?'}</button>`}).join('')}`).join('')}</div>
     ${active?`<div class="gpin"><input id="grq2" placeholder="${E(rows[+active[0]].lab)} + ${E(cols[+active[2]].lab)}" autocomplete="off"><div id="grac2" class="gpac"></div></div>`:`<p class="bmut">Tap a square.</p>`}
     ${msg?`<p class="bmut">${msg}</p>`:''}<div class="pgbtns"><button class="ghost" id="grfin" type="button">${st.left<=0||got.length===9?'See score':'Finish'}</button></div></div>`;
    el.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{active=b.dataset.c;paint()});$('grfin').onclick=finish;
@@ -528,34 +500,38 @@ function GRD(el,done,hud,sp){let alive=true;
     $('grac2').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const p=P.find(x=>x.n===b.dataset.p),[i,j]=active.split('_').map(Number);st.left--;
      if(st.used.includes(p.n)){paint('Already used.');save();return}
      if(rows[i].fn(p)&&cols[j].fn(p)){const sh=share([rows[i],cols[j]],p);const pts=10+Math.round(12*(1-sh));st.cells[active]={n:p.n,sh,pts};st.used.push(p.n);active=null;save();
-      if(Object.keys(st.cells).length===9||st.left<=0){paint(`${p.n} fits.`);setTimeout(finish,900)}else paint(`${p.n} fits: ${Math.max(1,Math.round(sh*100))}% rarity, +${pts}.`)}
+      if(Object.keys(st.cells).length===9||st.left<=0){paint(`${p.n} fits.`);setTimeout(finish,900)}else paint(`${p.n} fits: ${Math.max(1,Math.round(sh*100))}% rarity.`)}
      else{active=null;save();if(st.left<=0){paint(`${p.n} doesn't fit. Out of guesses.`);setTimeout(finish,900)}else paint(`${p.n} doesn't fit that square.`)}})}}};
   paint()})();return {stop(){alive=false}}}
 
-// ---- Pick'em: today's games across sports, saved on this device and in your account; scored after the games
+// ---- Pick'em: today's games across sports, saved on this device and in your account; checked once the games finish. The record is right-wrong
+const PK_='bfs_pickrec',pickRec=()=>{const r=LS(PK_)||{};return (r.w||0)+(r.l||0)?`${r.w||0}-${r.l||0}`:''};
+async function gradePicks(){const R=Object.assign({w:0,l:0,seen:{}},LS(PK_)||{}),seen=R.seen||{};let days=[];try{days=Object.keys(localStorage).filter(k=>/^bfs_picks_\d{8}$/.test(k)).map(k=>k.slice(10)).filter(d=>d<=B.etDay()).sort().slice(-10)}catch(e){}
+ const last=[];for(const d of days){const P=LS('bfs_picks_'+d)||{},by={};for(const k in P)if(!seen[d+k]){const i=k.indexOf(':');(by[k.slice(0,i)]=by[k.slice(0,i)]||[]).push(k)}
+  for(const s in by){const gs=await B.scoreboard(s,d).catch(()=>null);if(!gs)continue;for(const k of by[s]){const g=gs.find(x=>String(x.id)===k.slice(k.indexOf(':')+1));if(!g||!g.done||!g.h||!g.a)continue;const hs=+g.h.score,as=+g.a.score;if(!Number.isFinite(hs+as))continue;const w=g.h.win?'h':g.a.win?'a':hs>as?'h':as>hs?'a':'d',ok=P[k]===w;if(w==='d'&&!B.isSoc(s)){seen[d+k]=1;continue}seen[d+k]=1;R[ok?'w':'l']++;last.push([ok,`${g.a.ab||g.a.n} ${as}, ${g.h.ab||g.h.n} ${hs}`])}}}
+ R.seen=Object.fromEntries(Object.entries(seen).slice(-400));LS(PK_,R);return {...R,last}}
 function PICK(el,done,hud){let alive=true;
  (async()=>{const day=B.etDay(),L=['nba','nhl','nfl','ncaaf','ncaam','mlb','wnba','epl','laliga','bund','seriea','ligue1','mls'];
   const boards=await Promise.all(L.map(async s=>{const [G,D]=await Promise.all([B.scoreboard(s,day).catch(()=>[]),B.data(s)]);return G.filter(g=>g.h&&g.a&&g.state==='pre').slice(0,8).map(g=>({s,g,D}))}));
   const games=boards.flat().slice(0,30);const key='bfs_picks_'+day,mine=LS(key)||{};
   const odds=x=>{if(B.isSoc(x.s)){const o=B.bfsOdds3(x.s,x.g,x.D);return o?{h:o.h,a:o.a,d:o.d}:null}const p=B.bfsOdds(x.s,x.g,x.D);return p==null?null:{h:p,a:1-p}};
-  const pay=p=>p?Math.min(40,Math.round(10*.5/Math.max(p,.125))):10;
-  const paint=()=>{if(!alive)return;hud(`${Object.keys(mine).length} picks today`);
-   card(el,`<p class="bmut">Pick the winner of each game before it starts. A right pick pays 10 points at even odds and more for the teams BFS doubted (up to 40). Picks are scored once the games finish.${signedIn()?'':' Sign in so your picks count for points.'}</p>
-   <div class="pklist">${games.map(x=>{const o=odds(x),g=x.g,k=x.s+':'+g.id,cur=mine[k];const side=(t,p,w)=>`<button type="button" class="pkb${cur===w?' on':''}" data-k="${k}" data-w="${w}"><img src="${E(t.logo||'')}" alt="" onerror="this.remove()"><b>${E(t.ab||t.n)}</b><small>${p!=null?Math.round(p*100)+'% · pays '+pay(p):''}</small></button>`;
-    return `<div class="pkg"><small>${E(B.SP[x.s].s||B.SP[x.s].n)} · ${new Date(g.date).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</small><div class="pkrow">${side(g.a,o&&o.a,'a')}${o&&o.d!=null?`<button type="button" class="pkb pkd${cur==='d'?' on':''}" data-k="${k}" data-w="d"><b>Draw</b><small>${Math.round(o.d*100)}% · pays ${pay(o.d)}</small></button>`:''}${side(g.h,o&&o.h,'h')}</div></div>`}).join('')||'<p>No games left to pick today. Come back tomorrow.</p>'}</div>
+  let GR=null;gradePicks().then(r=>{GR=r;paint()}).catch(()=>{});
+  const paint=()=>{if(!alive)return;hud(`${Object.keys(mine).length} picks today${pickRec()?' · '+pickRec():''}`);
+   card(el,`<p class="bmut">Pick the winner of each game before it starts. Your picks are checked when the games finish.${pickRec()?` Your record: <b>${pickRec()}</b>.`:''}</p>${GR&&GR.last.length?`<p class="bmut">Since last time: ${GR.last.slice(-8).map(([ok,t])=>`${ok?'✓':'✗'} ${E(t)}`).join(' · ')}</p>`:''}<p hidden></p>
+   <div class="pklist">${games.map(x=>{const o=odds(x),g=x.g,k=x.s+':'+g.id,cur=mine[k];const side=(t,p,w)=>`<button type="button" class="pkb${cur===w?' on':''}" data-k="${k}" data-w="${w}"><img src="${E(t.logo||'')}" alt="" onerror="this.remove()"><b>${E(t.ab||t.n)}</b><small>${p!=null?Math.round(p*100)+'%':''}</small></button>`;
+    return `<div class="pkg"><small>${E(B.SP[x.s].s||B.SP[x.s].n)} · ${new Date(g.date).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</small><div class="pkrow">${side(g.a,o&&o.a,'a')}${o&&o.d!=null?`<button type="button" class="pkb pkd${cur==='d'?' on':''}" data-k="${k}" data-w="d"><b>Draw</b><small>${Math.round(o.d*100)}%</small></button>`:''}${side(g.h,o&&o.h,'h')}</div></div>`}).join('')||'<p>No games left to pick today. Come back tomorrow.</p>'}</div>
    <div class="pgbtns"><button class="btn" id="pkdone" type="button">Save picks</button></div>`);
    el.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{mine[b.dataset.k]=b.dataset.w;LS(key,mine);paint()});
-   $('pkdone').onclick=async()=>{await savePicks(day,mine,games,odds).catch(()=>{});closeGame();toast(`Saved ${Object.keys(mine).length} picks. They are scored when the games finish.`,'good')}};
+   $('pkdone').onclick=async()=>{await savePicks(day,mine,games,odds).catch(()=>{});closeGame();toast(`Saved ${Object.keys(mine).length} picks. They are checked when the games finish.`,'good')}};
   paint()})();return {stop(){alive=false}}}
 async function savePicks(day,mine,games,odds){if(!signedIn()||!(await rulesLive()))return;const W2=[];
  for(const [k,w] of Object.entries(mine)){const x=games.find(y=>y.s+':'+y.g.id===k);if(!x)continue;const o=odds(x);W2.push(upd(`picks/${uid()}/p/${k.replace(':','_')}`,{s:x.s,g:String(x.g.id),w,p:o?(w==='h'?o.h:w==='a'?o.a:o.d):null,day},null,['at']))}
  if(W2.length)await fsCommit(W2)}
 const GAMES={hl:withSport(HL),gp:oneLeague(GPW,'Guess the Player: pick a league'),tr:withSport(TR),gr:oneLeague(GRD,'Daily Grid: pick a league'),pick:PICK};
 
-// ------------------------------------------------------------------ the header points badge and sign-in refresh
-function badge(){const acc=$('accbtn');if(!acc||$('ptsbadge'))return;const a=document.createElement('a');a.id='ptsbadge';a.className='ptsb';a.href='#s/play/games';a.hidden=true;a.title='Your BFS points';acc.before(a)}
-badge();let lastU=null;setInterval(()=>{const u=signedIn()?uid():null;if(u!==lastU){lastU=u;W.doc=null;W.best=null;if(u)wallet().catch(()=>{});else{paintPts();applyMine()}}},1500);
-window.BFSPLAY={upd,un,trivia:(el,done,hud,on)=>TR(el,done,hud,'all',on),celebrate:()=>celebrate(cos(W.doc).ce||'confetti'),qbank,trophyHtml,teamItems,G,ITEM,SHOP,wallet,award,cos,nameHtml,framed,walletOf,openGame,weekNow,live:()=>W.live===true};
+// ------------------------------------------------------------------ signing in or out
+let lastU=null;setInterval(()=>{const u=signedIn()?uid():null;if(u!==lastU){lastU=u;W.doc=null;W.best=null;if(u)wallet().catch(()=>{});else applyMine()}},1500);
+window.BFSPLAY={upd,un,trivia:(el,done,hud,on)=>TR(el,done,hud,'all',on),celebrate:()=>celebrate(cos(W.doc).ce||'confetti'),qbank,trophyHtml,teamItems,G,ITEM,SHOP,wallet,cos,nameHtml,framed,walletOf,openGame,live:()=>W.live===true};
 rulesLive().catch(()=>{});
 // this file loads after the first page is drawn: if that page was a Play page, draw it again now that its views exist
 if(st.sport==='play'&&document.body.dataset.tab==='hub')B.refresh();

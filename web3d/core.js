@@ -60,10 +60,11 @@ export const SND={init:ac,tone,
 
 // ------------------------------------------------------------------ levels and bests (kept on this device)
 export const LEVELS=['Rookie','Pro','All-Star','MVP','Legend'];
-// every level is open from the start; a harder level pays more of its score in BFS points (Legend pays all of it)
-export const PAY=[.6,.7,.8,.9,1];
+// every level is open from the start; a game keeps a win-loss record at each one
 export const lvD=lv=>(clamp(lv,1,5)-1)/4;            // 0 at Rookie, 1 at Legend
-export function career(id){let c=null;try{c=JSON.parse(localStorage.getItem('bfs3d_'+id))}catch(e){}c=c&&typeof c==='object'?c:{};c.top=clamp(+c.top||1,1,5);c.best=c.best||{};c.plays=+c.plays||0;return c}
+export function career(id){let c=null;try{c=JSON.parse(localStorage.getItem('bfs3d_'+id))}catch(e){}c=c&&typeof c==='object'?c:{};c.top=clamp(+c.top||1,1,5);c.best=c.best||{};c.plays=+c.plays||0;c.wl=c.wl&&typeof c.wl==='object'?c.wl:{};return c}
+// wins, losses and draws at one level (or at all of them), as words
+export const wlOf=(c,lv)=>{const w=[0,0,0];for(const k in c.wl)if(!lv||+k===lv)(Array.isArray(c.wl[k])?c.wl[k]:[]).forEach((x,i)=>{if(i<3)w[i]+=+x||0});return w[0]+w[1]+w[2]?`${w[0]}-${w[1]}${w[2]?'-'+w[2]:''}`:''};
 
 // ------------------------------------------------------------------ the stage
 export async function stage(el,opt={}){
@@ -178,20 +179,19 @@ export async function stage(el,opt={}){
    conf.push({m,v:new THREE.Vector3(rand(-3,3),rand(2,7),rand(-3,3)),r:new THREE.Vector3(rand(-9,9),rand(-9,9),rand(-9,9)),l:rand(1.6,2.6)})}},
   stop(){if(!S.alive)return;S.alive=false;if(window.__bfs3dCur===S)window.__bfs3dCur=null;ro.disconnect();S._unkey();try{lens.dispose();renderer.dispose();composer.dispose&&composer.dispose()}catch(e){}wrap.remove()},
   intro(o){return new Promise(res=>{const C=career(o.id);S._first=!C.plays&&!window.__bfs3dAuto;if(window.__bfs3dAuto){res(o.level||1);return}
-   const d=document.createElement('div');d.className='a3intro';const start=clamp(C.last||1,1,5);const line=k=>o.ramp?`${o.ramp[k-1]} <em>Pays ${Math.round(PAY[k-1]*100)}% of your score.</em>`:`Every level is open. Each one is harder than the last. <em>Pays ${Math.round(PAY[k-1]*100)}% of your score.</em>`;
+   const d=document.createElement('div');d.className='a3intro';const start=clamp(C.last||1,1,5);const line=k=>o.ramp?o.ramp[k-1]:'Every level is open. Each one is harder than the last.';
    // the same start screen as the games with ways to play (web3d/modes.js): levels and Play on one side, how to play on the other
    d.innerHTML=`<div class="a3ibox m3box"><div class="m3l"><small>${o.sport}</small><h3>${o.title}</h3>${o.note?`<p class="m3dd">${o.note}</p>`:''}
-    <div class="a3r"><div class="a3lv" role="radiogroup" aria-label="Difficulty">${LEVELS.map((n,k)=>`<button type="button" data-lv="${k+1}" class="${k+1===start?'on':''}"><b>${n}</b><i class="m3dots">${'<s></s>'.repeat(k+1)}</i><span>${C.best[k+1]!=null?'Best '+C.best[k+1]:Math.round(PAY[k]*100)+'% pay'}</span></button>`).join('')}</div>
+    <div class="a3r"><div class="a3lv" role="radiogroup" aria-label="Difficulty">${LEVELS.map((n,k)=>`<button type="button" data-lv="${k+1}" class="${k+1===start?'on':''}"><b>${n}</b><i class="m3dots">${'<s></s>'.repeat(k+1)}</i><span>${wlOf(C,k+1)||(C.best[k+1]!=null&&o.id==='fd'?'Best '+C.best[k+1]:'New')}</span></button>`).join('')}</div>
     <p class="m3lvd">${line(start)}</p><div class="m3go"><button class="a3go" type="button">Play</button></div></div></div>
     <details class="m3how" open><summary>How to play</summary><ul>${o.how.map(h=>`<li>${h}</li>`).join('')}${o.touch&&S.touch?`<li class="a3tb">${o.touch}</li>`:''}</ul>${o.keys&&!S.touch?`<div class="a3keys">${o.keys.map(([k,t])=>`<span>${k.split(' ').map(x=>`<kbd>${x}</kbd>`).join('')}<i>${t}</i></span>`).join('')}</div>`:''}</details></div>`;
    ui.appendChild(d);let lv=start;
    d.querySelectorAll('[data-lv]').forEach(b=>b.onclick=e=>{e.stopPropagation();if(b.disabled)return;lv=+b.dataset.lv;d.querySelectorAll('[data-lv]').forEach(x=>x.classList.toggle('on',x===b));d.querySelector('.m3lvd').innerHTML=line(lv)});
    d.querySelector('.a3go').onclick=e=>{e.stopPropagation();d.remove();ac();res(lv)}})},
-  pay(lv,score){return Math.round(score*PAY[clamp(lv||5,1,5)-1])},
-  record(id,lv,score){const C=career(id);C.plays++;C.last=lv;const prev=C.best[lv];if(prev==null||score>prev)C.best[lv]=score;let msg='';
-   if(prev!=null&&score>prev)msg=` New best at ${LEVELS[lv-1]}.`;else if(prev==null)msg=` First ${LEVELS[lv-1]} score on the board.`;else msg=` (${LEVELS[lv-1]})`;
-   if(lv<5)msg+=` ${LEVELS[lv-1]} pays ${Math.round(PAY[lv-1]*100)}%: ${S.pay(lv,score)} points.`
-   try{localStorage.setItem('bfs3d_'+id,JSON.stringify(C))}catch(e){}return msg}};
+  // a game played at a level: r 1 won, 0 drawn, -1 lost
+  record(id,lv,r){const C=career(id);C.plays++;C.last=lv;const w=Array.isArray(C.wl[lv])?C.wl[lv].map(x=>+x||0):[0,0,0];w[r>0?0:r<0?1:2]++;C.wl[lv]=w;try{localStorage.setItem('bfs3d_'+id,JSON.stringify(C))}catch(e){}return `Your record at ${LEVELS[lv-1]}: ${wlOf(C,lv)}.`},
+  // a game with a score of its own (Flappy Dunk)
+  best(id,lv,score){const C=career(id),prev=C.best[lv];C.plays++;C.last=lv;if(prev==null||score>prev)C.best[lv]=score;try{localStorage.setItem('bfs3d_'+id,JSON.stringify(C))}catch(e){}return prev==null?` Your first at ${LEVELS[lv-1]}.`:score>prev?` New best at ${LEVELS[lv-1]}. The old one was ${prev}.`:` Your best at ${LEVELS[lv-1]}: ${prev}.`}};
  ui.querySelector('.a3snd').onclick=e=>{e.stopPropagation();MUTE=!MUTE;try{localStorage.setItem('bfs3dmute',MUTE?'1':'0')}catch(x){}e.currentTarget.textContent=MUTE?'🔇':'🔊';if(!MUTE)ac()};
  // input: everything is a press, a drag and a release, in canvas pixels with a time stamp
  let path=[];const P=e=>{const r=renderer.domElement.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top,w:r.width,h:r.height,t:S.t}};

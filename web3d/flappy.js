@@ -22,13 +22,13 @@ export async function start(el,done,hud){
  const addHoop=()=>{const mov=hoops.length>3&&Math.random()<D*.85?rand(.4,.8+D*.4):0,lo=Math.max(FLOOR+1.6,lastY-2),hi=Math.max(lo+.2,Math.min(CEIL-1.6,lastY+(mov||mv0?.7:1.7)));const hy=rand(lo,hi);lastY=hy;mv0=mov;
   hoops.push({x:nextX,y0:hy,y:hy,ph:rand(0,6),mov,done:false,touched:false,sw:0});nextX+=GAP*rand(.95,1.08)};
  for(let i=0;i<6;i++)addHoop();
- const tick=()=>{hud(`${score} pts · ${swishes} swish${swishes===1?'':'es'}`);S.bug(`FLAPPY DUNK · ${['ROOKIE','PRO','ALL-STAR','MVP','LEGEND'][LV-1]}`,`${score}`)};tick();S.tip('Tap to flap');
+ const tick=()=>{hud(`${score} · ${swishes} swish${swishes===1?'':'es'}`);S.bug(`FLAPPY DUNK · ${['ROOKIE','PRO','ALL-STAR','MVP','LEGEND'][LV-1]}`,`${score}`)};tick();S.tip('Tap to flap');
  let vxo=0;   // the ball's own sideways speed on top of the scroll (from bouncing off a rim); it fades back to 0
  const flap=()=>{if(dead)return;if(phase==='ready'){phase='play';S.tip('')}vy=FLAP;flapT=0;SND.tone(520,.05,.07,'triangle',760)};
  cv.addEventListener('pointerdown',e=>{e.preventDefault();flap()});S.act={down:flap};S.onArrow=c=>{if(c==='ArrowUp'||c==='KeyW')flap()};
  const burst=(px,py,n,cols,sp=5)=>{for(let i=0;i<n;i++){const a=rand(0,Math.PI*2),v=rand(1,sp);parts.push({x:px,y:py,vx:Math.cos(a)*v,vy:Math.sin(a)*v+2,l:rand(.5,1),c:cols[i%cols.length],r:rand(.05,.12)})}};
  const die=why=>{if(dead)return;dead=true;deadT=0;S.haptic(120);SND.groan();S.call('GAME OVER','bad',why);
-  setTimeout(()=>{const sc=Math.min(100,score*3);S.stop();done(S.pay(LV,sc),`${score} point${score===1?'':'s'} from ${hoops.filter(h=>h.scored).length+gone} hoop${hoops.filter(h=>h.scored).length+gone===1?'':'s'} (${swishes} swish${swishes===1?'':'es'}) in Flappy Dunk.`+S.record('fd',LV,sc))},1500)};
+  setTimeout(()=>{S.stop();const hp=hoops.filter(h=>h.scored).length+gone;done(Math.min(500,score),`${hp} hoop${hp===1?'':'s'}, ${swishes} swish${swishes===1?'':'es'}.`+S.best('fd',LV,score))},1500)};
  let gone=0,T=0;
  // ---- drawing helpers (world units -> pixels; the ball sits a third of the way across the screen)
  const camX=()=>x-W/U*.32,PX=wx=>(wx-camX())*U,PY=wy=>H-wy*U;

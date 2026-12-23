@@ -47,7 +47,7 @@ with sync_playwright() as p:
         if xcheck('#artv .artx',f"old article {k} after scrolling"):
             pg.locator('#artv .artx').first.tap();pg.wait_for_timeout(400)
             ok(pg.evaluate("document.getElementById('artv').hidden"),f"old article {k}: X closes it")
-    for g in ('ft','pk','fg'):
+    for g in ('ft','pk','bx'):
         pg.goto(U+"#s/play/games");pg.wait_for_timeout(1500);pg.click(f"[data-play='{g}']")
         try: pg.wait_for_selector(".a3intro",timeout=60000)
         except Exception: ok(False,f"game {g}: start screen"); continue

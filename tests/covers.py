@@ -6,15 +6,15 @@ from playwright.sync_api import sync_playwright
 from PIL import Image
 S = "window.__bfs3dCur"
 # game: (address, when: a test on the stage, then seconds of game time after it)
-G = {"baseball": ("baseball&user=0&inn=9", f"{S}.state().phase=='pitch'", .5), "hoops": ("hoops&k=one&lv=2", f"{S}.t>1", 7.2), "penalty": ("penalty", f"{S}.state().phase=='run'", .2),
-     "derby": ("derby", f"{S}.t>.3", 1.6), "football": ("football&lv=2", f"{S}.state().phase=='live'&&{S}.state().P.t>.5", .5), "fieldgoal": ("fieldgoal", f"{S}.t>2", 3.9), "shootout": ("shootout", f"{S}.t>2", 1.5), "boxing": ("boxing&lv=3", f"{S}.state().phase=='fight'", 1.6)}
+G = {"baseball": ("baseball&user=0&inn=9", f"{S}.state().phase=='pitch'", .5), "hoops": ("hoops&k=one&lv=2", f"{S}.t>1", 7.2), "soccer": ("soccer&k=classic&lv=3", f"{S}.t>1", 9),
+     "football": ("football&k=classic&lv=2", f"{S}.state().phase=='live'&&{S}.state().P.t>.5", .5), "hockey": ("hockey&k=classic&lv=3", f"{S}.t>1", 9), "boxing": ("boxing&lv=3", f"{S}.state().phase=='fight'", 1.6)}
 sheet = "--sheet" in sys.argv; W = [a for a in sys.argv[1:] if a in G] or list(G); at = [float(a[3:]) for a in sys.argv if a.startswith("at=")]
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
     for g in W:
         adr, ready, wait = G[g]; wait = at[0] if at else wait
         pg = b.new_page(viewport={"width": 960, "height": 540}); pg.goto(f"http://127.0.0.1:8790/tests/game.html?g={adr}&q=2&auto=1")
-        pg.wait_for_function(f"{S}&&({S}.state||'{g}'=='derby')&&({ready})", timeout=90000); t = float(ready.split(">")[1]) if ready.startswith(S + ".t>") else pg.evaluate(S + ".t")     # from the start of the game, not from when a slow machine noticed
+        pg.wait_for_function(f"{S}&&{S}.state&&({ready})", timeout=90000); t = float(ready.split(">")[1]) if ready.startswith(S + ".t>") else pg.evaluate(S + ".t")     # from the start of the game, not from when a slow machine noticed
         pg.add_style_tag(content=".a3ui,.a3ui *,body>:not(#g):not(:has(canvas)){visibility:hidden!important}"); I = []
         for k in range(6 if sheet else 1):
             pg.wait_for_function(f"!{S}||{S}.t>{t + wait + k * .55}", timeout=90000); I.append(Image.open(io.BytesIO(pg.screenshot(timeout=60000))).convert("RGB"))

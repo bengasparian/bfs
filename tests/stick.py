@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 S='window.__bfs3dCur';bad=0
 def ck(ok,t):
     global bad;bad+=not ok;print('OK ' if ok else 'BAD',t,flush=True)
-G=sys.argv[1:] or ['football','baseball','shootout','penalty','fieldgoal','hoops']
+G=sys.argv[1:] or ['football','baseball','hockey','soccer','hoops','boxing']
 with sync_playwright() as p:
     b=p.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
     for g in G:

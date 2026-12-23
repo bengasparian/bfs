@@ -4,32 +4,17 @@
 import {THREE,stage,player,setPose,crowd,seatMat,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,mine,rival} from './core.js';
 import {UPS} from './me.js';
 import {addFight} from './book.js';
-import {choose,goalBar} from './modes.js';
+import {choose} from './modes.js';
+import {CAREER} from './contender.js';
 import * as R from './ring.js';
 import {handTo,footTo,readNow,selfContact} from './contact.js';
-const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),H=Math.hypot,PTS=n=>`${n} point${n===1?'':'s'}`,cnt=(a,b=a+'s')=>n=>`${n} ${n===1?a:b}`;
+const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),H=Math.hypot;
 const clock=s=>`${Math.floor(Math.max(0,s)/60)}:${String(Math.floor(Math.max(0,s)%60)).padStart(2,'0')}`;
 // the men you can meet: made up, like every team in these games
 const FOES=[{n:'Marlow',c:['#b91c1c','#111827'],g:'#b3121d',s:0,tone:3},{n:'Okafor',c:['#111827','#facc15'],g:'#15181d',s:1,tone:0},{n:'Reyes',c:['#047857','#f8fafc'],g:'#b3121d',s:2,tone:6},{n:'Castellane',c:['#6d28d9','#f8fafc'],g:'#e8e8e4',s:3,tone:5},{n:'Dufresne',c:['#e2e8f0','#b91c1c'],g:'#b3121d',s:0,tone:1},{n:'Petrovic',c:['#ea580c','#111827'],g:'#15181d',s:1,tone:4}];
-const EV=[
- {n:'Four punches',d:'Learn your range against a careful man. One round, scored on what you land.',g:[14,26,40],lv:.0,r:1,s:0,t:'pts'},
- {n:'Stick the jab',d:'Land jabs. Nothing else counts tonight.',g:[6,11,17],lv:.05,r:1,s:1,t:'jab',unit:cnt('jab')},
- {n:'First decision',d:'Three rounds with a boxer who knows how to move.',g:[35,55,72],lv:.15,r:3,s:0,t:'pts'},
- {n:'Downstairs',d:'Take his legs away: clean punches to the body.',g:[5,10,16],lv:.2,r:2,s:3,t:'body',unit:cnt('body punch','body punches')},
- {n:'Make him miss',d:'Slip, duck and lean away. Every punch you make miss counts.',g:[3,7,12],lv:.25,r:2,s:2,t:'slip',unit:cnt('miss','misses')},
- {n:'The puncher',d:'One good right hand from him and it is over. Three rounds.',g:[35,58,76],lv:.4,r:3,s:1,t:'pts'},
- {n:'On the counter',d:'Hit him while he is throwing. Only counters score.',g:[2,5,9],lv:.4,r:2,s:2,t:'ctr',unit:cnt('counter')},
- {n:'No respect',d:'Put him down as many times as you can in three rounds.',g:[1,2,3],lv:.4,r:3,s:0,t:'kd',unit:cnt('knockdown')},
- {n:'The swarmer',d:'He never stops coming. Three rounds, and mind your breath.',g:[35,58,78],lv:.6,r:3,s:2,t:'pts'},
- {n:'Tired legs',d:'You start with half your wind gone.',g:[30,52,72],lv:.6,r:3,s:0,t:'pts',tired:.5},
- {n:'Chess match',d:'A counter puncher who waits for your mistake.',g:[35,58,78],lv:.75,r:3,s:3,t:'pts'},
- {n:'Main event',d:'Four rounds with the champion.',g:[30,58,80],lv:.9,r:4,s:3,t:'pts'}];
 const HOW=['Three rounds, or less. A knockout pays most, then a win on the cards, and every clean punch counts.','You always face him. Move in and out to find your range: straight punches reach furthest, hooks and uppercuts need you close.','Punches are thrown with your weight behind them, so a miss leaves you open and costs more breath than a hit. Throw in twos and threes, not all night.','Hold BLOCK to take punches on your gloves. Push a direction while you hold it to slip, duck or lean back, then hit him before his hand is home: a counter hurts most.','Body punches take his wind and bring his hands down. The green bar is breath: with none left you are slow, and your punches have nothing on them.','Knocked down? Stop the needle in the green to get up before ten. It takes more tries every time. Three knockdowns in a round and it is stopped.'];
 const KEYS=[['← → ↑ ↓','move'],['J','jab'],['K','right hand'],['L','hook'],['I','uppercut'],['Shift','hold: to the body'],['Space','hold: block'],['Space ↑ → ↓ ←','slip, slip, duck, lean back']];
-const MENU={id:'bx',sport:'Boxing',title:'Title Fight',how:HOW,keys:KEYS,touch:'Left thumb moves. Hold BODY and punch to go downstairs. Hold BLOCK and push a way to slip.',unit:PTS,events:EV,
- up:UPS.bx,
- modes:[{k:'gaunt',n:'Gauntlet',d:'One round with each man, one after another, each better than the last. How many can you beat?',unit:cnt('win'),how:['You keep the damage from one man to the next, with only a short rest.']}],
- daily:r=>{const e=EV[2+Math.floor(r()*10)],s=Math.floor(r()*4);return {...e,n:'Daily: '+e.n,s}}};
+const MENU={id:'bx',sport:'Boxing',title:'BFS Boxing',play:'Single fight',d:'Three rounds against one man. A knockout ends it early; if it goes the distance, three judges decide.',how:HOW,keys:KEYS,touch:'Left thumb moves. Hold BODY and punch to go downstairs. Hold BLOCK and push a way to slip.',up:UPS.bx,career:CAREER()};
 export async function start(el,done,hud,cfg){
  const S=await stage(el,{lens:{fall:.62,grade:[1.02,1,.97],con:1.08,sat:1.04},bg:'#030409',bloom:.34,exposure:.84,fov:30,hfov:30,envI:.42,env:'arena',ground:'#8b93a0'});const {scene,camera}=S;scene.fog=new THREE.Fog('#030409',16,46);
  // ---------------------------------------------------------------- the ring: canvas, apron, four posts, four ropes a side that give when he leans on them
@@ -56,22 +41,21 @@ export async function start(el,done,hud,cfg){
  scene.add(new THREE.HemisphereLight('#b9cbef','#6b6660',.34));
  const key=new THREE.DirectionalLight('#fff4e2',1.9);key.position.set(2.2,8,3.4);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-4.4,right:4.4,top:4.4,bottom:-4.4,near:1,far:16});key.shadow.bias=-.0005;key.shadow.normalBias=.012;scene.add(key,key.target);
  const top=new THREE.SpotLight('#fffaf0',46,14,.78,.8,1.7);top.position.set(-1.2,7,-2.4);top.target.position.set(0,0,0);scene.add(top,top.target);const rim=new THREE.DirectionalLight('#9ec2ff',1.15);rim.position.set(-4,5,-6);scene.add(rim);
- const GM=await choose(S,MENU,cfg,c=>{S.stop();start(el,done,hud,c)},done),EVT=GM.ev,NET=GM.on||null,LK=NET&&NET.link||null,GA=GM.k==='gaunt',TY=EVT?EVT.t:'pts';
+ const GM=await choose(S,MENU,cfg,c=>{S.stop();start(el,done,hud,c)},done),CR=GM.k==='career',NET=GM.on||null,LK=NET&&NET.link||null;
  // ---------------------------------------------------------------- who is in it
- const seedFoe=()=>EVT?FOES.find(f=>f.s===EVT.s&&(EVT.lv<.5||FOES.indexOf(f)>1))||FOES[EVT.s]:FOES[Math.floor(GM.rnd()*FOES.length)];let foe=LK?{n:NET.name,c:['#b91c1c','#111827'],g:'#b3121d',s:0,tone:4}:seedFoe();
+ let foe=LK?{n:NET.name,c:['#b91c1c','#111827'],g:'#b3121d',s:0,tone:4}:CR?GM.foe:FOES[Math.floor(GM.rnd()*FOES.length)];
  const me_={pw:1+.03*GM.up('pw'),sp:1+.014*GM.up('sp'),chin:1+.04*GM.up('chin'),eng:1+.06*GM.up('eng'),rec:1+.04*GM.up('eng')},YB=mine('boxing'),YOU={n:YB.m.n||'You',c:[YB.c1,YB.c2]};if(!LK&&foe.c[0]===YB.c1)foe={...foe,c:['#e2e8f0',YB.c1]};
- const A=[null,null,null],mkFoe=()=>player('boxing',foe.c[0]===YB.c1?'#e2e8f0':foe.c[0],foe.c[1],'',foe.n,undefined,{tone:foe.tone,glove:foe.g,tall:1.0,weight:0});[A[0],A[1],A[2]]=await Promise.all([myMan('boxing'),mkFoe(),player('pitcher','#dfe5ea','#111827','','',undefined,{tall:.985,muscle:.4,weight:.1})]);
+ const A=[null,null,null],mkFoe=()=>player('boxing',foe.c[0]===YB.c1?'#e2e8f0':foe.c[0],foe.c[1],'',foe.n,undefined,{tone:foe.tone,glove:foe.g,tall:1.0,weight:0,...(foe.seed?{seed:foe.seed}:{})});[A[0],A[1],A[2]]=await Promise.all([myMan('boxing'),mkFoe(),player('pitcher','#dfe5ea','#111827','','',undefined,{tall:.985,muscle:.4,weight:.1})]);
  const REF=A[2];for(const p of ['mitt','cap'])if(REF.parts[p])REF.parts[p].visible=false;for(const n in REF.bones)if(/^LeftHand(Thumb|Index|Middle|Ring|Pinky)1$/.test(n))REF.bones[n].scale.setScalar(1);if(REF.parts.pants)REF.parts.pants.material=new THREE.MeshStandardMaterial({color:'#15171c',roughness:.8});if(REF.parts.sock)REF.parts.sock.material=REF.parts.pants.material;
  for(const a of A)scene.add(a.obj);
- let D=GM.D,G,ended=false,wins=0,carry=null;const newBout=()=>{const st=R.STYLES[foe.s];G=R.bout({D,rnd:GM.rnd,style:st,rounds:EVT?EVT.r:GA?1:3,a:{...me_},b:{},auto:{D:.62,S:R.STYLES[0]},net:LK?{guest:!NET.host,tell(id,r){LK.send({e:'hit',id,k:G.F[1].act?G.F[1].act.k:'jab',r:r.k,w:r.why,E:r.E,T:r.T,c:r.ctr?1:0,b:r.bl,v:r.mph})}}:null});if(LK)G.hold=1;if(EVT&&EVT.tired)G.F[0].sta=EVT.tired;if(carry){const f=G.F[0];f.head=Math.min(1,carry.head+.12);f.body=Math.min(1,carry.body+.12);f.max=.55+.45*f.body;f.sta=Math.max(.6,carry.sta)*f.max}return G};newBout();
+ const D=GM.D;let G,ended=false;{const st=R.STYLES[foe.s];G=R.bout({D,rnd:GM.rnd,style:st,rounds:CR?GM.rounds:3,a:{...me_},b:{},auto:{D:.62,S:R.STYLES[0]},net:LK?{guest:!NET.host,tell(id,r){LK.send({e:'hit',id,k:G.F[1].act?G.F[1].act.k:'jab',r:r.k,w:r.why,E:r.E,T:r.T,c:r.ctr?1:0,b:r.bl,v:r.mph})}}:null});if(LK)G.hold=1}
  // ---------------------------------------------------------------- what you see of it on the screen
  const bars=document.createElement('div');bars.className='bxh';bars.innerHTML=[0,1].map(i=>`<div class="bx${i}"><b></b><i class="hd" title="Damage"><s></s></i><i class="st" title="Breath"><u></u><s></s></i></div>`).join('');S.ui.appendChild(bars);const BQ=[0,1].map(i=>{const e=bars.children[i];return {n:e.querySelector('b'),h:e.querySelector('.hd s'),s:e.querySelector('.st s'),m:e.querySelector('.st u'),e}});
- const shield=f=>f.head*.62+f.body*.38;let lastS='';const goal=goalBar(S,GM,MENU);
- const tally=()=>{const s=G.F[0].st;return TY==='jab'?s.j:TY==='body'?s.b:TY==='slip'?s.e:TY==='ctr'?s.c:TY==='kd'?G.F[1].kd:points()};
+ const shield=f=>f.head*.62+f.body*.38;let lastS='';
  // the score: what you did with your hands, what you did better than him, and the result
  const points=()=>{const a=G.F[0].st,b=G.F[1].st,work=Math.min(1,a.d/(7*G.rounds)),share=a.d+b.d>0?a.d/(a.d+b.d):0,o=G.over;let s=22*work+18*share*Math.min(1,a.d/4);if(o&&o.w===0)s+=/KO/.test(o.how)?44+16*(1-((o.rn-1)*G.len+o.t)/(G.rounds*G.len)):34+(o.how.startsWith('Un')?8:3);else if(o&&o.w<0)s+=16;return clamp(Math.round(s),0,100)};
- const tick=()=>{G.F.forEach((f,i)=>{const q=BQ[i];q.h.style.width=(100*shield(f)).toFixed(1)+'%';q.s.style.width=(100*f.sta).toFixed(1)+'%';q.m.style.width=(100*f.max).toFixed(1)+'%';q.e.classList.toggle('hurt',f.dz>1.1||f.stun>.2);q.e.classList.toggle('gas',f.sta<.2)});const s=`${G.rn}|${Math.ceil(G.clock)}|${wins}|${G.phase}`;if(s===lastS)return;lastS=s;
-  BQ[0].n.textContent='You';BQ[1].n.textContent=foe.n;const c=clock(Math.ceil(G.clock));hud(`Round ${G.rn}/${G.rounds} ${c}`);S.board({style:'nhl',t:[],c:[[GA?`WIN ${wins+1}`:`ROUND ${G.rn}`,'hi'],[c,G.clock<10?'hot clk':'clk']]});goal(tally());if(NET)GM.say(LK?Math.round(clamp(G.F[0].st.d*8,0,99)):points())};
+ const tick=()=>{G.F.forEach((f,i)=>{const q=BQ[i];q.h.style.width=(100*shield(f)).toFixed(1)+'%';q.s.style.width=(100*f.sta).toFixed(1)+'%';q.m.style.width=(100*f.max).toFixed(1)+'%';q.e.classList.toggle('hurt',f.dz>1.1||f.stun>.2);q.e.classList.toggle('gas',f.sta<.2)});const s=`${G.rn}|${Math.ceil(G.clock)}|${G.phase}`;if(s===lastS)return;lastS=s;
+  BQ[0].n.textContent='You';BQ[1].n.textContent=foe.n;const c=clock(Math.ceil(G.clock));hud(`Round ${G.rn}/${G.rounds} ${c}`);S.board({style:'nhl',t:[],c:[[`ROUND ${G.rn}`,'hi'],[c,G.clock<10?'hot clk':'clk']]});if(NET)GM.say(LK?Math.round(clamp(G.F[0].st.d*8,0,99)):points())};
  // ---------------------------------------------------------------- your hands
  let ax={x:0,y:0},bodyOn=false,blockOn=false,dirWas=0;const live=()=>G.phase==='fight'&&!ended;
  const punch=k=>()=>{if(G.phase==='count'&&G.F[0].down>0){tryUp();return}if(!live())return;blockOn=false;R.throwIt(G,G.F[0],bodyOn?(R.PUNCH[k].h==='L'?'bodyl':'bodyr'):k)};
@@ -155,7 +139,7 @@ export async function start(el,done,hud,cfg){
  const told={};const once=(k,t)=>{if(told[k])return;told[k]=1;S.tip(t);clearTimeout(once.t);once.t=setTimeout(()=>S.alive&&S.tip(''),4600)};
  const smack=(T,bl)=>{const v=clamp(T,.2,1.6);SND.tone(bl?150:105,.09,.22*v,'sine',bl?80:46);SND.pad?SND.pad(v,bl):SND.thud()};
  const said=e=>{const [k,i,x,y]=e;
-  if(k==='bell'){SND.bell&&SND.bell(1);S.call(GA?`MAN ${wins+1}: ${foe.n.toUpperCase()}`:`ROUND ${i}`,'gold',i===G.rounds&&G.rounds>1?'Last round':LK?'':R.STYLES[foe.s].n);A[0].new=A[1].new=1}
+  if(k==='bell'){SND.bell&&SND.bell(1);S.call(`ROUND ${i}`,'gold',i===G.rounds&&G.rounds>1?'Last round':LK?'':R.STYLES[foe.s].n);A[0].new=A[1].new=1}
   else if(k==='throw'){SND.whoosh&&SND.whoosh(R.PUNCH[x].v/9);const f=G.F[i];if(f.act)f.act.miss=null}
   else if(k==='hit'){const a=A[i],o=A[1-i],p=G.F[i],q=G.F[1-i],act=p.act,rr=y;if(!act&&!rr)return;const T=rr.T||0;_d.set(Math.sin(p.f),0,Math.cos(p.f));
    if(rr.k==='miss'){if(act){act.miss=(act.mk?act.mk.clone():V(p.x,1.5,p.z)).addScaledVector(_d,.16);act.miss.addScaledVector(_e.set(_d.z,0,-_d.x),(act.p.h==='L'?1:-1)*(act.p.path==='r'?-.22:.02))}if(rr.why==='slip'){if(i===1){S.pop('SLIPPED',_c.set(q.x,1.9,q.z),'good');fans.cheer(.1)}}return}
@@ -174,18 +158,16 @@ export async function start(el,done,hud,cfg){
   else if(k==='over')finish()};
  // online the result is the same number on both devices: 100 and up for the winner
  const netScore=()=>{const o=G.over,a=G.F[0].st.d,b=G.F[1].st.d;if(!o||o.w===-2)return clamp(Math.round(50+45*(a-b)/Math.max(1,a+b)),0,99);return o.w===0?100+Math.min(60,points()*.6|0):o.w<0?100:Math.min(99,points())};
- const finish=()=>{if(ended&&!GA)return;ndl.hide();const o=G.over,w=o.w===0,ko=/KO/.test(o.how);SND.bell&&SND.bell(3);if(w){SND.cheer(1.6);fans.cheer(1.5)}if(o.w!==-2&&!window.__bfs3dAuto)addFight(w?'w':o.w<0?'d':'l',ko);
-  if(GA){if(w){wins++;carry=G.F[0];S.call(o.how.toUpperCase(),'gold',`${wins} beaten`);setTimeout(next,3200);return}}
+ const finish=()=>{if(ended)return;ndl.hide();const o=G.over,w=o.w===0,ko=/KO/.test(o.how);SND.bell&&SND.bell(3);if(w){SND.cheer(1.6);fans.cheer(1.5)}if(o.w!==-2&&!window.__bfs3dAuto)addFight(w?'w':o.w<0?'d':'l',ko);
   ended=true;S.stick(false);S.ui.classList.add('bxend');S.call(o.w===-2?'THE LINE WENT DEAD':o.w<0?'A DRAW':w&&o.why&&!ko?'THEY LEFT':w?(ko?o.how==='KO'?'KNOCKOUT':'STOPPED':'YOU WIN'):ko?(o.how==='KO'?'COUNTED OUT':'STOPPED'):`${foe.n.toUpperCase()} WINS`,w?'gold':'bad',ko?`Round ${o.rn}, ${clock(o.t)}`:o.cards?`${o.how} ${o.cards.map(c=>c.join('-')).join(', ')}`:o.why);
-  const a=G.F[0].st,b=G.F[1].st,line=GA?`${wins} beaten in a row. ${foe.n} stopped the run.`:`${o.w===-2?'Cut short against':o.w<0?'Drew with':w?'Beat':'Lost to'} ${foe.n}${o.w===-2?', scored on what landed':ko?` by ${o.how} in round ${o.rn}`:o.cards?`, ${o.how.toLowerCase()} (${o.cards.map(c=>c.join('-')).join(', ')})`:', who left the ring'}. You landed ${a.l} of ${a.t}, he landed ${b.l} of ${b.t}. Hardest punch: ${a.s} mph.`;
-  setTimeout(()=>{if(S.alive)GM.finish(LK?netScore():GA?wins:tally(),line)},ko?4200:3400)};
+  const a=G.F[0].st,b=G.F[1].st,line=`${o.w===-2?'Cut short against':o.w<0?'Drew with':w?'Beat':'Lost to'} ${foe.n}${o.w===-2?', scored on what landed':ko?` by ${o.how} in round ${o.rn}`:o.cards?`, ${o.how.toLowerCase()} (${o.cards.map(c=>c.join('-')).join(', ')})`:', who left the ring'}. You landed ${a.l} of ${a.t}, he landed ${b.l} of ${b.t}. Hardest punch: ${a.s} mph.`;
+  setTimeout(()=>{if(S.alive)GM.finish(LK?netScore():CR?{w:w?1:o.w<0?0:-1,ko,rn:o.rn,how:o.how}:points(),line,w?1:o.w<0?0:-1)},ko?4200:3400)};
  // ---------------------------------------------------------------- the line to the other player: what happens to our man goes out, what happens to theirs comes in
  let sent=0,hi=0,met=false,seen=0;if(LK){LK.on=m=>{if(m&&m.e==='hi'){if(!met){met=true;seen=S.t;G.hold=0;G.wait=Math.max(.05,2.6-LK.rtt/2)}return}if(m&&m.e==='bye'){cutOff(1);return}if(Array.isArray(m))seen=S.t;R.hear(G,m,Math.min(.12,LK.rtt/2))};const st0=S.stop;S.stop=()=>{LK.send({e:'bye'});setTimeout(()=>LK.close(),400);st0.call(S)}}
  // they left (or their screen has been off for ten seconds): the fight is yours. The line itself broke: it is scored on what landed
  const cutOff=left=>{if(G.over||ended)return;G.phase='over';G.over={w:left?0:-2,how:left?'Walkover':'No result',why:left?`${foe.n} left the ring`:'The connection to them was lost',rn:G.rn,t:Math.round(G.len-G.clock)};finish()};
  const wire=(ev,t)=>{if(!LK||ended)return;for(const e of ev){const [k,i,x,y]=e,f=G.F[0];if(k==='throw'&&i===0&&f.act)LK.send({e:'throw',k:x,id:f.act.id,at:f.act.at,rec:f.act.rec,s:f.act.slip});else if(k==='slip'&&i===0)LK.send({e:'slip',k:x});else if(k==='down'&&i===0)LK.send({e:'down',k:Object.keys(R.PUNCH).find(q=>R.PUNCH[q].n===x)||'cross',v:y.mph});else if(k==='rise'&&i===0)LK.send({e:'rise'});else if(k==='out'&&i===0)LK.send({e:'out'});else if(k==='end'&&NET.host)LK.send({e:'end',n:i,c:G.cards})}
   if(!met&&t-hi>.3||met&&hi<1e8&&t-hi>.3){hi=t;LK.send({e:'hi'});if(met)hi=1e9}if(t-sent>.032){sent=t;const m=R.tell(G.F[0]);if(NET.host)m.push(Math.round(G.clock*100)/100);LK.fast(m)}if(LK.closed||LK.quiet()>(met?8:45))cutOff();else if(met&&t-seen>10&&!G.over)cutOff(1)};
- const next=async()=>{if(!S.alive)return;D=clamp(D+.11,0,1.1);let i=FOES.indexOf(foe);foe=FOES[(i+1)%FOES.length];const old=A[1];const n=await mkFoe();if(!S.alive)return;scene.remove(old.obj);scene.add(n.obj);A[1]=n;init(n);newBout();cut=1;A[0].dn=0;if(A[0].rag)A[0].rag=null;A[0].new=1;lastS=''};
  // ---------------------------------------------------------------- the camera: from the side, close, turning with them as they circle; you are always on the left
  const cp=V(0,1.5,4),ct=V(0,1.2,0),camR=V(1,0,0),camF=V(0,0,-1);let cut=1,side=1,yaw=0,mq=.5;
  const cam=dt=>{const [p,q]=G.F,dn=G.F.find(f=>f.down>0)||(G.phase==='ready'?G.F[G.riser]:null),fk=dn?.80:.5,u0=dn&&dn.i===0?fk:dn?1-fk:.5,ph=camera.aspect<.9;mq=lerp(mq,u0,cut?1:1-Math.exp(-dt*2.2));const mx=lerp(q.x,p.x,mq),mz=lerp(q.z,p.z,mq),d=dn?1.35:H(p.x-q.x,p.z-q.z);
@@ -206,5 +188,5 @@ export async function start(el,done,hud,cfg){
  // the gloves go home after everybody is posed; then nobody goes through anybody
  const apart=S.apart;S.apart=dt=>{for(const a of [A[0],A[1]])if(!a.rag)readNow(a);glove(0,dt);glove(1,dt);for(const a of [A[0],A[1]])if(!a.rag&&(a.mv||a.dn))selfContact(a);A[0].hold=G.F[0].act&&!G.F[0].act.hit?(G.F[0].act.p.h):null;A[1].hold=G.F[1].act&&!G.F[1].act.hit?(G.F[1].act.p.h):null;apart(dt)};
  S.state=()=>({phase:ended?'done':G.phase,G});S.men=A;
- S.call(GA?'THE GAUNTLET':EVT?EVT.n.toUpperCase():`YOU AND ${foe.n.toUpperCase()}`,'gold',GA?'One round each':`${G.rounds} round${G.rounds>1?'s':''}${LK?'':', '+R.STYLES[foe.s].n.toLowerCase()}`);
+ S.call(CR&&GM.title?'FOR THE WORLD TITLE':`YOU AND ${foe.n.toUpperCase()}`,'gold',`${CR&&GM.title?`You and ${foe.n} · `:''}${G.rounds} round${G.rounds>1?'s':''}${LK?'':', '+R.STYLES[foe.s].n.toLowerCase()}`);
  return {stop:()=>S.stop()}}

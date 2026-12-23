@@ -18,7 +18,7 @@ const ON={
  pk:{kind:'live',t:'Penalty shootout',d:'You both kick, then you both keep goal against each other\'s shot. Five rounds, then sudden death.',max:12},
  bx:{kind:'live',t:'Head to head',d:'Three rounds against each other, live. If your two devices can\'t be joined directly, you both fight the same man and the better fight wins.',max:200},
  tr:{kind:'race',t:'Race',d:'The same ten questions, 90 seconds.'}};
-const MOD={bx:'boxing',pk:'penalty',dr:'football',ft:'hoops',so:'hockey',bb:'pitchduel'};
+const MOD={bx:'boxing',pk:'penalty',dr:'football',ft:'hoops',so:'hockey',bb:'baseball'};
 const EMO=['Good luck','Nice one','Wow','So close','Oops','Good game'],EMI=['🤝','👏','🤯','😬','🙈','🏆'];
 const IC={bx:'box',pk:'soccer',bb:'mlb',dr:'nfl',ft:'nba',so:'nhl',tr:'all'};
 const ico=g=>`<svg viewBox="0 0 24 24" aria-hidden="true">${B.ICON[IC[g]]||B.ICON.all}</svg>`;
@@ -65,7 +65,7 @@ class Net{constructor(M){this.M=M;this.k=mineK(M);this.o=foeK(M);this.my={...M[t
  emit(){for(const f of this.cb)try{f(this)}catch(e){console.warn('online',e)}}
  put(x){Object.assign(this.my,x);Object.assign(this.dirty,x);return this}
  // our side goes out with the next read, or as a "still here" every 25 seconds
- async flush(force){const x=this.dirty,ks=Object.keys(x);if(!ks.length&&!force&&(this.my.d||Date.now()-this.sent<25000))return;this.dirty={};this.sent=Date.now();
+ async flush(force){this.hid=document.hidden?this.hid||Date.now():0;const x=this.dirty,ks=Object.keys(x);if(!ks.length&&!force&&this.hid&&Date.now()-this.hid>6e4&&this.M.live&&this.M.guest)return;if(!ks.length&&!force&&(this.my.d||Date.now()-this.sent<25000))return;this.dirty={};this.sent=Date.now();
   try{await fsCommit([upd('matches/'+this.M._id,{[this.k]:Object.fromEntries(ks.map(k=>[k,x[k]]))},ks.map(k=>this.k+'.'+k),[this.k+'.p'])])}catch(e){this.dirty={...x,...this.dirty};throw e}}
  async send(x){this.put(x);for(let i=0;i<4;i++)try{await this.flush();return true}catch(e){if(/PERMISSION|403/.test(String(e.message)))return false;await new Promise(r=>setTimeout(r,700*2**i))}return false}
  stop(){this.stopd=true;if(this.wake)this.wake()}}
@@ -87,9 +87,11 @@ const av=(p,s=58)=>uAv(Object.assign({},p),s);
 const face=(n,r,p,x='')=>`<div class="onface"><span class="onav">${p?av(p,64):'<i class="onq">?</i>'}</span><b>${E(n)}</b><small>${r!=null?`Rating ${r}`:'&nbsp;'}</small>${x}</div>`;
 const card=(h,cls='')=>{const s=$('pgstage');if(s)s.innerHTML=`<div class="oncard ${cls}">${h}</div>`};
 
+// a side's score as the game itself keeps it: against the computer that is the score of the match, and in a fight nobody shows the cards
+const tx=(g,a)=>!a||a.s<0?'Left':g==='bx'?'':/^\d{1,3}-\d{1,3}$/.test(a.k||'')&&/^(ft|so|dr)$/.test(g)?a.k:String(a.s||0);
 // the bar over the game: both names, both scores, the reactions
 function bar(c){const el=$('onbar');if(!el||!c.net)return;const N=c.net,f=N.foe;el.hidden=!f;if(!f)return;const a=N.my.s,b=f.s,mx=Math.max(1,a,b);
- const h=`<div class="onp me"><b>${E(N.my.n)}</b><i style="--v:${a/mx}"></i><em>${Math.max(0,a)}</em></div><button type="button" class="onemo" aria-label="Send a reaction">☺</button><div class="onp"><em>${f.s<0?'Left':Math.max(0,b)}</em><i style="--v:${Math.max(0,b)/mx}"></i><b>${E(f.n)}${f.d&&f.s>=0?' ✓':''}</b></div>`;
+ const h=`<div class="onp me"><b>${E(N.my.n)}</b><i style="--v:${a/mx}"></i><em>${E(tx(N.M.game,N.my))}</em></div><button type="button" class="onemo" aria-label="Send a reaction">☺</button><div class="onp"><em>${E(tx(N.M.game,f))}</em><i style="--v:${Math.max(0,b)/mx}"></i><b>${E(f.n)}${f.d&&f.s>=0?' ✓':''}</b></div>`;
  if(el._h!==h){const was=el.querySelectorAll('em')[1];const old=was&&was.textContent;el._h=h;const menu=el.querySelector('.onem');el.innerHTML=h;if(menu)el.append(menu);const nu=el.querySelectorAll('em')[1];if(old!=null&&old!==nu.textContent&&nu.animate)nu.animate([{transform:'scale(1.7)',color:'#facc15'},{transform:'scale(1)'}],{duration:500,easing:'ease-out'})
   el.querySelector('.onemo').onclick=e=>{e.stopPropagation();const o=el.querySelector('.onem');if(o){o.remove();return}const m=document.createElement('div');m.className='onem';m.innerHTML=EMO.map((t,i)=>`<button type="button" data-i="${i}">${EMI[i]} ${t}</button>`).join('');m.onclick=x=>{const b=x.target.closest('[data-i]');if(!b)return;x.stopPropagation();m.remove();react(c,+b.dataset.i)};el.append(m)}}
  const fe=f.e||0;if(c.fe==null)c.fe=fe;if(fe>c.fe){c.fe=fe;bubble(EMI[fe%10]+' '+EMO[fe%10],0)}}
@@ -140,26 +142,26 @@ async function begin(c){const N=c.net,g=N.M.game,o=ON[g];
   await new Promise(r=>{const f=()=>{if(c.dead||N.foe&&(N.foe.m||N.foe.d||gone(N.M,N.foe)))r()};N.on(f);f()});if(c.dead)return;N.fast=0;if(!N.foe.m){N.put({s:0,d:true});await N.flush().catch(()=>{});wait(c);return}}
  let lk=null;if(g==='bx'){lk=await direct(c);if(c.dead){if(lk)lk.close();return}}
  for(const s of ['3','2','1']){card(`<div class="oncount">${s}</div>`,'cnt');await new Promise(r=>setTimeout(r,620));if(c.dead)return}
- const on={seed:N.M.seed,live(v){v=Math.max(0,Math.min(200,Math.round(v)));if(v!==N.my.s&&!N.my.d){N.put({s:v});bar(c)}},finish(sc,line){end(c,sc,line)}};
+ const on={seed:N.M.seed,live(v,t){v=Math.max(0,Math.min(200,Math.round(v)));if((v!==N.my.s||t&&t!==N.my.k)&&!N.my.d){N.put(t?{s:v,k:t}:{s:v});bar(c)}},finish(sc,line,t){end(c,sc,line,t)}};
  if(g==='bx'){on.name=N.foe.n;on.link=lk;on.host=N.k==='h'}
  if(g==='dr'){const L=readCalls(N.foe.m);on.defence=(d,r)=>{const x=L[spotOf(d)];return x[Math.floor(r()*x.length)]}}
- if(g==='pk'||g==='bb'){const S=[],A=[],get=(k,i)=>{const L=String(N.foe&&N.foe[k]||'').split(';').filter(Boolean);return L[i]||null};
+ if(g==='bb'){const now=(k,n)=>{const s=String(N.foe&&N.foe[k]||''),i=s.indexOf('|');return i>0&&+s.slice(0,i)===n?s.slice(i+1):null};N.fast=1;on.ball={name:N.foe.n,me:N.my.n,host:N.k==='h',send(n,v){N.put({m:n+'|'+v});N.wake()},answer(n,v){N.put({k:n+'|'+v});N.wake()},got:n=>now('m',n),reply:n=>now('k',n),left:()=>!!(N.foe&&(N.foe.s<0||gone(N.M,N.foe)))}}
+ if(g==='pk'){const S=[],A=[],get=(k,i)=>{const L=String(N.foe&&N.foe[k]||'').split(';').filter(Boolean);return L[i]||null};
   on.duel={name:N.foe.n,shoot(i,v){S[i]=v;N.put({m:S.join(';')});N.fast=1;N.wake()},answer(i,v){A[i]=v;N.put({k:A.join(';')});N.fast=1;N.wake()},mine:i=>S[i],shot:i=>get('m',i),reply:i=>get('k',i),left:()=>!!(N.foe&&(N.foe.s<0||gone(N.M,N.foe)))}}
  const hud=t=>{const h=$('pghud');if(h)h.innerHTML=t};$('pgstage').innerHTML='';$('pgstage').onclick=null;
  if(g==='tr')c.run=P.trivia($('pgstage'),(s,l)=>end(c,s,l),hud,on);else c.run=window.BFS3D(MOD[g],$('pgstage'),()=>{},hud,{k:'online',on})}
-async function end(c,sc,line){const N=c.net;c.line=line;c.run=null;sc=Math.max(0,Math.min(200,Math.round(sc)));card('<span class="onring"></span><h3>Sending your score</h3>','wait');N.fast=1;
- const pay=N.M.game==='pk'?Math.min(100,sc*16):N.M.game==='bx'?Math.min(80,Math.round(sc*.6)):Math.round(Math.min(100,sc)*.8);P.award(N.M.game,pay).then(r=>{c.pts=r&&r.saved?r.pts:0;const e=$('onpts');if(e&&c.pts)e.textContent=`+${c.pts} BFS points`}).catch(()=>{});
- if(!(await N.send({s:sc,d:true})))toast('Your score did not send. Check your connection.','bad');if(!c.dead)wait(c)}
+async function end(c,sc,line,t){const N=c.net;c.line=line;c.run=null;sc=Math.max(0,Math.min(200,Math.round(sc)));card('<span class="onring"></span><h3>Sending your score</h3>','wait');N.fast=1;
+ if(!(await N.send({s:sc,d:true,...(t?{k:t}:{})})))toast('Your score did not send. Check your connection.','bad');if(!c.dead)wait(c)}
 // a slow challenge: your part is done, theirs comes later
-function late(c,why){card(`<h3>${c.net.my.d?`You scored ${c.net.my.s}`:'Your half is in'}</h3><p>${E(why)} They have 48 hours. The result shows up under Your games on the Online page.</p><div class="onbt"><button type="button" class="btn" id="onok">Done</button></div>`,'wait');$('onok').onclick=close}
+function late(c,why){card(`<h3>${c.net.my.d?(tx(c.net.M.game,c.net.my)?`You: ${E(tx(c.net.M.game,c.net.my))}`:'Your half is done'):'Your half is in'}</h3><p>${E(why)} They have 48 hours. The result shows up under Your games on the Online page.</p><div class="onbt"><button type="button" class="btn" id="onok">Done</button></div>`,'wait');$('onok').onclick=close}
 function wait(c){const N=c.net;const step=async()=>{if(c.dead||c.over)return;const M=N.M;
   if(M.f||winner(M)){c.over=1;const R=M.f?M:await settle(M);if(!c.dead)final(c,R);return}
   if(!M.live){if(!c.lt){c.lt=1;late(c,N.foe?`${N.foe.n} has not played yet.`:'Nobody has taken it yet.')}return}
-  if(!c.wt){c.wt=1;card(`<span class="onring"></span><h3>You scored ${Math.max(0,N.my.s)}</h3><p>${E(c.line||'')}</p><p>${E(N.foe?N.foe.n:'They')} ${N.foe&&N.foe.s>N.my.s?'is ahead and':'is'} still playing.</p>`,'wait')}};N.on(step);step()}
+  if(!c.wt){c.wt=1;card(`<span class="onring"></span><h3>${tx(N.M.game,N.my)?`You: ${E(tx(N.M.game,N.my))}`:'You are done'}</h3><p>${E(c.line||'')}</p><p>${E(N.foe?N.foe.n:'They')} ${N.foe&&N.foe.s>N.my.s?'is ahead and':'is'} still playing.</p>`,'wait')}};N.on(step);step()}
 async function final(c,M){const N=c.net,k=N.k,o=N.o,w=M.w||winner(M),won=w===k,tie=w==='t',a=M[k],b=M[o],mv=M.move!=null?M.move:null;N.idle=1;N.fast=0;
  const [x,y]=await Promise.all([who(uid()),who(M[o==='h'?'host':'guest'])]);if(c.dead)return;const r=await record(true).catch(()=>null),fr=O.fr.some(f=>f.ok&&f.members.includes(y.uid));if(c.dead)return;const d=r?r.r-a.r:mv;
- card(`<div class="onres ${tie?'tie':won?'won':'lost'}">${tie?'Tie game':won?'You win':'You lose'}</div><div class="onvs">${face(a.n,null,x,`<em>${Math.max(0,a.s)}</em>`)}<span class="onv">–</span>${face(b.n,null,y,`<em>${b.s<0?'Left':b.d?b.s:'Left'}</em>`)}</div>
-  ${r?`<div class="onrt"><small>Online rating</small><b id="onrn">${a.r}</b><span class="${d>0?'up':d<0?'dn':''}">${d>0?'+':''}${d}</span></div>`:''}<p>${E(c.line||'')}</p><p id="onpts" class="bmut">${c.pts?`+${c.pts} BFS points`:''}</p>
+ card(`<div class="onres ${tie?'tie':won?'won':'lost'}">${tie?'Tie game':won?'You win':'You lose'}</div><div class="onvs">${face(a.n,null,x,`<em>${E(tx(M.game,a))}</em>`)}<span class="onv">–</span>${face(b.n,null,y,`<em>${b.d?E(tx(M.game,b)):'Left'}</em>`)}</div>
+  ${r?`<div class="onrt"><small>Online rating</small><b id="onrn">${a.r}</b><span class="${d>0?'up':d<0?'dn':''}">${d>0?'+':''}${d}</span></div>`:''}<p>${E(c.line||'')}</p>
   <div class="onbt"><button type="button" class="btn" id="onagain">Quick Match again</button>${fr?`<button type="button" class="ghost" id="onre">Challenge ${E(b.n)}</button>`:`<button type="button" class="ghost" id="onadd">Add ${E(b.n)} as a friend</button>`}<button type="button" class="ghost" id="onok">Done</button></div>`,'fini');
  const n=$('onrn');if(n&&d){const t0=performance.now();const tick=t=>{const u=Math.min(1,(t-t0)/900);if(!n.isConnected)return;n.textContent=Math.round(a.r+d*(1-(1-u)**3));if(u<1)requestAnimationFrame(tick)};requestAnimationFrame(tick)}
  if(won&&P.celebrate)P.celebrate();const g=M.game;$('onok').onclick=close;$('onagain').onclick=()=>{close();quick(g)};if($('onre'))$('onre').onclick=()=>{close();challenge(g,y.uid,b.n)};
@@ -210,9 +212,9 @@ B.render.online=async()=>{const hash=/^[A-Za-z0-9]{6}$/.test(st.arg||'')?st.arg:
  const k=rank(r.r),nx=RANK[RANK.indexOf(k)-1],pos=top.findIndex(x=>x._id===uid()),fr=O.fr.filter(f=>f.ok),inn=O.fr.filter(f=>!f.ok&&!f.no&&f.from!==uid()),out=O.fr.filter(f=>!f.ok&&f.from===uid()),oth=f=>f.members.find(u=>u!==uid());
  const act=O.mt.filter(m=>!m.f),done=O.mt.filter(m=>m.f).slice(0,8),ago=t=>{const s=(now()-t)/1000;return s<90?'just now':s<5400?Math.round(s/60)+' min ago':s<129600?Math.round(s/3600)+' h ago':Math.round(s/86400)+' days ago'};
  const row=m=>{const k_=mineK(m),o=foeK(m),a=m[k_],b=m[o]||{},u=m.pl.find(x=>x!==uid()),n=b.n||(u?nm(u):'Open'),to=m.to===uid()&&!m.guest,left=Math.max(0,48-(now()-T(m.st))/36e5);
-  if(m.f){const w=m.w==='t'?'T':m.w===k_?'W':'L';return `<li><i class="onw ${w}">${w}</i><span class="oni s">${ico(m.game)}</span><div><b>${E(n)}</b><small>${E(G[m.game].n)} · ${ago(T(m.st))}</small></div><em>${Math.max(0,a.s)}–${b.s<0?'left':b.s}</em></li>`}
+  if(m.f){const w=m.w==='t'?'T':m.w===k_?'W':'L';return `<li><i class="onw ${w}">${w}</i><span class="oni s">${ico(m.game)}</span><div><b>${E(n)}</b><small>${E(G[m.game].n)} · ${ago(T(m.st))}</small></div><em>${m.game==='bx'?'':/^(ft|so|dr)$/.test(m.game)?`${E(tx(m.game,a))} / ${E(tx(m.game,b))}`:`${Math.max(0,a.s)}–${b.s<0?'left':b.s}`}</em></li>`}
   if(to&&m.live&&now()-T(m.h.p)>70e3)return '';
-  const st_=to?'wants to play you':a.d?`You scored ${a.s}. Waiting for them`:ON[m.game].set&&!(b.m)?'Waiting for their half':'Your turn',go=to||m.guest&&!a.d&&(!ON[m.game].set||b.m||!a.m);
+  const st_=to?'wants to play you':a.d?`${tx(m.game,a)?`You: ${E(tx(m.game,a))}. `:''}Waiting for them`:ON[m.game].set&&!(b.m)?'Waiting for their half':'Your turn',go=to||m.guest&&!a.d&&(!ON[m.game].set||b.m||!a.m);
   return `<li class="${go?'hot':''}"><span class="oni s">${ico(m.game)}</span><div><b>${E(n)}</b><small>${E(G[m.game].n)} · ${st_}${!m.live&&m.guest?` · ${Math.ceil(left)} h left`:''}</small></div>${go?`<button type="button" class="btn" data-one="${m._id}">${to?'Accept':'Play'}</button>`:''}${to?`<button type="button" class="ghost" data-onx="${m._id}">No thanks</button>`:!m.guest&&m.host===uid()?`<button type="button" class="ghost" data-onx="${m._id}">Cancel</button>`:''}</li>`};
  const actH=act.map(row).join('');
  return `<section class="onme"><div class="onmr"><span class="onav">${av(Object.assign({uid:uid()},PROF.me),60)}</span><div><small>${E(k[1])}</small><b data-cnt>${r.r}</b><span>${rw(r)}${pos>=0?` · No. ${pos+1} of all members`:''}</span></div></div><div class="onmp"><i style="width:${nx?Math.max(3,Math.min(100,(r.r-Math.max(k[0],800))/(nx[0]-Math.max(k[0],800))*100)):100}%"></i><small>${nx?`${nx[0]-r.r} to ${nx[1]}`:'Top rank'}</small></div><div class="onbt"><button type="button" class="btn" data-onq="any">Quick Match, any game</button><form id="oncf"><input id="oncode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Game code" aria-label="Game code"><button class="ghost">Join</button></form></div></section>
@@ -223,7 +225,7 @@ B.render.online=async()=>{const hash=/^[A-Za-z0-9]{6}$/.test(st.arg||'')?st.arg:
  <ul class="onl">${inn.map(f=>`<li class="hot"><span class="onav s">${av(prof.get(oth(f)),34)}</span><div><b>${E(nm(oth(f)))}</b><small>wants to be friends</small></div><button type="button" class="btn" data-ony="${f._id}">Accept</button><button type="button" class="ghost" data-onn="${f._id}">No</button></li>`).join('')}
  ${fr.map(f=>`<li><span class="onav s">${av(prof.get(oth(f)),34)}</span><div><b><a href="#u/${E(nm(oth(f)))}">${E(nm(oth(f)))}</a></b></div><button type="button" class="btn" data-onch="${oth(f)}">Challenge</button><button type="button" class="ghost onrm" data-onrm="${f._id}" aria-label="Remove ${E(nm(oth(f)))}">×</button></li>`).join('')}
  ${out.map(f=>`<li class="dim"><span class="onav s">${av(prof.get(oth(f)),34)}</span><div><b>${E(nm(oth(f)))}</b><small>Request sent</small></div>${f.no?'':`<button type="button" class="ghost" data-onrm="${f._id}">Take back</button>`}</li>`).join('')}${O.fr.length?'':'<li class="bmut">No friends here yet. Add one by username, or after any online game.</li>'}</ul></section>
- <section class="psec"><div class="bsech"><h3>Online ranking</h3></div><ol class="lbx onlb">${top.map((x,i)=>`<li class="${x._id===uid()?'me':''}"><i>${i+1}</i><a href="#u/${E(x.n)}">${E(x.n)}</a><small>${rw(x)}</small><b>${x.r}</b></li>`).join('')||'<li class="bmut">Nobody has finished an online game yet. The top spot is open.</li>'}</ol><p class="bmut">Everybody starts at 1000. A win over a higher rating moves you more (the Elo formula chess uses, up to 32 points a game).</p></section>
+ <section class="psec"><div class="bsech"><h3>Online ranking</h3></div><ol class="lbx onlb">${top.map((x,i)=>`<li class="${x._id===uid()?'me':''}"><i>${i+1}</i><a href="#u/${E(x.n)}">${E(x.n)}</a><small>${rw(x)}</small><b>${x.r}</b></li>`).join('')||'<li class="bmut">Nobody has finished an online game yet. The top spot is open.</li>'}</ol><p class="bmut">Everybody starts at 1000. A win over a higher rating moves you more (the Elo formula chess uses, up to 32 a game).</p></section>
  ${done.length?`<section class="psec"><div class="bsech"><h3>Last results</h3></div><ul class="onl">${done.map(row).join('')}</ul></section>`:''}</div></div>`};
 // picking the game for a challenge
 function pickGame(u){const o=document.createElement('div');o.className='onpick';o.innerHTML=`<div class="onpb" role="dialog" aria-modal="true" aria-label="Choose a game"><h3>Challenge ${E(nm(u))}</h3>${Object.entries(ON).map(([k,x])=>`<button type="button" data-g="${k}"><span class="oni s">${ico(k)}</span><b>${E(G[k].n)}</b><small>${x.kind==='live'?'Both of you now':'Any time in 48 hours'}</small></button>`).join('')}<button type="button" class="ghost" data-g="">Cancel</button></div>`;

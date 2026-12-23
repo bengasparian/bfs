@@ -126,6 +126,8 @@ export async function start(el,done,hud,cfg){
    const near_=side>0?['Left','L']:['Right','R'],top=side>0?['Right','R']:['Left','L'],P={Spine:[side*.05,1,.08+.5*up],hR:[-.11,lerp(lerp(1.35,2.0,u),1.05,up),.30-.10*u+.1*up],hL:[.11,lerp(lerp(1.35,2.0,u),1.05,up),.30-.10*u+.1*up],eR:[-1,-.2,.2],eL:[1,-.2,.2],upR:[-.3,.1,-1],upL:[.3,.1,-1],gR:.12,gL:.12};
    P[near_[0]+'UpLeg']=[side*.10,-1,.10+.25*(1-u)+.9*Math.sin(up*Math.PI)];P[near_[0]+'Leg']=[0,-1,-.12-.3*(1-u)-1.3*Math.sin(up*Math.PI)];P[top[0]+'UpLeg']=[-side*.12,-.8,.30+.4*u*(1-fall)+.9*Math.sin(up*Math.PI)];P[top[0]+'Leg']=[0,-1,-.5*u-.15-1.1*Math.sin(up*Math.PI)];
    if(g.hold>0&&fall>.3){P.hR=[-.10,lerp(1.5,1.1,up),.30];P.hL=[.10,lerp(1.5,1.1,up),.30]}setPose(a,P,1);a.tw=1;a.update(dt);
+   // no boot under the grass, however low he goes
+   if(up<=.55){a.obj.updateMatrixWorld(true);let lo=0;for(const n of ['LeftFoot','RightFoot','LeftToeBase','RightToeBase'])if(a.bones[n])lo=Math.min(lo,a.bones[n].getWorldPosition(_a).y-(n.endsWith('Base')?.035:.085));if(lo<0){O.position.y-=lo;a.obj.updateMatrixWorld(true)}}
    if(up>=1||d.t>.5&&g.dv<=0&&d.l==null){a.dive=null;a.ground=true;const q=O.position;a.ox=q.x-g.x;a.oz=q.z-g.z;setPose(a,g.hold>0?HOLD:SET,1)}return}
   a.ox=(a.ox||0)*Math.exp(-dt*4);a.oz=(a.oz||0)*Math.exp(-dt*4);a.ground=true;a.yaw+=clamp(wrap(g.f-a.yaw),-9*dt,9*dt);const lt=g.vx*Math.cos(a.yaw)-g.vz*Math.sin(a.yaw),fw=g.vx*Math.sin(a.yaw)+g.vz*Math.cos(a.yaw);let P=SET,y=0;a.rate=14;
   if(g.go>0){// rolled out along the ground, or thrown over the top

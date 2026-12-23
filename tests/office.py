@@ -3,7 +3,7 @@ the summer into year two. Usage: python tests/office.py [g:id ...]  (needs http.
 import sys,json,os
 from playwright.sync_api import sync_playwright
 os.makedirs('/tmp/bfs_tests',exist_ok=True)
-ALL=sys.argv[1:] or ['hoops:ft','shootout:so','football:dr'];bad=0;SH=os.environ.get('SHOTS')
+ALL=sys.argv[1:] or ['hoops:ft','hockey:so','football:dr','soccer:pk'];bad=0;SH=os.environ.get('SHOTS')
 def ok(c,t):
     global bad;print(('OK   ' if c else 'BAD  ')+t,flush=True);bad+=not c
 SIM="""async id=>{const S=await import('/web3d/season.js'),O=await import('/web3d/office.js');const L=O.load(id);let g,q=0;while((g=S.next(L))&&q++<60)S.result(L,Math.random()<.7?21:12,16,{st:{pts:9,reb:3,ast:2,goals:1,yds:190,td:2,shots:5}});S.write(L);return !!L.done}"""

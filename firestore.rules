@@ -213,22 +213,8 @@ service cloud.firestore {
       allow delete: if signedIn() && (request.auth.uid == uid || admin());
     }
 
-    // ---- BFS Play: points and the leaderboards
-    function wk() { return int(math.floor((request.time.toMillis() + 259200000) / 604800000)); }   // weeks starting Monday (UTC)
-    function cap(g) { return {'ft': 100, 'pk': 100, 'so': 100, 'hl': 150, 'gp': 100, 'tr': 100, 'gr': 200, 'spin': 100, 'fd': 100, 'ps': 100, 'qb': 100, 'gk': 100, 'bb': 100, 'dr': 100, 'bx': 100}.get(g, 0); }
-    function gap(g) { return {'ft': 45, 'pk': 60, 'so': 90, 'hl': 20, 'gp': 20, 'tr': 30, 'gr': 72000, 'spin': 60, 'fd': 20, 'ps': 45, 'qb': 25, 'gk': 25, 'bb': 120, 'dr': 60, 'bx': 60}.get(g, 86400); }
-    function wallet(uid) { return get(/databases/$(database)/documents/wallets/$(uid)).data; }
-    function walletAfter(uid) { return getAfter(/databases/$(database)/documents/wallets/$(uid)).data; }
-    function earnOk(o, n) {
-      let g = n.game;
-      let inc = n.pts - o.pts;
-      return g is string && cap(g) > 0 && inc > 0 && inc <= cap(g)
-        && n.earned == o.earned + inc
-        && n.wk == wk() && n.wkPts == (o.wk == wk() ? o.wkPts : 0) + inc
-        && n.last.diff(o.last).affectedKeys().hasOnly([g]) && n.last[g] == request.time
-        && (!(g in o.last) || request.time > o.last[g] + duration.value(gap(g), 's'))
-        && n.uname == prof(request.auth.uid).username && n.updated == request.time;
-    }
+    // ---- BFS Play: the looks members already own, and best scores in the quiz games and Flappy Dunk. There are no points and nothing is sold
+    function cap(g) { return {'hl': 150, 'gp': 100, 'tr': 100, 'gr': 200, 'fd': 500}.get(g, 0); }
     function ownsAll(items, eq) {
       return (!('fr' in eq) || eq.fr in items) && (!('ne' in eq) || eq.ne in items) && (!('tt' in eq) || eq.tt in items)
         && (!('th' in eq) || eq.th in items) && (!('fl' in eq) || eq.fl in items) && (!('bn' in eq) || eq.bn in items)
@@ -236,25 +222,15 @@ service cloud.firestore {
     }
     match /wallets/{uid} {
       allow read: if true;
-      allow create: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['pts', 'earned', 'wk', 'wkPts', 'last', 'items', 'eq', 'uname', 'game', 'buy', 'updated'])
-        && request.resource.data.pts == 0 && request.resource.data.earned == 0 && request.resource.data.wkPts == 0 && request.resource.data.wk is int
-        && request.resource.data.last == {} && request.resource.data.items == [] && request.resource.data.eq == {}
-        && request.resource.data.game == '' && request.resource.data.buy == ''
-        && request.resource.data.uname == prof(uid).username && request.resource.data.updated == request.time;
-      allow update: if signedIn() && request.auth.uid == uid && (
-           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pts', 'earned', 'wk', 'wkPts', 'last', 'game', 'uname', 'updated']) && earnOk(resource.data, request.resource.data))
-        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['eq', 'updated']) && request.resource.data.eq is map
-            && request.resource.data.eq.keys().hasOnly(['fr', 'ne', 'tt', 'bd', 'th', 'fl', 'bn', 'ce']) && (admin() || ownsAll(request.resource.data.items, request.resource.data.eq))
-            && request.resource.data.updated == request.time));
+      // what somebody owns never changes any more; only what they wear
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['eq', 'updated']) && request.resource.data.eq is map
+        && request.resource.data.eq.keys().hasOnly(['fr', 'ne', 'tt', 'bd', 'th', 'fl', 'bn', 'ce']) && (admin() || ownsAll(request.resource.data.items, request.resource.data.eq))
+        && request.resource.data.updated == request.time;
       allow delete: if signedIn() && (request.auth.uid == uid || admin());
     }
     match /weeks/{w}/pts/{uid} {
-      allow read: if true;
-      allow create, update: if signedIn() && request.auth.uid == uid && w.matches('[0-9]{4,6}')
-        && request.resource.data.keys().hasOnly(['pts', 'uname'])
-        && int(w) == walletAfter(uid).wk && request.resource.data.pts == walletAfter(uid).wkPts
-        && request.resource.data.uname == prof(uid).username;
+      // the old weekly points: nothing new is written, and people can still delete theirs
       allow delete: if signedIn() && (request.auth.uid == uid || admin());
     }
     match /best/{g}/s/{uid} {
@@ -264,8 +240,7 @@ service cloud.firestore {
         && request.resource.data.score is int && request.resource.data.score > 0 && request.resource.data.score <= cap(g)
         && (resource == null || request.resource.data.score > resource.data.score)
         && request.resource.data.uname == prof(uid).username && request.resource.data.at == request.time
-        && walletAfter(uid).last[g] == request.time
-        && request.resource.data.score <= walletAfter(uid).pts - wallet(uid).pts;
+        && (resource == null || request.time > resource.data.at + duration.value(20, 's'));
       allow delete: if signedIn() && (request.auth.uid == uid || admin());
     }
     match /picks/{uid}/p/{k} {

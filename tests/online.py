@@ -1,5 +1,5 @@
 """Two members play each other online: two real browsers, the page's own code, and Google's Firestore emulator with our rules in place of
-the live database (nothing leaves this machine).   python tests/online.py [hr,ft,pk,...] [phone]"""
+the live database (nothing leaves this machine).   python tests/online.py [tr,ft,so,pk,dr,bb,bx] [phone]"""
 import json, subprocess, sys, time, urllib.request, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rules as R
@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 for a in sys.argv:
     if a.startswith('port='): R.PORT = int(a[5:]); R.ROOT = R.ROOT.replace('8793', a[5:])
 URL = "http://127.0.0.1:8790/local.html"; OUT = "/tmp/bfs_tests"; os.makedirs(OUT, exist_ok=True)
-GAMES = (sys.argv[1] if len(sys.argv) > 1 else "tr,ft,pk,hr").split(","); PHONE = "phone" in sys.argv
+GAMES = (sys.argv[1] if len(sys.argv) > 1 else "tr,ft,so,pk,dr,bb,bx").split(","); PHONE = "phone" in sys.argv
 RUN = subprocess.Popen(["java", "-jar", R.JAR, "--host", "127.0.0.1", "--port", str(R.PORT), "--rules", R.RULES], stdout=open("/tmp/bfs_online.log", "w"), stderr=subprocess.STDOUT)
 ERR = []; N = [0, 0]
 
@@ -42,22 +42,16 @@ def main():
         A.fill("#onan", "Bob"); A.click(".onaf .btn"); A.wait_for_timeout(1200); C.evaluate("BFSONLINE.O.t=0;BFS.refresh()"); C.wait_for_selector("[data-ony]", timeout=9000); C.screenshot(path=f"{OUT}/on_request.png"); C.click("[data-ony]"); C.wait_for_selector("[data-onch]", timeout=9000); print("friends ok")
         for g in GAMES:
             t = time.time(); A.evaluate("BFSONLINE.O.t=0"); 
-            if g == "hr": A.evaluate("([g])=>BFSONLINE.challenge(g,'ub','Bob')", [g])            # a slow challenge: Ann sets hers up first
-            else: A.evaluate("g=>BFSONLINE.quick(g)", g)
-            if g == "hr":
-                A.wait_for_selector(".onzone", timeout=15000); A.click("[data-x=mix]"); A.screenshot(path=f"{OUT}/on_{g}_set.png"); A.click("[data-x=go]"); A.wait_for_selector("#onok", timeout=9000); A.click("#onok")
-                C.evaluate("BFSONLINE.O.t=0;BFS.refresh()"); C.wait_for_selector("[data-one]", timeout=9000); C.screenshot(path=f"{OUT}/on_challenge.png"); C.click("[data-one]"); C.wait_for_selector(".onzone", timeout=15000); C.click("[data-x=mix]"); C.click("[data-x=go]")
-                C.wait_for_selector(".a3wrap", timeout=20000); A.evaluate("BFSONLINE.O.t=0;BFS.refresh()"); A.wait_for_selector("[data-one]", timeout=9000); A.click("[data-one]")
-            else:
-                A.wait_for_selector("#onwt", timeout=9000); A.screenshot(path=f"{OUT}/on_{g}_wait.png"); C.evaluate("g=>BFSONLINE.quick(g)", g)
-                C.wait_for_selector(".onvs", timeout=9000); C.wait_for_timeout(700); C.screenshot(path=f"{OUT}/on_{g}_vs.png")
+            A.evaluate("g=>BFSONLINE.quick(g)", g)
+            A.wait_for_selector("#onwt", timeout=9000); A.screenshot(path=f"{OUT}/on_{g}_wait.png"); C.evaluate("g=>BFSONLINE.quick(g)", g)
+            C.wait_for_selector(".onvs", timeout=9000); C.wait_for_timeout(700); C.screenshot(path=f"{OUT}/on_{g}_vs.png")
             if g == "dr":
                 for p in (A, C): p.wait_for_selector(".oncall", timeout=20000)
                 C.screenshot(path=f"{OUT}/on_dr_set.png"); [p.click("[data-x=go]") for p in (A, C)]
             if g == "bx":       # both say yes to a direct line (or, with the word no, one of them does not)
                 for p in (A, C): p.wait_for_selector("#onyes", timeout=20000)
                 C.screenshot(path=f"{OUT}/on_bx_ask.png"); A.click("#onyes"); C.click("#onno" if "no" in sys.argv else "#onyes")
-            shot = 0; end = time.time() + 260; hold = {}
+            shot = 0; end = time.time() + 600; hold = {}
             while time.time() < end and not all(p.query_selector(".onres") or p.query_selector("#onok") for p in (A, C)):
                 for p in (A, C):
                     if g == "tr" and p.query_selector(".tro button:not([disabled])"): p.evaluate("document.querySelectorAll('.tro button:not([disabled])')[Math.floor(Math.random()*2)]?.click()")
