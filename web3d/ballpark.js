@@ -1,6 +1,6 @@
 // The night ballpark the baseball games share: the field, the wall, the stands and the lights, the ball and its trail, the hitter
 // with his bat and the pitcher on the mound. derby.js and baseball.js are played in it.
-import {THREE,turfMat,glare,nightSky,canvasTex,noise,crowd,seatMat,clamp,lerp,setPose,swapMitt} from './core.js';
+import {THREE,turfMat,glare,sky,daylight,canvasTex,noise,crowd,seatMat,clamp,lerp,setPose,swapMitt} from './core.js';
 import {FT,fence,MOUND,ZONE,BR} from './ballgame.js';
 // the ground right around home plate, drawn again at eight times the detail
 const HOME=9;function plate(){return canvasTex(2048,2048,(c,w,h)=>{const s=w/HOME,X=m=>(m+HOME/2)*s,Z=m=>(m+HOME/2)*s;c.fillStyle='#8f5f41';c.fillRect(0,0,w,h);noise(c,w,h,.05,60000,'60,30,10');
@@ -30,7 +30,7 @@ function ground(){return canvasTex(2048,2048,(c,w,h)=>{const s=w/170,X=m=>(m+85)
  for(const [x,z] of [[19.4,-19.4],[0,-38.8],[-19.4,-19.4]])c.fillRect(X(x)-.19*s,Z(z)-.19*s,.38*s,.38*s);
  c.fillStyle='#f1f5f9';c.fillRect(X(-.3),Z(MOUND)-.05*s,.6*s,.15*s)},{})}
 export function park(S,o={}){const {scene}=S;
- nightSky(scene);
+ const H=o.hour||{k:'night'};sky(scene,H);
  const gr=new THREE.Mesh(new THREE.PlaneGeometry(170,170),turfMat(ground(),{dirt:1}));gr.rotation.x=-Math.PI/2;gr.position.set(0,0,-65);gr.receiveShadow=true;scene.add(gr);
  const pm=turfMat(plate(),{dirt:1,fade:1});const pl=new THREE.Mesh(new THREE.PlaneGeometry(HOME,HOME),pm);pl.rotation.x=-Math.PI/2;pl.position.set(0,.004,0);pl.receiveShadow=true;scene.add(pl);
  const out=new THREE.Mesh(new THREE.PlaneGeometry(600,600),new THREE.MeshStandardMaterial({color:'#0b1a10',roughness:1}));out.rotation.x=-Math.PI/2;out.position.y=-.03;scene.add(out);
@@ -38,8 +38,8 @@ export function park(S,o={}){const {scene}=S;
  {const n=22,q=48,P=[],I=[];for(let i=0;i<=n;i++)for(let j=0;j<q;j++){const r=MR*i/n,a=j/q*Math.PI*2,x=Math.sin(a)*r,z=MOUND+MC+Math.cos(a)*r;P.push(x,moundH(x,z)+(i===n?-.01:.004),z);if(i<n){const k=i*q+j,l=i*q+(j+1)%q;I.push(k,k+q,l,l,k+q,l+q)}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();const mound=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:'#8d5f3c',roughness:1}));mound.receiveShadow=true;scene.add(mound);
   const rub=new THREE.Mesh(new THREE.BoxGeometry(.61,.03,.152),new THREE.MeshStandardMaterial({color:'#eef1f4',roughness:.6}));rub.position.set(0,.249,MOUND-.076);rub.receiveShadow=true;scene.add(rub)}
- scene.add(new THREE.HemisphereLight("#9db8ff","#13200f",.45));
- const key=new THREE.DirectionalLight("#fff7e8",2.5);key.position.set(-20,40,25);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-25,right:25,top:10,bottom:-45,near:1,far:120});key.shadow.bias=-.0004;scene.add(key);
+ const hemi=new THREE.HemisphereLight("#9db8ff","#13200f",.45);scene.add(hemi);
+ const key=new THREE.DirectionalLight("#fff7e8",2.5);key.position.set(-20,40,25);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-25,right:25,top:10,bottom:-45,near:1,far:120});key.shadow.bias=-.0004;scene.add(key);daylight(H,key,hemi);
  // the outfield wall: padded, with the distances painted on
  const N=64,wallP=[],wallUV=[],idx=[];for(let i=0;i<=N;i++){const phi=-48+96*i/N,r=fence(clamp(phi,-45,45)),a=phi*Math.PI/180;const x=Math.sin(a)*r,z=-Math.cos(a)*r;wallP.push(x,0,z,x,2.44,z);wallUV.push(i/N*8,0,i/N*8,1);if(i<N){const b=i*2;idx.push(b,b+2,b+1,b+1,b+2,b+3)}}
  const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(wallP,3));wg.setAttribute('uv',new THREE.Float32BufferAttribute(wallUV,2));wg.setIndex(idx);wg.computeVertexNormals();
@@ -61,11 +61,11 @@ export function park(S,o={}){const {scene}=S;
  deck(arc,175,60,12,2.2,1.42,.93,.2);deck(arc,200,60,12,18.4,1.42,1.04,15.2);band(arc,60,[[17.3,13.3],[17.8,17],[15,17],[15,18.6]],'#121a2e');band(arc,60,[[32.2,30.8],[33.5,35.5]],'#121a2e');
  deck(side.at,side.len,150,13,1.2,1.0,.62,.35);deck(side.at,side.len*1.1,150,10,13.6,1.05,.8,10.6);band(side.at,150,[[13.4,8.8],[13.6,12],[10.4,12],[10.4,13.8]],'#121a2e');band(side.at,150,[[21.2,21],[22,25]],'#121a2e');
  {const sp=[],uv=[],si=[],M=150;for(let i=0;i<=M;i++){const [x,z]=side.at(i/M);sp.push(x,0,z,x,1.2,z);uv.push(i/M*30,0,i/M*30,1);if(i<M){const b=i*2;si.push(b,b+2,b+1,b+1,b+2,b+3)}}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(si);g.computeVertexNormals();scene.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:wallT,side:THREE.DoubleSide,roughness:.8})))}
- const fans=crowd(scene,rows,{dim:.2,pal:['#1d4ed8','#e8ecf2','#b91c1c','#e8ecf2','#1d4ed8','#475569','#facc15','#1f2937']});
+ const fans=crowd(scene,rows,{dim:H.fans||.2,pal:['#1d4ed8','#e8ecf2','#b91c1c','#e8ecf2','#1d4ed8','#475569','#facc15','#1f2937']});
  // light towers and the big board
- const lampM=new THREE.MeshBasicMaterial({color:'#fffdf0'}),steel=new THREE.MeshStandardMaterial({color:'#334155',metalness:.6,roughness:.4});
+ const lampM=new THREE.MeshBasicMaterial({color:H.lamp||'#fffdf0'}),steel=new THREE.MeshStandardMaterial({color:'#334155',metalness:.6,roughness:.4});
  for(const phi of [-60,-30,30,60]){const a=phi*Math.PI/180,R=Math.abs(phi)>45?108:128;const x=Math.sin(a)*R,z=-Math.cos(a)*R;const m=new THREE.Mesh(new THREE.CylinderGeometry(.5,.8,42,8),steel);m.position.set(x,21,z);scene.add(m);
-  for(let k=0;k<3;k++)for(let j=0;j<4;j++){const l=new THREE.Mesh(new THREE.BoxGeometry(1.3,.9,.3),lampM);l.position.set(x+(j-1.5)*1.5*Math.cos(a),42+k*1.1,z+(j-1.5)*1.5*Math.sin(a));l.lookAt(0,0,0);scene.add(l)}glare(scene,new THREE.Vector3(x*.99,43,z*.99),26,.5)}
+  for(let k=0;k<3;k++)for(let j=0;j<4;j++){const l=new THREE.Mesh(new THREE.BoxGeometry(1.3,.9,.3),lampM);l.position.set(x+(j-1.5)*1.5*Math.cos(a),42+k*1.1,z+(j-1.5)*1.5*Math.sin(a));l.lookAt(0,0,0);scene.add(l)}if(H.k!=='day')glare(scene,new THREE.Vector3(x*.99,43,z*.99),26,.5)}
  const boardC=document.createElement('canvas');boardC.width=1024;boardC.height=512;const boardT=new THREE.CanvasTexture(boardC);boardT.colorSpace=THREE.SRGBColorSpace;boardT.anisotropy=4;
  // the big board: draw(c, w, h) paints it; call it again whenever the score changes
  const paint=f=>{const c=boardC.getContext('2d'),w=1024,h=512;c.fillStyle='#020617';c.fillRect(0,0,w,h);f(c,w,h);c.fillStyle='rgba(255,255,255,.06)';for(let y=0;y<h;y+=6)c.fillRect(0,y,w,2);boardT.needsUpdate=true};if(o.board)paint(o.board);

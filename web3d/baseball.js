@@ -4,7 +4,7 @@
 // both work out the play from those numbers by the same rules, so they always agree.
 // start(el, done, hud, cfg): cfg = {away, home, user: 0|1, inn, level, play:'both'|'bat'|'pitch', g: a saved game, save(g)}
 import {putFace} from './faces.js';
-import {THREE,stage,lvD,player,kit,setPose,SND,clamp,lerp,rand,LEVELS} from './core.js';
+import {THREE,stage,hour,lvD,player,kit,setPose,SND,clamp,lerp,rand,LEVELS} from './core.js';
 import * as ME from './me.js';
 import {pci as pciMark} from './hud.js';
 import * as B from './ballgame.js';
@@ -30,13 +30,13 @@ function netTeams(cfg,on,net){const seed=()=>{let s=on.seed|0;return ()=>{s=s+0x
  cfg.user=net.host?1:0;cfg.inn=2;cfg.play='both';cfg.level=3;cfg.first=false}
 export async function start(el,done,hud,cfg){
  const demo=!cfg||cfg.demo;cfg=cfg||{};const ON=cfg.on||null,NET=ON&&ON.ball||null;if(NET)netTeams(cfg,ON,NET);const T=[cfg.away||demoTeam('Harbor City Gulls','HCG','#0e7490','#f8fafc'),cfg.home||demoTeam('Riverside Foxes','RIV','#c2410c','#f8fafc')],U=cfg.user??1,play_=cfg.play||'both';
- const S=await stage(el,{game:'baseball',net:!!(cfg&&cfg.on),lens:{grade:[1.03,1,.97]},bg:'#02040c',bloom:.38,exposure:1.04,fov:38,hfov:30,envI:.6,env:'night',ground:'#4a3a28'});const {scene,camera}=S;scene.fog=new THREE.Fog('#02040c',90,260);S.maxFov=70;
+ const DAY=hour(),S=await stage(el,{game:'baseball',net:!!(cfg&&cfg.on),lens:{grade:[1.03,1,.97]},bg:'#02040c',bloom:.38,exposure:1.04,fov:38,hfov:30,envI:.6,env:'night',ground:'#4a3a28',...DAY.st});const {scene,camera}=S;scene.fog=new THREE.Fog('#02040c',90,260);S.maxFov=70;
  const g=cfg.g||B.newGame(cfg.inn||(demo?3:9));let LV=cfg.level||1,D=0;
  // ---- the board, the players
  const drawBoard=(c,w,h)=>{c.textAlign='left';c.textBaseline='middle';const n=Math.max(g.len,g.inn),lo=Math.max(0,n-9),cols=Math.min(9,n);c.font='900 44px "Barlow Condensed",Impact,sans-serif';c.fillStyle='#94a3b8';for(let i=0;i<cols;i++)c.fillText(String(lo+i+1),250+i*56,70);c.fillStyle='#facc15';c.fillText('R',800,70);c.fillText('H',890,70);
   [0,1].forEach(t=>{const y=170+t*110;c.fillStyle=T[t].c1;c.fillRect(24,y-42,12,84);c.fillStyle='#f8fafc';c.font='900 80px "Barlow Condensed",Impact,sans-serif';c.fillText(T[t].ab,54,y+4);c.font='800 58px "Barlow Condensed",Impact,sans-serif';for(let i=0;i<cols;i++){const v=g.line[t][lo+i];if(v!=null)c.fillText(String(v),250+i*56,y+4)}c.fillStyle='#facc15';c.fillText(String(g.score[t]),800,y+4);c.fillText(String(g.hits[t]),890,y+4)});
   c.textAlign='center';const gr=c.createLinearGradient(300,0,720,0);gr.addColorStop(0,'#ff4fd8');gr.addColorStop(1,'#22d3ee');c.fillStyle=gr;c.font='italic 900 92px "Barlow Condensed",Impact,sans-serif';c.fillText('BFS BASEBALL',w/2,430)};
- const PK=park(S,{board:drawBoard}),{fans}=PK;const BZ=ballAndZone(scene),{ball,zoneL}=BZ;
+ const PK=park(S,{hour:DAY,board:drawBoard}),{fans}=PK;const BZ=ballAndZone(scene),{ball,zoneL}=BZ;
  const K=[0,1].map(()=>({}));      // uniforms: [team][slot] -> the materials, made once and swapped when the teams change ends
  const lit=m=>{for(const k in m){const x=m[k];x.userData.envMul=4;if('envMapIntensity' in x)x.envMapIntensity=1;x.userData.envSet=1}return m};
  // p: whose uniform it is. You look the way you made yourself; everybody else has the same face and skin every game

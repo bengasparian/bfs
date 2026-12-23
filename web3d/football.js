@@ -2,7 +2,7 @@
 // Eleven against eleven on a full field; every rule, route and tackle is worked out in gridiron.js, and this file draws it and
 // takes the controls. The physics and the coverages were tuned by playing thousands of drives (tests/drive_sim.mjs).
 import {clock as fixed} from './clock.js';
-import {THREE,stage,player,recolor,setPose,kicking,crowd,seatMat,turfMat,nightSky,weld,canvasTex,noise,SND,clamp,lerp,ease,myMan,mine,rival} from './core.js';
+import {THREE,stage,player,recolor,setPose,kicking,crowd,seatMat,turfMat,hour,sky,daylight,weld,canvasTex,noise,SND,clamp,lerp,ease,myMan,mine,rival} from './core.js';
 import {UPS} from './me.js';
 import {elevenOf,last as sur} from './squad.js';
 import {choose} from './modes.js';
@@ -29,17 +29,17 @@ const art=(k,f)=>{const P=G.newPlay({yl:30,play:k,flip:f,def:'c3',rnd:()=>.5}),f
  for(const q of ['LT','LG','C','RG','RT'])h+=`<rect x="${fx(P[q].x)-1.4}" y="${fy(P[q].y)-1.4}" width="2.8" height="2.8" fill="#94a3b8"/>`;h+=`<circle cx="50" cy="${fy(25)}" r="2.1" fill="#fff"/>`;return `<svg viewBox="0 0 100 60" aria-hidden="true"><path class="ls" d="M0 ${fy(30)}H100"/>${h}</svg>`};
 
 export async function start(el,done,hud,cfg){
- const S=await stage(el,{game:'football',lens:{grade:[1,1,1.02]},bg:'#060b1a',bloom:.3,exposure:.98,fov:38,hfov:30,envI:.55,env:'night',ground:'#2c4a22'});const {scene,camera}=S;scene.fog=new THREE.Fog('#060b1a',80,230);nightSky(scene,{haze:'#1d2a47'});
+ const H=hour(),S=await stage(el,{game:'football',lens:{grade:[1,1,1.02]},bg:'#060b1a',bloom:.3,exposure:.98,fov:38,hfov:30,envI:.55,env:'night',ground:'#2c4a22',...H.st});const {scene,camera}=S;scene.fog=new THREE.Fog('#060b1a',80,230);sky(scene,H,{haze:'#1d2a47'});
  const f=new THREE.Mesh(new THREE.PlaneGeometry(53.3*YD,120*YD),turfMat(turf()));f.rotation.x=-Math.PI/2;f.position.set(0,0,Z(50));f.receiveShadow=true;scene.add(f);
  const out=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshStandardMaterial({color:'#2c4a22',roughness:1}));out.rotation.x=-Math.PI/2;out.position.set(0,-.03,Z(50));scene.add(out);
- scene.add(new THREE.HemisphereLight('#a7c0ff','#14250f',.42));const key=new THREE.DirectionalLight('#fff6e4',2.5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:110});key.shadow.bias=-.0005;scene.add(key,key.target);
+ const hemi=new THREE.HemisphereLight('#a7c0ff','#14250f',.42);scene.add(hemi);const key=new THREE.DirectionalLight('#fff6e4',2.5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:110});key.shadow.bias=-.0005;scene.add(key,key.target);daylight(H,key,hemi);
  const lightAt=(x,z)=>{key.target.position.set(x,0,z);key.position.set(x+18,40,z+14)};
  // the bowl
  const tier=seatMat(90,'#1c3474'),tier2=seatMat(140,'#1c3474'),rows=[],mid=Z(50);
  for(let r=0;r<12;r++){const y=1.8+r*.95;for(const e of [-1,1]){const zc=mid+e*(63+r*1.3),a=new THREE.Mesh(new THREE.BoxGeometry(84,.95,1.3),tier);a.position.set(0,y-.47,zc);if(e>0)a.rotation.y=Math.PI;scene.add(a);rows.push({n:120,face:e>0?Math.PI:0,at:t=>new THREE.Vector3(lerp(-40,40,t),y,zc)});
    const xs=e*(32+r*1.3),b=new THREE.Mesh(new THREE.BoxGeometry(140,.95,1.3),tier2);b.rotation.y=-e*Math.PI/2;b.position.set(xs,y-.47,mid);scene.add(b);rows.push({n:150,face:-e*Math.PI/2,at:t=>new THREE.Vector3(xs,y,mid+lerp(-68,68,t))})}}
- const fans=crowd(scene,rows,{dim:.2,pal:['#1e3a8a','#f8fafc','#1e3a8a','#facc15','#1d4ed8','#dc2626','#e2e8f0']});
- const lampM=new THREE.MeshBasicMaterial({color:'#fffdf0'}),roofM=new THREE.MeshStandardMaterial({color:'#0a0f1d',roughness:.8,metalness:.3});
+ const fans=crowd(scene,rows,{dim:H.fans||.2,pal:['#1e3a8a','#f8fafc','#1e3a8a','#facc15','#1d4ed8','#dc2626','#e2e8f0']});
+ const lampM=new THREE.MeshBasicMaterial({color:H.lamp||'#fffdf0'}),roofM=new THREE.MeshStandardMaterial({color:'#0a0f1d',roughness:.8,metalness:.3});
  for(const e of [-1,1]){const r1=new THREE.Mesh(new THREE.BoxGeometry(130,.6,22),roofM);r1.position.set(0,19.6,mid+e*82);const r2=new THREE.Mesh(new THREE.BoxGeometry(22,.6,150),roofM);r2.position.set(e*51,19.6,mid);scene.add(r1,r2);
   for(let i=-8;i<=8;i++){const l=new THREE.Mesh(new THREE.BoxGeometry(2.6,.3,.5),lampM);l.position.set(i*4.8,18.9,mid+e*72);scene.add(l)}for(let i=-13;i<=13;i++){const l=new THREE.Mesh(new THREE.BoxGeometry(.5,.3,2.6),lampM);l.position.set(e*41,18.9,mid+i*4.8);scene.add(l)}
   // the boards round the field

@@ -83,7 +83,9 @@ export function mirror(S){const cam=new THREE.PerspectiveCamera(),rt=new THREE.W
 // ------------------------------------------------------------------ light
 // what shiny things see around them: a night stadium (banks of floodlights over dark stands) or an arena (rows of lights overhead)
 export function surroundings(renderer,kind,ground){const s=new THREE.Scene(),b=(c,k=1)=>new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(k),side:THREE.BackSide}),add=(g,m,x=0,y=0,z=0)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);s.add(o);return o};
- add(new THREE.SphereGeometry(50,24,16),b(kind==='arena'?'#1a2233':'#101a33'));add(new THREE.CylinderGeometry(49,49,20,32,1,true),b('#2b3347',.9),0,4,0);const f=add(new THREE.CircleGeometry(48,32),new THREE.MeshBasicMaterial({color:ground}),0,-1.7,0);f.rotation.x=-Math.PI/2;
+ if(kind==='day'||kind==='dusk'){const D=kind==='day';add(new THREE.SphereGeometry(50,24,16),b(D?'#7fa9dc':'#4a5a86',D?1.05:.8));add(new THREE.CylinderGeometry(49,49,26,32,1,true),b(D?'#dfe9f5':'#c39a90',D?1.15:.8),0,8,0);add(new THREE.CylinderGeometry(47,47,13,32,1,true),b(D?'#51617c':'#2b3350',.8),0,2,0);
+   const f=add(new THREE.CircleGeometry(48,32),new THREE.MeshBasicMaterial({color:new THREE.Color(ground).multiplyScalar(D?1.5:.9)}),0,-1.7,0);f.rotation.x=-Math.PI/2;const u=add(new THREE.CircleGeometry(D?4:6,20),new THREE.MeshBasicMaterial({color:new THREE.Color(D?'#fff3dc':'#ffd0a0').multiplyScalar(D?70:22),side:THREE.DoubleSide}),18,D?40:14,14);u.lookAt(0,0,0);const pm=new THREE.PMREMGenerator(renderer),t=pm.fromScene(s,.02).texture;pm.dispose();return t}
+  add(new THREE.SphereGeometry(50,24,16),b(kind==='arena'?'#1a2233':'#101a33'));add(new THREE.CylinderGeometry(49,49,20,32,1,true),b('#2b3347',.9),0,4,0);const f=add(new THREE.CircleGeometry(48,32),new THREE.MeshBasicMaterial({color:ground}),0,-1.7,0);f.rotation.x=-Math.PI/2;
  const lamp=(x,y,z,w,h,k)=>{const o=add(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color('#fff8ec').multiplyScalar(k),side:THREE.DoubleSide}),x,y,z);o.lookAt(0,0,0)};
  if(kind==='arena')for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)lamp(i*8,22,j*8,3.2,1.4,14);else for(let i=0;i<10;i++){const a=i/10*Math.PI*2+.3;lamp(Math.sin(a)*42,20+(i%2)*3,Math.cos(a)*42,9,3.4,18)}
  const pm=new THREE.PMREMGenerator(renderer),t=pm.fromScene(s,.02).texture;pm.dispose();return t}
@@ -100,6 +102,25 @@ vec2 g=vec2(atan(d.x,d.z)*70.,d.y*90.);float s=h1(floor(g));col+=vec3(.55,.6,.7)
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`});const s=new THREE.Mesh(new THREE.SphereGeometry(o.r||400,32,16),m);s.renderOrder=-9;scene.add(s);return s}
+// ------------------------------------------------------------------ the time of day
+// An outdoor game is played under the lights, on a sunny afternoon or as the sun goes down: hour() picks one (__bfs3dHour: for the tests). It
+// only changes how the place looks. st: what the stage is told; the rest is what sky(), daylight() and the games' own lamps read
+const HOUR={night:{k:'night'},
+ day:{k:'day',st:{bg:'#a8c4e0',env:'day',envI:.5,exposure:.86,bloom:.12},fog:['#b3c9de',150,520],hemi:['#cfe0f7','#55613d',.55],key:['#fff0d6',4.7],fans:.50,lamp:'#8d96a3',sky:['#2f6fc4','#c3dbf0','#ffffff',.9]},
+ dusk:{k:'dusk',st:{bg:'#4a4766',env:'dusk',envI:.62,exposure:.95,bloom:.28},fog:['#5d5b78',120,400],hemi:['#a9b2e0','#2f3626',.70],key:['#ffdfbd',2.9],fans:.30,lamp:'',sky:['#26356b','#d9977c','#f0a58e',.7]}};
+export const hour=()=>HOUR[window.__bfs3dHour]||HOUR[(r=>r<.4?'night':r<.76?'day':'dusk')(Math.random())];
+// the sky for that hour, the haze far off, and the two lights of the game set to it
+export function sky(scene,H,o={}){if(H.k==='night')return nightSky(scene,o);scene.fog=new THREE.Fog(...H.fog);const [a,b,c,k]=H.sky;
+ const m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{uA:{value:new THREE.Color(a)},uB:{value:new THREE.Color(b)},uC:{value:new THREE.Color(c)},uK:{value:k}},vertexShader:'varying vec3 vD;void main(){vD=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec3 vD;uniform vec3 uA,uB,uC;uniform float uK;float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n1(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
+float cl(vec2 q){return n1(q)*.5+n1(q*2.1+3.)*.26+n1(q*4.3+7.)*.15+n1(q*8.7+1.)*.09;}
+#include <common>
+void main(){vec3 d=normalize(vD);float e=max(d.y,0.);vec3 col=mix(uB,uA,1.-exp(-e*3.4));vec2 q=d.xz/(e+.22)*1.15;float c=smoothstep(.50,.78,cl(q)),lit=clamp(.62+1.6*(cl(q)-cl(q+vec2(.16,.12))),0.,1.);col=mix(col,uC*mix(.62,1.12,lit),c*uK*smoothstep(.015,.16,e));
+gl_FragColor=vec4(col+(h1(gl_FragCoord.xy)-.5)*.004,1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`});const s=new THREE.Mesh(new THREE.SphereGeometry(o.r||400,32,16),m);s.renderOrder=-9;scene.add(s);return s}
+export function daylight(H,key,hemi,fill){if(H.k==='night')return;key.color.set(H.key[0]);key.intensity=H.key[1];hemi.color.set(H.hemi[0]);hemi.groundColor.set(H.hemi[1]);hemi.intensity=H.hemi[2];if(fill)fill.intensity*=.5}
 // ------------------------------------------------------------------ the soccer ball: 12 pentagons and 20 hexagons, worked out exactly (which
 // face each point of the ball lies on), with the seams pressed in. Drawn once and wrapped round a sphere
 export function soccerBall(R,dark='#15181d'){const f=(1+Math.sqrt(5))/2,V=[];for(const a of [-1,1])for(const b of [-f,f]){V.push([0,a,b],[a,b,0],[b,0,a])}const n=v=>{const l=Math.hypot(...v);return v.map(x=>x/l)},P5=V.map(n),P6=[];

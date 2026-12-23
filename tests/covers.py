@@ -6,8 +6,8 @@ from playwright.sync_api import sync_playwright
 from PIL import Image
 S = "window.__bfs3dCur"
 # game: (address, when: a test on the stage, then seconds of game time after it)
-G = {"baseball": ("baseball&user=0&inn=9", f"{S}.state().phase=='pitch'", .5), "hoops": ("hoops&k=one&lv=2", f"{S}.t>1", 7.2), "soccer": ("soccer&k=classic&lv=3", f"{S}.t>1", 10.6), "flappy": ("flappy", f"{S}.t>1", 4.4),
-     "football": ("football&k=classic&lv=2", f"{S}.state().phase=='live'&&{S}.state().P.t>.5", .5), "hockey": ("hockey&k=classic&lv=3", f"{S}.t>3&&{S}.state().G.P.some(p=>!p.t&&p.wind>0)&&{S}.state().G.puck.z<-14&&{S}.state().G.puck.z>-24", .12), "boxing": ("boxing&lv=3", f"{S}.state().phase=='fight'", 1.6)}
+G = {"baseball": ("baseball&user=0&inn=9&hour=day", f"{S}.state().phase=='pitch'", .5), "hoops": ("hoops&k=one&lv=2", f"{S}.t>1", 7.2), "soccer": ("soccer&k=classic&lv=3&hour=dusk", f"{S}.t>1", 10.6), "flappy": ("flappy", f"{S}.t>1", 4.4),
+     "football": ("football&k=classic&lv=2&hour=day", f"{S}.state().phase=='live'&&{S}.state().P.t>.5", .5), "hockey": ("hockey&k=classic&lv=3", f"{S}.t>3&&{S}.state().G.P.some(p=>!p.t&&p.wind>0)&&{S}.state().G.puck.z<-14&&{S}.state().G.puck.z>-24", .12), "boxing": ("boxing&lv=3", f"{S}.state().phase=='fight'", 1.6)}
 sheet = "--sheet" in sys.argv; W = [a for a in sys.argv[1:] if a in G] or list(G); at = [float(a[3:]) for a in sys.argv if a.startswith("at=")]
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--use-angle=d3d11", "--ignore-gpu-blocklist"] if sys.platform == "win32" else ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])

@@ -21,10 +21,10 @@ import {Lens} from './lens.js';
 import * as M from './cloth.js';
 import * as FACE from './faces.js';
 import {broadcast} from './hud.js';
-import {crowd,seatMat,turfMat,blades,floorMat,mirror,surroundings,glare,nightSky,soccerBall,netTexture} from './venue.js';
+import {crowd,seatMat,turfMat,blades,floorMat,mirror,surroundings,glare,nightSky,hour,sky,daylight,soccerBall,netTexture} from './venue.js';
 {const k='tonemapping_pars_fragment',c=THREE.ShaderChunk[k],q=/vec3 CustomToneMapping\(\s*vec3 color\s*\)\s*\{[^}]*\}/;if(!q.test(c))console.warn('BFS arcade: tone mapping text changed');
  THREE.ShaderChunk[k]=c.replace(q,'vec3 CustomToneMapping(vec3 color){float L=dot(color,vec3(.2126,.7152,.0722));color=max(mix(vec3(L),color,1.08),vec3(0.));return AgXToneMapping(pow(color/.1,vec3(1.31))*.1);}')}
-export {crowd,seatMat,turfMat,blades,floorMat,glare,nightSky,soccerBall,netTexture};
+export {crowd,seatMat,turfMat,blades,floorMat,glare,nightSky,hour,sky,daylight,soccerBall,netTexture};
 import {RoomEnvironment} from '../vendor/three/examples/jsm/environments/RoomEnvironment.js';
 export {THREE};
 

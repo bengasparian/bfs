@@ -2,7 +2,7 @@
 // SHOOT, PASS and SKILL with the ball, TACKLE, SWITCH and SLIDE without it. On a wide screen the camera is up in the main stand, the way
 // soccer is on television; on an upright phone it is behind your own goal.
 import {clock as fixed} from './clock.js';
-import {THREE,stage,setPose,crowd,seatMat,turfMat,nightSky,glare,soccerBall,netTexture,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,clubMan} from './core.js';
+import {THREE,stage,setPose,crowd,seatMat,turfMat,hour,sky,daylight,glare,soccerBall,netTexture,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,clubMan} from './core.js';
 import {UPS} from './me.js';
 import {choose} from './modes.js';
 import * as R from './pitch.js';
@@ -24,20 +24,20 @@ function pitch(){return canvasTex(1792,2528,(c,w,h)=>{const s=w/TW,X=m=>(m+TW/2)
  const dot=(x,z)=>{c.fillStyle='rgba(255,255,255,.9)';c.beginPath();c.arc(X(x),Z(z),s*.12,0,7);c.fill()};dot(0,0);
  for(const e of [-1,1]){c.strokeRect(X(-BXW),e<0?Z(-PL):Z(PL-BOX),2*BXW*s,BOX*s);dot(0,e*(PL-SPOT));c.beginPath();c.arc(X(0),Z(e*(PL-SPOT)),3*s,e<0?.17:Math.PI+.17,e<0?Math.PI-.17:-.17);c.stroke();for(const x of [-1,1]){c.beginPath();const a=x<0?(e<0?0:-Math.PI/2):(e<0?Math.PI/2:Math.PI);c.arc(X(x*PW),Z(e*PL),.8*s,a,a+Math.PI/2);c.stroke()}}},{})}
 export async function start(el,done,hud,cfg){
- const S=await stage(el,{game:'soccer',lens:{fall:.45,grade:[.99,1.01,1]},bg:'#050a18',bloom:.3,exposure:.98,fov:30,hfov:34,envI:.55,env:'night',ground:'#2c4a22'});const {scene,camera}=S;scene.fog=new THREE.Fog('#050a18',55,150);nightSky(scene,{haze:'#1a2743'});
+ const DAY=hour(),S=await stage(el,{game:'soccer',lens:{fall:.45,grade:[.99,1.01,1]},bg:'#050a18',bloom:.3,exposure:.98,fov:30,hfov:34,envI:.55,env:'night',ground:'#2c4a22',...DAY.st});const {scene,camera}=S;scene.fog=new THREE.Fog('#050a18',55,150);sky(scene,DAY,{haze:'#1a2743'});
  const field=new THREE.Mesh(new THREE.PlaneGeometry(TW,TL),turfMat(pitch()));field.rotation.x=-Math.PI/2;field.receiveShadow=true;scene.add(field);
  const apron=new THREE.Mesh(new THREE.PlaneGeometry(220,220),new THREE.MeshStandardMaterial({color:'#2c4a22',roughness:1}));apron.rotation.x=-Math.PI/2;apron.position.y=-.03;scene.add(apron);
- scene.add(new THREE.HemisphereLight('#a5c8ff','#173312',.5));
+ const hemi=new THREE.HemisphereLight('#a5c8ff','#173312',.5);scene.add(hemi);
  const key=new THREE.DirectionalLight('#fff8e6',2.5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-17,right:17,top:17,bottom:-17,near:1,far:70});key.shadow.bias=-.0004;scene.add(key,key.target);
- const fill=new THREE.DirectionalLight('#c7d7ff',.8);fill.position.set(16,18,-6);scene.add(fill);
+ const fill=new THREE.DirectionalLight('#c7d7ff',.8);fill.position.set(16,18,-6);scene.add(fill);daylight(DAY,key,hemi,fill);
  // the stands: the far side and the far end always, and the two the camera can stand in only when it does not
- const lampM=new THREE.MeshBasicMaterial({color:'#fffdf2'}),steel=new THREE.MeshStandardMaterial({color:'#374151',metalness:.7,roughness:.4}),concrete=new THREE.MeshStandardMaterial({color:'#111827',roughness:.8}),tierL=seatMat(62,'#1c3a78'),tierW=seatMat(46,'#1c3a78'),roofM=new THREE.MeshStandardMaterial({color:'#0b1020',roughness:.7,metalness:.4});
+ const lampM=new THREE.MeshBasicMaterial({color:DAY.lamp||'#fffdf2'}),steel=new THREE.MeshStandardMaterial({color:'#374151',metalness:.7,roughness:.4}),concrete=new THREE.MeshStandardMaterial({color:'#111827',roughness:.8}),tierL=seatMat(62,'#1c3a78'),tierW=seatMat(46,'#1c3a78'),roofM=new THREE.MeshStandardMaterial({color:'#0b1020',roughness:.7,metalness:.4});
  const SX=PW+5.2,SZ=PL+6.2,FANS=[],side=(G_,ax,e,n)=>{const rows=[],L=ax==='x'?62:46;for(let r=0;r<n;r++){const y=1.9+r*.92,d=(ax==='x'?SX:SZ)+r*1.15,b=new THREE.Mesh(new THREE.BoxGeometry(L,.92,1.15),ax==='x'?tierL:tierW);if(ax==='x'){b.rotation.y=-e*Math.PI/2;b.position.set(e*d,y-.46,0)}else{if(e>0)b.rotation.y=Math.PI;b.position.set(0,y-.46,e*d)}G_.add(b);rows.push(ax==='x'?{n:108,face:-e*Math.PI/2,at:t=>V(e*d,y,lerp(-29,29,t))}:{n:80,face:e>0?Math.PI:0,at:t=>V(lerp(-21,21,t),y,e*d)})}
   const w=new THREE.Mesh(new THREE.BoxGeometry(ax==='x'?.3:46,1.5,ax==='x'?62:.3),concrete);w.position.set(ax==='x'?e*(SX-.75):0,.75,ax==='x'?0:e*(SZ-.75));G_.add(w);const top=2+n*.92+5.2,dep=n*1.15+3,rf=new THREE.Mesh(new THREE.BoxGeometry(ax==='x'?dep:50,.5,ax==='x'?66:dep),roofM);rf.position.set(ax==='x'?e*(SX+dep/2-1):0,top,ax==='x'?0:e*(SZ+dep/2-1));G_.add(rf);
   for(let i=-8;i<=8;i++){const l=new THREE.Mesh(new THREE.BoxGeometry(ax==='x'?.4:1.5,.2,ax==='x'?1.5:.4),lampM);l.position.set(ax==='x'?e*(SX-.6):i*2.7,top-.5,ax==='x'?i*3.5:e*(SZ-.6));G_.add(l)}return rows};
  const PAL=['#1d4ed8','#f8fafc','#dc2626','#1d4ed8','#facc15','#111827','#1d4ed8','#ef4444'],base=new THREE.Group(),near=new THREE.Group(),end_=new THREE.Group();scene.add(base,near,end_);
- FANS.push(crowd(base,[...side(base,'x',-1,13),...side(base,'z',-1,13)],{dim:.19,pal:PAL}),crowd(near,side(near,'x',1,10),{dim:.19,pal:PAL}),crowd(end_,side(end_,'z',1,10),{dim:.19,pal:PAL}));const fans={cheer:x=>FANS.forEach(f=>f.cheer(x)),update:(t,dt)=>FANS.forEach(f=>f.update(t,dt))};
- for(const [x,z] of [[-25,-34],[25,-34],[-25,34],[25,34]]){const m=new THREE.Mesh(new THREE.CylinderGeometry(.3,.45,30,8),steel);m.position.set(x,15,z);const p=new THREE.Mesh(new THREE.BoxGeometry(5,2.8,.4),lampM);p.position.set(x,30.5,z);p.lookAt(0,0,0);const G_=x>0?near:base;G_.add(m,p);if(x<0||z<0)glare(scene,V(x*.98,30.5,z*.98),18,.45)}
+ FANS.push(crowd(base,[...side(base,'x',-1,13),...side(base,'z',-1,13)],{dim:DAY.fans||.19,pal:PAL}),crowd(near,side(near,'x',1,10),{dim:DAY.fans||.19,pal:PAL}),crowd(end_,side(end_,'z',1,10),{dim:DAY.fans||.19,pal:PAL}));const fans={cheer:x=>FANS.forEach(f=>f.cheer(x)),update:(t,dt)=>FANS.forEach(f=>f.update(t,dt))};
+ for(const [x,z] of [[-25,-34],[25,-34],[-25,34],[25,34]]){const m=new THREE.Mesh(new THREE.CylinderGeometry(.3,.45,30,8),steel);m.position.set(x,15,z);const p=new THREE.Mesh(new THREE.BoxGeometry(5,2.8,.4),lampM);p.position.set(x,30.5,z);p.lookAt(0,0,0);const G_=x>0?near:base;G_.add(m,p);if((x<0||z<0)&&DAY.k!=='day')glare(scene,V(x*.98,30.5,z*.98),18,.45)}
  const ledT=canvasTex(2048,64,(c,w,h)=>{c.fillStyle='#030712';c.fillRect(0,0,w,h);c.fillStyle='#e8edf5';c.font='italic 900 46px "Barlow Condensed",Impact,sans-serif';c.textBaseline='middle';c.fillText('BFS SOCCER   ·   FIVE A SIDE   ·   BFS SOCCER   ·   FIVE A SIDE   ·',0,h/2+2)});ledT.wrapS=THREE.RepeatWrapping;
  const led=(L,x,z,ry,G_)=>{const t=ledT.clone();t.repeat.set(L/30,1);t.needsUpdate=true;const m=new THREE.Mesh(new THREE.BoxGeometry(L,.8,.12),new THREE.MeshBasicMaterial({map:t,color:'#b9c0cc'}));m.position.set(x,.4,z);m.rotation.y=ry;G_.add(m);return t},LED=[led(2*PL+9.2,-PW-3.6,0,Math.PI/2,base),led(2*PW+7,0,-PL-4.6,0,base),led(2*PL+9.2,PW+3.6,0,-Math.PI/2,near),led(2*PW+7,0,PL+4.6,Math.PI,end_)];
  // two goals: posts, bar, and a net that slopes back and gives where the ball hits it

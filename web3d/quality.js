@@ -5,8 +5,8 @@
 // physics (those run on clock.js).
 const FULL=[ // from the best down
  {res:1,ao:1,dof:1,bloom:1,mir:1,sh:1,crowd:1},{res:1,ao:1,dof:1,bloom:1,mir:0,sh:1,crowd:1},{res:1,ao:1,dof:0,bloom:1,mir:0,sh:1,crowd:1},{res:.86,ao:1,dof:0,bloom:1,mir:0,sh:1,crowd:.9},
- {res:.86,ao:0,dof:0,bloom:1,mir:0,sh:2,crowd:.8},{res:.75,ao:0,dof:0,bloom:0,mir:0,sh:2,crowd:.7},{res:.64,ao:0,dof:0,bloom:0,mir:0,sh:2,crowd:.6},{res:.54,ao:0,dof:0,bloom:0,mir:0,sh:3,crowd:.5}];
-const DIRECT=[{res:1,sh:1,crowd:1},{res:.85,sh:1,crowd:.9},{res:.72,sh:2,crowd:.75},{res:.6,sh:2,crowd:.6},{res:.5,sh:3,crowd:.5},{res:.42,sh:3,crowd:.4}];
+ {res:.86,ao:0,dof:0,bloom:1,mir:0,sh:2,crowd:.8},{res:.75,ao:0,dof:0,bloom:0,mir:0,sh:2,crowd:.8},{res:.64,ao:0,dof:0,bloom:0,mir:0,sh:2,crowd:.75},{res:.54,ao:0,dof:0,bloom:0,mir:0,sh:3,crowd:.7}];
+const DIRECT=[{res:1,sh:1,crowd:1},{res:.85,sh:1,crowd:.9},{res:.72,sh:2,crowd:.75},{res:.6,sh:2,crowd:.75},{res:.5,sh:3,crowd:.7},{res:.42,sh:3,crowd:.65}];
 const KEY='bfs3dl',read=()=>{try{const v=JSON.parse(localStorage.getItem(KEY));return v&&typeof v==='object'?v:{}}catch(e){return {}}};
 // what the graphics chip is called says roughly what it can do: a first guess, put right within seconds by measuring
 export const guess=(gl,low)=>{let n='';try{const e=gl.getExtension('WEBGL_debug_renderer_info');n=e?String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)):''}catch(e){}return low?1:/SwiftShader|Basic Render|llvmpipe/i.test(n)?9:/Intel(?!.*Arc)|Iris|UHD|Radeon\(TM\) (Vega|Graphics)|Mali|Adreno|PowerVR/i.test(n)?3:0};
