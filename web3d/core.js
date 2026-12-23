@@ -3,6 +3,8 @@
 // calls and tips; sound made on the fly with WebAudio; rigged athletes posed by pointing each body segment where it should go;
 // uniforms, helmets and faces worn on the skeleton; instanced crowds; levels and personal bests kept on the device.
 // Quality steps down by itself on a device that can't keep up, so phones stay smooth.
+import {bodyOf,selfContact,contacts,overlap,ballIn} from './contact.js';
+import {ragdoll,remember,step as fallStep,faults} from './ragdoll.js';
 import * as THREE from 'three';
 import {GLTFLoader} from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from '../vendor/three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -235,14 +237,14 @@ export async function stage(el,opt={}){
  let Q;try{Q=+(window.__bfs3dQ??localStorage.getItem('bfs3dq')??(low?1:2))}catch(e){Q=low?1:2}if(!(Q>=0&&Q<=2))Q=low?1:2;
  S.quality=q=>{Q=clamp(q,0,2);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,Q===2?(low?1.5:2):Q===1?(low?1.25:1.5):.8));bloom.enabled=Q===2;
   const sh=Q>0;if(renderer.shadowMap.enabled!==sh){renderer.shadowMap.enabled=sh;scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true)})}fit();try{localStorage.setItem('bfs3dq',Q)}catch(e){}};
- S.quality(Q);if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;   // one 3D game at a time; the play page stops it through this
+ S.quality(Q);if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;CREW.clear();S.clipping=()=>{const o=overlap([...CREW]);if(S.ballIs&&S.ballIs[0].visible)o.ball=ballIn([...CREW],S.ballIs[0].position,S.ballIs[1]);return o};S.apart=dt=>{const C=[...CREW],R=C.filter(a=>a.rag&&a.obj.parent);if(R.length){fallStep(R.map(a=>a.rag),dt,C.filter(a=>!a.rag&&a.obj.visible&&a._near));for(const a of R)selfContact(a)}if(!window.__noContact)contacts(C,dt);for(const a of R){a.afterContact();if(a.dyn)M.swing(a,dt)}};S.faults=()=>[...CREW].filter(a=>a.rag).map(a=>faults(a.rag));   // one 3D game at a time; the play page stops it through this
  let last=performance.now(),fr=0,ft=0,checks=0,frames=0;
  const loop=now=>{if(!S.alive)return;const raw=(now-last)/1000;last=now;let dt=Math.min(.05,raw);
   if(raw<.5){fr++;ft+=raw;if(fr>=45){const avg=ft/fr;fr=0;ft=0;if(avg>.024&&Q>0&&checks<4&&window.__bfs3dQ==null)S.quality(Q-1);checks++}}
   if(S.t>slowUntil)tsc=lerp(tsc,1,Math.min(1,dt*6));dt*=tsc;S.t+=dt;frames++;
   for(let k=window.__bfs3dFast||0;k>0&&S.alive;k--){S.t+=.025;ticks.forEach(p=>p.tick());S.onFrame&&S.onFrame(.025,S.t)}   // test hook: a whole game in a minute
   ticks.forEach(p=>p.tick());
-  try{S.onFrame&&S.onFrame(dt,S.t)}catch(err){console.error(err)}
+  try{S.onFrame&&S.onFrame(dt,S.t);S.apart(dt)}catch(err){console.error(err)}
   late.forEach(p=>p.tick());
   for(let i=conf.length-1;i>=0;i--){const c=conf[i];c.l-=dt;c.v.y-=6*dt;c.v.multiplyScalar(1-dt*.8);c.m.position.addScaledVector(c.v,dt);c.m.rotation.x+=c.r.x*dt;c.m.rotation.y+=c.r.y*dt;if(c.l<=0||c.m.position.y<0){scene.remove(c.m);c.m.material.dispose();conf.splice(i,1)}}
   // keep in frame: each game lists the points that must stay on screen (its players, the target); the view widens just enough
@@ -342,7 +344,10 @@ export async function athlete(kit={}){
   gaze(dt){const L=ath.look,G=ath._gz||(ath._gz={y:0,p:0});const H=bones.Head,N=bones.Neck;if(!H||!N)return;let y=0,p=0;if(L){H.getWorldPosition(_v1);_v1.subVectors(L,_v1);const d=Math.hypot(_v1.x,_v1.z);if(d>.3){y=Math.atan2(_v1.x,_v1.z)-obj.rotation.y;y=Math.atan2(Math.sin(y),Math.cos(y));y=Math.abs(y)>2.3?0:clamp(y,-1.15,1.15);p=clamp(Math.atan2(_v1.y,d),-.6,.7)}}
    const k=1-Math.exp(-dt*9);G.y+=(y-G.y)*k;G.p+=(p-G.p)*k;if(Math.abs(G.y)+Math.abs(G.p)<.01)return;obj.getWorldQuaternion(_ow);const rt=_v2.set(1,0,0).applyQuaternion(_ow);
    for(const [B,f] of [[N,.4],[H,.6]]){B.getWorldQuaternion(_pq);_q.setFromAxisAngle(_up,G.y*f);_q2.setFromAxisAngle(_v3.copy(rt),-G.p*f);_pq.premultiply(_q2).premultiply(_q);B.parent.getWorldQuaternion(_q2);B.quaternion.copy(_q2.invert().multiply(_pq));B.updateMatrixWorld(true)}},
-  update(dt){ath.lean(dt);mixer.update(dt);
+  // physics takes him: knocked down, tackled, knocked out (web3d/ragdoll.js). rise() gives him back to the recordings
+  fallDown(o={}){if(ath.rag)return ath.rag;ath.pose={};ath.cur={};ath.tw=0;ath._gw=0;return ragdoll(ath,o)},
+  rise(fade=.35){if(!ath.rag)return;ath.snap(fade);ath.rag=null;ath._was=ath._is=null},
+  update(dt){if(ath.rag)return;ath.lean(dt);mixer.update(dt);
    // poses blend in and out smoothly (about a tenth of a second), so every move reads as motion, not a snap
    const k=1-Math.exp(-dt*(ath.rate||16));ath.drop+=(ath.tdrop-ath.drop)*k;model.position.y=ath.lift-ath.drop;
    ath.twH=(ath.twH||0)+(((ath.pose.twH||0)*ath.tw)-(ath.twH||0))*k;ath.twC=(ath.twC||0)+(((ath.pose.twC||0)*ath.tw)-(ath.twC||0))*k;
@@ -372,7 +377,7 @@ export async function athlete(kit={}){
     ath.pose[side+'Arm']=[ua.x,ua.y,ua.z];ath.pose[side+'ForeArm']=[uf.x,uf.y,uf.z]}
    // a held bat (or stick) can follow the pose's own direction for it, blended like everything else
    if(ath.pose.bat){const w=_a.set(...ath.pose.bat).normalize();if(!ath.batDir)ath.batDir=w.clone();else ath.batDir.lerp(w,k).normalize()}
-   if(early)aimBones(ath,early,ath.mv?ease(ath.mv.w):0);else{aimBones(ath);playMove(dt)}fromSnap(dt);hands(k);feet(dt);if(ath.look||ath._gz)ath.gaze(dt);if(ath.gear.length)syncGear(ath);if(ath.dyn&&obj.visible){if(ath._gw<.01)obj.updateMatrixWorld(true);M.swing(ath,dt)}}};
+   if(early)aimBones(ath,early,ath.mv?ease(ath.mv.w):0);else{aimBones(ath);playMove(dt)}fromSnap(dt);hands(k);feet(dt);if(ath.look||ath._gz)ath.gaze(dt);if(ath.body&&obj.visible){obj.updateMatrixWorld(true);selfContact(ath);remember(ath,dt)}if(ath.gear.length)syncGear(ath);if(ath.dyn&&obj.visible){if(ath._gw<.01)obj.updateMatrixWorld(true);M.swing(ath,dt)}}};
 
  // the recorded move, laid over whatever else he is doing
  const fromSnap=dt=>{const F=ath._from;if(!F)return;F.x=Math.min(1,F.x+dt/F.fade);const u=1-ease(F.x);if(u<=0){ath._from=null;return}model.updateMatrixWorld(true);const H=bones.Hips;frame.getWorldQuaternion(_m1).invert().multiply(F.r);
@@ -381,8 +386,13 @@ export async function athlete(kit={}){
   V.w=clamp(V.w+(V.out?-1:1)*dt/V.fade,0,1);if(V.out&&V.w<=0){ath.mv=null;return}const w=ease(V.w),x=clamp(V.t,0,end)*m.fps,i=Math.min(m.n-1,Math.floor(x)),j=Math.min(m.n-1,i+1),f=x-i;const W={};
   for(let b=0;b<nb;b++){const n=moves.bones[b],B=bones[n];if(!B)continue;_m1.fromArray(m.q,(i*nb+b)*4);_m2.fromArray(m.q,(j*nb+b)*4);_m1.slerp(_m2,f).normalize();const q=(W[n]=new THREE.Quaternion()).copy(_m1).multiply(T0[n]);
    const pn=B.parent.name.replace(/^mixamorig:?/,'');_m3.copy(W[pn]||T0[pn]||frame._q0||(frame._q0=frame.getWorldQuaternion(new THREE.Quaternion()).premultiply(model.getWorldQuaternion(new THREE.Quaternion()).invert()))).invert().multiply(q);if(!V.skip||!V.skip.has(n))B.quaternion.slerp(_m3,w)}
+  if(ath.styles){const lf=V.name.endsWith('_m'),L=ath.styles[lf?V.name.slice(0,-2):V.name];if(L)styled(L,V.t-m.key/m.fps,lf,w)}
   const h=k=>lerp(m.h[i*3+k],m.h[j*3+k],f);_v1.set(h(0)*V.root,h(1),h(2)*V.root);ath.mvPos=_v1.clone();model.updateMatrixWorld(true);model.localToWorld(_v1);frame.worldToLocal(_v1);bones.Hips.position.lerp(_v1,w);
   if(!V.keepDrop)model.position.y=lerp(model.position.y,ath.lift,w);model.updateMatrixWorld(true)};
+ // one man's own way of doing a recorded move: [bone, the axis it is turned about (his own frame), how far at a moment (seconds from the
+ // key one)], turned the other way round for a left-hander
+ const swp=n=>n.startsWith('Left')?'Right'+n.slice(4):n.startsWith('Right')?'Left'+n.slice(5):n;
+ const styled=(L,t,lf,w)=>{model.updateMatrixWorld(true);obj.getWorldQuaternion(_ow);for(const [n,ax,f] of L){const a=f(t)*w;if(Math.abs(a)<.004)continue;const B=bones[lf?swp(n):n];if(!B)continue;B.getWorldQuaternion(_m1);_v2.set(ax[0],lf?-ax[1]:ax[1],lf?-ax[2]:ax[2]).applyQuaternion(_ow);_m2.setFromAxisAngle(_v2,a);_m1.premultiply(_m2);B.parent.getWorldQuaternion(_m3);B.quaternion.copy(_m3.invert().multiply(_m1));B.updateMatrixWorld(true)}};
  // the hands close round what they hold, and turn at the wrist (pose.upR / upL: where the back of the hand looks)
  const hands=k=>{for(const s of ['L','R'])ath._grip[s]+=((ath.pose['g'+s]??ath.grip[s])-ath._grip[s])*k;for(const F of FING){_m1.setFromAxisAngle(F.ax,F.a*ath._grip[F.sd]);F.b.quaternion.copy(F.base).multiply(_m1)}
   for(const s of ['L','R']){const U=ath.pose['up'+s],key='_up'+s;const tw=U?ath.tw:0;ath[key+'w']=(ath[key+'w']||0)+(tw-(ath[key+'w']||0))*k;if(U){const t=_v1.set(...U).normalize();if(!ath[key])ath[key]=t.clone();else ath[key].lerp(t,k).normalize()}if(!ath[key]||ath[key+'w']<.01)continue;
@@ -495,5 +505,11 @@ export function kit(sport,col,trim,num='',name='',b={}){const dyn=M.dress(b);con
 // how each sport builds a man: muscle, weight round the middle, neck and shoulders, limbs; a little different for everybody
 const SHAPE={basketball:[.55,0,.35,.05],soccer:[.42,0,.25,0],keeper:[.45,0,.3,.1],football:[.80,.10,.95,.35],hockey:[.6,.12,.6,.2],goalie:[.5,.12,.5,.2],baseball:[.62,.14,.6,.25],pitcher:[.5,.12,.5,.2]};
 export function shape(sport,o={}){const s=SHAPE[sport]||[.5,0,.5,0],j=k=>(Math.random()-.5)*k;return {muscle:clamp(s[0]+j(.4),0,1.2),weight:clamp(s[1]+j(.16),0,1.2),neck:clamp(s[2]+j(.3),0,1.3),limb:clamp(s[3]+j(.2),0,1),...o}}
-const MOVES={basketball:['basketball'],football:['football'],football_far:['football']};
-export function player(sport,col,trim,num='',name='',build,body){const b=shape(sport,body),k=kit(sport,col,trim,num,name,b);return athlete({...k,moves:MOVES[sport],build:build||BUILD[sport]||'base',tall:b.tall})}
+const MOVES={baseball:['baseball'],pitcher:['baseball'],basketball:['basketball'],football:['football'],football_far:['football']};
+// a left-handed fielder wears it on his right: the same mitt, reflected, and hung on the other hand
+export function swapMitt(a,left){const p=a.parts.mitt;if(!p||!p.isSkinnedMesh)return;p.userData.g??=p.geometry;if(left&&!p.userData.gm){const g=p.userData.g.clone(),bn=p.skeleton.bones.map(b=>b.name),sw=bn.map(n=>{const k=n.replace(/Left|Right/,x=>x==='Left'?'Right':'Left'),i=bn.indexOf(k);return i<0?bn.indexOf(n):i});const ps=g.attributes.position,nr=g.attributes.normal,si=g.attributes.skinIndex;for(let i=0;i<ps.count;i++){ps.setX(i,-ps.getX(i));if(nr)nr.setX(i,-nr.getX(i));for(let k=0;k<4;k++)si.setComponent(i,k,sw[si.getComponent(i,k)])}
+  if(g.index){const x=g.index.array.slice();for(let i=0;i<x.length;i+=3){const t=x[i];x[i]=x[i+1];x[i+1]=t}g.setIndex(new THREE.BufferAttribute(x,1))}p.userData.gm=g}
+ p.geometry=left?p.userData.gm:p.userData.g;for(const n in a.bones)if(/^(Left|Right)Hand(Thumb|Index|Middle|Ring|Pinky)1$/.test(n))a.bones[n].scale.setScalar(n.startsWith(left?'Right':'Left')?.01:1)}
+// everybody on the stage: core keeps them apart after each frame has been posed
+const CREW=new Set();
+export function player(sport,col,trim,num='',name='',build,body){const b=shape(sport,body),k=kit(sport,col,trim,num,name,b);return athlete({...k,moves:MOVES[sport],build:build||BUILD[sport]||'base',tall:b.tall}).then(a=>{bodyOf(a,sport,b);a.afterContact=()=>{if(a.gear.length)syncGear(a)};CREW.add(a);return a})}

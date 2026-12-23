@@ -72,7 +72,7 @@ const y=.6+r*.75,z=-3.4-r*.95;const b=new THREE.Mesh(new THREE.BoxGeometry(26,.7
  const seams=(c,w,h,col,lw)=>{c.strokeStyle=col;c.lineWidth=lw;c.beginPath();c.moveTo(0,h/2);c.lineTo(w,h/2);c.moveTo(w/4,0);c.lineTo(w/4,h);c.moveTo(3*w/4,0);c.lineTo(3*w/4,h);c.stroke();for(const x0 of [0,w/2,w]){c.beginPath();c.ellipse(x0,h/2,w*.115,h*.36,0,0,Math.PI*2);c.stroke()}};
  const bt=canvasTex(1024,512,(c,w,h)=>{c.fillStyle='#b9521f';c.fillRect(0,0,w,h);noise(c,w,h,.16,30000,'60,20,0');noise(c,w,h,.10,16000,'255,180,120');seams(c,w,h,'#17110d',9)});
  const bh=canvasTex(1024,512,(c,w,h)=>{c.fillStyle='#777';c.fillRect(0,0,w,h);for(let y=0;y<h;y+=6)for(let x=0;x<w;x+=6){c.fillStyle='#fff';c.beginPath();c.arc(x+(y/6%2)*3+Math.random(),y+Math.random(),1.9,0,7);c.fill()}seams(c,w,h,'#000',11)});
- const ball=new THREE.Mesh(new THREE.SphereGeometry(BALL_R,48,32),new THREE.MeshStandardMaterial({map:bt,bumpMap:bh,bumpScale:1.2,roughness:.62}));ball.castShadow=true;scene.add(ball);
+ const ball=new THREE.Mesh(new THREE.SphereGeometry(BALL_R,48,32),new THREE.MeshStandardMaterial({map:bt,bumpMap:bh,bumpScale:1.2,roughness:.62}));ball.castShadow=true;scene.add(ball);S.ballIs=[ball,BALL_R];
  const fireP=[];const fireM=new THREE.MeshBasicMaterial({color:'#ff7a18',transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false});
  for(let i=0;i<60;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.06,8,6),fireM.clone());m.visible=false;scene.add(m);fireP.push({m,l:0})}
  // the shooter

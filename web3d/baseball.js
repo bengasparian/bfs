@@ -4,7 +4,7 @@
 import {THREE,stage,lvD,player,kit,setPose,SND,clamp,lerp,rand,LEVELS} from './core.js';
 import {pci as pciMark} from './hud.js';
 import * as B from './ballgame.js';
-import {park,ballAndZone,hitter,onMound,REL,SET,LOAD,SWING} from './ballpark.js';
+import {pitcherStyle,hitterStyle,beatAt,park,ballAndZone,hitter,onMound,REL,SET,LOAD,SWING} from './ballpark.js';
 const {ZONE,BR,BASE,PITCH,G,MOUND}=B;const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const P2={ready:{Spine:[0,1,.42],Head:[0,1,.12],hR:[-.26,.62,.42],hL:[.24,.60,.44],eR:[-1,-.4,-.2],eL:[1,-.4,-.2],RightUpLeg:[-.28,-1,.58],RightLeg:[-.04,-1,-.44],LeftUpLeg:[.28,-1,.58],LeftLeg:[.04,-1,-.44],gR:.3},
  squat:{Spine:[0,1,.36],Head:[0,1,.1],hL:[.05,.74,.62],hR:[-.30,.46,-.02],eL:[1,-.6,0],eR:[-1,-.2,-.4],upL:[0,.4,-1],RightUpLeg:[-.62,-.10,.78],RightLeg:[.10,-1,-.34],LeftUpLeg:[.62,-.10,.78],LeftLeg:[-.10,-1,-.34],gR:.8},
@@ -67,7 +67,7 @@ export async function start(el,done,hud,cfg){
  const PACE=[['Relaxed',3.6,2.2],['Normal',2.5,1.7],['Quick',.9,1.0]];let pace=1;try{pace=clamp(+(localStorage.getItem('bfsbbpace')??1),0,2)|0}catch(e){}const PW=()=>window.__bfs3dAuto?.5:PACE[pace][1],PR=()=>window.__bfs3dAuto?1:PACE[pace][2];let lastUp='',hold=0;
  const lt=document.createElement('div');lt.className='bblt';S.ui.appendChild(lt);
  // who is coming up: his number, position, tools and his day so far
- const introBat=()=>{const b=g.half,i=g.up[b],k=b+'-'+i+'-'+g.inn+'-'+g.outs+'-'+g.hits[b];if(g.b||g.s||lastUp===k)return 0;lastUp=k;const h=T[b].hit[i],x=g.box[b][i]||{};lt.innerHTML=`<i style="background:${T[b].c1}">${E(h.no??'')}</i><div><b>${E(h.n)}</b><small>${E(h.pos)} · ${x.ab?`${x.h} for ${x.ab} today`:'first time up'}</small></div><dl><dt>CON</dt><dd>${Math.round(h.con)}</dd><dt>POW</dt><dd>${Math.round(h.pow)}</dd><dt>SPD</dt><dd>${Math.round(h.spd)}</dd></dl>`;lt.classList.add('show');clearTimeout(lt._t);lt._t=setTimeout(()=>lt.classList.remove('show'),2600);return .9};
+ const introBat=()=>{const b=g.half,i=g.up[b],k=b+'-'+i+'-'+g.inn+'-'+g.outs+'-'+g.hits[b];if(g.b||g.s||lastUp===k)return 0;lastUp=k;const h=T[b].hit[i],x=g.box[b][i]||{};lt.innerHTML=`<i style="background:${T[b].c1}">${E(h.no??'')}</i><div><b>${E(h.n)}</b><small>${E(h.pos)} · Bats ${HT.st.left?'left':'right'} · ${x.ab?`${x.h} for ${x.ab} today`:'first time up'}</small></div><dl><dt>CON</dt><dd>${Math.round(h.con)}</dd><dt>POW</dt><dd>${Math.round(h.pow)}</dd><dt>SPD</dt><dd>${Math.round(h.spd)}</dd></dl>`;lt.classList.add('show');clearTimeout(lt._t);lt._t=setTimeout(()=>lt.classList.remove('show'),2600);return .9};
  const pw=S.charge({fill:.95,label:'HOLD · LET GO IN THE GREEN'});
  const bar=document.createElement('div');bar.className='bbpick';S.ui.appendChild(bar);
  const showPicks=()=>{const P=who(1-g.half,'P');if(!typ||!P.mix.includes(typ))typ=P.mix[0];bar.innerHTML=P.mix.map((k,i)=>`<button type="button" data-k="${k}" class="${k===typ?'on':''}"><b>${PITCH[k].n}</b><small>${Math.round(B.pitchOf(P,k,B.tired(P,g.pc[1-g.half])).v)} mph${S.touch?'':` · ${i+1}`}</small></button>`).join('');bar.classList.add('show');bar.querySelectorAll('button').forEach(b=>b.onclick=e=>{e.stopPropagation();pick(b.dataset.k)})};
@@ -88,10 +88,10 @@ export async function start(el,done,hud,cfg){
  const batView=()=>camera.aspect<.9?[V(-.42,1.8,5.0),V(-.5,.9,-12)]:[V(.12,1.62,5.4),V(-.62,.92,-12)];
  // the centre-field camera every broadcast uses: a long lens, a little toward left field, so the pitcher, hitter and catcher line up
  const pitView=()=>camera.aspect<.9?[V(-2.6,8.6,-64),V(-.30,.72,0)]:[V(-4.2,7.4,-64),V(-.30,.95,0)];
- const setCam=()=>{const bv=batting(),v=bv?batView():pitView();camera.position.copy(v[0]);camLook.copy(v[1]);camera.lookAt(camLook);FL.C.a.obj.visible=ump.obj.visible=!bv;zoneL.position.z=bv?0:.22;zoneL.material.opacity=bv?.3:.7;if(bv)S.lens(camera.aspect<.9?38:26,30*(camera.aspect<.9));else S.lens(5.4,camera.aspect<.9?3.3:0);S.cut()};
+ const setCam=()=>{const bv=batting(),v=bv?batView():pitView();if(bv&&HT.st.left){v[0].x*=-1;v[1].x*=-1}camera.position.copy(v[0]);camLook.copy(v[1]);camera.lookAt(camLook);FL.C.a.obj.visible=ump.obj.visible=!bv;zoneL.position.z=bv?0:.22;zoneL.material.opacity=bv?.3:.7;if(bv)S.lens(camera.aspect<.9?38:26,30*(camera.aspect<.9));else S.lens(5.4,camera.aspect<.9?3.3:0);S.cut()};
  const kh=V(0,1.95,0);S.keep=()=>null||(phase==='play'?[]:batting()?[batter.obj.position,batter.obj.position.clone().add(kh),pitcher.obj.position,pitcher.obj.position.clone().add(kh)]:[]);
  // ---- a new batter, a new pitch
- const ready=()=>{if(g.over){finish();return}const f=1-g.half;B.arm(g,T[f],f);BZ.reset();ball.visible=false;hitF=res=pt=sw=null;fast=1;HT.stance(.35);batUp();uniforms();P0=onMound(pitcher);setField();setCam();paintBug();if(steal&&stealer()!==steal)steal=0;
+ const ready=()=>{if(g.over){finish();return}const f=1-g.half;B.arm(g,T[f],f);BZ.reset();ball.visible=false;hitF=res=pt=sw=null;fast=1;{const h=T[g.half].hit[g.up[g.half]];HT.who(hitterStyle(h.n,{left:h.bats?h.bats==='L':undefined}))}HT.stance(.35);batUp();uniforms();{const p=who(f,'P');P0=onMound(pitcher,pitcherStyle(p.n,{on:g.on.some(x=>x!=null),left:p.throws?p.throws==='L':undefined}))}setField();setCam();paintBug();if(steal&&stealer()!==steal)steal=0;
   if(cfg.save&&!demo)cfg.save(JSON.parse(JSON.stringify({...g,mem:null})));
   if(!mineNow()&&!window.__bfs3dAuto){skipHalf(true);return}showOpts();waitT=S.t;hold=introBat();
   if(batting()){phase='wait';bar.classList.remove('show');S.pad('act',{off:false,label:'SWING'});S.stick(true);ring.visible=!S.touch||S.joy.used;ring.material.color.set('#facc15');S.cursor('crosshair');cue.visible=false;if(g.b+g.s===0&&g.pc[1-g.half]<3)S.tip(S.touch?'Tap where the ball will cross the plate, or steer the marker and press SWING':'The bat goes where your mouse is. Click to swing there')}
@@ -112,6 +112,8 @@ export async function start(el,done,hud,cfg){
  // the SWING button on a phone swings level through the middle of the zone nearest the ball: easier, but never perfect
  const ballAt_=()=>{const b=pt?ballAt(pt.T):V(0,.78,0);return V(clamp(b.x*.6,-.2,.2),clamp(lerp(b.y,.78,.35),.5,1.05),0)};
  S.act2={down:()=>{if(batting()&&phase==='pitch')doSwing(toScreen(S.touch&&!S.joy.used?ballAt_():ring.position),'pow')}};S.pads([{a:'act',label:'SWING'}]);
+ // a left-handed hitter pulls the ball to right, not left
+ const lefty=c=>c&&HT.st.left?{...c,phi:-c.phi}:c;
  // ---- what a pitch led to
  const say=(big,cls,sub)=>S.call(big,cls,sub);
  const outcome=(what,look)=>{const b=g.half,mine=b===U,h=T[b].hit[g.up[b]],r=B.pitched(g,what);phase='res';waitT=S.t+.2;
@@ -132,35 +134,38 @@ export async function start(el,done,hud,cfg){
   lens_=camera.fov;holder=null;throws=res.throws.map(x=>({...x}));camK=0};
  // the camera cuts to high behind home as the ball leaves the bat (from the centre-field view that is a real cut, so it waits a beat)
  const smooth=u=>u*u*(3-2*u);
- const goTo=(f,dt,vmax,tArr)=>{const a=f.a,p=a.obj.position,dx=f.tx-p.x,dz=f.tz-p.z,d=Math.hypot(dx,dz);if(d<.12){if(f.st==='run'){f.st='there';a.play('idle',.15)}return true}let v=vmax;if(tArr!=null){const l=tArr-ptm;v=l>.02?Math.min(vmax*1.5,d/l):vmax*1.5}const s=Math.min(d,v*dt);p.x+=dx/d*s;p.z+=dz/d*s;p.y=0;if(f.st!=='run'){f.st='run';setPose(a,{},0);a.moveOut&&a.moveOut(.15);}a.stride(v);a.look=ball.position;const y=Math.atan2(dx,dz);a.obj.rotation.y+=Math.atan2(Math.sin(y-a.obj.rotation.y),Math.cos(y-a.obj.rotation.y))*Math.min(1,dt*12);return false};
- const gloveAt=(a,v)=>a.bones.LeftHandMiddle1?a.bones.LeftHandMiddle1.getWorldPosition(v||V(0,0,0)):a.obj.position;
+ const runs=(a,v)=>{if(v<2.4){if(a.mv&&!a.mv.out)a.moveOut(.15);a.stride(v)}else{a.play('idle');a.gait(v>5.4?'dash':v>3.4?'run5':'jog',v)}};
+ // how a fielder gets rid of it: a snap throw across the infield, a harder sidearm one from a middle infielder, everything he has from the outfield
+ const throwIt=(f,p,l)=>{const a=f.a,lf=p==='P'&&a.st&&a.st.left,of=/F$/.test(p);a.st0=1;a.move((of?'pitch':/^(2B|SS)$/.test(p)?'sling':p==='P'||p==='C'?'pitch':'toss')+(lf?'_m':''),{at:-l,rate:1,end:.45,root:.2,fade:.1})};
+ const goTo=(f,dt,vmax,tArr)=>{const a=f.a,p=a.obj.position,dx=f.tx-p.x,dz=f.tz-p.z,d=Math.hypot(dx,dz);if(d<.12){if(f.st==='run'){f.st='there';a.play('idle',.15);a.moveOut&&a.moveOut(.18)}return true}let v=vmax;if(tArr!=null){const l=tArr-ptm;v=l>.02?Math.min(vmax*1.5,d/l):vmax*1.5}const s=Math.min(d,v*dt);p.x+=dx/d*s;p.z+=dz/d*s;p.y=0;if(f.st!=='run'){f.st='run';setPose(a,{},0)}runs(a,v);a.look=ball.position;const y=Math.atan2(dx,dz);a.obj.rotation.y+=Math.atan2(Math.sin(y-a.obj.rotation.y),Math.cos(y-a.obj.rotation.y))*Math.min(1,dt*12);return false};
+ const gloveAt=(a,v)=>a===pitcher&&a.st.left?a.bones.RightHandMiddle1.getWorldPosition(v||V(0,0,0)):a.bones.LeftHandMiddle1?a.bones.LeftHandMiddle1.getWorldPosition(v||V(0,0,0)):a.obj.position;
  const onPlay=dt=>{ptm+=dt*fast;const F=hitF.F,R=res,t=ptm,fd=R.fielder&&FL[R.fielder];
   // the ball: in the air or on the grass, then in a glove, then thrown
   let bp=null;const cur=throws.find(x=>t>=x.t0&&t<x.t1),past=throws.filter(x=>t>=x.t1).pop();
   if(!fd||t<R.tf){const q=B.ballAt(F,t);bp=V(q[0],q[1],q[2]);if(t<1.7)BZ.add(bp)}
   else if(cur&&!cur.walk){const A=cur.A||(cur.A=ball.position.clone()),q=BASE[cur.to%4],Z=cur.Z||(cur.Z=V(q[0],1.35,q[1])),u=(t-cur.t0)/(cur.t1-cur.t0),d=A.distanceTo(Z);bp=A.clone().lerp(Z,u);bp.y+=Math.sin(u*Math.PI)*Math.min(4,d*d*.0011);if(!cur.snd){cur.snd=1;SND.swish()}}
-  else{const f=past?FL[cover[past.to]===undefined?'1B':cover[past.to]]:fd;const nx=throws.find(x=>x.t0>t);bp=nx&&nx.t0-t<.4?f.a.bones.RightHandMiddle1.getWorldPosition(V(0,0,0)):gloveAt(f.a);if(past&&!past.snd2){past.snd2=1;SND.thud()}}
+  else{const f=past?FL[cover[past.to]===undefined?'1B':cover[past.to]]:fd;const nx=throws.find(x=>x.t0>t);bp=nx&&nx.t0-t<.4?f.a.bones[f===FL.P&&pitcher.st.left?'LeftHandMiddle1':'RightHandMiddle1'].getWorldPosition(V(0,0,0)):gloveAt(f.a);if(past&&!past.snd2){past.snd2=1;SND.thud()}}
   ball.position.copy(bp);ball.rotation.x+=dt*30;
   // the fielders
   for(const p in FL){const f=FL[p],a=f.a;if(f===fd){
     if(t<R.tf){const re=.3;if(t>re){const there=goTo(f,dt*fast,7.6,R.tf-.04);if(there&&f.st!=='wait'){f.st='wait';face(a,0,0)}}
      // the last moment: down for a grounder, up for a fly, full stretch for one he can barely reach
-     const l=R.tf-t;if(l<.24&&!f.done){f.done=true;const y=B.ballAt(F,R.tf)[1];if(R.dive){a.play('idle',.1);setPose(a,'dive',1);f.dv=1}else setPose(a,y<.7?P2.scoop:y>1.6?P2.reach:P2.chest,1);if(!R.dive)face(a,0,0)}if(f.dv){f.dv=2;a.obj.rotation.x=lerp(a.obj.rotation.x,1.35,Math.min(1,dt*14))}}
-    else{const nx=throws[0];if(f.dv&&t>R.tf+.45){a.obj.rotation.x=lerp(a.obj.rotation.x,0,Math.min(1,dt*9));if(t>R.tf+.7)f.dv=0}
+     const l=R.tf-t;if(R.dive&&l<.34&&!f.done){f.done=true;f.dv=1;a.play('idle',.1);setPose(a,{},0);a.move('divef',{at:-l-.05,rate:1,root:0,hold:true,fade:.1})}else if(l<.24&&!f.done){f.done=true;const y=B.ballAt(F,R.tf)[1];a.play('idle',.1);a.moveOut(.1);setPose(a,y<.7?P2.scoop:y>1.6?P2.reach:P2.chest,1);face(a,0,0)}}
+    else{const nx=throws[0];if(f.dv&&t>R.tf+.45){f.dv=0;a.moveOut(.4);setPose(a,P2.scoop,1)}
      if(nx&&nx.walk&&t>R.tf+.15){const q=BASE[1];f.tx=q[0];f.tz=q[1];goTo(f,dt*fast,6.8,nx.t1)}
-     else if(nx&&!f.thr&&t>nx.t0-.42){f.thr=1;a.obj.rotation.x=0;const q=BASE[nx.to%4];a.play('idle',.1);face(a,q[0],q[1]);setPose(a,{gR:.7},1);a.move('pitch',{at:-.40,rate:1,end:.45,root:.25,fade:.12})}}}
+     else if(nx&&!f.thr&&t>nx.t0-.42){f.thr=1;a.obj.rotation.x=0;const q=BASE[nx.to%4];a.play('idle',.1);face(a,q[0],q[1]);setPose(a,{gR:.7},1);throwIt(f,p,.40)}}}
    else{const c=throws.find(x=>cover[x.to]===p),cn=c&&throws[throws.indexOf(c)+1];const there=goTo(f,dt*fast,p==='P'?5.6:6.6);
-    if(cn&&t>c.t1&&!f.thr&&t>cn.t0-.3){f.thr=1;const q=BASE[cn.to%4];face(a,q[0],q[1]);a.move('pitch',{at:-.30,rate:1,end:.45,root:.2,fade:.1})}
-    else if(there&&!f.done){f.done=true;face(a,...(c?c.from:[ball.position.x,ball.position.z]));setPose(a,P2.ready,1)}
+    if(cn&&t>c.t1&&!f.thr&&t>cn.t0-.3){f.thr=1;const q=BASE[cn.to%4];face(a,q[0],q[1]);throwIt(f,p,.30)}
+    else if(there&&!f.done){f.done=true;a.moveOut(.15);face(a,...(c?c.from:[ball.position.x,ball.position.z]));setPose(a,P2.ready,1)}
     if(c&&there&&t>c.t0&&!f.st2){f.st2=1;setPose(a,c.to===1?P2.stretch:P2.chest,1)}}}
   // the runners
   for(const r of R.who){if(!r)continue;const a=r.k?RN[r.k]:batter;if(r.k===0&&t<.62){HT.bt=Math.min(.72,HT.bt+dt*fast);HT.put();continue}if(r.k===0&&!r.go){r.go=1;HT.drop();batter.snap(.25);batter.mv=null;setPose(batter,{},0);batter.rate=12}
-   const sg=r.segs.find(s=>t<s.t1)||r.segs[r.segs.length-1];if(!sg){continue}const st=r.k===0&&sg.a===0?Math.max(sg.t0,.62):sg.t0;const u=clamp((t-st)/(sg.t1-st),0,1);const A=r.k===0&&sg.a===0?[-1.0,.1]:sg===r.segs[0]&&r.k?(r.A||(r.A=[a.obj.position.x,a.obj.position.z])):BASE[sg.a%4],N=BASE[sg.b%4];
+   const sg=r.segs.find(s=>t<s.t1)||r.segs[r.segs.length-1];if(!sg){continue}const st=r.k===0&&sg.a===0?Math.max(sg.t0,.62):sg.t0;const u=clamp((t-st)/(sg.t1-st),0,1);const A=r.k===0&&sg.a===0?[HT.st.left?1.0:-1.0,.1]:sg===r.segs[0]&&r.k?(r.A||(r.A=[a.obj.position.x,a.obj.position.z])):BASE[sg.a%4],N=BASE[sg.b%4];
    if(r.gone){continue}const lx=lerp(A[0],N[0],u),lz=lerp(A[1],N[1],u),mid=[(A[0]+N[0])/2,(A[1]+N[1])/2],cx=mid[0],cz=mid[1]+19.4,cl=Math.hypot(cx,cz)||1,bow=r.segs.length>1?Math.sin(u*Math.PI)*1.6:0;a.obj.position.set(lx+cx/cl*bow,0,lz+cz/cl*bow);
-   if(u>0&&u<1){if(!r.run){r.run=1;setPose(a,{},0);}a.stride(r.spd*(R.kind==='HR'?.62:1));face(a,N[0]+(N[0]-A[0])*.01+cx/cl*bow,N[1]+(N[1]-A[1])*.01+cz/cl*bow);
+   if(u>0&&u<1){if(!r.run){r.run=1;setPose(a,{},0);}if(!r.sl)runs(a,r.spd*(R.kind==='HR'?.5:1));face(a,N[0]+(N[0]-A[0])*.01+cx/cl*bow,N[1]+(N[1]-A[1])*.01+cz/cl*bow);
     // he slides when the throw is coming to his base
-    const near=(sg.t1-t)<.42&&sg===r.segs[r.segs.length-1]&&sg.b!==1&&throws.some(x=>x.to===sg.b);if(near&&!r.sl){r.sl=1;setPose(a,P2.slide,1);a.play('idle',.1);a.rate=14}}
-   else if(u>=1&&r.run&&sg===r.segs[r.segs.length-1]){r.run=0;a.play('idle',.2);if(!r.sl)setPose(a,'stand',1);if(sg.b===4||r.out!=null&&t>r.out+.6)r.off=t}
+    const near=(sg.t1-t)<.42&&sg===r.segs[r.segs.length-1]&&sg.b!==1&&throws.some(x=>x.to===sg.b);if(near&&!r.sl){r.sl=1;a.moveOut(.1);setPose(a,P2.slide,1);a.play('idle',.1);a.rate=14}}
+   else if(u>=1&&r.run&&sg===r.segs[r.segs.length-1]){r.run=0;a.moveOut(.2);a.play('idle',.2);if(!r.sl)setPose(a,'stand',1);if(sg.b===4||r.out!=null&&t>r.out+.6)r.off=t}
    if(r.off&&t>r.off+.7&&r.k){a.obj.visible=false;r.gone=1}}
   // the camera: up behind home, then in on the ball
   camK=Math.min(1,camK+dt*fast*1.5);const bx=ball.position.x,bz=ball.position.z,deep=clamp(-bz/60,0,1),H=R.kind==='HR';
@@ -197,15 +202,15 @@ export async function start(el,done,hud,cfg){
   if(phase==='wait'&&!sw&&!window.__bfs3dAuto){const u=clamp((t-waitT-.35)/1.1,0,1);HT.bt=SET+Math.sin(u*Math.PI)*.24;HT.put()}   // he times one up while the pitcher gets the sign
   if(phase==='pitch'&&batting()&&pt&&!sw&&LV<=2&&pt.t>-.1){const l=pt.T-SWING-pt.t,k=clamp(l/.55,0,1);cue.visible=ring.visible&&l>-.12;cue.position.copy(ring.position);cue.scale.setScalar(1+k*2.4);cue.material.opacity=.85*(1-k*.75);cue.material.color.set(Math.abs(l)<.05?'#4ade80':'#f8fafc')}else cue.visible=false;
   if(phase!=='play'){if(sw){sw.t+=dt;HT.bt=sw.t<SWING?lerp(sw.b0,0,sw.t/SWING):Math.min(.72,HT.bt+dt)}else if(phase==='pitch'&&pt)HT.bt=clamp(pt.t-pt.T,SET,LOAD);else HT.bt=Math.max(SET,HT.bt-dt*.7);HT.put()}
-  if(phase==='pitch'&&pt){pt.t+=dt;if(pitcher.mv)pitcher.mv.t=Math.max(0,pitcher.mv.m.key/pitcher.mv.m.fps+pt.t+REL);
-   if(pt.t<0){ball.visible=pt.t>-.62;pitcher.bones.RightHandMiddle1.getWorldPosition(ball.position)}
+  if(phase==='pitch'&&pt){pt.t+=dt;if(pitcher.mv)pitcher.mv.t=Math.max(0,pitcher.mv.m.key/pitcher.mv.m.fps+beatAt(pitcher.st,pt.t+REL));
+   if(pt.t<0){ball.visible=pt.t>-.62;pitcher.bones[pitcher.st&&pitcher.st.left?'LeftHandMiddle1':'RightHandMiddle1'].getWorldPosition(ball.position)}
    else{if(!pt.thrown){pt.thrown=true;ball.visible=true;SND.tone(160,.06,.15);if(!batting()){spot.position.set(pt.x,pt.y,.22)}}
     ball.position.copy(ballAt(Math.min(pt.t,pt.T+.12)));ball.rotation.x+=dt*40;
     if(!batting()&&!pt.f){pt.f=1;const b=g.half,h=T[b].hit[g.up[b]],a=lvlAdj();const o=B.face(g,who(1-b,'P'),Object.assign({},pt.p,{x:pt.x,y:pt.y}),{...h,con:clamp(h.con+a,5,99),pow:clamp(h.pow+a*.5,5,99)},{},mem);pt.o=o;if(o.swing||window.__bfs3dHit){const e=o.s?o.s.e:0;sw={t:0,at:pt.T+clamp(e,-.09,.09),cpu:1,b0:0,wait:1}}}
     if(batting()&&window.__bfs3dAuto&&!pt.f){pt.f=1;const b=g.half,h=T[b].hit[g.up[b]];pt.o=B.face(g,who(1-b,'P'),Object.assign({},pt.p,{x:pt.x,y:pt.y}),h,{},mem);if(window.__bfs3dHit)sw={t:0,at:pt.T,b0:HT.bt,cpu:1,wait:1};else if(pt.o.swing)sw={t:0,at:pt.T+clamp(pt.o.s.e,-.09,.09),cpu:1,wait:1}}
     if(sw&&sw.cpu&&sw.wait){sw.t=0;if(pt.t>=sw.at-SWING){sw.wait=0;sw.b0=HT.bt=LOAD;HT.swinging=true;HT.aim(ballAt(pt.T));SND.swish()}else HT.bt=clamp(pt.t-pt.T,SET,LOAD)}
     if(sw&&!sw.done&&!sw.wait&&pt.t>=sw.at){sw.done=true;const b=g.half,h=T[b].hit[g.up[b]];let c;
-     /* test hook */if(window.__bfs3dHit)c=window.__bfs3dHit;else if(sw.cpu)c=pt.o.hit||pt.o.tip||null;else{const e=sw.at-pt.T;c=B.contact(e,sw.dx,sw.dy,h,sw.m,1-D);const ms=Math.round(Math.abs(e)*1000),tq=Math.abs(e)<.022?'PERFECT TIMING':Math.abs(e)<.055?'ON TIME':e<0?'EARLY':'LATE';
+     /* test hook */if(window.__bfs3dHit)c=window.__bfs3dHit;else if(sw.cpu)c=lefty(pt.o.hit||pt.o.tip||null);else{const e=sw.at-pt.T;c=lefty(B.contact(e,HT.st.left?-sw.dx:sw.dx,sw.dy,h,sw.m,1-D));const ms=Math.round(Math.abs(e)*1000),tq=Math.abs(e)<.022?'PERFECT TIMING':Math.abs(e)<.055?'ON TIME':e<0?'EARLY':'LATE';
       S.read([['Timing',Math.abs(e)<.022?'Perfect':`${ms} ms ${e<0?'early':'late'}`,Math.abs(e)<.055?'good':c?'ok':'bad'],['Contact',!c?'Missed':c.foul?'Fouled':c.sq>.86?'Barreled':c.sq>.55?'Solid':'Weak',!c?'bad':c.foul||c.sq<=.55?'ok':'good'],['Pitch',`${PITCH[pt.type].n}${pt.inZ?'':', a ball'}`],...(c&&!c.foul?[['Exit velocity',`${Math.round(c.ev)} mph`,c.ev>=100?'good':''],['Launch angle',`${Math.round(c.la)}°`,c.la>=8&&c.la<=32?'good':'']]:[])],{title:'Swing',bar:e/.13,ms:3800});
       S.grade(!c?(Math.hypot(sw.dx,sw.dy)>.8?(sw.dy>0?'UNDER IT':'OVER IT'):e<0?'WAY EARLY':'WAY LATE'):c.foul?'JUST A PIECE':c.sq>.86?'BARRELED!':tq,!c?'bad':c.foul?'ok':c.sq>.86?'perfect':c.sq>.55?'good':'ok',c&&!c.foul?`${c.ev} mph off the bat · ${c.la}°`:`${e<0?'Early':'Late'} by ${ms} ms${pt.inZ?'':' · out of the zone'}`);mem.v=pt.p.v;mem.run=mem.type===pt.type?(mem.run||1)+1:1;mem.type=pt.type}
      if(c&&!c.foul){beginPlay(c);if(!batting())f_cut=false}else if(c&&c.foul){SND.crack();const F=B.flight(c.ev,c.la,c.phi,[pt.x,pt.y,0]);pt.foul={F,t:0}}
@@ -221,7 +226,7 @@ export async function start(el,done,hud,cfg){
   setTimeout(()=>{S.stop();const run=g.score[U],k=g.len>=9?1:g.len>=5?.75:.5,raw=Math.min(100,(won?55:15)+Math.min(24,run*4)+Math.min(21,Math.max(0,8-g.score[1-U])*3));done(S.pay(LV,Math.round(raw*k)),`${won?'Won':'Lost'} ${Math.max(...g.score)}-${Math.min(...g.score)}${g.inn>g.len?` in ${g.inn} innings`:''}.`,g)},2200)};
  const stop0=S.stop;S.stop=()=>{removeEventListener('keydown',kd);stop0()};
  const how=[S.touch?'At bat: tap where the ball crosses the plate, right as it gets there. Let balls go: four of them is a walk.':'At bat: the bat goes where your mouse is. Click as the ball reaches the plate. Let balls go: four of them is a walk.','On the mound: pick a pitch, drag the target, hold PITCH and let go in the green. Mix speeds: a hitter who has just seen it will crush it.','Your fielders and runners play it out by real rules and real speeds. Tap during a play to speed it up.'],keys=[['Mouse','aim the bat, click to swing'],['Space','swing, or hold to pitch'],['Shift','power swing'],['← → ↑ ↓','aim the bat or the pitch'],['1 2 3 4','pick a pitch'],['E','swing type']];
- S.state=()=>({phase,g,res,pt,sw,ring:ring.position,cross:()=>ballAt(pt.T)});uniforms();batUp();setField();setCam();paintBug();
+ S.crew={pitcher,batter,HT,onMound,FL};S.state=()=>({phase,g,res,pt,sw,ring:ring.position,cross:()=>ballAt(pt.T)});uniforms();batUp();setField();setCam();paintBug();
  if(cfg.level&&!cfg.first){LV=cfg.level}else LV=await S.intro({id:'bb',sport:'Baseball',title:demo?'BFS Baseball':`${T[0].n} at ${T[1].n}`,how,keys,note:`${g.len} innings, played by the real rules.`,ramp:['Pitches come at 60% of game speed, you get your widest swing window, and rival hitters are at their weakest.','70% of game speed, and their pitcher throws everything he has instead of leaning on two pitches.','80% of game speed, a tighter swing window, and rival hitters close to their real ratings.','90% of game speed. Rival hitters play to their ratings and the green on the mound is small.','Full game speed, the smallest windows, and rival hitters a little better than their ratings.']});D=lvD(LV);
  if(!demo&&!cfg.g&&!window.__bfs3dAuto){change(1)}else ready();
  return {stop:()=>S.stop()}}

@@ -93,6 +93,13 @@ SPORTS=dict(
   pullup=dict(f='06_14',a=54,b=132,key=95,turn='c'),
   jumper2=dict(f='06_15',a=61,b=138,key=114,turn='c'),
   setshot=dict(f='124_03',a=128,b=215,key=169,turn='c')),
+ baseball=dict(
+  dash=dict(f='143_01',a=1,b=33,turn='v',loop=(26,30,3)),
+  jog=dict(f='02_03',a=1,b=60,turn='v',loop=(24,38,14)),
+  run5=dict(f='16_46',a=1,b=46,turn='v',loop=(24,30,16)),
+  divef=dict(f='90_16',a=112,b=172,key=149,turn='t'),
+  toss=dict(f='141_11',a=78,b=126,key=105,turn='to:RightHand',tk=108),
+  sling=dict(f='79_91',a=58,b=112,key=84,turn='to:RightHand',tk=90)),
  football=dict(
   dash=dict(f='143_01',a=1,b=33,turn='v',loop=(26,30,3)),       # flat out
   spinr=dict(f='78_17',a=1,b=54,key=20,turn='v'),

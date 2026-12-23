@@ -7,7 +7,7 @@ import {THREE,stage,lvD,player,setPose,SND,clamp,lerp,rand} from './core.js';
 import {pci as pciMark} from './hud.js';
 import {choose,goalBar,weather} from './modes.js';
 import {FT,fence,BR,ZONE} from './ballgame.js';
-import {park,ballAndZone,hitter,onMound,REL,SET,LOAD,SWING} from './ballpark.js';
+import {pitcherStyle,hitterStyle,park,ballAndZone,hitter,onMound,REL,SET,LOAD,SWING} from './ballpark.js';
 const G=9.81,KD=.0056,KL=.0012;
 const HRS=v=>`${v} homer${v===1?'':'s'}`,FEET=v=>`${v.toLocaleString('en-US')} feet`;
 // the career. n: pitches; mph: how much faster or slower than usual; types: which pitches he throws (0 fastball, 1 changeup, 2 curveball,
@@ -31,9 +31,9 @@ export async function start(el,done,hud,cfg){
  const S=await stage(el,{lens:{grade:[1.03,1,.97]},bg:'#02040c',bloom:.38,exposure:1.02,fov:38,hfov:30,envI:.6,env:'night',ground:'#4a3a28'});const {scene,camera}=S;scene.fog=new THREE.Fog('#02040c',90,260);
  const {fans}=park(S,{board:(c,w,h)=>{const g=c.createLinearGradient(0,0,w,0);g.addColorStop(0,'#ff4fd8');g.addColorStop(1,'#22d3ee');c.fillStyle=g;c.font='italic 900 150px "Barlow Condensed",Impact,sans-serif';c.textAlign='center';c.fillText('BFS',w/2,190);c.font='900 92px "Barlow Condensed",Impact,sans-serif';c.fillStyle='#f8fafc';c.fillText('HOME RUN DERBY',w/2,330);}});
  const {ball,trail,add:trailAdd,reset:trailReset}=ballAndZone(scene);
- const pitcher=await player('pitcher','#b91c1c','#f8fafc',Math.floor(rand(11,59)));scene.add(pitcher.obj);const P0=onMound(pitcher);
+ const pitcher=await player('pitcher','#b91c1c','#f8fafc',Math.floor(rand(11,59)));scene.add(pitcher.obj);const PST={...pitcherStyle('derby'+Math.floor(rand(0,1e6))),beat:'even'},PMV=PST.left?'pitch_m':'pitch',PH=PST.left?'LeftHandMiddle1':'RightHandMiddle1',P0=onMound(pitcher,PST);
  const _kh=new THREE.Vector3(0,1.95,0),_kp=a=>[a.obj.position,a.obj.position.clone().add(_kh)];S.keep=()=>hit&&hit.t>.15?[]:[].concat(_kp(batter),_kp(pitcher)).filter(Boolean);   // keep the players on screen
- const batter=await player('baseball','#1d4ed8','#f8fafc',27,'BFS');scene.add(batter.obj);const HT=hitter(S,batter);HT.stance(0);
+ const batter=await player('baseball','#1d4ed8','#f8fafc',27,'BFS');scene.add(batter.obj);const HT=hitter(S,batter);HT.who(hitterStyle('derby'+Math.floor(rand(0,1e6)),{left:false}));HT.stance(0);
  let LV=1,D=0,GM={k:'classic',rand,rnd:Math.random,up:()=>0,round(){},say(){}},EVT=null,N=10,wx=null,goal=()=>{},outs=0,round=0,feet=0,zoneHR=0,rhr=0,n=0,hrs=0,pts=0,streak=0,longest=0,phase='intro',pitch=null,swing=null,hit=null,resT=0,res=null,takes=0,took=0,gold=false,waitT=0;
  const CL=()=>GM.k==='classic',val=()=>EVT&&EVT.kind==='ft'?feet:EVT&&EVT.zone!=null?zoneHR:hrs;
  const bug=()=>{const l=GM.k==='bracket'?`ROUND ${round+1}: ${rhr} vs ${RIV[round][0].toUpperCase()} ${RIV[round][1]}`:GM.k==='outs'?`${7-outs} OUT${outs===6?'':'S'} LEFT`:`PITCH ${Math.min(n+1,N)} OF ${N}${gold?' · GOLDEN BALL':''}`;
@@ -84,7 +84,8 @@ camHome();
   S.grade(cq==='BARRELED'?'BARRELED!':tq,cq==='BARRELED'||(sq>.85&&Math.abs(e)<.025)?'perfect':sq>.55?'good':'ok',`${cq==='BARRELED'?tq.toLowerCase():cq.toLowerCase()} · ${ev} mph off the bat`);
   hit=fly(ev,la,phi,pb);hit.ft=Math.round(project(ev,la,phi,pb));say(ev,la,hit.ft);ball.visible=true;trailReset();SND.crack();S.shake(.05);
   if(sq>.8&&la>18&&la<40)S.slowmo(.35,.5);return true};
- const stance=()=>{HT.stance(.4);pitcher.move('pitch',{at:-1.3,rate:0,hold:true,fade:.5})};
+ const stance=()=>{HT.stance(.4);pitcher.move(PMV,{at:-1.3,rate:0,hold:true,fade:.5})};
+ S.state=()=>({phase,n,outs,hrs,res,swing,t:pitch&&pitch.t,T:pitch&&pitch.T,hit:hit&&hit.t});
  const nextPitch=()=>{n++;hit=null;pitch=null;bug();if(over()){finish();return}phase='wait';waitT=S.t;ball.visible=false;stance();swing=null;pitch=null;camHome();trail.visible=false};
  S.focus=()=>hit?0:camera.position.z+24;
  S.onFrame=(dt,t)=>{if(wx)wx.tick(dt);
@@ -98,7 +99,7 @@ camHome();
   if(phase==='wait'&&t-waitT>(window.__bfs3dAuto?.9:1.9)){phase='pitch';newPitch()}
   if(phase==='pitch'&&pitch){pitch.t+=dt;
    if(pitcher.mv)pitcher.mv.t=Math.max(0,pitcher.mv.m.key/pitcher.mv.m.fps+pitch.t+REL);
-   if(pitch.t<0){ball.visible=pitch.t>-.62;pitcher.bones.RightHandMiddle1.getWorldPosition(ball.position)}   // in his hand until he lets it go
+   if(pitch.t<0){ball.visible=pitch.t>-.62;pitcher.bones[PH].getWorldPosition(ball.position)}   // in his hand until he lets it go
    if(window.__bfs3dAuto&&!swing&&pitch.t>=pitch.T-SWING-dt*.5){const sc=toScreen(ballAt(pitch.T));doSwing({x:sc.x,y:sc.y,h:sc.h})}   // test hook
    if(pitch.t>=0){if(!pitch.thrown){pitch.thrown=true;ball.visible=true;SND.tone(160,.06,.15)}
     if(!hit){ball.position.copy(ballAt(Math.min(pitch.t,pitch.T+.25)));ball.rotation.x+=dt*40}
@@ -124,7 +125,7 @@ camHome();
      else if(hit.wall)result('out','OFF THE WALL',`${stat}. Inches short`);
      else{const need=Math.round(fence(clamp(hit.phi,-45,45))/FT),short_=Math.max(0,need-hit.ft);
       result('out',hit.ev<88?'WEAK CONTACT':'CAUGHT AT THE TRACK',`Fair, but ${short_} ft short of the ${need} ft wall · ${hit.ev} mph · ${hit.la}°${hit.ev<103?'. Square it up: time it better':''}`)}}}}
-  if(res&&t-resT>(res==='hr'?2.6:res==='ball'?1.1:1.6)){const was=res;res=null;if(was!=='hr'&&was!=='ball')outs++;if(was==='ball'){phase='wait';waitT=t;ball.visible=false;pitch=null;swing=null;pitcher.move('pitch',{at:-1.3,rate:0,hold:true,fade:.5});return}if(S.again(was!=='hr'))n--;nextPitch()}};
+  if(res&&t-resT>(res==='hr'?2.6:res==='ball'?1.1:1.6)){const was=res;res=null;if(was!=='hr'&&was!=='ball')outs++;if(was==='ball'){phase='wait';waitT=t;ball.visible=false;pitch=null;swing=null;pitcher.move(PMV,{at:-1.3,rate:0,hold:true,fade:.5});return}if(S.again(was!=='hr'))n--;nextPitch()}};
  // the bracket: six outs a round, like the derbies of old; beat the other hitter's number and you move on
  const over=()=>{if(GM.k==='outs')return outs>=7;if(GM.k!=='bracket')return n>=N;if(rhr>RIV[round][1]){round++;if(round>=RIV.length)return true;S.call('YOU MOVE ON','gold',`Round ${round+1}: ${RIV[round][0]} hit ${RIV[round][1]}`);SND.cheer(1.3);rhr=0;outs=0;D=Math.min(1,GM.D+round*.12);bug();return false}return outs>=6};
  const finish=()=>{phase='done';setTimeout(()=>{GM.finish(CL()?Math.min(GM.on?200:100,pts):GM.k==='bracket'?round:val(),GM.k==='bracket'?(round>=RIV.length?`You beat all ${RIV.length} and won the derby with ${hrs} homers.`:`${RIV[round][0]} hit ${RIV[round][1]}; you had ${rhr}.`):`${hrs} home run${hrs===1?'':'s'}${longest?`, longest ${longest} ft`:''}.`)},900)};

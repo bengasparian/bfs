@@ -56,7 +56,7 @@ export async function start(el,done,hud,cfg){
  const roof=new THREE.Mesh(new THREE.PlaneGeometry(GW,2),nm);roof.rotation.x=Math.PI/2;roof.position.set(0,GH,-1);scene.add(roof);
  for(const sx of [-1,1]){const sd=new THREE.Mesh(new THREE.PlaneGeometry(2,GH),nm);sd.rotation.y=Math.PI/2;sd.position.set(sx*GW/2,GH/2,-1);scene.add(sd)}
  let bulge=null;
- const ball=soccerBall(BR);scene.add(ball);
+ const ball=soccerBall(BR);scene.add(ball);S.ballIs=[ball,BR];
  let keeper=await player('keeper','#15803d','#0b0f19',1);scene.add(keeper.obj);keeper.play('idle');const kpos=new THREE.Vector3(0,0,.35);   // kpos: where the keeper is as far as the save is concerned
  const _kh=new THREE.Vector3(0,1.95,0),_kp=a=>[a.obj.position,a.obj.position.clone().add(_kh)];S.keep=()=>[].concat(_kp(kicker),_kp(keeper)).filter(Boolean);   // keep the players on screen
  let kicker=await player('soccer','#1d4ed8','#f8fafc',10,'BFS');scene.add(kicker.obj);let kk=kicking(kicker);
