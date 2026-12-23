@@ -24,7 +24,7 @@ def run(b,g,mode):
         give(0);down('act2');pg.wait_for_timeout(100);up('act2')
         try:pg.wait_for_function(f"{G}.{B}.by!=={G}.P[{G}.me]||{G}.{B}.t<1&&!{G}.{B}.by",timeout=5000);got.append('PASS')
         except Exception:pass
-        pg.wait_for_function(f"{G}.phase=='live'",timeout=40000);give(-12 if g=='soccer' else -18);n=pg.evaluate(f"{G}.sh[0]");down();pg.wait_for_timeout(350);pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png');up()
+        pg.wait_for_function(f"{G}.phase=='live'",timeout=40000);give(-12 if g=='soccer' else -18);n=pg.evaluate(f"{G}.sh[0]");down();ch(.6);up();pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png')      # let go in the green: a picture taken during the hold can last seconds, and an overcooked shot goes over the net
         try:pg.wait_for_function(f"{G}.sh[0]>{n}",timeout=60000);got.append('SHOT')
         except Exception:pass
         ok=not er and len(got)==2;print('OK ' if ok else 'BAD',g,mode,got,er[:2],flush=True);cx.close();return ok
