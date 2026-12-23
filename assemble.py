@@ -133,9 +133,10 @@ if not LOCAL:
     keep = {f for b in builds for f in b}
     for f in os.listdir("."):
         if re.fullmatch(r"bfs(-[a-z]+)?\.[0-9a-f]{10}\.(js|css)", f) and f not in keep: os.remove(f)
-t = t[:m.start()] + f'<script src="{NAME["brain"]}"></script><script src="{NAME["main"]}"></script><script src="{NAME["social"]}">' + t[m.end():]
+t = t[:m.start()] + f'<script src="{NAME["main"]}"></script><script src="{NAME["social"]}">' + t[m.end():]
 t = t.replace("__SPORTS_JS__", NAME["sports"])
-head = "".join(f'<link rel="preload" as="script" href="{NAME[k]}">' for k in ("sports", "brain", "main", "social")) + f'<link rel="stylesheet" href="{NAME["css"]}">'
+# (the headlines are asked for at once, so they are there when the scripts are)
+head = f'<script>window.BFSBRAINSRC="{NAME["brain"]}"</script>' + '<script>window.BFSPRE={stories_head:fetch("data/stories_head.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).catch(()=>null)}</script>' + "".join(f'<link rel="preload" as="script" href="{NAME[k]}">' for k in ("sports", "main", "social")) + f'<link rel="stylesheet" href="{NAME["css"]}">'
 out = "local.html" if LOCAL else "index.html"
 open(out, "w").write(t.replace("<!--__ADS__-->", "").replace("__HEADFILES__", head).replace("__DATA__", data))
 print(out, "written:", os.path.getsize(out) // 1024, "KB, with", ", ".join(f"{f} ({os.path.getsize(f) // 1024} KB)" for f in now))

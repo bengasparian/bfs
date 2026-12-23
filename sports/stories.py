@@ -5,7 +5,8 @@ data/{sport}_fantasy.json, data/mma.json, data/boxing.json); the words are chose
 Kinds: power rankings, streak checks (is a hot or cold run real, or luck?), the luck report (point differential vs
 record), upsets, game previews, player form (hot and cold), BFS vs the polls (college), fight previews and recaps (UFC),
 belt tracker (boxing).
-    python -m sports.stories        -> data/stories.json (newest first; older stories kept 45 days)
+    python -m sports.stories        -> data/stories.json (newest first; older stories kept 45 days), data/stories_head.json (what the lists show)
+python -m sports.stories heads  -> only the second one, from the first
 """
 import os, sys, re, json, math, datetime
 import numpy as np, pandas as pd
@@ -800,11 +801,30 @@ def build():
     out = {"at": NOW.isoformat(timespec="minutes"), "stories": allst}
     os.makedirs(OUT, exist_ok=True)
     S.dump(out, os.path.join(OUT, "stories.json"))
+    heads(out)
     from collections import Counter
     print(f"stories: {len(new)} written or updated this run ({sum(1 for s in new if s['id'] not in first_of)} new), {len(allst)} kept;",
           dict(Counter((s['sport'], s['kind']) for s in new)), flush=True)
     return out
 
 
+def heads(out):
+    """The front of every story, for the news pages: no text beyond its first lines, and the badge and colors of the teams in it."""
+    L, T = [], {}
+    for s in out["stories"]:
+        h = {k: s[k] for k in ("id", "sport", "kind", "at", "first", "title", "dek", "team", "teams", "player", "v") if s.get(k) is not None}; B = s.get("blocks") or []
+        p = next((b["p"] for b in B if b.get("p")), None); c = next((b["chart"].get("type") for b in B if b.get("chart")), None) or ("table" if any(b.get("table") for b in B) else None)
+        if p: h["p"] = p if len(p) <= 260 else p[:260]
+        if c: h["ct"] = c
+        for t in [s["team"]] if s.get("team") else (s.get("teams") or []): T.setdefault(s["sport"], set()).add(str(t))
+        L.append(h)
+    teams = {}
+    for sp, ids in T.items():
+        try: D = json.load(open(os.path.join(OUT, sp + ".json"), encoding="utf-8")).get("teams", {})
+        except Exception: continue
+        teams[sp] = {t: {k: D[t][k] for k in ("c", "c2", "logo", "ab", "s", "n") if D[t].get(k)} for t in sorted(ids) if t in D}
+    S.dump({"at": out["at"], "teams": teams, "stories": L}, os.path.join(OUT, "stories_head.json"))
+
+
 if __name__ == "__main__":
-    build()
+    heads(json.load(open(os.path.join(OUT, "stories.json"), encoding="utf-8"))) if sys.argv[1:] == ["heads"] else build()

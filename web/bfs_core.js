@@ -61,6 +61,7 @@ async function grab(u,o,tries=3){for(let i=0;;i++){try{const r=await fetch(u,o);
 async function data(name,maxAge=6e5){
  if(name==='ucl')return null;      // the Champions League is scores, tables and news only: there is no model file for it
  if(st.D[name]&&Date.now()-st.at[name]<maxAge)return st.D[name];
+ const pre=window.BFSPRE&&BFSPRE[name];if(pre){delete BFSPRE[name];const d=await pre;if(d){st.D[name]=d;st.at[name]=Date.now();return d}}   // (asked for while the page itself was still arriving)
  try{const d=await (PEND[name]||(PEND[name]=grab(`data/${name}.json`,{cache:'no-cache'}).finally(()=>delete PEND[name])));st.D[name]=d;st.at[name]=Date.now()}
  catch(e){console.warn('BFS data',name,e);if(!st.D[name])return null}
  return st.D[name]}

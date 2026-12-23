@@ -11,7 +11,7 @@ const hasNFL=()=>typeof ART!=='undefined'&&Array.isArray(ART);
 const CHI={line:'<path d="M3 17l5-6 4 3 6-8 3 2"/>',bars:'<path d="M5 20V10M10 20V4M15 20v-7M20 20V8"/>',scatter:'<circle cx="6" cy="16" r="1.6"/><circle cx="10" cy="9" r="1.6"/><circle cx="15" cy="13" r="1.6"/><circle cx="18" cy="6" r="1.6"/>',
  dumbbell:'<path d="M5 8h10M8 16h11"/><circle cx="5" cy="8" r="2"/><circle cx="15" cy="8" r="2"/><circle cx="8" cy="16" r="2"/><circle cx="19" cy="16" r="2"/>',range:'<path d="M5 7h12M8 12h11M4 17h9"/>',calib:'<path d="M4 20L20 4"/><circle cx="8" cy="15" r="1.6"/><circle cx="15" cy="9" r="1.6"/>',
  cbar:'<path d="M12 3v18M12 7h7M12 12H6M12 17h5"/>',pctl:'<path d="M4 7h14M4 12h9M4 17h12"/>',odds:'<rect x="3" y="9" width="18" height="6" rx="2"/>',versus:'<path d="M12 4v16M5 8h6M13 8h4M7 13h4M13 13h7"/>',fight:'<path d="M12 4v16M6 8h6M12 13h6"/>',odds2:'<path d="M4 7h14M4 12h9M4 17h12"/>',table:'<path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14"/>'};
-function chIcon(s){const c=(s.blocks||[]).find(b=>b.chart);const t=c?c.chart.type:(s.blocks||[]).some(b=>b.table)?'table':null;return t?`<svg class="nchi" viewBox="0 0 24 24" aria-hidden="true">${CHI[t]||CHI.line}</svg>`:''}
+function chIcon(s){const c=(s.blocks||[]).find(b=>b.chart);const t=s.ct?s.ct:c?c.chart.type:(s.blocks||[]).some(b=>b.table)?'table':null;return t?`<svg class="nchi" viewBox="0 0 24 24" aria-hidden="true">${CHI[t]||CHI.line}</svg>`:''}
 function visual(s,D){const t=D&&D.teams&&D.teams[s.team||(s.teams||[])[0]];if(s.player)return `<span class="nvis pl"><img src="${E(s.player.hs)}" alt="" loading="lazy" onerror="this.remove()"></span>`;
  if(t)return `<span class="nvis" style="--tc:${BFSC.vis(t.c,t.c2)}">${t.logo?`<img src="${E(t.logo)}" alt="" loading="lazy" onerror="this.remove()">`:''}</span>`;
  return `<span class="nvis sp"><svg viewBox="0 0 24 24" aria-hidden="true">${B.ICON[s.sport]||B.ICON.all}</svg></span>`}
@@ -28,7 +28,7 @@ const OBJ=s=>B.isSoc(s)?'soccer':{nfl:'football',ncaaf:'football',nba:'basketbal
 const HALL={football:'football',basketball:'hoops',puck:'hockey',baseball:'baseball',soccer:'soccer'};
 B.hob=(ob,eager)=>`<div class="hob" data-ob="${ob}" aria-hidden="true"><img src="assets3d/ob/${ob}.webp" width="640" height="640" alt="" decoding="async"${eager?' fetchpriority="high"':' loading="lazy"'} onerror="this.closest('.hob').remove()"></div>`;
 B.OBJ=OBJ;
-function lead(s,D){const t=D&&D.teams&&D.teams[s.team||(s.teams||[])[0]],p=(s.blocks||[]).find(b=>b.p),ob=OBJ(s.sport);
+function lead(s,D){const t=D&&D.teams&&D.teams[s.team||(s.teams||[])[0]],p=s.p?s:(s.blocks||[]).find(b=>b.p),ob=OBJ(s.sport);
  return `<a class="nlead" href="#story/${E(s.id)}" style="--tc:${t?BFSC.vis(t.c,t.c2):'var(--sp)'};--hall:url(assets3d/ob/hall_${HALL[ob]||'boxing'}.webp)"><div class="nlt"><span class="nk2">${t&&t.logo?`<img src="${E(t.logo)}" alt="" width="30" height="30">`:''}<b>${E(SPS(s.sport))}</b> · ${E(KIND()[s.kind]||'Analysis')} · ${E(ago(s.first||s.at))}</span><h2>${E(s.title)}</h2><p class="nd">${E(s.dek||'')}</p>${p?`<p class="nlp">${E(p.p.replace(/\*\*/g,'').slice(0,240))}${p.p.length>240?'…':''}</p>`:''}<span class="nread">Read the story →</span></div>${B.hob(ob,true)}</a>`}
 function second(s,D){const t=D&&D.teams&&D.teams[s.team||(s.teams||[])[0]];return `<a class="nsec" href="#story/${E(s.id)}" style="--tc:${t?BFSC.vis(t.c,t.c2):'var(--acc)'}">${visual(s,D)}<span class="nk2"><b>${E(SPS(s.sport))}</b> · ${E(KIND()[s.kind]||'Analysis')}</span><b class="nh">${E(s.title)}</b><span class="nd">${E(s.dek||'')}</span><small>${chIcon(s)}${E(ago(s.first||s.at))}</small></a>`}
 
@@ -61,7 +61,9 @@ const NAVS=()=>B.ORDER.filter(k=>k!=='all').map(k=>k==='soccer'?[B.lastSoc(),'So
 B.render.news=async(sport,req)=>{
  const HP=sport==='all'?homePrefs():HP0;
  const sports=sport==='all'?(HP.sports&&HP.sports.length?ALLS.filter(x=>HP.sports.includes(x)||(x==='ucl'&&HP.sports.includes('soccer'))||(B.isSoc(x)&&HP.sports.includes('soccer'))):ALLS):[sport];
- const [S,Ds]=await Promise.all([B.data('stories'),Promise.all(sports.map(s=>SP[s]&&SP[s].team?B.data(s):null))]);
+ // the page needs only the headlines (stories_head.json, a tenth of the full stories), with the colors and badges of the teams in them. The full
+  // stories are fetched when one is opened, the leagues' own files by the side panel once the page is up
+  const all=()=>Promise.all(sports.map(s=>SP[s]&&SP[s].team?B.data(s):null));let S=await B.data('stories_head'),Ds;if(S&&S.teams)Ds=sports.map(s=>({teams:S.teams[s]||{}}));else [S,Ds]=await Promise.all([B.data('stories'),all()]);
  // the scores come from ESPN one league at a time: the page doesn't wait for them. The last strip (or an empty one the same height) holds the place
  const sk=sports.join(),strp=STRIP[sk]!=null?STRIP[sk]:'<div class="nstrip wait" id="nstrip" aria-hidden="true"></div>';
  const DM={};sports.forEach((s,i)=>DM[s]=Ds[i]);
@@ -95,7 +97,7 @@ B.render.news=async(sport,req)=>{
  setTimeout(async()=>{if(req!==st.req)return;
   const H=(await Promise.all(sports.filter(s=>sport!=='all'||(s!=='ncaam'&&(!B.isSoc(s)||s==='epl'))).map(s=>B.headlines(s,sport==='all'?3:12).catch(()=>[])))).flat().sort((a,b)=>new Date(b.at)-new Date(a.at)).slice(0,sport==='all'?14:12);
   const el=$('nheads');if(el&&!HP.heads){el.remove();return}if(el&&req===st.req)el.innerHTML=`<h3>Around ${sport==='all'?'the leagues':sport==='boxing'?'boxing':'the '+E(SPS(sport))}</h3>${H.length?H.map(hlRow).join(''):'<p class="bmut">No headlines right now.</p>'}<small class="bmut nsrc">Headlines link to ESPN.</small>`},0);
- setTimeout(async()=>{const s2=$('nside2');if(!s2||req!==st.req||!HP.side)return;let h='';
+ setTimeout(async()=>{const s2=$('nside2');if(!s2||req!==st.req||!HP.side)return;let h='';(await all()).forEach((d,i)=>DM[sports[i]]=d);if(req!==st.req)return;
   if(sport==='all'){h=`<div class="panel"><h3>No. 1 in BFS Power</h3>${B.TEAMS.map(s=>{const D=DM[s];if(!D||!D.order||!D.order.length)return '';const t=D.teams[D.order[0]];return `<a class="ntop" href="#s/${s}/power"><small>${E(SPS(s))}</small>${B.logo(t.logo,t.ab)}<b>${E(t.s||t.n)}</b><span>${E(t.rec)}</span></a>`}).join('')}</div>`}
   else if(DM[sport]&&DM[sport].order){const D=DM[sport];h=`<div class="panel"><h3>BFS Power top 10</h3><ol class="bmini">${D.order.slice(0,10).map(t=>{const m=D.teams[t];return `<li><a href="#team/${sport}/${E(t)}">${B.logo(m.logo,m.ab)}<span>${E(m.s||m.n)}</span><small>${E(m.rec)}</small><b>${BFSC.sgn(m.P)}</b></a></li>`}).join('')}</ol><a class="bmore" href="#s/${sport}/power">Full rankings →</a></div>`}
   else if(sport==='mma'){const M=await B.data('mma');const e=M&&(M.upcoming||[])[0];if(e)h=`<div class="panel"><h3>Next: ${E(e.name)}</h3>${e.bouts.slice(0,5).map(b=>`<div class="nfight"><span>${E((M.fighters[b.a]||{}).n||'?')}</span><b>${b.p!=null?Math.round(b.p*100)+'%':''}</b><span>${E((M.fighters[b.b]||{}).n||'?')}</span></div>`).join('')}<a class="bmore" href="#s/mma/events">BFS picks for every fight →</a></div>`}

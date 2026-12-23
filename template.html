@@ -2747,11 +2747,12 @@ function botWhy(p){const W=botWeekLine(p),R=[];if(W.bye)return['on bye this week
 // outside AI). An intent model (logistic regression on words, word pairs and letter groups, so typos still work) trained
 // on about 18,000 football questions; a name, team and position recognizer; a football knowledge base found by meaning;
 // and a short memory so follow-ups like "what about him?" work. When a question is unclear it asks instead of guessing.
-const BRAIN=(window.BFSBRAIN||{}).brain||null,KBD=(window.BFSBRAIN||{}).kb||null;
+let BRAIN=null,KBD=null,VOX=null,BRAINP=null;
+// its file (300 KB) is fetched when somebody first reaches for Ask BFS, never before
+const brainGet=()=>BRAINP||(BRAINP=new Promise(ok=>{const on=()=>{const w=window.BFSBRAIN||{};BRAIN=w.brain||null;KBD=w.kb||null;VOX=(BRAIN&&BRAIN.voice)||null;ok()};if(window.BFSBRAIN||!window.BFSBRAINSRC)return on();const s=document.createElement('script');s.src=BFSBRAINSRC;s.onload=on;s.onerror=()=>{BRAINP=null;ok()};document.head.appendChild(s)}));
 // ---------- BFS voice: how Ask BFS talks, in Ben's voice (research/brain/voice.py, shipped inside brain.json). The answer
 // itself (verdict, numbers, reasons) always comes from BFS's own functions; this adds a human opener and, on about half
 // of the answers, a follow-up. The same question gets the same opener; the same opener never shows twice in a row.
-const VOX=(BRAIN&&BRAIN.voice)||null;
 function vHash(t){let h=2166136261;t=String(t);for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 function vPick(L,seed){if(!L||!L.length)return '';let i=vHash(seed)%L.length;if(L.length>1&&L[i]===BOT.lastV)i=(i+1)%L.length;BOT.lastV=L[i];return L[i]}
 const VCLOSE={tradevalue:'trade',trade_targets:'trade',team_trades:'trade',ros:'player',who:'player',sleepers:'waiver',team_waivers:'waiver'};
@@ -2960,7 +2961,7 @@ const BOTSUG=()=>{const a=P.filter(p=>p.p==='WR'&&!out(p)).sort((x,y)=>pw(y)-pw(
 function botHead(){const st=g('botst');if(st)st.innerHTML=`<i class="botdot"></i>${esc((VOX&&VOX.status)||"BFS's AI · every sport")}`}
 function botScroll(){const L=g('botlog');if(L)L.scrollTop=L.scrollHeight}
 function botAdd(who,html){const L=g('botlog');const d=document.createElement('div');d.className='botmsg '+(who==='me'?'fm':'fb');d.innerHTML=html;L.append(d);botScroll();return d}
-function botOpen(o=true){const b=g('bot');if(!b)return;BOT.open=o;b.hidden=!o;g('botfab').setAttribute('aria-expanded',o);document.body.classList.toggle('boton',o);
+function botOpen(o=true){const b=g('bot');if(!b)return;if(o)brainGet();BOT.open=o;b.hidden=!o;g('botfab').setAttribute('aria-expanded',o);document.body.classList.toggle('boton',o);
  if(o){if(!g('botlog').children.length){botAdd('bot',`<p>${(VOX&&VOX.intro)||"<b>Hey, it's Ben.</b> Ask me anything sports: games, teams, players, award races, rules, fantasy start/sits and trades, or how BFS works."}</p>`);g('botsug').innerHTML=BOTSUG().map(q=>`<button type="button" data-botq="${esc(q)}">${esc(q)}</button>`).join('');
   aiDevCheck().then(c=>{const f=(g('botlog')||{}).firstElementChild;if(!f||!aiOn()||f.querySelector('.aisetup,.ainote'))return;
    if(AISRV)return aiPaint();
@@ -3252,7 +3253,7 @@ document.addEventListener('change',e=>{if(e.target.matches('[data-aiclassic]')){
  if(e.target.matches('[data-aithink]'))ls('ff_aithink',e.target.value);
  if(e.target.matches('[data-aisz]')){const s=e.target.value;ls('ff_aisz',s);if(AIM.dev||AIM.loading)aiDevLoad(s).catch(()=>{});else{AIM.size=null;aiPaint()}}});
 document.addEventListener('click',e=>{if(e.target.closest('[data-aiopen]')){e.preventDefault();const d=g('aiopt');if(d){d.open=true;aiPaint();d.scrollIntoView({block:'nearest'})}}});
-async function botSend(q){q=String(q||'').trim();if(!q||BOT.busy)return;g('botin').value='';g('botsug').hidden=true;botAdd('me',esc(q));
+async function botSend(q){q=String(q||'').trim();if(!q||BOT.busy)return;g('botin').value='';g('botsug').hidden=true;botAdd('me',esc(q));if(!BRAIN){BOT.busy=true;try{await brainGet()}finally{BOT.busy=false}}
  {const Lq=botPlayers(q).L;if(Lq.length)BOT.ctx.ids=Lq.map(p=>p.id)}
  let qa=null;if(window.BFS&&BFS.quickAnswer){BOT.busy=true;try{qa=await BFS.quickAnswer(q)}catch(e){}BOT.busy=false}   // award races and player ratings, any sport
  const r=qa||botVoice(brainAnswer(q),q);

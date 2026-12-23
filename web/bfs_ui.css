@@ -18,6 +18,8 @@ html{background:var(--bg)}body{background:transparent!important;-webkit-font-smo
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;transition:opacity .4s;
  background:radial-gradient(900px 480px at 12% -160px,color-mix(in srgb,var(--sp) 34%,transparent),transparent 72%),radial-gradient(800px 420px at 92% -180px,color-mix(in srgb,var(--sp2) 20%,transparent),transparent 70%),linear-gradient(180deg,color-mix(in srgb,var(--sp) 3%,var(--bg)),var(--bg) 620px)}
 body::after{display:none!important}
+/* the foot of the page waits below the screen until the page is in, so nothing jumps */
+main{min-height:calc(100vh + 60px)}
 @property --sp{syntax:"<color>";inherits:true;initial-value:#ff4fd8}@property --sp2{syntax:"<color>";inherits:true;initial-value:#22d3ee}
 body{transition:--sp .6s var(--ease),--sp2 .6s var(--ease)}
 ::selection{background:color-mix(in srgb,var(--sp) 45%,transparent)}
