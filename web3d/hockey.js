@@ -123,7 +123,7 @@ export async function start(el,done,hud,cfg){
   // the streak a hard pass or a shot leaves on the ice
   p0.unshift([puck.position.x,puck.position.z]);if(p0.length>7)p0.pop();const [ox,oz]=p0[p0.length-1],px=puck.position.x-ox,pz=puck.position.z-oz,pl=H(px,pz),on=!b.by&&b.y<.25&&pl>.5&&pl<5;pTr.material.opacity=lerp(pTr.material.opacity,on?.30:0,Math.min(1,dt*14));if(on){pTr.position.set(ox+px/2,.012,oz+pz/2);pTr.rotation.set(-Math.PI/2,Math.atan2(px,pz),0);pTr.scale.set(.07,pl,1)}
   spray.forEach(s=>{if(s.l>0){s.l-=dt;s.v.y-=6*dt;s.m.position.addScaledVector(s.v,dt);s.m.material.opacity=s.l*1.6;if(s.l<=0)s.m.visible=false}});
-  for(const n of NET)if(n.a>.002||n.on){n.on=n.a>.002;n.a*=Math.exp(-dt*4);const P=n.back.geometry.attributes.position;for(let k=0;k<P.count;k++){const x=n.p0[k*3],y=n.p0[k*3+1]+GH/2;P.setZ(k,-Math.exp(-((x-n.x)**2+(y-n.y)**2)/.15)*n.a)}P.needsUpdate=true}};
+  for(const n of NET)if(n.a>.002||n.on){n.on=n.a>.002;n.a*=Math.exp(-dt*4);const P=n.back.geometry.attributes.position;for(let k=0;k<P.count;k++){const x=n.p0[k*3],y=n.p0[k*3+1]+GH/2;P.setZ(k,-Math.exp(-((x-n.x)**2+(y-n.y)**2)/.15)*n.a)}P.needsUpdate=true}CK.hide()};
  // the sticks go to the hands after everybody has been kept out of everybody
  const apart=S.apart;S.apart=dt=>{apart(dt);for(let k=0;k<6;k++)lay(k);layG(0);layG(1)};
  S.warm=true; S.state=()=>({phase:ended?'done':G.phase,G,s:G.s});S.season=()=>({side:0,sc:G.s,nd:[G.per]});S.crewA=[...M,...GK];

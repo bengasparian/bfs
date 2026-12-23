@@ -1,6 +1,7 @@
 // BFS Soccer, five a side, the 3D side: the rules, the running, the ball and both teams' brains are in pitch.js. You run with the stick:
 // SHOOT, PASS and SKILL with the ball, TACKLE, SWITCH and SLIDE without it. On a wide screen the camera is up in the main stand, the way
 // soccer is on television; on an upright phone it is behind your own goal.
+import {clock} from './clock.js';
 import {THREE,stage,setPose,crowd,seatMat,turfMat,nightSky,glare,soccerBall,netTexture,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,clubMan} from './core.js';
 import {UPS} from './me.js';
 import {choose} from './modes.js';
@@ -177,13 +178,13 @@ export async function start(el,done,hud,cfg){
  S.focus=()=>camera.position.distanceTo(cl_);
  // ---------------------------------------------------------------- every frame
  const q0=new THREE.Quaternion(),bp=V();let inHands=0;
- S.onFrame=(dt,t)=>{ax=S.axis();const auto=window.__bfs3dAuto,i=push(),inp=auto||ended?null:{x:i.x,z:i.z};if(wind&&!mineNow()){wind=null;chg.hide()}if(held>0){held+=dt;if(held>=.28){if(mineNow()||G.g[0].hold>0){if(wind){wind=null;chg.hide()}give(1)}held=0}}
+ const CK=clock();S.onFrame=(dt,t)=>{ax=S.axis();const auto=window.__bfs3dAuto,i=push(),inp=auto||ended?null:{x:i.x,z:i.z};if(wind&&!mineNow()){wind=null;chg.hide()}if(held>0){held+=dt;if(held>=.28){if(mineNow()||G.g[0].hold>0){if(wind){wind=null;chg.hide()}give(1)}held=0}}
   if(wind){const p=me();p.wind=Math.max(p.wind,.05);p.wa=Math.atan2(-p.x*.6,-PL-p.z)}
-  if(!ended||G.phase==='goal')for(let l=dt;l>1e-5;l-=1/60)R.step(G,Math.min(l,1/60),inp);else for(const p of G.P){p.vx*=.95;p.vz*=.95}
+  if(!ended||G.phase==='goal')CK.run(dt,h=>R.step(G,h,inp),()=>[...G.P,...G.g,G.ball]);else for(const p of G.P){p.vx*=Math.exp(-dt*3);p.vz*=Math.exp(-dt*3)}
   const ev=G.ev.splice(0);for(const e of ev)said(e);
-  if(mine())once('o',S.touch?'PASS to the man you point at, hold it for a long one. Hold SHOOT and let go in the green':'Shift passes where you point, hold it for a long one · hold Space to shoot · E beats a man');else if(G.phase==='live'&&G.ball.by&&G.ball.by.t)once('d',S.touch?'Stay goal side. TACKLE when the ball leaves his foot, SWITCH takes the nearest man':'Stay goal side · Space tackles when the ball leaves his foot · Shift changes man');
+  CK.show();if(mine())once('o',S.touch?'PASS to the man you point at, hold it for a long one. Hold SHOOT and let go in the green':'Shift passes where you point, hold it for a long one · hold Space to shoot · E beats a man');else if(G.phase==='live'&&G.ball.by&&G.ball.by.t)once('d',S.touch?'Stay goal side. TACKLE when the ball leaves his foot, SWITCH takes the nearest man':'Stay goal side · Space tackles when the ball leaves his foot · Shift changes man');
   for(let k=0;k<8;k++)body(k,dt);keep(0,dt);keep(1,dt);pads();tick();cam(dt);fans.update(t,dt);LED.forEach(l=>{l.offset.x=(t*.03)%1});
-  for(const n of NET)if(n.a>.002||n.on){n.on=n.a>.002;n.a*=Math.exp(-dt*3.2);const P=n.back.geometry.attributes.position;for(let k=0;k<P.count;k++){const x=n.p0[k*3],y=n.p0[k*3+1]+yb/2;P.setZ(k,-Math.exp(-((x-n.x)**2+(y-n.y)**2)/.5)*n.a)}P.needsUpdate=true}};
+  for(const n of NET)if(n.a>.002||n.on){n.on=n.a>.002;n.a*=Math.exp(-dt*3.2);const P=n.back.geometry.attributes.position;for(let k=0;k<P.count;k++){const x=n.p0[k*3],y=n.p0[k*3+1]+yb/2;P.setZ(k,-Math.exp(-((x-n.x)**2+(y-n.y)**2)/.5)*n.a)}P.needsUpdate=true}CK.hide()};
  // the last word, after everybody has been kept out of everybody: the foot that touches the ball reaches it, the ball stays out of legs and
  // turns the way it rolls, and a keeper's hands close on it
  const feet_=(k)=>{const a=M[k],p=G.P[k],B=G.ball;if(a.rag||a.dn||a.kk||p.down>0)return;const jab=p.jab>.02,tc=p.touch>0&&B.by===p;a.tq=lerp(a.tq||0,jab?1:tc?Math.sin(clamp(1-p.touch/.16,0,1)*Math.PI):0,.5);if(a.tq<.04)return;

@@ -1,6 +1,7 @@
 // BFS Football (3D): you are the quarterback. Pick a play, read the coverage, throw to a receiver as he comes open, then run with it.
 // Eleven against eleven on a full field; every rule, route and tackle is worked out in gridiron.js, and this file draws it and
 // takes the controls. The physics and the coverages were tuned by playing thousands of drives (tests/drive_sim.mjs).
+import {clock} from './clock.js';
 import {THREE,stage,player,recolor,setPose,kicking,crowd,seatMat,turfMat,nightSky,canvasTex,noise,SND,clamp,lerp,ease,myMan,mine,rival} from './core.js';
 import {UPS} from './me.js';
 import {elevenOf,last as sur} from './squad.js';
@@ -246,14 +247,14 @@ export async function start(el,done,hud,cfg){
  // ---------------------------------------------------------------- every frame
  const v3=new THREE.Vector3(),hand_=new THREE.Vector3();let fr=0,loose=null;
  S.focus=()=>phase==='fg'?0:46;
- S.onFrame=(dt,t)=>{fr++;fans.update(t,dt);
+ const CK=clock(1/60,['x','y']);S.onFrame=(dt,t)=>{fr++;fans.update(t,dt);
   if(mvA)mvA.t+=dt;
   if(phase==='pre'&&FULL&&side&&(meT-=dt)<=0&&P.wait){P.wait=0;snap()}
-  if(phase==='live'){const st=steer(),DF=FULL&&side;let inp={x:st.x,y:st.y,juke:jk,dive:dv},di=null;if(DF){di={x:st.x,y:st.y,hit:jk};inp=G.bot(P,mem,dt,{react:FO.react,noise:FO.noise,rnd});if(inp.throw){if(G.throwTo(P,...inp.throw))threw()}if(inp.away)G.throwAway(P)}else if(window.__bfs3dAuto){inp=G.bot(P,mem,dt,{react:.4,noise:.6,rnd:Math.random});if(inp.throw&&!holdK){if(G.throwTo(P,...inp.throw))threw()}if(inp.away)G.throwAway(P)}
-   jk=dv=false;const n0=P.ev.length,how0=P.air&&P.air.how;for(let l=dt;l>0;l-=1/60)G.step(P,Math.min(l,1/60),l===dt?inp:{x:inp.x,y:inp.y},di&&(l===dt?di:{x:di.x,y:di.y}));
+  if(phase==='live'){const st=steer(),DF=FULL&&side,n0=P.ev.length,how0=P.air&&P.air.how;CK.run(dt,h=>{if(P.res)return;let inp={x:st.x,y:st.y,juke:jk,dive:dv},di=null;if(DF){di={x:st.x,y:st.y,hit:jk};inp=G.bot(P,mem,h,{react:FO.react,noise:FO.noise,rnd});if(inp.throw){if(G.throwTo(P,...inp.throw))threw()}if(inp.away)G.throwAway(P)}else if(window.__bfs3dAuto){inp=G.bot(P,mem,h,{react:.4,noise:.6,rnd:Math.random});if(inp.throw&&!holdK){if(G.throwTo(P,...inp.throw))threw()}if(inp.away)G.throwAway(P)}
+   G.step(P,h,inp,di);jk=dv=false},()=>[...P.P,P.ball]);
    for(const e of P.ev.slice(n0)){if(e==='throw')S.tip('');else if(e==='catch'){const r=P.carrier;r.got=.42;r.how=how0||'chest';S.pop({one:'ONE HAND',dive:'DIVING CATCH',high:'HE WENT UP AND GOT IT',over:'OVER THE SHOULDER'}[r.how]||'CAUGHT',v3.set(X(P.ball.x),2.4,Z(P.ball.y)),'good');fans.cheer(.35);SND.thud();pads()}else if(e==='handoff'||e==='scramble')pads();else if(e==='juke'||e==='stiff'||e==='spin'||e==='hurdle'){SND.tone(e==='stiff'?210:300,.04,.05);S.haptic(10);mvA={k:e,t:0,s:P.mvs};doMove(e,P.mvs);if(e==='hurdle')S.pop('HURDLE',v3.set(X(P.ball.x),2.6,Z(P.ball.y)),'gold')}else if(e==='dive')doMove('dive');else if(e==='shed'){SND.tone(150,.05,.08);S.haptic(14)}else if(e==='lunge'){const a=A[P.me];a.move('divef',{at:-.30,rate:1.1,root:0,fade:.08,end:.5});a.one={t:1.0};S.haptic(12)}else if(e==='broke'){S.pop('MISSED HIM',v3.set(X(P.ball.x),2.4,Z(P.ball.y)),'gold');fans.cheer(.3)}}
-   if(P.carrier&&P.carrier!==P.QB||P.scr)P.top_=Math.max(P.top_||0,Math.hypot(P.carrier?P.carrier.vx:0,P.carrier?P.carrier.vy:0));if(P.res)over();else if(fr%10===0)pads()}
-  if(phase==='dead'){deadT+=dt;for(const p of P.P){if(A[p.k].fall)continue;p.vx*=1-2.5*dt;p.vy*=1-2.5*dt;p.x+=p.vx*dt;p.y+=p.vy*dt}if(P.res.k==='int'||P.res.k==='inc'||P.res.k==='pbu'||P.res.k==='away'){if(!loose||loose.P!==P){const a=P.air;loose={P,p:ball.position.clone(),v:new THREE.Vector3(a?X(a.x-a.x0)/a.T*.22:0,P.res.k==='pbu'?1.6:.2,a?-(a.y-a.y0)/a.T*YD*.22:0),s:9}}const o=loose;o.v.y-=9.81*dt;o.p.addScaledVector(o.v,dt);if(o.p.y<.09){o.p.y=.09;if(o.v.y<-.7){o.v.y*=-(.34+Math.random()*.26);o.v.x+=(Math.random()-.5)*1.5;o.v.z+=(Math.random()-.5)*1.5;o.s=(Math.random()-.5)*22}else{o.v.y=0;const k=Math.exp(-dt*2.6);o.v.x*=k;o.v.z*=k;o.s*=k}}}}
+   if(P.carrier&&P.carrier!==P.QB||P.scr)P.top_=Math.max(P.top_||0,Math.hypot(P.carrier?P.carrier.vx:0,P.carrier?P.carrier.vy:0));if(P.res)over();else{CK.show();if(fr%10===0)pads()}}
+  if(phase==='dead'){deadT+=dt;for(const p of P.P){if(A[p.k].fall)continue;p.vx*=1-2.5*dt;p.vy*=1-2.5*dt;p.x+=p.vx*dt;p.y+=p.vy*dt}if(P.res.k==='int'||P.res.k==='inc'||P.res.k==='pbu'||P.res.k==='away'){if(!loose||loose.P!==P){const a=P.air;loose={P,p:ball.position.clone(),v:new THREE.Vector3(a?X(a.x-a.x0)/a.T*.22:0,P.res.k==='pbu'?1.6:.2,a?-(a.y-a.y0)/a.T*YD*.22:0),s:9}}const o=loose;o.v.y-=9.81*dt;o.p.addScaledVector(o.v,dt);if(o.p.y<.09){o.p.y=.09;if(o.v.y<-.7){const k=o.s*o.p.x+o.v.x*7+o.p.z*5;/* which way its long side was when it came down */o.v.y*=-(.47+.13*Math.sin(k*3));o.v.x+=.75*Math.sin(k*5);o.v.z+=.75*Math.cos(k*4);o.s=11*Math.sin(k*7)}else{o.v.y=0;const k=Math.exp(-dt*2.6);o.v.x*=k;o.v.z*=k;o.s*=k}}}}
   if(phase.startsWith('fg'))fgFrame(dt);
   if(phase==='live'||phase==='dead')for(const k of KEYS)move(k,dt);
   for(let i=0;i<KEYS.length;i++){const k=KEYS[i],far=k!=='QB'&&P&&P.carrier!==P[k];const a=A[k];if(!far||a._from||a.mv||a.one||phase==='live'&&P.t<.7){a.update((a._ld||0)+dt);a._ld=0}else if((fr+i)%2===0){a.update((a._ld||0)+dt);a._ld=0}else a._ld=(a._ld||0)+dt}
@@ -266,7 +267,7 @@ export async function start(el,done,hud,cfg){
    if(holdK){const a=G.aimAt(P,holdK.k,clamp((S.t-holdK.t-.09)/.42,0,1),lead);ring.visible=true;ring.scale.setScalar(1);ring.position.set(X(a.x),.03,Z(a.y))}}
   RG.children.forEach(m=>{m.material.opacity=lerp(m.material.opacity,phase==='pre'?.8:fade===1?0:fade?.28:.8,Math.min(1,dt*3))});
   const DF_=FULL&&side,yc=DF_?P&&P[P.me]:P&&P.carrier&&(phase==='live')?P.carrier:P&&P.QB;you.visible=DF_?phase==='live'||phase==='pre':phase==='live'&&!!P.carrier;if(yc)you.position.set(X(yc.x),.028,Z(yc.y));
-  if(!phase.startsWith('fg')&&d){cam(false,dt);lightAt(X(P?P.ball.x:0)*.6,Z((P?P.ball.y:d.yl)+4))}};
+  if(!phase.startsWith('fg')&&d){cam(false,dt);lightAt(X(P?P.ball.x:0)*.6,Z((P?P.ball.y:d.yl)+4))}CK.hide()};
 
  S.warm=true; S.state=()=>({phase,d,P,pts,di,sc,nd,side});S.crewA=A;S.pickPlay=k=>pick(k);S.windUp=k=>wind(k,null,null);S.letGo=letGo;   // for the tests and the pictures
  S.season=()=>({side,sc,nd,ST});fresh();huddle();if(FULL){S.call(`${GM.game.home?GM.opp.name+' AT '+GM.mine.name:GM.mine.name+' AT '+GM.opp.name}`.toUpperCase(),'gold',`${GM.game.label}. ${side?'They have the ball first':'You have the ball first'}`);return}S.call('THREE DRIVES','gold','From your own 35. A touchdown is seven')}

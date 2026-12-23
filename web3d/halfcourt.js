@@ -1,6 +1,7 @@
 // Three on three, the 3D side: trio.js has the rules and the brains, hands.js the ball handler's body. You are the man with
 // the ball, or the man guarding it. SHOOT is the meter, MOVE the dribble moves, PASS goes where you point (hold it to call for a screen).
-import {THREE,player,recolor,setPose,SND,clamp,lerp,rand,clubMan,POSES} from './core.js';
+import {clock} from './clock.js';
+import {THREE,player,recolor,setPose,SND,clamp,lerp,clubMan,POSES} from './core.js';
 import * as S1 from './street.js';
 import * as R from './trio.js';
 import {rig,steady} from './hands.js';
@@ -35,11 +36,11 @@ export async function play({S,scene,camera,GM,me,ball,fans,hud,step,physics,men}
  // ---------------------------------------------------------------- shots: up, away, and what the rim does with them
  const begin=b=>{const p=P[b.i];p.q=g.shot;p.two=0;up(p)};
  const arcTo=(f,tx,tz,th)=>{const dx=tx-f.x,dz=tz-f.z,r=H(dx,dz)||.01,h=RIM-f.y;let t=th;while(r*Math.tan(t)-h<r*.12&&t<1.5)t+=.03;const v=Math.sqrt(G9*r*r/(2*Math.cos(t)**2*Math.max(.01,r*Math.tan(t)-h)));return V(dx/r*Math.cos(t)*v,Math.sin(t)*v,dz/r*Math.cos(t)*v)};
- const launch=()=>{const s=g.shot,b=g.A,f=ball.position.clone(),side=b.x>0?-1:1;if(s.block){const d=s.bk;SND.thud();S.shake(.05);S.haptic(60);const k=H(b.x-d.x,b.z-d.z)||1;R.blocked(g,{x:f.x,y:Math.max(2.1,f.y),z:f.z,vx:(b.x-d.x)/k*2.2+rand(-1,1),vy:1.2,vz:(b.z-d.z)/k*2.2+rand(0,1.6)});return}
+ const launch=()=>{const s=g.shot,b=g.A,f=ball.position.clone(),side=b.x>0?-1:1;if(s.block){const d=s.bk;SND.thud();S.shake(.05);S.haptic(60);const k=H(b.x-d.x,b.z-d.z)||1;R.blocked(g,{x:f.x,y:Math.max(2.1,f.y),z:f.z,vx:(b.x-d.x)/k*2.2+d.vx*.45,vy:1.2+Math.max(0,d.air>=0?.5:0),vz:(b.z-d.z)/k*2.2+d.vz*.45+.8});return}
   if(s.kind==='dunk'){fl={dunk:1,t:0,from:f};return}let tx=0,tz=0;if(!s.made){const m=clamp(Math.abs(s.e)-s.w,.005,.12),r=H(f.x,f.z)||1,sh=s.e<0||Math.abs(s.e)<.002?1:-1,o=.40+m*2.4;tx=f.x/r*o*sh*.8+f.z/r*.16*side;tz=f.z/r*o*sh*.8-f.x/r*.16*side}
   fl={p:f,v:arcTo(f,tx,tz,s.kind==='layup'?1.13:s.d>6?.86:.93),t:0,touched:null,made:false,maxY:f.y,prevY:f.y,miss:!s.made};SND.tone(300,.06,.06)};
- const flyShot=dt=>{fl.t+=dt;if(fl.dunk){const u=clamp(fl.t/.16,0,1);ball.position.lerpVectors(fl.from,_w.set(0,RIM+.10,0),u);if(u>=1){physics.swish();SND.rim();SND.thud();S.shake(.06);fl=null;R.made(g);if(g.b)Object.assign(g.b,{x:0,y:RIM-.05,z:0,vy:-4.5});ball.position.y=RIM-.05}return}
-  for(let q=0;q<8;q++)step(dt/8,fl);ball.position.copy(fl.p);ball.rotation.x-=dt*11;const f=fl;if(f.made&&f.p.y<2.62||!f.made&&f.t>.35&&f.v.y<0&&(f.p.y<2.86||H(f.p.x,f.p.z)>1&&f.touched)){fl=null;const b={x:f.p.x,y:f.p.y,z:f.p.z,vx:f.v.x,vy:f.v.y,vz:f.v.z};if(f.made){R.made(g);if(g.b)Object.assign(g.b,b)}else{g.shot.made=false;R.missed(g,b)}}};
+ const FS=1/480,flyShot=dt=>{fl.t+=dt;if(fl.dunk){const u=clamp(fl.t/.16,0,1);ball.position.lerpVectors(fl.from,_w.set(0,RIM+.10,0),u);if(u>=1){physics.swish();SND.rim();SND.thud();S.shake(.06);fl=null;R.made(g);if(g.b)Object.assign(g.b,{x:0,y:RIM-.05,z:0,vy:-4.5});ball.position.y=RIM-.05}return}
+  const f=fl,down=()=>f.made&&f.p.y<2.62||!f.made&&f.t>.35&&f.v.y<0&&(f.p.y<2.86||H(f.p.x,f.p.z)>1&&f.touched);f.l=(f.l||0)+dt;while(f.l>=FS&&!down()){f.l-=FS;step(FS,f)}ball.position.copy(f.p);ball.rotation.x-=dt*11;if(down()){fl=null;const b={x:f.p.x,y:f.p.y,z:f.p.z,vx:f.v.x,vy:f.v.y,vz:f.v.z};if(f.made){R.made(g);if(g.b)Object.assign(g.b,b)}else{g.shot.made=false;R.missed(g,b)}}};
  // ---------------------------------------------------------------- bodies without the ball
  const ARMS={hR:[-.30,1.12,.36],hL:[.30,1.12,.36],eR:[-1,-.6,-.2],eL:[1,-.6,-.2]},LOWB={RightUpLeg:[-.26,-1,.42],RightLeg:[-.03,-1,-.40],LeftUpLeg:[.26,-1,.42],LeftLeg:[.03,-1,-.40]};
  const at=(p,b,want,y,dt,sp=9)=>{p.yaw+=clamp(wrap(want-p.yaw),-dt*sp,dt*sp);p.a.obj.position.set(b.x,y,b.z);p.a.obj.rotation.set(0,p.yaw,0);p.a.balance=y<.02;p.a.update(dt)};
@@ -84,10 +85,9 @@ export async function play({S,scene,camera,GM,me,ball,fans,hud,step,physics,men}
  // ---------------------------------------------------------------- the camera: high over half court, sliding with the ball, the whole floor in view
  const cam=dt=>{const b=ball.position,ph=camera.aspect<.9,wide=camera.aspect>1.5,x=clamp(b.x,-6,6),z=clamp(b.z,0,9);_a.set(x*(ph?.56:.40),(ph?8.2:wide?3.6:4.6)+z*.07,(ph?15.6:wide?10.4:12)+z*(ph?.36:.40));_b.set(x*(ph?.64:.50),ph?.6:1.2,lerp(.9,z,.40));const k=1-Math.exp(-dt*2.6);cp.lerp(_a,k);cl_.lerp(_b,k);camera.position.copy(cp);camera.lookAt(cl_)};
  S.focus=()=>14;S.crewA=A;
- const frame=(dt,t)=>{if(!g)return;const ax=S.axis();axis={x:clamp(ax.x,-1,1),y:clamp(ax.y,-1,1)};if(window.__bfs3dAuto&&phase==='live')bot(dt);
+ const CK=clock(1/120);const frame=(dt,t)=>{if(!g)return;const ax=S.axis();axis={x:clamp(ax.x,-1,1),y:clamp(ax.y,-1,1)};if(window.__bfs3dAuto&&phase==='live')bot(dt);
   if(hold>0){hold+=dt;if(hold>=.30&&off()){hold=0;R.callScreen(g,H(axis.x,axis.y)>.4?R.mateAt(g,axis.x,axis.y):null)||SND.tone(120,.03,.04)}}
-  if(!g.over)for(let q=0,n=Math.max(1,Math.ceil(dt/.012));q<n&&!g.over;q++)R.step(g,dt/n,axis);
-  for(let q=0;q<60&&g.ev.length;q++)said_(g.ev.shift());
+  if(!g.over)CK.run(dt,h=>{if(g.over)return;R.step(g,h,axis);for(let q=0;q<60&&g.ev.length;q++)said_(g.ev.shift())},()=>[...g.P,g.b,g.ps]);CK.show();
   if(meterOn){if(!g.shot){meterOn=false;chg.hide()}else{zt-=dt;if(zt<=0){zt=.07;zones()}if(chg.value>=1.14)letGo()}}
   if(g.shot&&!g.shot.done&&g.turn===0&&g.shot.kind==='dunk'&&g.shot.t>=.42){S1.release(g,.9);S.grade({windmill:'WINDMILL',tomahawk:'TOMAHAWK',two:'TWO HANDS',reverse:'REVERSE JAM',one:'SLAM'}[g.shot.st]||'SLAM',g.shot.block?'bad':'perfect','');for(let q=0;q<9&&g.ev.length;q++)said_(g.ev.shift())}
   // who would you pass to right now, and who is open enough to call for it
@@ -101,7 +101,7 @@ export async function play({S,scene,camera,GM,me,ball,fans,hud,step,physics,men}
   else if(g.mode==='pass'){const s=g.ps;if(s.t<0||s.x==null){carry(P[s.p.i],s.p,dt,t);s.o=ball.position.clone()}else{const u=clamp(s.t/.09,0,1);_w.set(s.x,s.y,s.z);if(s.o&&u<1)_w.lerpVectors(s.o,_w,u);ball.position.copy(_w);ball.rotation.x-=dt*14;const l=s.T-s.t;if(l<.10){const a=P[s.q.i].a;RG.palm(a,true,_a);RG.palm(a,false,_b);_a.lerp(_b,.5);ball.position.lerp(_a,(1-l/.10)*.7)}clearOf(A,ball.position,.12)}}
   else if(g.mode==='ball')carry(P[g.A.i],g.A,dt,t);
   arcM.material.opacity=lerp(arcM.material.opacity,g.clear&&g.turn===0&&g.mode!=='loose'?.55+.3*Math.sin(t*6):0,Math.min(1,dt*6));
-  label();pads();cam(dt)};
+  label();pads();cam(dt);CK.hide()};
  // test hook: the same brain that runs the other side, with an ordinary release
  const bot=()=>{if(!g.auto){g.auto=1;g.human=window.__bfs3dHuman||{err:.05,rt:.30}}if(g.turn===0&&g.shot&&!g.shot.done&&!P[g.A.i].q)begin(g.A)};
  g=R.match({a:men.a,b:men.b,D,up:GM.up,rnd:GM.rnd,first:0});if(window.__bfs3dSecs)g.T=window.__bfs3dSecs;phase='live';

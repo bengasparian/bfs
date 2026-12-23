@@ -1,7 +1,8 @@
 // One on one, the 3D side: the rules and the computer's brain are in street.js. The camera sits behind the man with the ball. You
 // steer with the stick, MOVE is a crossover, a step back or a pump fake (whichever way you hold the stick), SHOOT is the shot meter:
 // the green is wide when you are open and shrinks as a hand comes up. On defence the same two buttons jump and reach for the steal.
-import {THREE,player,mine,rival,SND,clamp,lerp,rand} from './core.js';
+import {clock} from './clock.js';
+import {THREE,player,mine,rival,SND,clamp,lerp} from './core.js';
 import * as R from './street.js';
 import {rig} from './hands.js';
 const G9=9.81,RIM=3.048,V=(x,y,z)=>new THREE.Vector3(x,y,z);
@@ -29,7 +30,7 @@ export async function play({S,scene,camera,GM,me,ball,fans,hud,step,physics}){S.
  // ---------------------------------------------------------------- the ball in the air
  S.duelUp=(k,st)=>{phase='live';fly=null;grab=null;g.turn=0;g.res=null;g.shot={kind:k,st,t:0,d:2,two:false,need:.52,by:0};up(P[0])};   // test hook
  const arc=(from,tx,tz,th)=>{const dx=tx-from.x,dz=tz-from.z,r=Math.hypot(dx,dz)||.01,H=RIM-from.y;let t=th;while(r*Math.tan(t)-H<r*.12&&t<1.5)t+=.03;const v=Math.sqrt(G9*r*r/(2*Math.cos(t)**2*Math.max(.01,r*Math.tan(t)-H)));return V(dx/r*Math.cos(t)*v,Math.sin(t)*v,dz/r*Math.cos(t)*v)};
- const launch=()=>{const s=g.shot,p=P[g.turn],from=ball.position.clone();if(s.block){const d=P[1-g.turn];fly={p:from,v:V((g.B.x-g.A.x)*-.6+rand(-1,1),1.2,Math.abs(g.A.z-g.B.z)*2+5.5),t:0,maxY:from.y,block:true};SND.thud();S.shake(.05);S.haptic(60);fans.cheer(.8);return}
+ const launch=()=>{const s=g.shot,p=P[g.turn],from=ball.position.clone();if(s.block){const d=P[1-g.turn];fly={p:from,v:V((g.B.x-g.A.x)*-.6+g.B.vx*.45,1.2,Math.abs(g.A.z-g.B.z)*2+5.5),t:0,maxY:from.y,block:true};SND.thud();S.shake(.05);S.haptic(60);fans.cheer(.8);return}
   if(s.kind==='dunk'){fly={dunk:true,t:0,from};return}
   let tx=0,tz=0;if(!s.made){const m=clamp(Math.abs(s.e)-s.w,.005,.12),r=Math.hypot(from.x,from.z)||1,short=s.e<0||Math.abs(s.e)<.002?1:-1,o=.40+m*2.4;tx=from.x/r*o*short*.8+from.z/r*.16*side;tz=from.z/r*o*short*.8-from.x/r*.16*side}
   const v=arc(from,tx,tz,s.kind==='layup'?1.13:s.d>6?.86:.93);fly={p:from,v,t:0,touched:null,made:false,maxY:from.y,prevY:from.y,miss:!s.made};SND.tone(300,.06,.06)};
@@ -46,23 +47,23 @@ export async function play({S,scene,camera,GM,me,ball,fans,hud,step,physics}){S.
  // ---------------------------------------------------------------- bodies: legs from the recorded run, the rest posed by what he is doing
  const RG=rig({g:()=>g,ball,fly:()=>fly,shot:()=>g.shot,legs:p=>[P[1-p.s].a],style:(p,q)=>p.s?({set:['set','set2','set2','set','pull2'][k],pull:['pull','pull','pull2','pull','pull2'][k]})[q]||q:q==='pull'?'pull2':q}),{man,carry,up}=RG,_w=V(0,0,0),_l=V(0,0,0),_r=V(0,0,0);
  S.focus=()=>camP.length()+1.6;
- const frame=(dt,t)=>{if(!g)return;const ax=S.axis();axis={x:clamp(ax.x,-1,1),y:clamp(ax.y,-1,1)};
+ const CK=clock(1/120);const frame=(dt,t)=>{if(!g)return;const ax=S.axis();axis={x:clamp(ax.x,-1,1),y:clamp(ax.y,-1,1)};
   if(window.__bfs3dAuto&&phase==='live')bot(dt);
-  if(phase==='live'){for(let q=0,n=Math.max(1,Math.ceil(dt/.012));q<n&&!g.res;q++)R.step(g,dt/n,axis);
+  if(phase==='live'){CK.run(dt,h=>{if(!g.res)R.step(g,h,axis)},()=>[g.A,g.B]);
    if(g.ev.length){for(const e of g.ev){if(e==='spun'){S.pop('SPIN MOVE',V(g.B.x,2.1,g.B.z),'gold');fans.cheer(.4)}else if(e==='ankles'){S.pop('ANKLES!',V(g.B.x,2.1,g.B.z),'gold');fans.cheer(.6);SND.cheer(.4)}else if(e==='sitting')S.pop('HE IS SITTING ON IT',V(g.B.x,2.2,g.B.z),'bad');else if(e==='cross')SND.tone(140,.05,.05);else if(e==='up'&&g.turn===1)up(P[1]);else if(e==='let')launch()}g.ev.length=0}
    if(meterOn){zt-=dt;if(zt<=0){zt=.07;zones()}if(chg.value>=1.14)letGo()}
    if(g.shot&&!g.shot.done&&g.turn===0&&g.shot.kind==='dunk'&&g.shot.t>=.42){R.release(g,.9);S.grade({windmill:'WINDMILL',tomahawk:'TOMAHAWK',two:'TWO HANDS',reverse:'REVERSE JAM',one:'SLAM'}[g.shot.st]||'SLAM','perfect','')}
    if(g.res&&phase==='live')over();label();pads()}
-  man(P[g.turn],g.A,g.B,true,dt,t);man(P[1-g.turn],g.B,g.A,false,dt,t);
+  CK.show();man(P[g.turn],g.A,g.B,true,dt,t);man(P[1-g.turn],g.B,g.A,false,dt,t);
   if(fly){fly.t+=dt;if(fly.dunk){const u=clamp(fly.t/.16,0,1);ball.position.lerpVectors(fly.from,V(0,RIM+.10,0),u);if(u>=1&&!fly.in){fly.in=1;physics.swish();SND.rim();SND.thud();S.shake(.06);fly={p:V(0,RIM-.05,0),v:V(0,-5,0),t:.6,maxY:9,prevY:0,made:true}}}
-   else{for(let q=0;q<8;q++)step(dt/8,fly);ball.position.copy(fly.p);ball.rotation.x-=dt*11;
+   else{const HS=1/480;fly.l=(fly.l||0)+dt;while(fly.l>=HS){fly.l-=HS;step(HS,fly)}ball.position.copy(fly.p);ball.rotation.x-=dt*11;
     if(!g.res&&g.shot){const f=fly;if(f.block&&f.t>.25||f.made&&f.p.y<2.5||!f.made&&f.t>.35&&f.v.y<0&&f.p.y<2.35){g.shot.made=!f.block&&!!f.made;R.settle(g);g.ev.length=0;over()}}}}
   else if(grab){grab.t+=dt;P[grab.who].a.bones.RightHandMiddle1.getWorldPosition(_r);ball.position.lerpVectors(grab.from,_r,clamp(grab.t/.22,0,1))}
   else carry(P[g.turn],g.A,dt,t);
   if(phase==='rest'&&t>wait)nextUp();
   // the camera: over the ball handler's shoulder, always looking at the rim, his feet in the picture
   const A=g.A,ph_=camera.aspect<.9,r=Math.hypot(A.x,A.z)||1,bx=A.x/r,bz=A.z/r,back=ph_?4.9:4.1,near=clamp((4-r)/4,0,1);camS=lerp(camS,-(g.hand||1),1-Math.exp(-dt*1.4));const sh=camS*(ph_?.7:1.35)*(1-near*.4),tx=A.x+bx*back*.55+bz*sh,tz=Math.max(A.z+bz*back*.6+back*.55-bx*sh,ph_?5.4:4.9),ty=(ph_?3.0:2.55)+near*.5;   // off the shoulder away from the ball, so the man guarding you and the dribble are both in view
-  camP.lerp(_w.set(clamp(tx,-8.6,8.6),ty,Math.min(tz,15.8)),1-Math.exp(-dt*3.2));const see=fly&&!fly.block?.35:0;camL.lerp(_l.set(lerp(A.x*.42,ball.position.x,see),lerp(ph_?1.5:1.24,ball.position.y*.6+1,see),lerp(A.z*.30-1.2,ball.position.z,see)),1-Math.exp(-dt*4));camera.position.copy(camP);camera.lookAt(camL)};
+  camP.lerp(_w.set(clamp(tx,-8.6,8.6),ty,Math.min(tz,15.8)),1-Math.exp(-dt*3.2));const see=fly&&!fly.block?.35:0;camL.lerp(_l.set(lerp(A.x*.42,ball.position.x,see),lerp(ph_?1.5:1.24,ball.position.y*.6+1,see),lerp(A.z*.30-1.2,ball.position.z,see)),1-Math.exp(-dt*4));camera.position.copy(camP);camera.lookAt(camL);CK.hide()};
  // test hook: plays both ends well enough to finish a run
  const bot=dt=>{const A=g.A,B=g.B;if(g.turn===0){if(g.shot){if(meterOn&&chg.value>=.9)letGo();return}const c=R.cover(A,B,false),r=Math.hypot(A.x,A.z);axis={x:Math.sin(S.t*2.2)*.9,y:.7};if(S.t%1.3<dt)S.act2.down();if(r<2.6||c<.25&&r<8.5&&g.t>.6||g.clock<1.2)S.act.down()}
   else{const r=Math.hypot(A.x,A.z)||1,tx=A.x-A.x/r*1.1,tz=A.z-A.z/r*1.1;axis={x:clamp((tx-B.x)*3,-1,1),y:clamp(-(tz-B.z)*3,-1,1)};if(g.shot&&g.shot.t>.2&&B.air<0&&!g.shot.j2){g.shot.j2=1;S.act.down()}}};
