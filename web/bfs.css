@@ -887,11 +887,6 @@ details.blearn{padding:8px 14px}details.blearn>summary{cursor:pointer;font:800 .
 /* Moments, pennants, badges, achievements */
 .pnx{display:inline-flex;align-items:center;gap:4px;padding:3px 14px 3px 8px;background:linear-gradient(90deg,var(--p1),color-mix(in srgb,var(--p1) 70%,#000));color:#fff;clip-path:polygon(0 0,100% 50%,0 100%);min-width:64px;border-left:4px solid var(--p2)}
 .pnx b{font:800 .85rem var(--cond);letter-spacing:.04em}.pnx small{font:700 .55rem var(--cond);opacity:.8}
-.tph{margin:14px 0 6px;font:800 .9rem var(--cond);letter-spacing:.012em;color:var(--mute)}
-.tpgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
-.tpi{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);transition:transform .15s,border-color .15s}
-.tpi:hover{transform:translateY(-2px);border-color:var(--line2)}.tpi.on{border-color:var(--acc)}.tpi span{font-size:.82rem}
-.tpi .btn,.tpi .ghost{padding:4px 12px;font-size:.78rem}
 .mocard{position:relative;display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:12px;text-align:left;width:100%;min-height:150px;background:linear-gradient(160deg,#1e293b,#0b1120);border:1px solid color-mix(in srgb,var(--acc) 30%,var(--line));color:#fff;overflow:hidden}
 .mocard::after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.12) 50%,transparent 60%);transform:translateX(-100%);transition:transform .7s}
 .mocard:hover::after{transform:translateX(100%)}
@@ -907,7 +902,6 @@ details.blearn{padding:8px 14px}details.blearn>summary{cursor:pointer;font:800 .
 .pbds{display:inline-flex;gap:4px;margin-left:6px;vertical-align:middle;flex-wrap:wrap}
 .tpbd{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 10px}
 .tcase{margin:0 0 12px}.tcase summary{cursor:pointer}
-.achs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
 .sprev.sprmo{height:auto}.sprmo .mocard{min-height:92px}.sprmo .mocard b{display:none}
 .mostory{font-size:.74rem;line-height:1.35;color:var(--mute);text-align:left}
 .moyr{padding-right:26px}
@@ -930,7 +924,7 @@ details.blearn{padding:8px 14px}details.blearn>summary{cursor:pointer;font:800 .
 .vin .sglist>*:nth-child(3),.vin .nlist>*:nth-child(3),.vin .flist>*:nth-child(3){animation-delay:.06s}
 .vin .sglist>*:nth-child(4),.vin .nlist>*:nth-child(4),.vin .flist>*:nth-child(4){animation-delay:.09s}
 .vin .sglist>*:nth-child(n+5),.vin .nlist>*:nth-child(n+5),.vin .flist>*:nth-child(n+5){animation-delay:.12s}
-.sg,.bstory,.tpi,.cmpc,.sitem{transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease}
+.sg,.bstory,.cmpc,.sitem{transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease}
 @media (hover:hover){.sg:hover,.bstory:hover,.sitem:hover{transform:translateY(-2px);box-shadow:0 10px 24px -14px rgba(0,0,0,.7)}}
 .btn:active,.ghost:active,.cmbtn:active,.pills button:active{transform:scale(.96)}
 .cmbtn[data-like].on{animation:cmpop .35s ease}
@@ -1006,7 +1000,6 @@ body[data-tab=players] #ticker,body[data-tab=help] #ticker,body[data-tab=draft] 
 .a3lv button span{font:600 .62rem Inter,system-ui,sans-serif;color:#94a3b8}
 .a3lv button.on{border-color:var(--acc,#ff4fd8);background:rgba(255,79,216,.2)}
 .a3lv button:disabled{opacity:.38;cursor:not-allowed}
-.a3goal{color:#94a3b8;font:600 .8rem Inter,system-ui,sans-serif;margin:10px 0 14px}
 .a3go{width:100%;padding:13px;border:0;border-radius:12px;background:var(--acc,#ff4fd8);color:#04060e;font:900 1.05rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;cursor:pointer}
 @keyframes a3fade{from{opacity:0}to{opacity:1}}
 
@@ -1187,7 +1180,7 @@ details.bfold>summary .lv{color:#ef4444}
  .a3call b{font-size:2.6rem}.a3call{top:22%}.a3grade{top:14%}.a3grade b{font-size:1.3rem}.a3combo,.a3lives{top:48px}
  .a3intro{padding:10px calc(12px + env(safe-area-inset-right)) 10px calc(12px + env(safe-area-inset-left))}
  .a3ibox{width:min(720px,100%);display:grid;grid-template-columns:1.25fr 1fr;column-gap:18px;align-items:start}.a3ibox small,.a3ibox h3,.a3ibox ul,.a3ibox .a3keys{grid-column:1}.a3ibox h3{font-size:1.5rem}.a3ibox ul{font-size:.76rem;line-height:1.32;margin:0}
- .a3ibox .a3r{grid-column:2;grid-row:1/span 5;position:sticky;top:0}.a3ibox .a3lv{grid-template-columns:repeat(3,1fr)}.a3ibox .a3goal{font-size:.7rem;margin:8px 0}
+ .a3ibox .a3r{grid-column:2;grid-row:1/span 5;position:sticky;top:0}.a3ibox .a3lv{grid-template-columns:repeat(3,1fr)}
 }
 
 /* ---------------------------------------------------------------- player power rankings (web/bfs_ranks.js) */

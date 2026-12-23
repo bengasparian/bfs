@@ -54,7 +54,7 @@ export function newPlay(o){const {yl,bx=0,D=0,up={}}=o,rnd=o.rnd||Math.random,pl
  const dis=D>.55&&rnd()<(D-.45),deep=dis?(def.deep===1?2:1):def.deep;P.show=deep;
  A('D','FS','S',bx+(deep===2?8.5*f:0),yl+(def.deep===0&&!dis?7:13));A('D','SS','S',deep===2?bx-8.5*f:Y.x-1*f,yl+(deep===2?13:7));
  const top=P.top=Math.max(0,Math.min(1.4,(D-.75)*4));   // the last level is a real step up: closer, quicker, and the rush gets home
- const Lg=P.lag=lerp(.27,.1,Math.min(1,D))-Math.max(0,D-1)*.1-top*.03,V=1+Math.min(1.15,D)*.07+top*.02;for(const p of P.P)if(p.s==='D')p.spd*=V;
+ P.lag=lerp(.27,.1,Math.min(1,D))-Math.max(0,D-1)*.1-top*.03;const V=1+Math.min(1.15,D)*.07+top*.02;for(const p of P.P)if(p.s==='D')p.spd*=V;
  const man=(k,t,q={})=>Object.assign(P[k],{job:'man',who:t,...q}),zone=(k,x,y,r,dp)=>Object.assign(P[k],{job:'zone',zx:clamp(x,-24,24),zy:yl+y,zr:r,deep:dp}),blitz=k=>P[k].job='rush';
  for(const k of ['D1','D2','D3','D4'])P[k].job='rush';
  const L=-1*f,Q=1*f;                                    // toward X's side, toward Z's side

@@ -42,10 +42,6 @@ def rec(w, l, t=0):
 
 
 # --------------------------------------------------------------------------------------------------------------- NFL
-def nfl_season():
-    d = today(); return d.year if d.month >= 9 else d.year - 1
-
-
 def nfl_week_file(y):
     os.makedirs(S.CACHE, exist_ok=True); f = os.path.join(S.CACHE, f"nflv_stats_player_week_{y}.parquet")
     if not S.OFFLINE:

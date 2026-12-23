@@ -16,8 +16,7 @@ export function rig(C){const ball=C.ball;
  // the flight of a dribble: from where the hand let it go, off the floor, up into the hand that is waiting for it. u runs 0..1
  const hop=(u,y0,y1)=>u<.5?lerp(y0,.12,(u*2)*(.62+.38*u*2)):lerp(.12,y1,(u*2-1)*(1.38-.38*(u*2-1)));
  const bone=(a,n,v)=>a.bones[n].getWorldPosition(v),palm=(a,R_,v)=>{bone(a,R_?'RightHandMiddle1':'LeftHandMiddle1',v);return v};
- const LEGS={Spine:[0,1,.4]};
- const man=(p,b,o,off,dt,t)=>{const g=C.g(),fly=C.fly();p.lk=p.lk||V(0,1,0);const a=p.a,sp=Math.hypot(b.vx,b.vz),s=C.shot(p),shooting=off&&s&&!g.res||off&&p.st;const rim=Math.atan2(-b.x,-b.z);let want=off?(sp>1.1?Math.atan2(b.vx,b.vz):rim):Math.atan2(o.x-b.x,o.z-b.z);
+  const man=(p,b,o,off,dt,t)=>{const g=C.g(),fly=C.fly();p.lk=p.lk||V(0,1,0);const a=p.a,sp=Math.hypot(b.vx,b.vz),s=C.shot(p),shooting=off&&s&&!g.res||off&&p.st;const rim=Math.atan2(-b.x,-b.z);let want=off?(sp>1.1?Math.atan2(b.vx,b.vz):rim):Math.atan2(o.x-b.x,o.z-b.z);
   // he keeps his chest toward the rim as he slides sideways, and never turns his back
   if(off){want=rim+clamp(wrap(want-rim),-1.0,1.0);if(shooting)want=rim}
   // a defender who has to run opens his hips to where he is going

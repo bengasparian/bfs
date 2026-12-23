@@ -80,7 +80,7 @@ body.bfs2.hdrup .top{top:-56px}body.hdrup .top .in{opacity:0;pointer-events:none
 .bmut{color:var(--mute)}
 
 /* ------------------------------------------------------------------ panels and cards */
-.panel,.sg,.nlead,.nsec,.plcard,.sitem,.schip,.tmrow,.hlc,.game,.feat2,.cmpost,.lbhow,.acard{background:linear-gradient(180deg,var(--hi),transparent 110px),var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--e1)}
+.panel,.sg,.nlead,.nsec,.plcard,.sitem,.schip,.tmrow,.hlc,.game,.feat2,.cmpost,.lbhow{background:linear-gradient(180deg,var(--hi),transparent 110px),var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--e1)}
 .panel:hover{border-color:var(--line);box-shadow:var(--e1)}
 a.sg,a.nlead,a.nsec,.plcard,a.schip,a.tmrow,.feat2{position:relative;transition:transform .28s var(--ease),border-color .2s,box-shadow .28s}
 @media(hover:hover){a.sg:hover,a.nlead:hover,a.nsec:hover,.plcard:hover,a.schip:hover,a.tmrow:hover,.feat2:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--tc,var(--sp)) 45%,var(--line2));box-shadow:var(--e2)}

@@ -1,0 +1,52 @@
+# Waiting for Ben
+
+Things only you can do. Nothing here stops the rest of the site from working.
+
+## 1. Look at the new version, then say whether to publish
+**Why:** nothing from this round is on the live site. It is all on the local branch `blender-upgrade`.
+
+1. Open PowerShell and paste this, then press Enter. Leave the window open.
+   ```powershell
+   Set-Location "$env:USERPROFILE\OneDrive\Documents\GitHub\bfs"; & "$env:USERPROFILE\.bfs-tests\venv\Scripts\python.exe" -m http.server 8790
+   ```
+2. Open http://localhost:8790/local.html in your browser.
+3. When you are done, close the PowerShell window.
+
+If you like it, tell me to publish. Until then I won't push anything.
+
+## 2. Publish the database rules (after the site is published)
+**Why:** boxing and baseball online, and the slimmer records, need the current `firestore.rules`. I didn't change that file in this
+round, but the version from the fourth round had to be published once more, and I can't see whether you already did it.
+If you did, skip this.
+
+1. Go to the Firebase console and open the BFS project.
+2. Open **Firestore Database**, then **Rules**.
+3. Open `firestore.rules` in this folder, copy all of it, and paste it over what is there.
+4. Press **Publish**.
+
+## 3. Test this on your phone
+**Why:** every phone number I have is from this computer pretending to be a phone. A real one can be faster or slower.
+
+After publishing, open the site on your phone. To try it before that, run step 1 above, connect the phone to the same Wi-Fi, find this
+computer's address (Windows Settings > Network & internet > your Wi-Fi > IPv4 address) and open `http://THAT-ADDRESS:8790/local.html`
+on the phone. Windows may ask whether to let Python through the firewall. That is your choice: only say yes on your home network.
+
+- [ ] Home page: do the words and scores show up before the 3D? Does scrolling stay smooth?
+- [ ] Football, hoops, hockey, soccer, baseball, boxing: play two minutes of each. Does any of them stutter?
+- [ ] The busiest moments: a full football play, a crowded hockey net, a knockdown.
+- [ ] Play one game for ten minutes. Does it slow down, or does the phone get hot?
+- [ ] Turn the phone sideways in a game. Can you reach every button?
+- [ ] Press pause, leave the app, and come back. Is the game still paused?
+
+Tell me the phone's model and which game stuttered, and I can look at that one.
+
+## 4. Test your real controller
+**Why:** I tested with a pretend controller only. A real one can report its buttons differently.
+
+- [ ] Plug it in (or connect Bluetooth) and press any button on the site. Do small button hints appear?
+- [ ] Move around the pages with the stick or D-pad, and open one with A (Cross).
+- [ ] In each game: does every button do what the hint says? Do the hints match your controller (Xbox or PlayStation)?
+- [ ] Let go of the stick. Does the player stand still, without drifting?
+- [ ] Does it shake on a hit or a goal?
+- [ ] Unplug it in the middle of a game. The game should pause.
+- [ ] Pause > Controller: change one button, play, then set it back.

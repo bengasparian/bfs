@@ -143,7 +143,7 @@ export async function start(el,done,hud,cfg){
  // a steal: his jump and his speed against the pitch, the catcher's arm and the throw. No dice
  const runSteal=()=>{const k=steal;steal=0;const b=g.half,i=g.on[k-1];if(i==null)return;const h=T[b].hit[i],c=who(1-b,'C'),tR=.35+(B.LEG-4.4)/B.runSpeed(h.spd),tC=1.3+(PITCH[pt.type].k<.9?.07:0)+2.06-(c.glv||50)*.0022+(k===2?-.12:0),ok=tR<tC;const a=RN[k],A=a.obj.position.clone(),N=BASE[k+1];a.play('run',.1);setPose(a,{},0);let t0=S.t;after=()=>{const u=Math.min(1,(S.t-t0)/1.5);a.obj.position.set(lerp(A.x,N[0],u),0,lerp(A.z,N[1],u));face(a,N[0]*1.01,N[1]*1.01);if(u>=1){after=null;if(ok){g.on[k]=i;g.on[k-1]=null;say('SAFE!',b===U?'gold':'bad',`${h.n} steals ${k===1?'second':'third'} by ${Math.abs(tC-tR).toFixed(2)} s`);SND.cheer(.8)}else{g.on[k-1]=null;g.outs++;say('CAUGHT STEALING',b===U?'bad':'gold',`Out by ${Math.abs(tC-tR).toFixed(2)} s`)}paintBug();waitT=S.t+.5}}};
  // ---- the ball is in play: everybody moves
- const TR0=B.tired;let throws=[],holder=null,cover={},f_cut=false,lens_=40;
+ let throws=[],holder=null,cover={},f_cut=false,lens_=40;
  const beginPlay=c=>{const b=g.half,h=T[b].hit[g.up[b]],from=ballAt(pt.T),F=B.flight(c.ev,c.la,c.phi,[from.x,from.y,-.15]);const cpu=b!==U;
   res=B.play(F,[{spd:h.spd},...g.on.map(q=>q==null?null:{spd:T[b].hit[q].spd})],B.defense({hit:T[1-b].hit,pit:[who(1-b,'P')]}),{outs:g.outs,dare:cpu||NET?1:dare,in3:cfg.in3});hitF={F,c,h,ft:Math.round(B.carry(c.ev,c.la,c.phi,[from.x,from.y,-.15]))};
   S.stick(false);phase='play';ptm=0;ball.visible=true;BZ.reset();SND.crack();S.shake(.05);if(c.sq>.8&&c.la>8)S.slowmo(.4,.4);ring.visible=spot.visible=false;opt.classList.remove('show');bar.classList.remove('show');S.tip('');FL.C.a.obj.visible=ump.obj.visible=true;

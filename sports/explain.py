@@ -657,12 +657,6 @@ def tname(D, x):
     return (m or {}).get("s") or (m or {}).get("n") or (x.get("label") if isinstance(x, dict) else str(x))
 
 
-def recgames(D, tid):
-    m = ((D or {}).get("teams") or {}).get(str(tid)) or {}
-    try: return sum(int(v) for v in str(m.get("rec") or "").split("-")[:3])
-    except Exception: return None
-
-
 def the_(sp):
     return "" if sp in SOC or sp in ("ncaam", "ncaaf") else "the "
 

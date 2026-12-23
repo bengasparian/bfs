@@ -65,7 +65,7 @@ export function play(F,run,D,o={}){const outs=o.outs||0,S=spots({dp:run[1]&&outs
  // on the ground (or it dropped): everyone who is forced runs
  const forced=[true,true,!!R[1],!!(R[1]&&R[2])];const start=F.land!=null&&F.land>1.6?Math.max(.45,F.land-1.5):.3;   // on a ball in the air they wait to see it drop
  for(const b of [3,2,1])if(R[b]&&(start>.35)){R[b].lead=Math.min(LEG*.45,3.4+R[b].spd*.8)}
- const next={};const base1=r=>r.k+1;for(const r of R)if(r&&forced[r.k])next[r.k]=r.k===0?.7+LEG/r.spd:start+.12+(LEG-(r.lead||0))/r.spd;
+ const next={};for(const r of R)if(r&&forced[r.k])next[r.k]=r.k===0?.7+LEG/r.spd:start+.12+(LEG-(r.lead||0))/r.spd;
  if(!of){                                                                                               // an infielder has it
   const F_=[3,2,1,0].filter(k=>R[k]&&forced[k]).map(k=>({k,b:k+1,arr:next[k],th:f.pos==='1B'&&k===0&&dist(here,BASE[1])/6.5<dist(here,BASE[1])/g.arm+tr?f.t+dist(here,BASE[1])/6.8:thr(k+1)}));
   const can=F_.filter(x=>x.th<x.arr-.02);let done=[];

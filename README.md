@@ -230,7 +230,7 @@ finished games and compares.
 | [Tesseract.js](https://github.com/naptha/tesseract.js) 6.0.1 | reading league screenshots in the browser | Apache 2.0 |
 | BFS's AI: [GLM-4.7-Flash](https://huggingface.co/zai-org) (MIT) on Cloudflare Workers AI, or [WebLLM](https://github.com/mlc-ai/web-llm) + Qwen3.5 on the visitor's device | Ask BFS | Apache 2.0 models |
 | [Google Fonts](https://fonts.google.com) | the page's typefaces | open font licenses |
-| [MakeHuman](https://static.makehumancommunity.org/about/license.html) | the bodies, faces and skin of the players in the 3D games (`research/athlete_build.py` dresses them) | CC0 1.0 |
+| [MakeHuman](https://static.makehumancommunity.org/about/license.html) | the bodies, faces, skin, hair, brows and lashes of the players in the 3D games (`research/athlete_build.py` dresses them); the expressions use Mika Suominen's face units | CC0 1.0 |
 | [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) | many of the players' movements (`research/mocap.py`, `moves_build.py`) | The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. BVH conversion by B. Hahne (cgspeed.com) |
 | [Mixamo](https://www.mixamo.com/) | the players' skeleton and their idle, walk and run | free to use in projects |
 | [three.js](https://threejs.org/) | draws the 3D games | MIT |

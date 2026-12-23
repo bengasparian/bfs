@@ -118,8 +118,3 @@ export function weather(S,kind){if(kind!=='rain'&&kind!=='snow')return {tick(){}
    const x=cx-B[0]/2+wrap(q[0]-cx+B[0]/2,B[0]),y=cy+wrap(q[1]-cy,B[1]),z=cz-B[2]/2+wrap(q[2]-cz+B[2]/2,B[2]);
    if(snow)pos.set([x,y,z],i*3);else pos.set([x,y,z,x-w.x*.012,y+.42*q[3],z-w.z*.012],i*6)}
   g.attributes.position.needsUpdate=true}}}
-// a cover of snow over a field: white where it lies, the grass showing through in patches and along the lines the crew has shoveled
-export function snowCover(scene,w,d,z0,shovel=[]){const c=document.createElement('canvas');c.width=512;c.height=768;const x=c.getContext('2d');x.fillStyle='rgba(238,243,250,.86)';x.fillRect(0,0,512,768);
- x.globalCompositeOperation='destination-out';for(let i=0;i<900;i++){const r=4+Math.random()*26;const g=x.createRadialGradient(0,0,0,0,0,r);g.addColorStop(0,`rgba(0,0,0,${.05+Math.random()*.22})`);g.addColorStop(1,'rgba(0,0,0,0)');x.save();x.translate(Math.random()*512,Math.random()*768);x.fillStyle=g;x.fillRect(-r,-r,2*r,2*r);x.restore()}
- for(const [a,b,e,f] of shovel){x.fillStyle='rgba(0,0,0,.8)';x.fillRect((a+w/2)/w*512,(b-z0)/d*768,(e-a)/w*512,(f-b)/d*768)}
- const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:.95,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));m.rotation.x=-Math.PI/2;m.position.set(0,.012,z0+d/2);m.receiveShadow=true;scene.add(m);return m}

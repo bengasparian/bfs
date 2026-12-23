@@ -79,7 +79,6 @@ float dp=smoothstep(.0,.030,vDeep);col*=(.30+1.55*h4.r)*(.42+.58*dp);ao=.35+.65*
  m.alphaToCoverage=true;m.userData.envMul=1.5;return new THREE.Mesh(G[style](),m)}
 // ------------------------------------------------------------------ shapes
 const load=()=>keep('faces',()=>Promise.all([fetch(at('faces.bin')).then(r=>r.arrayBuffer()),MeshoptDecoder.ready]).then(([b])=>{const v=new DataView(b),n=v.getUint32(0,true),h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)));let o=4+n;o+=(4-o%4)%4;for(const p of h.parts){const c=p.n*(h.names.length+h.moods.length),u=new Uint8Array(c*8);MeshoptDecoder.decodeVertexBuffer(u,c,8,new Uint8Array(b,o+p.at,p.len));p.d=new Int16Array(u.buffer)}return h}));
-export const facesReady=load;
 const gc=(a,q,c)=>c?c>1?a.getZ(q):a.getY(q):a.getX(q);
 // presses head number i (with a little of head j) into his own copy of the model, and gives him his expressions
 export async function putFace(parts,i,j,mix,moods=true){const H=await load();for(const p of H.parts){const m=parts[p.name];if(!m)continue;const src=m.userData.g0||(m.userData.g0=m.geometry),got=src.userData.men||(src.userData.men={}),who=[i,j,mix.toFixed(2),+moods].join();if(got[who]){m.geometry=got[who];if(moods){m.updateMorphTargets();m.morphTargetInfluences.fill(0)}continue}const g=got[who]=src.clone(),P=g.attributes.position,id=src.attributes.uv1||src.attributes.uv2,n=P.count;g.userData={};if(!id)continue;const K=new Uint32Array(n);for(let q=0;q<n;q++)K[q]=Math.round(id.getX(q)*256)+Math.round(id.getY(q)*256)*256;

@@ -289,7 +289,7 @@ export async function stage(el,opt={}){
 
 // ------------------------------------------------------------------ athletes
 const _dv=new THREE.Vector3(),_tq=new THREE.Quaternion(),_up=new THREE.Vector3(0,1,0),_ik1=new THREE.Vector3(),_ik2=new THREE.Vector3();
-const bones0=m=>{let h=null;m.traverse(n=>{if(!h&&n.isBone&&/Hips$/.test(n.name))h=n});const v=new THREE.Vector3();if(h)h.getWorldPosition(v);return v};
+
 // each sport's athlete, in his uniform and gear (research/athlete_build.py): the parts are named and dressed below
 const GLB={};const loadGLB=(b='base')=>GLB[b]||(GLB[b]=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(`../assets3d/pro_${b}.glb`,import.meta.url).href).catch(()=>b==='base'?Promise.reject(new Error('no athlete model')):loadGLB('base')));
 export const BUILD={football:'football',basketball:'basketball',soccer:'soccer',keeper:'soccer',hockey:'hockey',goalie:'goalie',baseball:'baseball',pitcher:'baseball',boxing:'boxing'};
@@ -528,7 +528,6 @@ function numTex(num,name,fill,edge,front){return canvasTex(1024,512,(c,w,h)=>{c.
  if(name)put(name,256,64,86,6,1.12);put(num,256,name?300:270,330,16,1.06);if(front)put(num,768,front.y||150,front.px||200,11,1.06);if(front&&front.word)put(front.word,768,front.wy,front.wpx,8,1.1)})}
 // what each sport wears: main colour, trim, and the parts of the body that show
 export const TONES=[{t:'#5b3a28',f:[1,0,0],h:'#0d0a08',e:'#24140b'},{t:'#7b5038',f:[.8,0,.2],h:'#0f0b09',e:'#2a180d'},{t:'#9a6a4a',f:[.5,.1,.4],h:'#120d0a',e:'#331e10'},{t:'#b98660',f:[.15,.35,.5],h:'#17100b',e:'#3a2413'},{t:'#cf9f7c',f:[0,.1,.9],h:'#24170e',e:'#4a3420'},{t:'#dcb092',f:[0,0,1],h:'#3a2616',e:'#3f5a63'},{t:'#d3a47e',f:[0,.9,.1],h:'#0f0c0b',e:'#2b190e'}];
-export const SKIN=TONES.map(x=>x.t);
 export function kit(sport,col,trim,num='',name='',b={}){const live={},Y=b.me||{};const dyn=M.dress(b);const who=TONES[b.tone??Math.floor(Math.random()*TONES.length)],W='#eef0f2',K='#14161a',st=M.STYLE[sport]||0,P=M.PART,dark=lum(col)<.45,edge=lum(trim)>.4&&dark?trim:(dark?W:K),fill=dark?W:K;
  // somebody you made (b.me), or a man of a club (b.seed), looks the same every time; anybody else is new each game
  const j=Y.face!=null?dice(Y.face*7919+31):b.seed!=null?dice(b.seed):Math.random;

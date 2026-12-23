@@ -56,7 +56,7 @@ export async function start(el,done,hud,cfg){
  const K0=KEEPERS[Math.floor(GM.rnd()*KEEPERS.length)];
  // higher levels: the keeper reacts sooner, moves faster, reaches further and guesses more
  const K={...K0,react:K0.react-.04-D*.07,spd:K0.spd+.8+D*2.2,reach:K0.reach*(1.08+D*.12),guess:K0.guess+D*.12};
- let n=0,goals=0,phase='intro',shot=null,res=null,resT=0,hist=[],kp={dive:null},streak=0;const kicks_=[];
+ let n=0,goals=0,phase='intro',shot=null,res=null,resT=0,hist=[],kp={dive:null},streak=0;
  const cnt=a=>a.filter(Boolean).length;
  const tick=()=>{{hud(`${cnt(mine)}-${cnt(theirs)}`);S.board({style:'fc',t:[{n:'You',v:cnt(mine),c:MYC,k:mine},{n:NET.name,v:cnt(theirs),c:'#b91c1c',k:theirs}]});GM.say(cnt(mine))}};
  let joy=null;const reset=()=>{joy=null;if(turn==='save'){resetSave();return}nm.opacity=1;led.visible=true;cast();S.lens(34,34);ball.position.set(0,BR,SPOT);ball.rotation.set(0,0,0);kk.ready(new THREE.Vector3(0,0,SPOT),Math.PI);
@@ -74,7 +74,7 @@ export async function start(el,done,hud,cfg){
  const hello=()=>S.call(`YOU v ${NET.name.toUpperCase()}`,'gold','Five kicks each. You both kick, then you both keep goal');hello();setTimeout(()=>{if(S.alive)nextNet()},1400);setTimeout(()=>SND.whistle(),300);
  // aiming: where the swipe ends, through the camera, onto the plane of the goal
  const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),0),hit=new THREE.Vector3();
- const toGoal=p=>{ray.setFromCamera(new THREE.Vector2(p.x/p.w*2-1,-(p.y/p.h)*2+1),camera);return ray.ray.intersectPlane(plane,hit)?hit.clone():null};
+ 
   // online: every round both players strike, then each keeps goal against the other's shot on his own screen, and then each watches what
  // the other's keeper did with his. rn: the round; netD: the dive just made
  let rn=0,netD=null,netT=0,netF=null;const pack=a=>a.map(v=>(+v).toFixed(2)).join(',');

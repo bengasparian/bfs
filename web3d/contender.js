@@ -22,7 +22,6 @@ export const write=K=>ls.set(KEY,K);
 // how hard he is to beat: the level you chose moves everybody, his own class the rest
 export const hard=(K,m)=>cl((K.lv-1)/4+(m.q-.58)*.52,0,1.1);
 const place=(K,id)=>id===K.champ?0:K.rk.indexOf(id)+1||99;       // 0 the champion, 1..15 ranked, 99 not ranked
-export const rankOf=place;
 // the rankings with you in them: K.rk holds the other fifteen; you sit in front of the man at your number
 export const table=K=>{const L=K.rk.map(id=>({id}));if(!K.belt&&K.rank)L.splice(K.rank-1,0,{me:1});return L.slice(0,TOP)};
 // ---------------------------------------------------------------- who will fight you: somebody safe, somebody about level, and a step up if you have earned it
