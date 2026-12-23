@@ -9,13 +9,14 @@ export const DEV=['Steady','Quick to improve','Star in the making'];
 // each sport: the positions, how many of each start beside you (any: whoever is best), how many you can carry, the money, and the ratings
 // that make a position (rating: [name, weight, how much this position leans to it])
 const FT={sho:'Shooting',fin:'Finishing',def:'Defense',spd:'Speed'},SK={sho:'Shot',pas:'Passing',spd:'Skating',chk:'Checking'};
-export const NAMES={...FT,...SK,ref:'Reflexes',cov:'Coverage',pow:'Power',hnd:'Hands',blk:'Blocking',rsh:'Pass rush',stp:'Run stopping',tkl:'Tackling',leg:'Leg',acc:'Accuracy',spd:'Speed'};
+export const NAMES={...FT,...SK,drb:'Dribbling',ref:'Reflexes',cov:'Coverage',pow:'Power',hnd:'Hands',blk:'Blocking',rsh:'Pass rush',stp:'Run stopping',tkl:'Tackling',leg:'Leg',acc:'Accuracy',spd:'Speed'};
 export const SP={
  ft:{me:'any',need:{any:2},max:5,cap:26,rounds:2,men:4,pos:{G:{n:'Guard',a:{sho:[.32,6],fin:[.20,-3],def:[.20,-5],spd:[.28,6]}},F:{n:'Forward',a:{sho:[.28,0],fin:[.27,1],def:[.25,1],spd:[.20,0]}},C:{n:'Big man',a:{sho:[.14,-8],fin:[.36,7],def:[.34,6],spd:[.16,-7]}}}},
  so:{me:'F',need:{F:1,D:1,G:1},max:6,cap:34,rounds:2,men:4,pos:{F:{n:'Forward',a:{sho:[.34,5],pas:[.24,2],spd:[.26,3],chk:[.16,-6]}},D:{n:'Defenseman',a:{sho:[.14,-7],pas:[.24,1],spd:[.24,0],chk:[.38,7]}},G:{n:'Goalie',a:{ref:[.55,0],cov:[.45,0]}}}},
+ pk:{me:'F',need:{M:2,D:1,G:1},max:7,cap:38,rounds:2,men:5,pos:{F:{n:'Forward',a:{sho:[.36,5],drb:[.30,2],spd:[.34,3]}},M:{n:'Midfielder',a:{pas:[.36,4],drb:[.28,2],spd:[.18,0],tkl:[.18,-4]}},D:{n:'Defender',a:{tkl:[.46,6],pas:[.22,-1],spd:[.32,0]}},G:{n:'Goalkeeper',a:{ref:[.55,0],cov:[.45,0]}}}},
  dr:{me:'QB',need:{RB:1,WR:2,TE:1,OL:1,DL:1,LB:1,CB:1,S:1,K:1},max:13,cap:82,rounds:3,men:10,pos:{QB:{n:'Quarterback',a:{acc:[.6,0],leg:[.4,0]}},RB:{n:'Running back',a:{spd:[.5,2],pow:[.5,-2]}},WR:{n:'Receiver',a:{spd:[.45,2],hnd:[.55,-1]}},TE:{n:'Tight end',a:{hnd:[.5,0],blk:[.5,0]}},OL:{n:'Offensive line',a:{blk:[.6,2],pow:[.4,-2]}},DL:{n:'Defensive line',a:{rsh:[.55,0],stp:[.45,0]}},LB:{n:'Linebacker',a:{tkl:[.55,2],cov:[.45,-2]}},CB:{n:'Cornerback',a:{cov:[.6,1],spd:[.4,0]}},S:{n:'Safety',a:{cov:[.5,0],tkl:[.5,0]}},K:{n:'Kicker',a:{leg:[.5,0],acc:[.5,0]}}}}};
 // how much each place counts in how good a club is
-const WT={ft:{any:1},so:{F:1,D:.9,G:1.5},dr:{QB:2.6,RB:.8,WR:1,TE:.6,OL:1.3,DL:1.1,LB:.8,CB:.9,S:.7,K:.35}};
+const WT={ft:{any:1},so:{F:1,D:.9,G:1.5},pk:{F:1.1,M:1,D:1,G:1.4},dr:{QB:2.6,RB:.8,WR:1,TE:.6,OL:1.3,DL:1.1,LB:.8,CB:.9,S:.7,K:.35}};
 export const ov=(id,m)=>{const A=SP[id].pos[m.pos].a;let s=0;for(const k in A)s+=m.a[k]*A[k][0];return Math.round(s)};
 // what he earns: a star costs a good deal more than two good players
 export const wage=o=>Math.max(1,Math.round(Math.pow(Math.max(0,o-50)/7.4,2)));
@@ -103,8 +104,8 @@ const under=(L,i)=>{let g=0;while(payroll(L,i)>capOf(L,i)-3&&g++<12){const on=ne
 export function ready(L){for(let i=0;i<8;i++)if(i!==L.me)under(L,i);const c=fill(L);stock(L,rng((L.seed||1)+L.no*53+3));L.off=null;rate(L);return c}
 /* ---------------------------------------------------------------- awards. st: your totals, g your games. The other clubs' best men get the
    numbers men that good put up; the award goes to the most valuable season: what he did, and how often his club won. */
-const LINE={ft:(o,r)=>({pts:+(3.4+(o-60)*.17+r*1.2).toFixed(1)}),so:(o,r)=>({pts:+(.7+(o-60)*.045+r*.45).toFixed(1)}),dr:(o,r)=>({yds:Math.round(135+(o-60)*3.6+r*36),td:+(.9+(o-60)*.045+r*.4).toFixed(1)})};
+const LINE={ft:(o,r)=>({pts:+(3.4+(o-60)*.17+r*1.2).toFixed(1)}),so:(o,r)=>({pts:+(.7+(o-60)*.045+r*.45).toFixed(1)}),pk:(o,r)=>({pts:+(.6+(o-60)*.034+r*.4).toFixed(1)}),dr:(o,r)=>({yds:Math.round(135+(o-60)*3.6+r*36),td:+(.9+(o-60)*.045+r*.4).toFixed(1)})};
 export const value=(id,x)=>id==='dr'?x.yds/25+x.td*4:id==='ft'?x.pts*2.2:x.pts*7;
 export function leaders(L,recs,st,name){const r=rng((L.seed||1)+L.no*613),g=Math.max(1,st.g||0),k=SP[L.id].me,rows=[];L.ro.forEach((_,i)=>{if(i===L.me)return;const m=k==='any'?lineup(L,i)[0].m:at(L,i,k)[0];if(!m)return;rows.push({i,n:m.n,...LINE[L.id](ov(L.id,m),r()-.3),wp:recs[i]})});
- const me={i:L.me,n:name||'You',me:1,wp:recs[L.me],...(L.id==='dr'?{yds:Math.round((st.yds||0)/g),td:+((st.td||0)/g).toFixed(1)}:L.id==='ft'?{pts:+((st.pts||0)/g).toFixed(1)}:{pts:+(((st.goals||0)+(st.ast||0))/g).toFixed(1)})};rows.push(me);
- for(const x of rows)x.v=value(L.id,x)+x.wp*10;rows.sort((a,b)=>b.v-a.v);const by=k=>rows.slice().sort((a,b)=>b[k]-a[k])[0];const aw=[];if(rows[0].me)aw.push('Most Valuable Player');if(L.id==='dr'){if(by('yds').me)aw.push('Passing title')}else if(by('pts').me)aw.push(L.id==='ft'?'Scoring title':'Points title');if(rows.findIndex(x=>x.me)<3)aw.push('All-League');return {rows:rows.slice(0,5),aw}}
+ const me={i:L.me,n:name||'You',me:1,wp:recs[L.me],...(L.id==='dr'?{yds:Math.round((st.yds||0)/g),td:+((st.td||0)/g).toFixed(1)}:L.id==='ft'?{pts:+((st.pts||0)/g).toFixed(1)}:{pts:+(((st.goals||0)+(L.id==='pk'?0:st.ast||0))/g).toFixed(1)})};rows.push(me);
+ for(const x of rows)x.v=value(L.id,x)+x.wp*10;rows.sort((a,b)=>b.v-a.v);const by=k=>rows.slice().sort((a,b)=>b[k]-a[k])[0];const aw=[];if(rows[0].me)aw.push('Most Valuable Player');if(L.id==='dr'){if(by('yds').me)aw.push('Passing title')}else if(by('pts').me)aw.push(L.id==='ft'?'Scoring title':L.id==='pk'?'Golden Boot':'Points title');if(rows.findIndex(x=>x.me)<3)aw.push('All-League');return {rows:rows.slice(0,5),aw}}

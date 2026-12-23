@@ -2,8 +2,8 @@
 import * as S from '../web3d/season.js';import * as C from '../web3d/club.js';
 let bad=0;const ok=(c,t)=>{console.log((c?'OK   ':'BAD  ')+t);if(!c)bad++};let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 globalThis.localStorage={m:{},getItem(k){return this.m[k]??null},setItem(k,v){this.m[k]=v},removeItem(k){delete this.m[k]}};
-const LINE={ft:()=>({pts:7,ast:2}),so:()=>({goals:1.2,ast:.6}),dr:()=>({yds:210,td:1.7})};
-for(const id of ['ft','so','dr']){const N=60,Y=12;let capBad=0,sizeBad=0,holeBad=0,stuck=0,mvp=0,champs=new Set(),rep=0,seas=0,avg=[],top=[],trOk=0,trN=0,fleece=0,rook=[],r1=[],r3=[],mv=0,ages=[],bytes=0,all=0,aw=0;
+const LINE={ft:()=>({pts:7,ast:2}),so:()=>({goals:1.2,ast:.6}),pk:()=>({goals:1,ast:.6}),dr:()=>({yds:210,td:1.7})};
+for(const id of ['ft','so','pk','dr']){const N=60,Y=12;let capBad=0,sizeBad=0,holeBad=0,stuck=0,mvp=0,champs=new Set(),rep=0,seas=0,avg=[],top=[],trOk=0,trN=0,fleece=0,rook=[],r1=[],r3=[],mv=0,ages=[],bytes=0,all=0,aw=0;
  for(let k=0;k<N;k++){const L=k%3?S.create(id,k%8,{seed:rnd()*1e9|0}):S.enter(id,{seed:rnd()*1e9|0,ov:60+rnd()*25});L.you.ov=66+Math.floor(rnd()*16);let last=-1;
   for(let y=0;y<Y;y++){for(let i=0;i<8;i++){if(C.payroll(L,i)>C.capOf(L,i)+(i===L.me?6:2))capBad++;if(L.ro[i].length>C.roomFor(L,i)+1)sizeBad++;for(const q of C.lineup(L,i))if(!q.m)holeBad++;avg.push(L.ov[i])}top.push(Math.max(...L.ov)-Math.min(...L.ov));ages.push(...L.ro.flat().map(m=>m.age));bytes=Math.max(bytes,JSON.stringify(L).length);
    let g,q=0;while((g=S.next(L))&&q++<60){const [x,z,ot]=S.sim(id,.5,L.r[g.opp],rnd);S.result(L,x,z,{ot,st:LINE[id]()})}if(!L.done){stuck++;break}seas++;champs.add(L.done.champ);if(L.done.champ===last)rep++;last=L.done.champ;
