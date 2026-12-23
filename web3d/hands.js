@@ -5,7 +5,7 @@ import {offLegs,clearOf} from './contact.js';
 const RIM=3.048,V=(x,y,z)=>new THREE.Vector3(x,y,z),UP=V(0,1,0),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 /* C: {g() the match, ball, fly() the shot in the air, shot(p) his shot or null, legs(p) whose legs the dribble goes round, style(p,kind)} */
 export function rig(C){const ball=C.ball;
- const up=p=>{const s=C.shot(p);p.st=s.kind;p.t0=S.t;p.x_=null;p.kd='';p.mvT=0;p.a.play('idle',.1);if(s.kind==='jumper'){p.js=JS[style(p,s.st)]||JS.set;p.a.move(p.js[0],{at:p.js[1],rate:0,hold:true,root:.2,fade:.12})}
+ const up=p=>{const s=C.shot(p);p.st=s.kind;p.x_=null;p.kd='';p.mvT=0;p.a.play('idle',.1);if(s.kind==='jumper'){p.js=JS[style(p,s.st)]||JS.set;p.a.move(p.js[0],{at:p.js[1],rate:0,hold:true,root:.2,fade:.12})}
   else{p.fs=s.st;p.hang=s.kind==='dunk'&&(s.st==='two'||s.st==='reverse')?.5:0;p.tw=0;p.lm='layup';p.a.move('layup',{at:-.62,rate:0,hold:true,root:0,fade:.12,skip:'arms'});SND.tone(200,.05,.05)}};
  const HOOP=V(0,RIM,0);const _w=V(0,0,0),_l=V(0,0,0),_r=V(0,0,0);
  // jump shots, each a different recorded one: [move, when it starts, when the ball goes (seconds before its key moment), how long after]

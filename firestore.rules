@@ -16,9 +16,9 @@ rules_version = '2';
 //   started only with someone who follows you (no spam from strangers); after that both can write. Same content filter.
 // - reports/{post_uid}: one report per member per post; only the site owner reads them.
 // - scores/{uid} and daily/{day_format}/scores/{uid}: the Spin Draft leaderboard (one daily score per member: the first try).
-// - wallets/{uid}: BFS Play points and shop items (public, for leaderboards and how names look). A play pays at most its
-//   game's cap, no sooner after the last paid play of that game than a real play takes; points are spent only on shop
-//   items, at the price written in the item's id, and only owned items can be worn (the site owner's account, admin(), can wear any item).
+// - wallets/{uid}: BFS Play points (public, for leaderboards and how names look). A play pays at most its game's cap, no sooner
+//   after the last paid play of that game than a real play takes. Nothing can be bought; profile looks a member already owns can
+//   still be worn (the site owner's account, admin(), can wear any of them).
 // - weeks/{week}/pts/{uid} and best/{game}/s/{uid}: the weekly and per-game leaderboards, written with a paid play.
 // - picks/{uid}/p/{game}: Pick'em picks (private; the scoring job reads them with its own key).
 // - push/{token}: which alerts a device wants (written by the device; read only by the alerts job).
@@ -213,11 +213,10 @@ service cloud.firestore {
       allow delete: if signedIn() && (request.auth.uid == uid || admin());
     }
 
-    // ---- BFS Play: points, the shop and the leaderboards
+    // ---- BFS Play: points and the leaderboards
     function wk() { return int(math.floor((request.time.toMillis() + 259200000) / 604800000)); }   // weeks starting Monday (UTC)
     function cap(g) { return {'ft': 100, 'pk': 100, 'hr': 100, 'fg': 100, 'so': 100, 'hl': 150, 'gp': 100, 'tr': 100, 'gr': 200, 'spin': 100, 'fd': 100, 'ps': 100, 'qb': 100, 'gk': 100, 'bb': 100, 'dr': 100, 'bx': 100}.get(g, 0); }
     function gap(g) { return {'ft': 25, 'pk': 25, 'hr': 25, 'fg': 25, 'so': 20, 'hl': 20, 'gp': 20, 'tr': 30, 'gr': 72000, 'spin': 60, 'fd': 20, 'ps': 45, 'qb': 25, 'gk': 25, 'bb': 120, 'dr': 60, 'bx': 60}.get(g, 86400); }
-    function price(i) { return int(i.split('_')[2]); }
     function wallet(uid) { return get(/databases/$(database)/documents/wallets/$(uid)).data; }
     function walletAfter(uid) { return getAfter(/databases/$(database)/documents/wallets/$(uid)).data; }
     function earnOk(o, n) {
@@ -229,12 +228,6 @@ service cloud.firestore {
         && n.last.diff(o.last).affectedKeys().hasOnly([g]) && n.last[g] == request.time
         && (!(g in o.last) || request.time > o.last[g] + duration.value(gap(g), 's'))
         && n.uname == prof(request.auth.uid).username && n.updated == request.time;
-    }
-    function buyOk(o, n) {
-      let i = n.buy;
-      return i is string && i.matches('[a-z]{2}_[a-z0-9]{1,16}_[0-9]{2,6}') && price(i) >= 50
-        && !(i in o.items) && n.items == o.items.concat([i])
-        && n.pts == o.pts - price(i) && n.pts >= 0 && n.updated == request.time;
     }
     function ownsAll(items, eq) {
       return (!('fr' in eq) || eq.fr in items) && (!('ne' in eq) || eq.ne in items) && (!('tt' in eq) || eq.tt in items)
@@ -251,7 +244,6 @@ service cloud.firestore {
         && request.resource.data.uname == prof(uid).username && request.resource.data.updated == request.time;
       allow update: if signedIn() && request.auth.uid == uid && (
            (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pts', 'earned', 'wk', 'wkPts', 'last', 'game', 'uname', 'updated']) && earnOk(resource.data, request.resource.data))
-        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pts', 'items', 'buy', 'updated']) && buyOk(resource.data, request.resource.data))
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['eq', 'updated']) && request.resource.data.eq is map
             && request.resource.data.eq.keys().hasOnly(['fr', 'ne', 'tt', 'bd', 'th', 'fl', 'bn', 'ce']) && (admin() || ownsAll(request.resource.data.items, request.resource.data.eq))
             && request.resource.data.updated == request.time));

@@ -6,13 +6,13 @@ export const RW=13,RL=30.5,RC=8.5,GZ=27.15,GW=1.83,GH=1.22,ND=1.0,PERIOD=75;
 const VM=8.7,BLADE=.95;
 export const goalOf=t=>t?GZ:-GZ;              // the net a team shoots at
 const man=(t,i,x,z)=>({t,i,k:t*3+i,x,z,vx:0,vz:0,f:t?0:Math.PI,stun:0,cd:0,hold:0,lean:0,push:0,down:0,wind:0,go:0,sw:0});
-/* o: {D: the computer's level 0..1.1, mate: your team-mates' level, up: name => 0..5, rnd, oppUp: small edge for a strong club} */
+/* o: {D: the computer's level 0..1.1, mate: your team-mates' level, up: name => 0..5, rnd, men: {a:[you, two mates, goalie], b} from squad.js: {lv, sp}, oppUp: small edge for a strong club} */
 export function match(o={}){const G={D:o.D||0,mate:o.mate??lp(.5,.72,cl(o.D||0,0,1)),up:o.up||(()=>0),rnd:o.rnd||Math.random,s:[0,0],sh:[0,0],hits:[0,0],per:1,clock:PERIOD,ot:false,over:false,phase:'face',t:0,ev:[],P:[],me:0,puck:{x:0,y:0,z:0,vx:0,vy:0,vz:0,by:null,last:null,t:0},g:[],tk:0};
- for(const t of [0,1])for(let i=0;i<3;i++)G.P.push(man(t,i,0,0));
+ for(const t of [0,1])for(let i=0;i<3;i++){const p=man(t,i,0,0),m=o.men&&o.men[t?'b':'a'][i];p.lv=m?m.lv:0;p.sk=m?m.sp:1;G.P.push(p)}
  // each goalie keeps the net the other side shoots at. sp: metres a second across, rt: how long before he reads a release, sz: how much he covers
- for(const t of [0,1]){const L=t?G.D:.56;G.g.push({t,x:0,z:-goalOf(t)-Math.sign(-goalOf(t))*.75,vx:0,down:0,sp:lp(2.7,4.3,cl(L,0,1.1)),rt:lp(.24,.12,cl(L,0,1.1)),sz:lp(.93,1.07,cl(L,0,1.1)),rd:lp(.3,.85,cl(L,0,1.1)),see:null,frz:0})}
+ for(const t of [0,1]){const L=Math.max(0,(t?G.D:.56)+(o.men?o.men[t?'b':'a'][3].lv:0));G.g.push({t,x:0,z:-goalOf(t)-Math.sign(-goalOf(t))*.75,vx:0,down:0,sp:lp(2.7,4.3,cl(L,0,1.1)),rt:lp(.24,.12,cl(L,0,1.1)),sz:lp(.93,1.07,cl(L,0,1.1)),rd:lp(.3,.85,cl(L,0,1.1)),see:null,frz:0})}
  face(G,0,0);return G}
-const lvl=(G,p)=>p.t?G.D:G.mate;
+const lvl=(G,p)=>Math.max(0,(p.t?G.D:G.mate)+p.lv);
 // a faceoff at one of the dots: the puck drops after a moment nobody can know in advance
 export function face(G,x,z){G.phase='face';G.fx=x;G.fz=z;G.wait=1.5+G.rnd()*1.1;G.drop=0;G.early=false;const B=G.puck;Object.assign(B,{x,y:0,z,vx:0,vy:0,vz:0,by:null,last:null,shot:null,to:null,held:null,in:0});G.me=0;
  for(const p of G.P){const s=p.t?-1:1,q=p.i;p.vx=p.vz=0;p.stun=p.down=p.wind=p.go=0;p.cd=0;p.hold=0;p.x=cl(q===0?x:x+(q===1?-4.6:4.6),-11.8,11.8);p.z=z+s*(q===0?.95:3.4);p.f=p.t?0:Math.PI}
@@ -113,7 +113,7 @@ export function step(G,dt,inp=null){if(G.over)return;G.t+=dt;G.user=!!inp;const 
  if(G.phase!=='live')return;
  G.clock-=dt;if(G.clock<=0&&!(B.shot&&B.t<.8)){G.clock=0;G.ev.push(['horn',G.per]);if(G.per>=3&&G.s[0]!==G.s[1]||G.ot&&G.s[0]!==G.s[1]){G.over=true;G.ev.push(['end']);return}nextPer(G);return}
  for(const p of G.P){for(const k of ['stun','cd','down','go','deke','dk','sw','jab'])if(p[k]>0)p[k]=Math.max(0,p[k]-dt);p.age=(p.age||0)+dt;
-  const L=lvl(G,p),me=inp&&p.t===0&&p.i===G.me;let vm=VM*(p.t?lp(.90,1.0,cl(L,0,1.1)):me?.985+G.up('legs')*.008:.95)*(B.by===p?.935:1),I=me?inp:think(G,p,dt);
+  const L=lvl(G,p),me=inp&&p.t===0&&p.i===G.me;let vm=VM*p.sk*(p.t?lp(.90,1.0,cl(L,0,1.1)):me?.985+G.up('legs')*.008:.95)*(B.by===p?.935:1),I=me?inp:think(G,p,dt);
   if(p.down>0||p.stun>0)I={x:0,z:0};if(p.wind>0&&!me)I={x:I.x*.4,z:I.z*.4};
   if(me)p.look=null;skate(p,I.x,I.z,vm,dt);if(me)continue;
   if(I.pass)pass(G,p,I.pass,.4+L*.3);else if(I.deke)deke(G,p,I.deke);else if(I.check)check(G,p);

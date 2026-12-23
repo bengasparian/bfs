@@ -1,8 +1,7 @@
-/* BFS Play: skill games for every sport that earn account points, the points shop (avatars, frames, name effects,
-   badges, themes, post flair, banners, celebrations, titles: points only, never money) and the leaderboards.
+/* BFS Play: skill games for every sport that earn account points, My Player (your own player in each sport, his upgrades and his
+   seasons) and the leaderboards. Nothing is for sale: points only count on the boards.
    Points live in Firestore (wallets/{uid}); the database rules (firestore.rules) are what keep them honest: a play can
-   pay at most what its game allows, no faster than a real play takes, and points are only spent on real items at
-   their price. Until those rules are live, games run in practice mode (scores show, no points are saved).
+   pay at most what its game allows, no faster than a real play takes. Until those rules are live, games run in practice mode (scores show, no points are saved).
    Loaded after bfs_social.js: it uses the page's account and Firestore helpers (ACC, PROF, FSB, fsName, fsFetch...). */
 (()=>{
 const B=BFS,E=esc,st=B.st,$=id=>document.getElementById(id);
@@ -27,8 +26,8 @@ const G={
 const KINDS=[['arcade','Arcade','Timing and aim. Pure skill, from a minute a game to a full nine innings.'],['know','Know your stuff','Built from BFS\'s real, current numbers.'],['predict','Predict','Picks on real games, scored when they finish.']];
 const SPI=s=>`<svg viewBox="0 0 24 24" aria-hidden="true">${B.ICON[s]||B.ICON.all}</svg>`;
 
-// ------------------------------------------------------------------ the shop (id = category_name_price; the rules read the price from the id)
-// every item's price is part of its id (cat_name_price), which is how the database rules check what a purchase costs.
+// ------------------------------------------------------------------ profile looks. There used to be a shop; what members got there is still
+// theirs to wear, so these stay drawn. id = category_name_number
 // Tiers go by price; GOAT items take about a thousand perfect games, so very few people will ever own one.
 const SHOP=[
  ['av','Avatars','Animated BFS avatars for your profile and posts',[['spraycan',500,'Spray can'],['sneaker',700,'Kicks'],['boombox',900,'Boombox'],['hoop',1200,'Swish'],['puck',1200,'Snipe'],['cap',1500,'Ball cap'],['headphones',2000,'Pregame'],['flame',2500,'Heat check'],['bolt',3000,'Lightning'],['shades',4000,'Too cool'],['rocket',6000,'Liftoff'],['trophy',8000,'Hardware'],['crown',12000,'Crown'],['comet',15000,'Comet'],['wings',20000,'Wings'],['diamond',30000,'Diamond'],['phoenix',45000,'Phoenix'],['goat',100000,'GOAT']]],
@@ -88,8 +87,6 @@ async function award(g,score,onWait){
  await wallet(true);return {pts,saved:true,isBest}}
 async function myBests(){if(!signedIn()||!W.live)return;if(W.best)return;W.best={};
  await Promise.all(Object.keys(G).filter(g=>G[g].max).map(async g=>{const d=await getDoc(`best/${g}/s/${uid()}`).catch(()=>null);if(d)W.best[g]=d.score}))}
-async function buy(id){const w=await wallet(true);const it=ITEM[id];if(!w||!it)throw new Error('Sign in to shop.');if(w.items.includes(id))return w;if((w.pts||0)<it.p)throw new Error(`You need ${(it.p-(w.pts||0)).toLocaleString()} more points.`);
- await fsCommit([upd('wallets/'+uid(),{pts:w.pts-it.p,items:w.items.concat([id]),buy:id},['pts','items','buy'],['updated'])]);return wallet(true)}
 async function equip(slot,id){const w=await wallet(true);if(!w)return;const eq=Object.assign({},w.eq);
  if(slot==='bd'){const cur=(eq.bd||'').split(',').filter(Boolean);const i=cur.indexOf(id);if(i>=0)cur.splice(i,1);else{cur.push(id);while(cur.length>3)cur.shift()}if(cur.length)eq.bd=cur.join(',');else delete eq.bd}
  else if(eq[slot]===id)delete eq[slot];else eq[slot]=id;
@@ -173,20 +170,17 @@ const pennant=it=>`<span class="pnx" style="--p1:#${E(it.col||'334155')};--p2:#$
 function badgeHtml(id){const it=ITEM[id];if(!it)return '';if(it.c==='bd'){const b=BADGE[it.k];return b?`<span class="bdx" title="${E(b[1])}">${b[0]} ${E(b[1])}</span>`:''}
  if(it.c==='tp')return `<span class="bdx bdtp" title="${E(it.n)}">${pennant(it)}</span>`;if(it.c==='mo'){const m=MOI[it.k];return m?`<span class="bdx bdmo" title="${E(m[2])} · ${E(m[4])}">${m[3]} ${E(m[2])}</span>`:''}return ''}
 function momentCard(id,small){const it=ITEM[id],m=it&&MOI[it.k];if(!m)return '';return `<div class="mocard${small?' sm':''} t-${tierOf(m[1])[1]}"><span class="moyr">${E(m[4])}</span><span class="moic">${m[3]}</span><b>${E(m[2])}</b>${small?'':`<p>${E(m[5])}</p>`}</div>`}
-// achievements: earned by playing, never bought
+// achievements: earned by playing
 const ACH=[['first','First points','Earn your first points',w=>(w.earned||0)>0],['k1','1,000 club','Earn 1,000 points',w=>(w.earned||0)>=1000],['k10','10K club','Earn 10,000 points',w=>(w.earned||0)>=1e4],
  ['k50','50K club','Earn 50,000 points',w=>(w.earned||0)>=5e4],['k100','Six figures','Earn 100,000 points',w=>(w.earned||0)>=1e5],
- ['own10','Collector','Own 10 items',w=>(w.items||[]).length>=10],['own25','Big collector','Own 25 items',w=>(w.items||[]).length>=25],['own50','Warehouse','Own 50 items',w=>(w.items||[]).length>=50],
- ['mo1','Historian','Own a Moment',w=>(w.items||[]).some(i=>i.startsWith('mo_'))],['mo10','Museum','Own 10 Moments',w=>(w.items||[]).filter(i=>i.startsWith('mo_')).length>=10],
- ['moall','Hall of Fame curator','Own every Moment',w=>MOMENTS.every(m=>(w.items||[]).includes(`mo_${m[0]}_${m[1]}`))],
- ['fan','True fan','Own a team pennant',w=>(w.items||[]).some(i=>i.startsWith('tp_'))],['fan4','Four-sport fan','Own a pennant in all four leagues',w=>TPL.every(s=>(w.items||[]).some(i=>i.startsWith('tp_'+s)))],
- ['goat','GOAT status','Own any GOAT item',w=>(w.items||[]).some(i=>price(i)>=50000)]];
-function achHtml(w,mine){if(!w)return '';const real=w.__adm?Object.assign({},w,{items:w.items||[]}):w;const got=ACH.filter(a=>a[3](real));
- return `<div class="achs">${ACH.map(a=>{const ok=got.includes(a);return (ok||mine)?`<span class="ach${ok?' on':''}" title="${E(a[2])}"><i>${ok?'🏅':'🔒'}</i><b>${E(a[1])}</b><small>${E(a[2])}</small></span>`:''}).join('')}</div><p class="bmut">${got.length} of ${ACH.length} achievements. Achievements are earned by playing and collecting; they can't be bought.</p>`}
+ ['g5','Tried a few','Score in five different games',w=>Object.keys(w.last||{}).length>=5],['g10','All-rounder','Score in ten different games',w=>Object.keys(w.last||{}).length>=10],
+ ['gall','Played everything','Score in every game BFS has',w=>Object.entries(G).every(([k,g])=>!g.max||(w.last||{})[k])]];
+function achHtml(w,mine){if(!w)return '';const got=ACH.filter(a=>a[3](w));
+ return `<div class="achs">${ACH.map(a=>{const ok=got.includes(a);return (ok||mine)?`<span class="ach${ok?' on':''}" title="${E(a[2])}"><i>${ok?'🏅':'🔒'}</i><b>${E(a[1])}</b><small>${E(a[2])}</small></span>`:''}).join('')}</div><p class="bmut">${got.length} of ${ACH.length} achievements, all earned by playing.</p>`}
 // trophy case for a member's profile (Community), from their public wallet
 async function trophyHtml(u,mine){const w=await walletOf(u);if(!w)return '';await teamItems();const items=w.items||[];const mo=items.filter(i=>i.startsWith('mo_')&&ITEM[i]),bd=String((w.eq||{}).bd||'').split(',').filter(i=>i&&ITEM[i]&&(items.includes(i)||w.__adm));
- return `${bd.length?`<div class="tpbd">${bd.map(badgeHtml).join('')}</div>`:''}<details class="panel tcase"${mine?' open':''}><summary><b>Trophy case</b> <small class="bmut">${mo.length} moment${mo.length===1?'':'s'} · ${ACH.filter(a=>a[3](w)).length} achievements</small></summary>
-  ${mo.length?`<div class="mogrid">${mo.map(i=>momentCard(i,true)).join('')}</div>`:`<p class="bmut">${mine?'No Moments yet: collect them in the <a href="#s/play/shop">shop</a>.':'No Moments collected yet.'}</p>`}${achHtml(w,mine)}</details>`}
+ return `${bd.length?`<div class="tpbd">${bd.map(badgeHtml).join('')}</div>`:''}<details class="panel tcase"${mine?' open':''}><summary><b>Trophy case</b> <small class="bmut">${mo.length?`${mo.length} moment${mo.length===1?'':'s'} · `:''}${ACH.filter(a=>a[3](w)).length} achievements</small></summary>
+  ${mo.length?`<div class="mogrid">${mo.map(i=>momentCard(i,true)).join('')}</div>`:''}${achHtml(w,mine)}</details>`}
 
 // how someone's name, avatar and extras look with what they have equipped (only items they own)
 function cos(w){const eq=(w&&w.eq)||{},own=new Set((w&&w.items)||[]);const ok=id=>id&&ITEM[id]&&(own.has(id)||!!(w&&w.__adm));
@@ -196,7 +190,7 @@ function nameHtml(name,c){return `<span class="nmx${c.ne?' ne-'+c.ne:''}" data-t
 function framed(html,c){return c.fr?`<span class="frx fr-${c.fr}">${html}</span>`:html}
 // my theme and frame on my own screen
 function applyMine(){const c=cos(W.doc);document.documentElement.dataset.bfsth=c.th||'';document.body.dataset.myfr=c.fr||''}
-function paintPts(){const el=$('ptsbadge');const w=W.doc;if(el){el.hidden=!w;if(w)el.innerHTML=`<b>${(w.pts||0).toLocaleString()}</b><small>pts</small>`}}
+function paintPts(){const el=$('ptsbadge');const w=W.doc;if(el){el.hidden=!w;if(w)el.innerHTML=`<b>${(w.earned||0).toLocaleString()}</b><small>pts</small>`}}
 
 // ------------------------------------------------------------------ Community: frames, name effects, titles and flair on posts
 function decorate(root){if(!W.live)return;(root||document).querySelectorAll('.cmpost[data-uid]:not([data-cx])').forEach(async el=>{el.dataset.cx='1';const w=await walletOf(el.dataset.uid);if(!w)return;const c=cos(w);
@@ -213,36 +207,41 @@ const COVER={bb:'baseball',ft:'hoops',pk:'penalty',hr:'derby',dr:'football',fg:'
 const PART={fd:['#f97316','<ellipse cx="12" cy="15" rx="6" ry="1.8"/><path d="M6.4 15.6l1.6 5M17.6 15.6l-1.6 5M9.6 16.6l.8 4M14.4 16.6l-.8 4"/><circle cx="12" cy="6.5" r="3.6"/><path d="M8.4 6.5h7.2M12 2.9v7.2M3.4 7.5c1.6-1 2.8-1 4 0M20.6 7.5c-1.6-1-2.8-1-4 0"/>'],
  hl:['#22c55e','<path d="M7 20V5M3.4 8.6L7 5l3.6 3.6M17 4v15M13.4 15.4L17 19l3.6-3.6"/>'],gp:['#3b82f6','<circle cx="12" cy="8" r="3.8"/><path d="M4.6 20.5c.9-4.3 3.8-6.4 7.4-6.4s6.5 2.1 7.4 6.4"/><path d="M10.9 7a1.2 1.2 0 1 1 1.5 1.2c-.3.1-.4.3-.4.7M12 10.4v.1"/>'],
  tr:['#eab308','<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/>'],gr:['#ec4899','<path d="M4 4h16v16H4zM9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/><path d="M5.6 6.6l.9.9 1.6-1.8M10.9 12l.9.9 1.6-1.8"/>'],pick:['#14b8a6','<path d="M7 4h10v4a5 5 0 0 1-10 0zM7 5.5H4c0 3 1.2 4.5 3.4 4.8M17 5.5h3c0 3-1.2 4.5-3.4 4.8M12 13v4M8.5 20.5c0-2.2 1.5-3.5 3.5-3.5s3.5 1.3 3.5 3.5z"/>']};
-const ptsLine=w=>w?`<div class="pwal"><div><small>Your points</small><b>${(w.pts||0).toLocaleString()}</b></div><div><small>Earned all time</small><b>${(w.earned||0).toLocaleString()}</b></div><div><small>This week</small><b>${(w.wk===weekNow()?w.wkPts||0:0).toLocaleString()}</b></div><a class="btn" href="#s/play/shop">Shop</a></div>`:'';
+const ptsLine=(w,here)=>w?`<div class="pwal"><div><small>Your points</small><b>${(w.earned||0).toLocaleString()}</b></div><div><small>This week</small><b>${(w.wk===weekNow()?w.wkPts||0:0).toLocaleString()}</b></div>${here?'<a class="btn" href="#s/play/lboard">Leaderboards</a>':'<a class="btn" href="#s/play/me">My Player</a>'}</div>`:'';
 function gate(){if(!MEMBERS())return '<div class="pnote">Points need BFS accounts, which are not set up on this copy of the site. Every game still plays.</div>';
- if(!signedIn())return `<div class="pnote pn1"><span><b>Sign in to earn points.</b> Every game plays without an account; with one, each play pays points you can spend in the shop, and your best scores go on the leaderboards.</span><button class="btn" type="button" onclick="openAcc()">Sign in or join</button></div>`;
+ if(!signedIn())return `<div class="pnote pn1"><span><b>Sign in to earn points.</b> Every game plays without an account; with one, each play adds to your points, your best scores go on the leaderboards, and your players and seasons follow you to any device.</span><button class="btn" type="button" onclick="openAcc()">Sign in or join</button></div>`;
  if(W.live===false)return '<div class="pnote"><b>Practice mode for now.</b> The points system is being switched on; until then your scores show but no points are saved.</div>';return ''}
 B.render.games=async()=>{await wallet().catch(()=>null);await myBests().catch(()=>{});const best=Object.assign({},LS('bfs_best')||{},W.best||{});
  return `${gate()}<a class="onban" href="#s/play/online"><span><b>Play somebody real</b><small>Challenge a friend, share a code, or take a Quick Match against any member. Eight games, one online rating.</small></span><i>Play online</i></a>${ptsLine(W.doc)}${KINDS.map(([k,n,sub])=>`<section class="psec"><div class="bsech"><h3>${E(n)}</h3><span class="bmut">${E(sub)}</span></div><div class="plgrid">${Object.entries(G).filter(([,g])=>g.k===k).map(([id,g])=>`<button class="plcard pc-${id}" type="button" data-play="${id}">${COVER[id]?`<span class="pcart"><img src="img/games/${COVER[id]}.webp" alt="" loading="lazy" width="640" height="360"><span class="pci">${SPI(g.sp)}</span></span>`:`<span class="pcart no" style="--sp:${(PART[id]||['#a855f7'])[0]}"><svg class="big" viewBox="0 0 24 24" aria-hidden="true">${(PART[id]||[])[1]||B.ICON.play}</svg></span>`}<b>${E(g.n)}</b><small>${E(g.c||g.d)}</small><span class="pcf">${g.w?`<i class="pcw">${E(g.w)}</i>`:''}${g.srv?'<i>Scored after the games</i>':g.max?`<i>${g.max} pts max</i>`:''}${g.np?'<i>New</i>':''}${best[id]?`<i>Best ${best[id]}</i>`:''}</span></button>`).join('')}</div></section>`).join('')}`};
-B.render.shop=async()=>{const [w,tpi]=await Promise.all([wallet().catch(()=>null),teamItems()]);const own=new Set(w&&w.__adm?Object.keys(ITEM):(w&&w.items)||[]),eq=(w&&w.eq)||{},me=PROF.me||{};
- const prev=(id)=>{const it=ITEM[id],k=it.k;switch(it.c){
-  case 'av':return avShop(id,64);
-  case 'fr':return framed(uAv(Object.assign({},me,{uid:uid()}),56,true),{fr:k});
-  case 'ne':return `<span class="plnm">${nameHtml(me.username||'yourname',{ne:k})}</span>`;
-  case 'tt':return `<span class="plnm">${E(me.username||'yourname')} <span class="ttx">${E(it.n)}</span></span>`;
-  case 'bd':return `<span class="bdx">${BADGE[k][0]} ${E(BADGE[k][1])}</span>`;
-  case 'th':return `<span class="thsw th-${k}"><i></i><i></i><i></i></span>`;
-  case 'fl':return `<span class="flbig">${FLAIR[k]}</span>`;
-  case 'bn':return `<span class="bnx bn-${k}"></span>`;
-  case 'ce':return `<button class="ghost ceprev" type="button" data-ce="${k}">Preview</button>`;
-  case 'mo':return momentCard(id,true);
-  case 'tp':return pennant(it)}};
+// ------------------------------------------------------------------ My Player: one player a sport, yours to dress and to train, with every season
+// he has played. The player himself lives in web3d/me.js (the games read the same thing), his record in web3d/book.js
+const M3=()=>Promise.all(['me','book'].map(f=>import('./web3d/'+f+'.js')));
+const jersey=(c1,c2,num,box)=>box?`<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M20 26h60v10H20z" fill="${c2}"/><path d="M20 36h60l7 44H57l-7-26-7 26H13z" fill="${c1}"/><path d="M20 36l-7 44h7l6-44zM80 36l7 44h-7l-6-44z" fill="${c2}"/></svg>`
+ :`<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M34 12c4 8 28 8 32 0l22 11-8 23-11-4v46H31V42l-11 4-8-23z" fill="${c1}" stroke="${c2}" stroke-width="2.6" stroke-linejoin="round"/><path d="M34 12c4 8 28 8 32 0" fill="none" stroke="${c2}" stroke-width="5"/><text x="50" y="69" text-anchor="middle" font-size="34" font-weight="900" fill="${c2}" font-family="Barlow Condensed,Inter,sans-serif">${num}</text></svg>`;
+B.render.me=async()=>{let w,ME,BK;try{[w,[ME,BK]]=await Promise.all([wallet().catch(()=>null),M3()])}catch(e){return '<div class="pnote">Your player did not load. Check your connection and try again.</div>'}
+ const S=ME.SPORTS,sp=S[st.mesp]?st.mesp:S[LS('bfs_mesp')]?LS('bfs_mesp'):'basketball',X=S[sp],m=ME.read(sp),c=ME.colors(sp,m),gs=sp==='baseball'?['bb',...X.games]:X.games;
+ const facts=[ME.feet(m.h),ME.BUILD[m.build][0],c[2]].join(' · '),club=sp==='baseball'&&window.BFSBALL&&BFSBALL.page?BFSBALL.page():'';
+ return `<div class="mypl"><div class="pills btog mpsp">${Object.entries(S).map(([k,x])=>`<button type="button" data-mesp="${k}" class="${k===sp?'on':''}">${E(x.n)}</button>`).join('')}</div>
+ <section class="mphero" style="--c1:${c[0]};--c2:${c[1]}"><div class="mpj">${jersey(c[0],c[1],m.num,sp==='boxing')}</div><div class="mpwho"><small>${E(X.role)}</small><h2>${E(m.n||'Your '+X.role.toLowerCase())}</h2><p>${E(facts)}</p><div class="mpbtns"><button class="btn" type="button" data-lock="${sp}">${ME.made(sp)?'Change your look':'Create your player'}</button>${gs.map(g=>`<button class="ghost" type="button" data-play="${g}">Play ${E(G[g].n)}</button>`).join('')}</div></div></section>
+ <div class="mp2"><section class="panel mpup"><h3>Upgrades</h3>${BK.skills(sp)}</section><section class="panel mpcar"><h3>Career</h3>${club}${BK.sheet(sp)}</section></div>
+ ${gate()}${w?`<section class="psec"><div class="bsech"><h3>Your points</h3><span class="bmut">Every game pays points for how well you play. They put you on the leaderboards.</span></div>${ptsLine(w,true)}${achHtml(w,true)}</section>${await kept(w)}`:''}</div>`};
+// profile frames, badges and the rest that members already own from before: still theirs to wear
+async function kept(w){const has=(w.items||[]).length;if(!has&&!w.__adm)return '';await teamItems();const L=(w.__adm?Object.keys(ITEM):w.items).filter(i=>ITEM[i]),eq=w.eq||{},me=PROF.me||{};if(!L.length)return '';
  const isOn=id=>{const it=ITEM[id];return it.c==='av'?me.av===id:['bd','mo','tp'].includes(it.c)?(eq.bd||'').split(',').includes(id):eq[it.c]===id};
- const pts=(w&&w.pts)||0,nOwn=own.size,nAll=Object.keys(ITEM).length;
- return `${gate()}${ptsLine(w)}<p class="bmut">Everything here costs points you earn by playing; nothing costs money. What you equip shows on your profile, your posts and around the site.${w?(w.__adm?' <b>Owner account: every item is unlocked.</b>':` You own ${nOwn} of ${nAll} items.`):''}</p>
- <div class="stiers">${TIERS.slice().reverse().map(t=>`<span class="stier t-${t[1]}">${E(t[2])}<small>${t[0]?t[0].toLocaleString()+'+':'under 1,000'}</small></span>`).join('')}</div>
- <nav class="sjump" aria-label="Shop sections">${SHOP.map(([c,cn])=>`<button type="button" class="ghost" data-jump="${c}">${E(cn)}</button>`).join('')}<button type="button" class="ghost" data-jump="tp">Team pennants</button>${w?'<button type="button" class="ghost" data-jump="ach">Achievements</button>':''}</nav>
- ${SHOP.map(([c,cn,sub,L])=>`<section class="psec" id="shop-${c}"><div class="bsech"><h3>${E(cn)}</h3><span class="bmut">${E(sub)}</span></div><div class="sgrid">${L.map(([k,p,n])=>{const id=`${c}_${k}_${p}`,has=own.has(id),on=has&&isOn(id),t=tierOf(p);
-  return `<div class="sitem t-${t[1]}${has?' own':''}${on?' on':''}"><span class="stag">${E(t[2])}</span><div class="sprev${c==='mo'?' sprmo':''}">${prev(id)}</div><b>${E(n)}</b>${c==='mo'&&MOI[k]?`<small class="mostory">${E(MOI[k][5])}</small>`:''}<span class="spr">${has?(on?'Equipped':'Owned'):`${p.toLocaleString()} pts`}</span>${w?(has?`<button class="ghost" type="button" data-eq="${id}">${on?'Take off':'Use'}</button>`:`<button class="btn" type="button" data-buy="${id}"${pts<p?' disabled':''}>${pts<p?`${(p-pts).toLocaleString()} to go`:'Buy'}</button>`):''}</div>`}).join('')}</div></section>`).join('')}
- ${tpHtml(tpi,own,isOn,w,pts)}${w?`<section class="psec" id="shop-ach"><div class="bsech"><h3>Achievements</h3><span class="bmut">Earned, never bought</span></div>${achHtml(w,true)}</section>`:''}`};
-function tpHtml(ids,own,isOn,w,pts){if(!ids.length)return '';const bySp={};ids.forEach(id=>{(bySp[ITEM[id].sp]=bySp[ITEM[id].sp]||[]).push(id)});
- return `<section class="psec" id="shop-tp"><div class="bsech"><h3>Team pennants</h3><span class="bmut">Rep your team: wear its pennant in a badge slot, on your profile and next to your posts. 1,000 pts each.</span></div>${TPL.filter(s=>bySp[s]).map(s=>`<h4 class="tph">${TPN[s]}</h4><div class="tpgrid">${bySp[s].map(id=>{const it=ITEM[id],has=own.has(id),on=has&&isOn(id);return `<div class="tpi${has?' own':''}${on?' on':''}">${pennant(it)}<span>${E(it.n)}</span>${w?(has?`<button class="ghost" type="button" data-eq="${id}">${on?'Take off':'Wear'}</button>`:`<button class="btn" type="button" data-buy="${id}"${pts<1000?' disabled':''}>Buy</button>`):''}</div>`}).join('')}</div>`).join('')}</section>`}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-jump]');if(!b)return;const el=document.getElementById('shop-'+b.dataset.jump);if(el)window.scrollTo({top:el.getBoundingClientRect().top+scrollY-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hh'))||120)-56,behavior:'smooth'})});
+ const prev=id=>{const it=ITEM[id],k=it.k;switch(it.c){case 'av':return avShop(id,64);case 'fr':return framed(uAv(Object.assign({},me,{uid:uid()}),56,true),{fr:k});case 'ne':return `<span class="plnm">${nameHtml(me.username||'yourname',{ne:k})}</span>`;case 'tt':return `<span class="plnm"><span class="ttx">${E(it.n)}</span></span>`;case 'bd':return `<span class="bdx">${BADGE[k][0]} ${E(BADGE[k][1])}</span>`;case 'th':return `<span class="thsw th-${k}"><i></i><i></i><i></i></span>`;case 'fl':return `<span class="flbig">${FLAIR[k]}</span>`;case 'bn':return `<span class="bnx bn-${k}"></span>`;case 'ce':return `<button class="ghost ceprev" type="button" data-ce="${k}">Preview</button>`;case 'mo':return momentCard(id,true);case 'tp':return pennant(it)}return ''};
+ return `<details class="panel mpkept"><summary><b>Profile looks you own</b> <small class="bmut">${L.length}</small></summary><p class="bmut">These show on your profile and next to your posts.</p><div class="sgrid">${L.map(id=>{const on=isOn(id);return `<div class="sitem own${on?' on':''}"><div class="sprev${ITEM[id].c==='mo'?' sprmo':''}">${prev(id)}</div><b>${E(ITEM[id].n)}</b><button class="ghost" type="button" data-eq="${id}">${on?'Take off':'Wear'}</button></div>`}).join('')}</div></details>`}
+document.addEventListener('click',async e=>{const b=e.target.closest('.mypl [data-mesp],.mypl [data-lock],.mypl [data-train]');if(!b)return;const D=b.dataset;
+ if(D.mesp){st.mesp=D.mesp;LS('bfs_mesp',D.mesp);B.refresh();return}
+ if(D.lock){openLocker(D.lock);return}
+ const [ME]=await M3(),[g,k]=D.train.split(':');if(ME.train(g,k)){toast('Upgraded.','good');B.refresh()}});
+function openLocker(sport){closeGame();const o=document.createElement('div');o.id='pgame';o.className='pgame';o.innerHTML='<div class="pgbar"><b>My Player</b><span id="pghud"></span><button type="button" class="bfsx" aria-label="Close">×</button></div><div class="pgstage" id="pgstage"></div>';
+ document.body.appendChild(o);document.body.classList.add('noscroll');o.querySelector('.bfsx').onclick=closeGame;AFTER=()=>{if(st.sport==='play'&&st.view==='me')B.refresh()};RUN=BFS3D('locker',$('pgstage'),closeGame,()=>{},{sport,tab:'look'})}
+let AFTER=null;
+// the games write their own saves. When any of them has changed, note the time and let the account copy follow (a few seconds later, or as
+// the page is put away)
+const GK=()=>typeof GAME_KEYS==='undefined'?[]:GAME_KEYS,gall=()=>GK().filter(k=>k!=='bfs_gsv').map(k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}}).join('|');let GS0=gall();
+const gsync=now=>{const s=gall();if(s===GS0)return;GS0=s;try{localStorage.setItem('bfs_gsv',String(Date.now()))}catch(e){}if(now&&typeof accPush==='function')accPush();else if(window.__accDirty)window.__accDirty('bfs_gsv')};
+setInterval(gsync,12000);document.addEventListener('visibilitychange',()=>{if(document.hidden)gsync(true)});
 // each board is kept for a minute, so flipping tabs is instant and costs no extra reads; a failed read says so (it never looks like an empty board)
 const LB=new Map();
 async function board(k,f){const h=LB.get(k);if(h&&Date.now()-h.t<60000)return h.r;const r=await Promise.race([f(),new Promise((_,x)=>setTimeout(()=>x(Error('slow')),9000))]);LB.set(k,{t:Date.now(),r});return r}
@@ -262,15 +261,14 @@ B.render.lboard=async()=>{const live=MEMBERS()&&await rulesLive();
  return `<div class="pills btog">${[['week','This week'],['all','All time'],['game','Game records']].map(([k,n])=>`<button class="${tab===k?'on':''}" data-lbt="${k}" type="button">${n}</button>`).join('')}</div>${tab==='game'?`<select id="lbg" class="lbsel" aria-label="Game"><option value="">Every game</option>${GS.map(([k,x])=>`<option value="${k}"${k===g?' selected':''}>${E(x.n)}</option>`).join('')}</select>`:''}
  ${me===0?'<p class="lbyou">You are in first.</p>':me>0?`<p class="lbyou">You are <b>${ordi(me+1)}</b>, ${(val(rows[me-1])-mv).toLocaleString()} behind ${ordi(me)} and ${(val(need)-mv).toLocaleString()} behind the lead.</p>`:''}
  <div class="${rec||err?'':'lb2'}"><div>${body}</div>
- ${rec||err?'':`<aside><a class="onban lbon" href="#s/play/online"><span><b>Online ranking</b>Beat other members head to head and your rating goes up.</span><i class="btn">See it</i></a><div class="lbhow"><h4>How to climb</h4><p>Every game pays points for skill: up to ${Math.max(...GS.map(([,x])=>x.max))} a play, and only what you score counts. ${tab==='week'?'The board resets every Monday (UTC), so a new member can win any week.':tab==='all'?'This counts every point ever earned. Spending in the shop does not lower it.':'Only your best single play counts here.'}${signedIn()?'':' Sign in and pick a username to put your scores on the board.'}</p><p><a class="btn" href="#s/play/games">Play a game</a></p></div></aside>`}</div>
+ ${rec||err?'':`<aside><a class="onban lbon" href="#s/play/online"><span><b>Online ranking</b>Beat other members head to head and your rating goes up.</span><i class="btn">See it</i></a><div class="lbhow"><h4>How to climb</h4><p>Every game pays points for skill: up to ${Math.max(...GS.map(([,x])=>x.max))} a play, and only what you score counts. ${tab==='week'?'The board resets every Monday (UTC), so a new member can win any week.':tab==='all'?'This counts every point ever earned.':'Only your best single play counts here.'}${signedIn()?'':' Sign in and pick a username to put your scores on the board.'}</p><p><a class="btn" href="#s/play/games">Play a game</a></p></div></aside>`}</div>
  ${rec?'<p class="bmut bfoot">Records are the best single play by a member. Your best is saved on this device.</p>':''}`};
 const ordi=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-play],[data-buy],[data-eq],[data-ce]');if(!b)return;
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-play],[data-eq],[data-ce]');if(!b)return;
  if(b.dataset.play){const g=G[b.dataset.play];if(g.link){location.hash=g.link;return}openGame(b.dataset.play);return}
  if(b.dataset.ce){celebrate(b.dataset.ce);return}
  if(W.busy)return;W.busy=true;b.disabled=true;
- try{if(b.dataset.buy){const id=b.dataset.buy;await buy(id);toast(`Bought <b>${E(ITEM[id].n)}</b>. Press Use to put it on.`,'good')}
-  else{const id=b.dataset.eq,it=ITEM[id];if(it.c==='av'){await wearAvatar(PROF.me.av===id?(AVP[0]||{}).id:id)}else await equip(['mo','tp'].includes(it.c)?'bd':it.c,id);applyMine()}
+ try{{const id=b.dataset.eq,it=ITEM[id];if(it.c==='av'){await wearAvatar(PROF.me.av===id?(AVP[0]||{}).id:id)}else await equip(['mo','tp'].includes(it.c)?'bd':it.c,id);applyMine()}
   B.refresh()}catch(err){toast(E(err.message||'That did not go through. Try again.'),'bad')}finally{W.busy=false;b.disabled=false}});
 
 // ------------------------------------------------------------------ the game screen
@@ -287,7 +285,7 @@ function openGame(g){const def=G[g];if(!def)return;closeGame();const my=++PLAY;
  RUN=(fn||(()=>({})))($('pgstage'),done,t=>{const h=$('pghud');if(h)h.innerHTML=t})}
 addEventListener('hashchange',()=>{if($('pgame'))closeGame()});      // going anywhere else (or Back) leaves the game
 function closeGame(){try{if(document.fullscreenElement&&$('pgame')&&document.fullscreenElement===$('pgame')){screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock();document.exitFullscreen()}}catch(e){}
- if(RUN&&RUN.stop)RUN.stop();RUN=null;const o=$('pgame');if(o)o.remove();if(!$('bfsov')||$('bfsov').hidden)document.body.classList.remove('noscroll')}
+ if(RUN&&RUN.stop)RUN.stop();RUN=null;const o=$('pgame');if(o)o.remove();if(!$('bfsov')||$('bfsov').hidden)document.body.classList.remove('noscroll');const f=AFTER;AFTER=null;if(f&&o)f()}
 function result(g,r,score,line,keep){const def=G[g],el=$('pgstage');if(!el)return;
  if(r&&$('pgmsg')&&el.querySelector('.pgend')){/* the screen is up: only the points line changes */}
  const msg=!r?'<small>Saving your points…</small>':r.saved?`<b class="pgpts${r.pts?'':' zero'}">+${r.pts} point${r.pts===1?'':'s'}</b>`:r.why==='signin'?`<b class="pgpts${r.pts?'':' zero'}">${r.pts} points</b><small>Sign in and every play like this one adds to your points.</small>`:r.why==='practice'?`<b class="pgpts">${r.pts}</b><small>Practice mode: the points system is being switched on.</small>`:r.why==='fast'?`<small>Too quick since your last paid play of this game. This one did not count.</small>`:`<small>The points did not save. Check your connection and play again.</small>`;

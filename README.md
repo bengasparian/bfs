@@ -312,7 +312,7 @@ counts).
   (Home: everything; Scores: results and top performers; News: news; Fantasy Help: fantasy and betting updates; My
   League: your players). Pause, step through, or hide it.
 - **Accounts:** visitors can create an account (they must agree to the Terms of Use and Privacy Policy) to save their
-  leagues, team, favorites and settings and get them back on any device. See **Accounts** below.
+  leagues, team, favorites, settings and game saves (players, seasons, clubs) and get them back on any device. See **Accounts** below.
 - **Phones:** an app-style layout: a compact header, each tab's sections pinned under it, a bottom tab bar (Home,
   Scores, News, Help, More), full-screen article reader, compact type, and tighter rows. Add it to your home screen for
   an app icon.

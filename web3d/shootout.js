@@ -70,7 +70,7 @@ export async function start(el,done,hud,cfg){
  const puck=new THREE.Mesh(new THREE.CylinderGeometry(.038,.038,.025,24),new THREE.MeshStandardMaterial({color:'#0a0a0a',roughness:.4}));puck.castShadow=true;scene.add(puck);
  // sticks, built from the top of the shaft (the origin) down the -y axis: a carbon shaft with a taped top, and a curved, taped blade.
  // A goalie's is wider low down (the paddle). layStick() lays one from a hand to a point on the ice, blade flat behind the puck
- const mkStick=(g,L=1.36)=>{const G=new THREE.Group(),car=new THREE.MeshPhysicalMaterial({color:g?'#e7eaee':'#16181c',roughness:.35,clearcoat:.6}),tape=new THREE.MeshStandardMaterial({color:g?'#f1f3f5':'#0c0d0f',roughness:.95}),wt=new THREE.MeshStandardMaterial({color:'#eef0f2',roughness:.95}),box=(w,h,d,m,y,x=0)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,0);o.castShadow=true;G.add(o);return o};
+ const mkStick=(g,L=1.36,tp='')=>{const G=new THREE.Group(),car=new THREE.MeshPhysicalMaterial({color:g?'#e7eaee':'#16181c',roughness:.35,clearcoat:.6}),tape=new THREE.MeshStandardMaterial({color:tp||(g?'#f1f3f5':'#0c0d0f'),roughness:.95}),wt=new THREE.MeshStandardMaterial({color:'#eef0f2',roughness:.95}),box=(w,h,d,m,y,x=0)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,0);o.castShadow=true;G.add(o);return o};
   box(.032,L,.021,car,-L/2);box(.037,.16,.026,wt,-.07);if(g)box(.085,.62,.024,car,-L+.31);else{const s_=box(.0335,.5,.0225,new THREE.MeshPhysicalMaterial({color:'#1e3a8a',roughness:.35,clearcoat:.6}),-L*.55);s_.castShadow=false}
   const H=g?.095:.075,W=g?.39:.31,sh=new THREE.Shape();sh.moveTo(-.03,0);sh.lineTo(W*.86,-.004);sh.quadraticCurveTo(W,0,W,H*.45);sh.quadraticCurveTo(W*.97,H*.9,W*.8,H*.95);sh.lineTo(.02,H);sh.lineTo(-.03,H*1.35);const bg=new THREE.ExtrudeGeometry(sh,{depth:.010,bevelEnabled:true,bevelSize:.002,bevelThickness:.002,bevelSegments:2,curveSegments:10});
   const bp=bg.attributes.position;for(let k=0;k<bp.count;k++){const u=Math.max(0,bp.getX(k))/W;bp.setZ(k,bp.getZ(k)-.005+u*u*.028)}bg.computeVertexNormals();const bl=new THREE.Group(),bm=new THREE.Mesh(bg,tape);bm.castShadow=true;bl.add(bm);bl.position.y=-L-.012;G.add(bl);G.L=L;G.bl=bl;scene.add(G);return G};
@@ -78,7 +78,7 @@ export async function start(el,done,hud,cfg){
  const _sx=new THREE.Vector3(),_sy=new THREE.Vector3(),_sz=new THREE.Vector3(),_sm=new THREE.Matrix4();
  const layStick=(G,top,low,toe)=>{_sy.copy(top).sub(low).normalize();G.position.copy(low).addScaledVector(_sy,G.L);_sx.copy(toe).addScaledVector(_sy,-toe.dot(_sy)).normalize();_sz.crossVectors(_sx,_sy);G.quaternion.setFromRotationMatrix(_sm.makeBasis(_sx,_sy,_sz));
   G.bl.rotation.z=Math.asin(clamp(-_sx.y,-.9,.9))};   // the blade lies flat whatever the angle of the shaft
- const stick=mkStick(0),gstick=mkStick(1,1.12);
+ const stick=mkStick(0,1.36,mine('hockey').m.g.tape),gstick=mkStick(1,1.12);
  const spray=[];const sprayM=new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.7});for(let k=0;k<40;k++){const m=new THREE.Mesh(new THREE.SphereGeometry(.025,6,4),sprayM.clone());m.visible=false;scene.add(m);spray.push({m,v:new THREE.Vector3(),l:0})}
  const me=await myMan('hockey');scene.add(me.obj);me.play('idle');me.grip={L:.85,R:.85};
  const _kh=new THREE.Vector3(0,1.95,0),_kp=a=>[a.obj.position,a.obj.position.clone().add(_kh)];S.keep=()=>[].concat(_kp(me),_kp(gk)).filter(Boolean);   // keep the players on screen

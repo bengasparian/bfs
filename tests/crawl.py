@@ -3,7 +3,7 @@ import sys,re,json
 from playwright.sync_api import sync_playwright
 U="http://127.0.0.1:8790/"+(sys.argv[1] if len(sys.argv)>1 else "local.html")
 SP=['nba','nhl','nfl','mlb','wnba','ncaaf','ncaam','epl','laliga','bund','seriea','ligue1','mls','ucl','mma','boxing']
-R=['','#players','#players/values','#live','#news','#community','#league','#draft','#draft/guide','#help/calls','#help/trends','#help/trends/bs','#help/trends/use','#help/trends/proof','#help/matchups','#help/matchups/def','#help/matchups/sched','#help/tg','#help/mta','#help/bet','#help/tips','#learn','#learn/sources','#s/play/games','#s/play/lboard','#s/play/shop','#s/play/trophies','#scores','#privacy','#terms']
+R=['','#players','#players/values','#live','#news','#community','#league','#draft','#draft/guide','#help/calls','#help/trends','#help/trends/bs','#help/trends/use','#help/trends/proof','#help/matchups','#help/matchups/def','#help/matchups/sched','#help/tg','#help/mta','#help/bet','#help/tips','#learn','#learn/sources','#s/play/games','#s/play/lboard','#s/play/me','#s/play/trophies','#scores','#privacy','#terms']
 BAD=re.compile(r'\bNaN\b|\bundefined\b|\[object|\bnull\b|Infinity')
 OK=re.compile(r'Failed to (load|fetch)|net::|CORS|blocked by|Access to|live scores \(ESPN\)|leaderboard|news feed|firestore',re.I)
 with sync_playwright() as p:

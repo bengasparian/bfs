@@ -50,8 +50,8 @@ const SEC={
  boxing:[['news','News'],['champs','Champions']],
  soc:[['news','News'],['scores','Scores'],['power','Power & Odds'],['standings','Table'],['leaders','Top Scorers']],
  cup:[['news','News'],['scores','Scores'],['standings','Table']],
- play:[['games','Games'],['online','Online'],['shop','Shop'],['lboard','Leaderboards']]};
-const OLDV={today:'news',stories:'news'};      // old links keep working
+ play:[['games','Games'],['online','Online'],['me','My Player'],['lboard','Leaderboards']]};
+const OLDV={today:'news',stories:'news',shop:'me'};      // old links keep working
 const st={sport:'all',view:'news',day:null,timer:null,live:{},D:{},at:{},req:0};
 
 // ------------------------------------------------------------------ data
