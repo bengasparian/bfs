@@ -14,9 +14,9 @@ def load(f):
     if f not in C:
         J,M=bvh(f'{SRC}/{int(f.split("_")[0]):03d}/{f}.bvh');M=np.concatenate([M[:1],M[1::3]]);Q,P=world(J,M);C[f]=(J,Q,P)
     return C[f]
-# turn: 'v' the way his hips travel, 'c' the way his chest faces, 'h' the way his hips face (each averaged over the clip for a loop, at the
+# turn: 't' the way he travels from the start to the key frame, 'h0' the way his hips face at the start, 'v' the way his hips travel, 'c' the way his chest faces, 'h' the way his hips face (each averaged over the clip for a loop, at the
 # key frame for a move), or 'to:<bone>' from his hips to that bone at the key frame; the number after it is added on (degrees)
-def clip(f,a,b,key=None,turn='c',add=0,loop=None,smooth=.6,ball=None,**kw):
+def clip(f,a,b,key=None,turn='c',add=0,loop=None,smooth=.6,ball=None,tk=None,**kw):
     J,Q,P=load(f);ix={j['n']:k for k,j in enumerate(J) if j['n'] and not j['n'].endswith('_end')}
     k=LEG/(P[0,ix['LeftUpLeg'],1]-P[0,ix['LeftToeBase'],1]);P=P*k;Y0=P[0,ix['LeftToeBase'],1]-.028;H=P[:,ix['Hips']]
     D={dst:Q[ix[src]]*Q[ix[src]][0].inv() for dst,src in MAP}
@@ -35,7 +35,8 @@ def clip(f,a,b,key=None,turn='c',add=0,loop=None,smooth=.6,ball=None,**kw):
     def ang(v): return np.arctan2(v[...,0],v[...,2])
     if turn=='v': v=gaussian_filter1d(H,3,axis=0);d=v[b]-v[a] if loop else v[min(key+5,len(v)-1)]-v[key-5]
     elif turn=='t': d=(H[key]-H[a])*[1,0,1]
-    elif turn[:3]=='to:': d=P[key,ix[turn[3:]]]-H[key]
+    elif turn[:3]=='to:': t_=tk or key;d=P[t_,ix[turn[3:]]]-H[t_]
+    elif turn=='h0': d=D['Hips'][a].apply([0,0,1])
     else:
         w=D['Spine1' if turn=='c' else 'Hips'].apply([0,0,1]);w[:,1]=0;d=w[fr].mean(0) if loop else w[key]
     yaw0=ang(d);T=R.from_euler('y',np.radians(add)-yaw0)
@@ -93,18 +94,26 @@ SPORTS=dict(
   jumper2=dict(f='06_15',a=61,b=138,key=114,turn='c'),
   setshot=dict(f='124_03',a=128,b=215,key=169,turn='c')),
  football=dict(
-  run1=dict(f='09_01',a=1,b=60,turn='v',loop=(22,32,14)),
-  run2=dict(f='09_03',a=1,b=60,turn='v',loop=(22,32,14)),
-  run3=dict(f='09_05',a=1,b=60,turn='v',loop=(22,32,14)),
-  run4=dict(f='16_45',a=1,b=60,turn='v',loop=(22,32,20)),
-  run5=dict(f='16_35',a=1,b=60,turn='v',loop=(22,34,20)),
+  dash=dict(f='143_01',a=1,b=33,turn='v',loop=(26,30,3)),       # flat out
+  spinr=dict(f='78_17',a=1,b=54,key=20,turn='v'),
+  run1=dict(f='78_12',a=2,b=34,turn='v',loop=(24,27,4)),       # a sprint
+  run2=dict(f='127_08',a=5,b=40,turn='v',loop=(23,27,8)),      # long and upright
+  run3=dict(f='127_06',a=28,b=58,turn='v',loop=(24,27,5)),     # high knees
+  run4=dict(f='16_45',a=1,b=60,turn='v',loop=(22,32,20)),      # low and compact
+  run5=dict(f='16_46',a=1,b=46,turn='v',loop=(24,30,16)),
+  run6=dict(f='09_01',a=1,b=60,turn='v',loop=(22,32,14)),      # easy
+  run7=dict(f='16_35',a=1,b=60,turn='v',loop=(22,34,20)),      # heavy
   jog=dict(f='02_03',a=1,b=60,turn='v',loop=(24,38,14)),
-  dash=dict(f='78_12',a=2,b=34,turn='v',loop=(24,27,4)),
-  cut=dict(f='127_10',a=1,b=90,key=45,turn='v'),
-  sidestep=dict(f='127_13',a=1,b=90,key=45,turn='v'),
-  hurdle=dict(f='127_25',a=1,b=90,key=45,turn='v'),
-  dive=dict(f='127_23',a=1,b=90,key=45,turn='v'),
-  shuffle=dict(f='78_29',a=20,b=57,turn='c',loop=(16,24,14))))
+  shuffle=dict(f='78_29',a=20,b=57,turn='c',loop=(16,24,14)),
+  juke=dict(f='127_14',a=10,b=46,key=26,turn='t'),
+  cut=dict(f='127_10',a=14,b=50,key=32,turn='t'),
+  hurdle=dict(f='127_25',a=12,b=60,key=33,turn='t'),
+  roll=dict(f='127_23',a=14,b=84,key=40,turn='t'),
+  divef=dict(f='90_16',a=112,b=172,key=149,turn='t'),
+  fallb=dict(f='90_18',a=18,b=80,key=45,turn='h0'),
+  throw1=dict(f='79_91',a=48,b=112,key=84,turn='to:RightHand',tk=90),
+  throw2=dict(f='34_02',a=284,b=338,key=317,turn='to:RightHand',tk=322),
+  throw3=dict(f='33_01',a=168,b=205,key=187,turn='to:RightHand',tk=190)))
 if __name__=='__main__':
     for sp,L in SPORTS.items():
         if ONLY and sp not in ONLY: continue

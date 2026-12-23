@@ -495,5 +495,5 @@ export function kit(sport,col,trim,num='',name='',b={}){const dyn=M.dress(b);con
 // how each sport builds a man: muscle, weight round the middle, neck and shoulders, limbs; a little different for everybody
 const SHAPE={basketball:[.55,0,.35,.05],soccer:[.42,0,.25,0],keeper:[.45,0,.3,.1],football:[.80,.10,.95,.35],hockey:[.6,.12,.6,.2],goalie:[.5,.12,.5,.2],baseball:[.62,.14,.6,.25],pitcher:[.5,.12,.5,.2]};
 export function shape(sport,o={}){const s=SHAPE[sport]||[.5,0,.5,0],j=k=>(Math.random()-.5)*k;return {muscle:clamp(s[0]+j(.4),0,1.2),weight:clamp(s[1]+j(.16),0,1.2),neck:clamp(s[2]+j(.3),0,1.3),limb:clamp(s[3]+j(.2),0,1),...o}}
-const MOVES={basketball:['basketball']};
+const MOVES={basketball:['basketball'],football:['football'],football_far:['football']};
 export function player(sport,col,trim,num='',name='',build,body){const b=shape(sport,body),k=kit(sport,col,trim,num,name,b);return athlete({...k,moves:MOVES[sport],build:build||BUILD[sport]||'base',tall:b.tall})}
