@@ -49,7 +49,11 @@ export const SND={init:ac,tone,
  crack:()=>{hiss(.08,.5,1500,8000,.001);tone(900,.05,.2,'square',400)},
  whistle:()=>{tone(2600,.35,.08,'sine',2500);setTimeout(()=>tone(2600,.25,.07),380)},
  horn:()=>{tone(220,1.1,.12,'sawtooth');tone(277,1.1,.08,'sawtooth');tone(330,1.1,.06,'sawtooth')},
- post:()=>{tone(1250,.5,.16,'triangle',1180);tone(2400,.3,.05,'sine')}};
+ post:()=>{tone(1250,.5,.16,'triangle',1180);tone(2400,.3,.05,'sine')},
+ // a ringside bell, a glove through the air, a glove on a glove or a jaw
+ bell:(n=1)=>{for(let i=0;i<n;i++)setTimeout(()=>{tone(1180,1.3,.16,'triangle',1172);tone(2790,.7,.05,'sine');hiss(.02,.2,2000,9000,.001)},i*330)},
+ whoosh:(v=1)=>hiss(.13,.045*v,500,2600,.05),
+ pad:(v=1,bl)=>{hiss(bl?.05:.07,.30*v,bl?250:160,bl?1700:2600,.001)}};
 
 // ------------------------------------------------------------------ levels and bests (kept on this device)
 export const LEVELS=['Rookie','Pro','All-Star','MVP','Legend'];
@@ -219,12 +223,12 @@ export async function stage(el,opt={}){
   if(!show)J.home()};
  S.axis=()=>J.on?{x:J.x,y:J.y}:keyAxis();
  const fire=(a,on)=>{const A=S[a];if(!A||A.off||ui.querySelector('.a3intro'))return;ac();if(on){A._on=true;A.down&&A.down()}else if(A._on){A._on=false;A.up&&A.up()}};
- const which=c=>c==='Space'||c==='Enter'?'act':c==='ShiftLeft'||c==='ShiftRight'?'act2':null;
+ const which=c=>S.keys&&S.keys[c]||(c==='Space'||c==='Enter'?'act':c==='ShiftLeft'||c==='ShiftRight'?'act2':null);   // S.keys={KeyJ:'jab'}: more actions of a game's own
  const kd=e=>{if(!S.alive||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test((e.target||{}).tagName||''))return;const go=ui.querySelector('.a3go');
   if(go){if(e.code==='Enter'||e.code==='Space'){e.preventDefault();if(!e.repeat)go.click()}return}
   if(/^(Arrow(Left|Right|Up|Down)|Key[WASD])$/.test(e.code)){e.preventDefault();HELD.add(e.code);S.onArrow&&!e.repeat&&S.onArrow(e.code)}
   const a=which(e.code);if(a&&(S[a]||a==='act'&&S.onKey)){e.preventDefault();if(!e.repeat){if(S[a])fire(a,true);else S.onKey()}}};
- const ku=e=>{HELD.delete(e.code);const a=which(e.code);if(a&&S[a])fire(a,false)},kb=()=>{HELD.clear();fire('act',false);fire('act2',false)};
+ const ku=e=>{HELD.delete(e.code);const a=which(e.code);if(a&&S[a])fire(a,false)},kb=()=>{HELD.clear();fire('act',false);fire('act2',false);if(S.keys)for(const c in S.keys)fire(S.keys[c],false)};
  addEventListener('keydown',kd);addEventListener('keyup',ku);addEventListener('blur',kb);S._unkey=()=>{removeEventListener('keydown',kd);removeEventListener('keyup',ku);removeEventListener('blur',kb)};
  // S.pads([{a:'act',label:'SHOOT'},...]) puts the thumb buttons up (touch screens only); S.pad('act',{label,off}) changes one
  S.pads=L=>{if(!TOUCH)return;ui.querySelectorAll('.a3pad').forEach(b=>b.remove());ui.classList.add('haspads');for(const q of L){const b=document.createElement('button');b.type='button';b.className='a3pad '+q.a;b.dataset.a=q.a;b.textContent=q.label;const dn=e=>{e.preventDefault();e.stopPropagation();try{b.setPointerCapture(e.pointerId)}catch(x){}b.classList.add('on');S.haptic(8);fire(q.a,true)},up_=e=>{e.preventDefault();b.classList.remove('on');fire(q.a,false)};

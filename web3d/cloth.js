@@ -152,7 +152,7 @@ if(uP==0){
 }else if(uP==1){float lx=ax-.104,out_=step(.02,lx),sd=abs(B.z+.004+.10*(B.y-.9)*0.);
  if(uS==1){col=mix(col,T,out_*(1.-smoothstep(.028,.031,sd-.03*(1.-smoothstep(.6,.75,B.y)))));col=mix(col,U,out_*band(sd,.031,.036)*step(.75,B.y));col=mix(col,T,band(hem,.0,.012)*step(B.y,.8));}
  else if(uS==2){col=mix(col,T,out_*band(sd,.0,.010));}
- else if(uS==6){float sp=1.-smoothstep(.030,.032,sd-.06*(1.-smoothstep(.575,.70,B.y)));col=mix(col,T,out_*sp);col=mix(col,T,band(hem,.0,.020)*step(B.y,.8));rgh=.30+.12*n;hgt*=.8;}   // satin: a wide side panel and a band at the hem
+ else if(uS==6){float sp=1.-smoothstep(.030,.032,sd-.06*(1.-smoothstep(.575,.70,B.y)));sp*=1.-step(1.004,B.y);col=mix(col,T,out_*sp);col=mix(col,T,band(hem,.0,.020)*step(B.y,.8));rgh=.30+.12*n;hgt*=.8;}   // satin: a wide side panel and a band at the hem
  else if(uS==3){col=mix(col,T,out_*band(sd,.0,.011));col=mix(col,U,out_*band(sd,.014,.021));rgh=.42;hgt*=.45;}
  else if(uS==4){col=mix(col,T,out_*band(sd,.0,.0055));hgt+=.0007*band(sd,.0,.006)*out_;col*=1.-.03*n;}
  else if(uS==5){col=mix(col,T,out_*band(sd,.0,.022));rgh=.58;hgt+=(fbm(B*vec3(16.,9.,16.))-.5)*.004;}

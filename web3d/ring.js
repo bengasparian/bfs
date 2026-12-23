@@ -16,7 +16,7 @@ export const PUNCH={
  bodyr:{h:'R',at:.34,rec:.38,r0:.50,r1:1.04,v:8.4,m:3.0,co:.044,path:'s',bd:1,n:'right to the body'}};
 export const SLIP={l:{x:.25,y:-.07,z:.05},r:{x:-.25,y:-.07,z:.05},b:{x:0,y:-.03,z:-.24},d:{x:0,y:-.36,z:.06}},SLT=.46;      // his own frame: x to his left, z ahead
 export const man=(i,o={})=>({i,x:i?.62:-.62,z:0,vx:0,vz:0,f:i?-Math.PI/2:Math.PI/2,act:null,q:null,id:0,blk:0,want:0,slip:null,hx:0,hy:0,hz:0,ux:0,uy:0,uz:0,
- sta:1,max:1,head:1,body:1,dz:0,stun:0,cd:0,down:0,up:0,kd:0,rkd:0,last:null,lt:9,pw:o.pw||1,sp:o.sp||1,chin:o.chin||1,eng:o.eng||1,rec:o.rec||1,st:{t:0,l:0,j:0,p:0,b:0,s:0},rd:[]});
+ sta:1,max:1,head:1,body:1,dz:0,stun:0,cd:0,down:0,up:0,kd:0,rkd:0,last:null,lt:9,pw:o.pw||1,sp:o.sp||1,chin:o.chin||1,eng:o.eng||1,rec:o.rec||1,st:{t:0,l:0,j:0,p:0,b:0,s:0,d:0,e:0,c:0},rd:[]});
 /* o: {D: the computer's level 0..1.1, style, a and b: what each man brings {pw, sp, chin, eng}, rounds, rnd, net: the other man is a person somewhere else} */
 export function bout(o={}){const G={D:o.D||0,rnd:o.rnd||Math.random,rounds:o.rounds||3,len:o.len||ROUND,rn:1,clock:o.len||ROUND,phase:'intro',wait:2.6,t:0,ev:[],F:[man(0,o.a),man(1,{sp:1+.09*cl((o.D||0)-.4,0,.7),pw:lp(.88,1.08,cl(o.D||0,0,1.1)),...o.b})],over:null,cards:[[],[],[]],net:o.net||null,ai:o.ai||null,style:o.style||STYLES[0],auto:o.auto||null};
  corner(G);return G}
@@ -33,7 +33,7 @@ export const guard=(f,on)=>{f.want=on&&!f.act?1:0};
 // up off the canvas: each good try is one; he needs more of them every time he goes down
 export const needs=f=>1+f.kd+(f.head<.25?1:0);
 export function rise(G,f,ok){if(!(f.down>0)||f.up<0)return;f.up=Math.max(0,f.up+(ok?1:-.5));if(f.up>=needs(f))stand(G,f)}
-function stand(G,f){f.down=0;f.up=0;f.dz=0;f.head=Math.max(f.head,.30);f.sta=Math.max(f.sta,.55*f.max);G.ev.push(['rise',f.i,Math.floor(G.count)]);G.phase='fight';G.count=0;const o=G.F[1-f.i],d=H(f.x-o.x,f.z-o.z);if(d<1.5){const a=Math.atan2(o.x-f.x,o.z-f.z);o.x=cl(f.x+Math.sin(a)*1.6,-HALF,HALF);o.z=cl(f.z+Math.cos(a)*1.6,-HALF,HALF);G.ev.push(['apart',o.i])}}
+function stand(G,f){f.down=0;f.up=0;f.dz=0;f.head=Math.max(f.head,.30);f.sta=Math.max(f.sta,.55*f.max);G.ev.push(['rise',f.i,Math.floor(G.count)]);G.phase='ready';G.wait=2.7;G.riser=f.i;G.count=0}
 // ---------------------------------------------------------------- feet: he always faces the other man. Boxers step, they do not run
 function move(G,f,ax,az,dt){const m=Math.min(1,H(ax,az)),free=f.down>0||f.stun>.15?0:1,o=G.F[1-f.i],fx=Math.sin(f.f),fz=Math.cos(f.f),fw=ax*fx+az*fz,top=(fw>0?1.75:1.45)*(f.act?.45:1)*(f.slip?.4:1)*(f.blk>.5?.72:1)*(.72+.28*f.sta)*f.sp*free,wx=m>.1?ax*top:0,wz=m>.1?az*top:0,dx=wx-f.vx,dz=wz-f.vz,l=H(dx,dz),a=Math.min(l,(m>.1?11:9)*dt);if(l>1e-5){f.vx+=dx/l*a;f.vz+=dz/l*a}
  f.x+=f.vx*dt;f.z+=f.vz*dt;const want=Math.atan2(o.x-f.x,o.z-f.z);if(!(f.down>0)){const e=Math.atan2(Math.sin(want-f.f),Math.cos(want-f.f));f.f+=cl(e,-6*dt,6*dt)}
@@ -57,9 +57,9 @@ export function land(G,a,b,act){const p=act.p,d=dist(G),c=chin(b),aim=act.aim||c
  let bl=b.act||b.stun>0||b.slip||p.bd?0:p.path==='s'?.34:p.path==='r'?.26:.10;if(b.blk>.6&&!(b.slip)){bl=p.bd?.42:p.path==='s'?.84:p.path==='r'?.74:.38;if(b.sta<.15)bl*=.6}
  const T=E*(1-bl);return {k:bl>.5?'block':bl>.36?'part':q<.62?'glance':'hit',p,E,T,ctr,q,bl,mph:Math.round((v+close*.8)*2.237)}}
 // ---------------------------------------------------------------- and what it does to him
-export function hurt(G,a,b,R){const p=R.p,s=p.h==='L'?1:-1,n=a.now;if(R.k==='miss'){a.sta=Math.max(0,a.sta-p.co*.55/a.eng);return}
+export function hurt(G,a,b,R){const p=R.p,s=p.h==='L'?1:-1,n=a.now;if(R.k==='miss'){if(R.why==='slip')b.st.e++;a.sta=Math.max(0,a.sta-p.co*.55/a.eng);return}
  const T=R.T,fx=Math.sin(a.f),fz=Math.cos(a.f);b.vx+=fx*R.E*(R.bl?.62:.85);b.vz+=fz*R.E*(R.bl?.62:.85);
- if(R.k==='block'){b.sta=Math.max(0,b.sta-R.E*.030);b.uz-=R.E*.7}else{a.st.l++;n.l++;if(p.bd)a.st.b++;else if(p.n==='jab')a.st.j++;else a.st.p++;a.st.s=Math.max(a.st.s,R.mph);n.d+=T}
+ if(R.k==='block'){b.sta=Math.max(0,b.sta-R.E*.030);b.uz-=R.E*.7}else{a.st.l++;n.l++;if(p.bd)a.st.b++;else if(p.n==='jab')a.st.j++;else a.st.p++;a.st.s=Math.max(a.st.s,R.mph);a.st.d+=T;if(R.ctr)a.st.c++;n.d+=T}
  if(p.bd){b.body=Math.max(0,b.body-T*.052);b.max=.55+.45*b.body;b.sta=Math.max(0,b.sta-T*.055);b.uy-=T*1.3;b.uz+=T*1.1}
  else{b.head=Math.max(0,b.head-T*.042/b.chin);
   // the head moves by the momentum it takes: about 26 kg m/s at the most into six kilos of head and neck
@@ -101,10 +101,12 @@ export function brain(G,f,D,S,dt){const o=G.F[1-f.i],r=G.rnd,B=f.br||(f.br={plan
 export function step(G,dt,inp){G.t+=dt;
  if(G.phase==='intro'||G.phase==='rest'){G.wait-=dt;if(G.phase==='rest')for(const f of G.F)if(!G.net||!f.i){f.sta=Math.min(f.max,f.sta+dt*.20*f.rec);f.head=Math.min(1,f.head+dt*.018*f.rec);f.body=Math.min(1,f.body+dt*.010)}for(const f of G.F)neck(f,dt);if(G.wait<=0&&!G.hold){G.phase='fight';G.clock=G.len;G.ev.push(['bell',G.rn])}return}
  if(G.phase==='over'){for(const f of G.F)neck(f,dt);return}
- if(G.phase==='count'){G.count+=dt/1.0;const f=G.F.find(q=>q.down>0);const o=f&&G.F[1-f.i];for(const q of G.F)neck(q,dt);if(!f){G.phase='fight';return}
+ if(G.phase==='count'){if(G.count===0)G.cs=0;G.count+=dt;const f=G.F.find(q=>q.down>0);const o=f&&G.F[1-f.i];for(const q of G.F)neck(q,dt);if(!f){G.phase='fight';return}
   if(o){const cx=Math.sign(o.x-f.x||1)*2.1,cz=Math.sign(o.z-f.z||1)*2.1,x=cx-o.x,z=cz-o.z,l=H(x,z);o.act=o.slip=o.q=null;o.blk*=.9;move(G,o,l>.15?x/l:0,l>.15?z/l:0,dt)}
   f.vx*=.9;f.vz*=.9;const s=Math.floor(G.count);if(s!==G.cs){G.cs=s;G.ev.push(['count',s]);if(!G.net||!f.i){if(f.i||inp===null){const at=2.6+f.kd*1.5+(1-f.head)*5.2-(f.i?G.D*1.6:1)-(1.3*(f.chin-1));if(s>=at&&s<10)stand(G,f)}}}
   if(G.count>=10&&f.down>0&&(!G.net||!f.i))stop(G,1-f.i,'KO',`Counted out in round ${G.rn}`);return}
+ // he is up: the referee looks at him, then waves them on
+ if(G.phase==='ready'){G.wait-=dt;const f=G.F[G.riser],o=G.F[1-G.riser];for(const q of G.F)neck(q,dt);move(G,o,0,0,dt);const e=Math.atan2(o.x-f.x,o.z-f.z),k=Math.atan2(Math.sin(e-f.f),Math.cos(e-f.f));f.f+=cl(k,-3*dt,3*dt);if(G.wait<=0){G.phase='fight';G.ev.push(['box'])}return}
  // the fight
  G.clock-=dt;const [A,B]=G.F;
  const M=[inp===null?brain(G,A,G.auto?G.auto.D:.6,G.auto?G.auto.S:STYLES[0],dt):inp||{x:0,z:0},G.net?null:brain(G,B,G.D,G.style,dt)];

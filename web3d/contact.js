@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),V=()=>new THREE.Vector3();
 // half the width of the body, how far it goes in front of the spine and behind it (the hips, then the chest), the head, the arms and the legs
-const SIZE={football:{h:[.182,.150,.118],c:[.205,.166,.146],hd:.158,hy:.10,ar:.050,fa:.040,th:.105,sh:.062},hockey:{h:[.205,.168,.150],c:[.212,.174,.152],hd:.140,hy:.10,ar:.058,fa:.052,th:.120,sh:.075},baseball:{h:[.178,.145,.106],c:[.200,.142,.118],hd:.120,hy:.10,ar:.045,fa:.038,th:.100,sh:.058},basketball:{h:[.180,.138,.112],c:[.196,.130,.114],hd:.100,hy:.09,ar:.040,fa:.034,th:.098,sh:.056}};
-SIZE.goalie=SIZE.hockey;SIZE.pitcher=SIZE.baseball;SIZE.soccer=SIZE.keeper=SIZE.boxing=SIZE.basketball;SIZE.football_far=SIZE.football;
+const SIZE={football:{h:[.182,.150,.118],c:[.205,.166,.146],hd:.158,hy:.10,ar:.050,fa:.040,th:.105,sh:.062},hockey:{h:[.205,.168,.150],c:[.212,.174,.152],hd:.140,hy:.10,ar:.058,fa:.052,th:.120,sh:.075},baseball:{h:[.178,.145,.106],c:[.200,.142,.118],hd:.120,hy:.10,ar:.045,fa:.038,th:.100,sh:.058},basketball:{h:[.180,.138,.112],c:[.196,.130,.114],hd:.100,hy:.09,ar:.040,fa:.034,th:.098,sh:.056},boxing:{h:[.178,.138,.112],c:[.196,.128,.114],hd:.100,hy:.09,ar:.044,fa:.042,th:.104,sh:.058,gl:.072}};
+SIZE.goalie=SIZE.hockey;SIZE.pitcher=SIZE.baseball;SIZE.soccer=SIZE.keeper=SIZE.basketball;SIZE.football_far=SIZE.football;
 const JN=['Hips','Spine1','Neck','Head','LeftArm','LeftForeArm','LeftHand','LeftHandMiddle1','RightArm','RightForeArm','RightHand','RightHandMiddle1','LeftUpLeg','LeftLeg','LeftFoot','LeftToeBase','RightUpLeg','RightLeg','RightFoot','RightToeBase'];
 const _p=V(),_d=V(),_u=V(),_c=V(),_o=V(),_n=V(),_q=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_q3=new THREE.Quaternion(),_f=V(),_t=V();
 export function bodyOf(ath,sport,b={}){const s=SIZE[sport]||SIZE.basketball,w=b.weight||0,m=((b.muscle??.5)-.5)*.06;const f=(q,k)=>[q[0]*(1+w*.20+m),q[1]*(1+w*k+m),q[2]*(1+w*.12+m)];ath.body={...s,h:f(s.h,.42),c:f(s.c,.18),k:b.tall||1};return ath}
@@ -31,11 +31,16 @@ export function ik(a,sd,to,pole=null,w=1){const J=a._J.p,A=J[sd+'Arm'],E=J[sd+'F
 export function handTo(a,sd,to,pole=null,w=1){a.obj.updateMatrixWorld(true);read(a);ik(a,sd,to,pole,w);const J=a._J.p;h1.subVectors(J[sd+'HandMiddle1'],J[sd+'Hand']).multiplyScalar(-.85).add(to);ik(a,sd,h1,pole,w)}
 const h1=V();
 const e1=V(),e2=V(),e3=V(),e4=V();
+const HND=[.4,.72,1,1.35,1.75],GLV=[.4,.72,1,1.45];
+// a foot set down at a place on the floor (its ankle at to), the knee out the way it should point; yaw: where the toes look, up: how far the heel is off the floor
+export function footTo(a,sd,to,pole,yaw,up=0){const J=a._J.p,A=J[sd+'UpLeg'],E=J[sd+'Leg'],W=J[sd+'Foot'],la=A.distanceTo(E),lb=E.distanceTo(W);k1.subVectors(to,A);const d=clamp(k1.length(),Math.abs(la-lb)+.02,la+lb-.003);k1.normalize();k2.copy(pole).addScaledVector(k1,-pole.dot(k1)).normalize();const ca=(la*la+d*d-lb*lb)/(2*la*d),sa=Math.sqrt(Math.max(0,1-ca*ca));k3.copy(A).addScaledVector(k1,la*ca).addScaledVector(k2,la*sa);k4.copy(A).addScaledVector(k1,d);swing(a,sd+'UpLeg',E,k3);swing(a,sd+'Leg',W,k4);
+ const F=a.bones[sd+'Foot'];_q.setFromAxisAngle(_t.set(0,1,0),yaw).multiply(_q2.setFromAxisAngle(_t.set(1,0,0),up)).multiply(a.T0[sd+'Foot']);F.parent.getWorldQuaternion(_q2);F.quaternion.copy(_q2.invert().multiply(_q));F.updateMatrixWorld(true);J[sd+'ToeBase'].setFromMatrixPosition(a.bones[sd+'ToeBase'].matrixWorld)}
+export const readNow=a=>{a.obj.updateMatrixWorld(true);return read(a)};
 // one arm, kept out of one body (his own or somebody else's): the elbow first, then the forearm and the hand
 function armOut(a,sd,o,own){const J=a._J.p,S=a.body,k=S.k,A=J[sd+'Arm'],E=J[sd+'ForeArm'],W=J[sd+'Hand'],H=J[sd+'HandMiddle1'];let mx=0;
  let d=outOf(o,E,S.ar*k*(own?.75:1),e1);if(d>.004){swing(a,sd+'Arm',E,e1);mx=d}
  if(!own){e3.lerpVectors(A,E,.6);d=outOf(o,e3,S.ar*k,e1);if(d>.004){swing(a,sd+'Arm',e3,e1);mx=Math.max(mx,d)}}
- let best=0;for(const u of [.4,.72,1,1.35,1.75]){if(u<=1)e3.lerpVectors(E,W,u);else e3.copy(W).addScaledVector(e4.subVectors(H,W),(u-1)/.35*1);d=outOf(o,e3,(u>1?.030:S.fa)*k,e1);if(d>best){best=d;e2.copy(e1);_n.copy(e3)}}
+ let best=0;for(const u of S.gl?GLV:HND){if(u<=1)e3.lerpVectors(E,W,u);else e3.copy(W).addScaledVector(e4.subVectors(H,W),(u-1)/.35*1);d=outOf(o,e3,(u>1?S.gl||.030:S.fa)*k,e1);if(d>best){best=d;e2.copy(e1);_n.copy(e3)}}
  if(best>.004){swing(a,sd+'ForeArm',_n,e2);mx=Math.max(mx,best)}return mx}
 // one leg, kept out of a body
 function legOut(a,sd,o){const J=a._J.p,S=a.body,k=S.k,K=J[sd+'Leg'],F=J[sd+'Foot'],T=J[sd+'ToeBase'];let mx=0,d=outOf(o,K,S.sh*k,e1);if(d>.004){swing(a,sd+'UpLeg',K,e1);mx=d}let best=0;for(const u of [.35,.7,1,1.3]){if(u<=1)e3.lerpVectors(K,F,u);else e3.copy(T);d=outOf(o,e3,S.sh*k*.9,e1);if(d>best){best=d;e2.copy(e1);_n.copy(e3)}}if(best>.004){swing(a,sd+'Leg',_n,e2);mx=Math.max(mx,best)}return mx}
@@ -47,7 +52,7 @@ function part(a,ba,A0,A1,b,bb,B0,B1,min,wa=.5,side=null){const l=nearest(A0,A1,B
 export function selfContact(a){if(!a.body||a.noContact||window.__noContact)return 0;const J=read(a),p=J.p,S=a.body,k=S.k;let mx=0;
  for(let q=0;q<2;q++){let m=0;for(const sd of ['Left','Right'])m=Math.max(m,armOut(a,sd,a,true));
   // his forearms, unless he is holding something with both hands; then each hand and forearm against his thighs
-  if(!a.twoHands){m=Math.max(m,part(a,'LeftForeArm',p.LeftForeArm,p.LeftHand,a,'RightForeArm',p.RightForeArm,p.RightHand,(S.fa*2-.004)*k,.5,J.R[2]))}
+  if(!a.twoHands){m=Math.max(m,part(a,'LeftForeArm',p.LeftForeArm,p.LeftHand,a,'RightForeArm',p.RightForeArm,p.RightHand,(S.fa*2-.004)*k,.5,J.R[2]));if(S.gl)m=Math.max(m,part(a,'LeftForeArm',p.LeftHand,p.LeftHandMiddle1,a,'RightForeArm',p.RightHand,p.RightHandMiddle1,(S.gl*2-.012)*k,.5,J.R[0]))}
   for(const sd of ['Left','Right'])for(const l of ['Left','Right']){m=Math.max(m,part(a,sd+'ForeArm',p[sd+'ForeArm'],p[sd+'HandMiddle1'],a,l+'UpLeg',c0(p[l+'UpLeg'],p[l+'Leg'],l),p[l+'Leg'],(S.th*.82+.028)*k,1))}
   // his knees, shins and feet pass each other, they do not cross through
   m=Math.max(m,part(a,'LeftUpLeg',p.LeftLeg,p.LeftFoot,a,'RightUpLeg',p.RightLeg,p.RightFoot,S.sh*1.75*k,.5,J.H[0]));m=Math.max(m,part(a,'LeftUpLeg',p.LeftFoot,p.LeftToeBase,a,'RightUpLeg',p.RightFoot,p.RightToeBase,.088*k,.5,J.H[0]));mx=Math.max(mx,m);if(m<.006)break}return mx}
@@ -81,6 +86,7 @@ export function contacts(list,dt=1/60){const L=list.filter(a=>a.body&&!a.noConta
   for(const sd of ['Left','Right']){if(!(x.hold&&x.hold.includes(sd[0])))any=Math.max(any,armOut(x,sd,y,false));any=Math.max(any,legOut(x,sd,y))}
   if(x===a)for(const m of ['Left','Right'])for(const n of ['Left','Right']){const p=a._J.p,r=b._J.p,ha=a.hold&&a.hold.includes(m[0])?0:b.hold&&b.hold.includes(n[0])?1:.5;
    part(a,m+'ForeArm',p[m+'ForeArm'],p[m+'Hand'],b,n+'ForeArm',r[n+'ForeArm'],r[n+'Hand'],a.body.fa+b.body.fa,ha);
+   if(a.body.gl||b.body.gl){const ga=a.body.gl||.045,gb=b.body.gl||.045;part(a,m+'ForeArm',p[m+'Hand'],p[m+'HandMiddle1'],b,n+'ForeArm',r[n+'Hand'],r[n+'HandMiddle1'],ga+gb-.006,ha);part(a,m+'ForeArm',p[m+'Hand'],p[m+'HandMiddle1'],b,n+'ForeArm',r[n+'ForeArm'],r[n+'Hand'],ga+b.body.fa,ha);part(b,n+'ForeArm',r[n+'Hand'],r[n+'HandMiddle1'],a,m+'ForeArm',p[m+'ForeArm'],p[m+'Hand'],gb+a.body.fa,1-ha)}
    part(a,m+'UpLeg',c0(p[m+'UpLeg'],p[m+'Leg'],'Left'),p[m+'Leg'],b,n+'UpLeg',c0(r[n+'UpLeg'],r[n+'Leg'],'Right'),r[n+'Leg'],(a.body.th+b.body.th)*.85,.5);
    part(a,m+'Leg',p[m+'Leg'],p[m+'Foot'],b,n+'Leg',r[n+'Leg'],r[n+'Foot'],a.body.sh+b.body.sh,.5);
    part(a,m+'ForeArm',p[m+'ForeArm'],p[m+'Hand'],b,n+'UpLeg',c0(r[n+'UpLeg'],r[n+'Leg'],'Right'),r[n+'Leg'],a.body.fa+b.body.th*.9,1);part(b,n+'ForeArm',r[n+'ForeArm'],r[n+'Hand'],a,m+'UpLeg',c0(p[m+'UpLeg'],p[m+'Leg'],'Left'),p[m+'Leg'],b.body.fa+a.body.th*.9,1)}}
