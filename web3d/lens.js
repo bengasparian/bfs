@@ -29,7 +29,7 @@ export class Lens extends Pass{
   this.mF=new THREE.ShaderMaterial({uniforms:u({tDiffuse:{value:null},tAO:{value:null},ao:{value:.9},foc:{value:0},fall:{value:.9},maxR:{value:0},grade:{value:new THREE.Vector3(1,1,1)},con:{value:1},sat:{value:1},vig:{value:0},time:{value:0}}),vertexShader:VS,depthTest:false,depthWrite:false,fragmentShader:COMMON+`
    uniform sampler2D tDiffuse,tAO;uniform float ao,foc,fall,maxR,con,sat,vig,time;uniform vec3 grade;
    float coc(float z){return foc<=0.?0.:maxR*clamp((z-foc)/(foc*fall),0.,1.);}
-   void main(){float z=zAt(vUv),c0=coc(z);vec3 col=texture2D(tDiffuse,vUv).rgb;
+   void main(){float z=zAt(vUv),c0=coc(z);vec3 col=min(texture2D(tDiffuse,vUv).rgb,vec3(7.));   // (one stray glint must not light up half the picture)
     if(c0>.6){vec3 s=col;float w=1.;float a=ign(gl_FragCoord.xy)*6.2832;for(int i=0;i<${low?10:26};i++){float k=(float(i)+.5)/${low?'10.':'26.'};float an=a+float(i)*2.39996;vec2 u=vUv+vec2(cos(an),sin(an))*sqrt(k)*c0*px;
       float c1=coc(zAt(u));float g=smoothstep(0.,1.,c1-sqrt(k)*c0+1.);vec3 q=min(texture2D(tDiffuse,u).rgb,vec3(9.));float b=1.+dot(q,vec3(.08));s+=q*g*b;w+=g*b;}col=s/w;}
     float o=mix(1.,texture2D(tAO,vUv).x,ao*(1.-smoothstep(25.,60.,z)));col*=mix(vec3(o),vec3(1.),clamp(dot(col,vec3(.33))-1.2,0.,1.));

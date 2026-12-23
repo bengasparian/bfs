@@ -104,7 +104,7 @@ if(uBare.x>.5){ // a bare chest: the pectorals and the line under them, the brea
  float rb=uHurt.w*tk*smoothstep(.35,.7,fbm(B*17.+3.))*exp(-pow((y-1.20)/.075,2.))*smoothstep(.03,.08,ax);col=mix(col,tone*vec3(1.08,.50,.46),rb*.65);}
 if(uKit.x>.5){float g=over(ax,.752);col=mix(col,uGlove*(.85+.3*fbm(B*160.)),g);rgh=mix(rgh,.7,g);hgt+=g*(vn(B*300.)-.5)*.0004+.0012*band(ax,.752,.775);}
 if(uKit.y>.5){float g=band(ax,.700,.742)*step(1.2,B.y);col=mix(col,uBand,g);rgh=mix(rgh,.95,g);hgt+=g*(.002+.0004*sin(ax*2600.));}
-`,u,{wrap:true,pars:'uniform sampler2D uMap;uniform vec3 uHair,uGlove,uBand;uniform float uBeard,uScalp,uSeed;uniform vec2 uKit,uBare;uniform vec4 uHurt;varying vec2 vMapUv;',vpars:'varying vec2 vMapUv;',vert:'vMapUv=uv;',light:'reflectedLight.indirectDiffuse*=vec3(1.05,.99,.96);reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(1.18,.92,.86),1.-ao);'})}
+`,u,{wrap:true,pars:'uniform sampler2D uMap;uniform vec3 uHair,uGlove,uBand;uniform float uBeard,uScalp,uSeed;uniform vec2 uKit,uBare;uniform vec4 uHurt;varying vec2 vMapUv;',vpars:'varying vec2 vMapUv;',vert:'vMapUv=uv;',out:'if(!gl_FrontFacing)outgoingLight=diffuseColor.rgb*.05;',light:'reflectedLight.indirectDiffuse*=vec3(1.05,.99,.96);reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(1.18,.92,.86),1.-ao);'})}
 export function eyeMat(iris){return hook(new THREE.MeshStandardMaterial({color:'#e9e2da',roughness:.12}),'bfs-eye',`
 vec2 e=(vMapUv-.5)*2.;float r=length(e),a=atan(e.y,e.x);col=mix(col,vec3(.70,.38,.34),smoothstep(.45,1.,abs(e.x))*.35);
 float ir=.435,w=fwidth(r)+.02;vec3 I=uIris*(.55+.75*vn(vec3(a*9.,r*5.,1.)))*(.7+.9*smoothstep(.16,.40,r));I*=1.-.65*smoothstep(ir-.09,ir,r);

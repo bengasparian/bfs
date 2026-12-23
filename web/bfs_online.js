@@ -11,6 +11,7 @@ const {G,upd,un}=P,uid=()=>ACC.user&&ACC.user.uid,me=()=>PROF.me&&PROF.me.userna
 const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 // what each online game is, in a line (kind: race, duel = you set something up for each other, live = both must be there)
 const ON={
+ bx:{kind:'live',t:'Title fight',d:'Three rounds against each other, live. If your two devices can\'t be joined directly, you both fight the same man and the better fight wins.',max:200},
  pk:{kind:'live',t:'Head to head',d:'You both kick, then you both keep goal against each other\'s shot. Five rounds, then sudden death.',max:12},
  hr:{kind:'duel',t:'Pitch and hit',d:'Pick the eight pitches they have to hit. They pick yours. Most points wins.',set:'pitches'},
  dr:{kind:'duel',t:'Call the defense',d:'Choose the coverages they have to beat on three drives, then beat theirs.',set:'calls'},
@@ -18,9 +19,9 @@ const ON={
  fg:{kind:'race',t:'Race',d:'The same eight kicks in the same wind.'},
  so:{kind:'race',t:'Race',d:'Five breakaways each against the same goalie.'},
  tr:{kind:'race',t:'Race',d:'The same ten questions, 90 seconds.'}};
-const MOD={pk:'penalty',hr:'derby',dr:'football',ft:'hoops',fg:'fieldgoal',so:'shootout'};
+const MOD={bx:'boxing',pk:'penalty',hr:'derby',dr:'football',ft:'hoops',fg:'fieldgoal',so:'shootout'};
 const EMO=['Good luck','Nice one','Wow','So close','Oops','Good game'],EMI=['🤝','👏','🤯','😬','🙈','🏆'];
-const IC={pk:'soccer',hr:'mlb',dr:'nfl',ft:'nba',fg:'nfl',so:'nhl',tr:'all'};
+const IC={bx:'box',pk:'soccer',hr:'mlb',dr:'nfl',ft:'nba',fg:'nfl',so:'nhl',tr:'all'};
 const ico=g=>`<svg viewBox="0 0 24 24" aria-hidden="true">${B.ICON[IC[g]]||B.ICON.all}</svg>`;
 
 // ------------------------------------------------------------------ the database
@@ -135,13 +136,26 @@ function callSheet(el,name,ok){const C=[['c3','c1'],['c1','zb'],['c4','c2'],['c1
  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.k){const L=C[+b.dataset.s];if(!L.includes(b.dataset.k)){L.shift();L.push(b.dataset.k)}draw();const h=$('ondh');if(h)h.textContent=`${DEFN[b.dataset.k][0]}: ${DEFN[b.dataset.k][1].toLowerCase()}.`}else if(b.dataset.x==='go'){el.onclick=null;ok(C.map(x=>x.join(',')).join(';'))}};draw()}
 const readCalls=m=>{const L=String(m||'').split(';').map(x=>x.split(',').filter(k=>DEFN[k]));return SPOT.map((_,i)=>L[i]&&L[i].length?L[i]:['c3','c1'])};
 
+// boxing is too quick for a database, so the two devices are joined directly, if both players say yes. That lets each device see the other's
+// internet address, so it is asked every time, in plain words. A no, no answer, or a line that can't be made: both fight the same man instead
+async function direct(c){const N=c.net,f=N.foe.n;let yes=null;N.fast=1;const their=()=>String(N.foe&&N.foe.k||'')[0];
+ card(`<small class="onk">Before the bell</small><h3>Fight ${E(f)} directly?</h3><p>A live fight joins your two devices to each other, with nothing in between to slow it down. That means ${E(f)}'s device can see your internet (IP) address, which can give away roughly where you are, and yours can see theirs.</p><p class="bmut">Say no and you both fight the same computer opponent instead. The better fight wins.</p><div class="onbt"><button type="button" class="btn" id="onyes">Join us up</button><button type="button" class="ghost" id="onno">Same opponent instead</button></div>`,'set');
+ await new Promise(r=>{const t0=Date.now(),t=setInterval(()=>{if(c.dead||their()==='n'||Date.now()-t0>40000){clearInterval(t);r()}},300);$('onyes').onclick=()=>{yes=true;clearInterval(t);r()};$('onno').onclick=()=>{yes=false;clearInterval(t);r()}});if(c.dead)return null;
+ N.put({k:yes?'y':'n'});N.wake();if(!yes){N.fast=0;return null}
+ card(`<span class="onring"></span><h3>Joining you and ${E(f)}</h3><p>This takes a few seconds.</p>`,'wait');const t0=Date.now();while(!c.dead&&!their()&&Date.now()-t0<45000)await new Promise(r=>setTimeout(r,200));
+ let L=null;if(!c.dead&&their()==='y')try{const m=await import('./web3d/link.js');L=await m.link({host:N.k==='h',put:t=>{N.put({m:t});N.wake()},get:()=>N.foe&&N.foe.m,dead:()=>c.dead})}catch(e){console.warn('online link',e)}
+ // both have to have it, or neither: a last word each way
+ if(!c.dead){N.put({k:L?'yl':'yx',m:''});N.wake();const t1=Date.now();while(!c.dead&&String(N.foe&&N.foe.k||'').length<2&&their()==='y'&&Date.now()-t1<30000)await new Promise(r=>setTimeout(r,200));if(L&&N.foe.k!=='yl'){L.close();L=null}}
+ N.fast=0;if(!L&&!c.dead){card(`<h3>Same opponent for both of you</h3><p>${their()==='n'?`${E(f)} would rather not be joined directly.`:'Your two devices could not reach each other.'} You both fight the same man. The better fight wins.</p>`,'wait');await new Promise(r=>setTimeout(r,2400))}return L}
 async function begin(c){const N=c.net,g=N.M.game,o=ON[g];
  // a duel waits for the other half of the setup
  if(o.set&&!(N.foe&&N.foe.m)){if(!N.M.live){late(c,N.foe?`${N.foe.n} has not sent theirs yet.`:'Nobody has taken it yet.');return}
   N.fast=1;card(`<span class="onring"></span><h3>${E(N.foe?N.foe.n:'They')} ${g==='hr'?'is picking your pitches':'is drawing up the defense'}</h3><p>This starts by itself.</p>`,'wait');
   await new Promise(r=>{const f=()=>{if(c.dead||N.foe&&(N.foe.m||N.foe.d||gone(N.M,N.foe)))r()};N.on(f);f()});if(c.dead)return;N.fast=0;if(!N.foe.m){N.put({s:0,d:true});await N.flush().catch(()=>{});wait(c);return}}
+ let lk=null;if(g==='bx'){lk=await direct(c);if(c.dead){if(lk)lk.close();return}}
  for(const s of ['3','2','1']){card(`<div class="oncount">${s}</div>`,'cnt');await new Promise(r=>setTimeout(r,620));if(c.dead)return}
  const on={seed:N.M.seed,live(v){v=Math.max(0,Math.min(200,Math.round(v)));if(v!==N.my.s&&!N.my.d){N.put({s:v});bar(c)}},finish(sc,line){end(c,sc,line)}};
+ if(g==='bx'){on.name=N.foe.n;on.link=lk;on.host=N.k==='h'}
  if(g==='hr')on.pitches=readPitches(N.foe.m);
  if(g==='dr'){const L=readCalls(N.foe.m);on.defence=(d,r)=>{const x=L[spotOf(d)];return x[Math.floor(r()*x.length)]}}
  if(g==='pk'){const S=[],A=[],get=(k,i)=>{const L=String(N.foe&&N.foe[k]||'').split(';').filter(Boolean);return L[i]||null};
@@ -149,7 +163,7 @@ async function begin(c){const N=c.net,g=N.M.game,o=ON[g];
  const hud=t=>{const h=$('pghud');if(h)h.innerHTML=t};$('pgstage').innerHTML='';$('pgstage').onclick=null;
  if(g==='tr')c.run=P.trivia($('pgstage'),(s,l)=>end(c,s,l),hud,on);else c.run=window.BFS3D(MOD[g],$('pgstage'),()=>{},hud,{k:'online',on})}
 async function end(c,sc,line){const N=c.net;c.line=line;c.run=null;sc=Math.max(0,Math.min(200,Math.round(sc)));card('<span class="onring"></span><h3>Sending your score</h3>','wait');N.fast=1;
- const pay=N.M.game==='pk'?Math.min(100,sc*16):Math.round(Math.min(100,sc)*.8);P.award(N.M.game,pay).then(r=>{c.pts=r&&r.saved?r.pts:0;const e=$('onpts');if(e&&c.pts)e.textContent=`+${c.pts} BFS points`}).catch(()=>{});
+ const pay=N.M.game==='pk'?Math.min(100,sc*16):N.M.game==='bx'?Math.min(80,Math.round(sc*.6)):Math.round(Math.min(100,sc)*.8);P.award(N.M.game,pay).then(r=>{c.pts=r&&r.saved?r.pts:0;const e=$('onpts');if(e&&c.pts)e.textContent=`+${c.pts} BFS points`}).catch(()=>{});
  if(!(await N.send({s:sc,d:true})))toast('Your score did not send. Check your connection.','bad');if(!c.dead)wait(c)}
 // a slow challenge: your part is done, theirs comes later
 function late(c,why){card(`<h3>${c.net.my.d?`You scored ${c.net.my.s}`:'Your half is in'}</h3><p>${E(why)} They have 48 hours. The result shows up under Your games on the Online page.</p><div class="onbt"><button type="button" class="btn" id="onok">Done</button></div>`,'wait');$('onok').onclick=close}
@@ -204,7 +218,7 @@ const RANK=[[1500,'Hall of Famer'],[1350,'MVP'],[1200,'All-Star'],[1080,'Pro'],[
 const nm=u=>{const p=prof.get(u);return p&&p.username||'member'};
 B.render.online=async()=>{const hash=/^[A-Za-z0-9]{6}$/.test(st.arg||'')?st.arg:'';
  const games=`<div class="ongl">${Object.entries(ON).map(([k,o])=>`<div class="ong" style="--i:${Object.keys(ON).indexOf(k)}"><span class="oni">${ico(k)}</span><div><b>${E(G[k].n)}</b><small>${E(o.t)}</small><p>${E(o.d)}</p></div><div class="ongb"><button type="button" class="btn" data-onq="${k}">Quick Match</button><button type="button" class="ghost" data-onc="${k}">Get a code</button></div></div>`).join('')}</div>`;
- if(!MEMBERS()||!uid()||!me())return `<section class="onhero"><h3>Play somebody real</h3><p>Race a friend on the same challenge, throw them the pitches they have to hit, or go one on one from the penalty spot. Wins move your online rating.</p>${MEMBERS()?'<button type="button" class="btn" onclick="openAcc()">Sign in or join to play</button>':'<p class="bmut">Online play needs BFS accounts, which are not set up on this copy of the site.</p>'}</section>${games.replace(/<div class="ongb">.*?<\/div>/g,'')}`;
+ if(!MEMBERS()||!uid()||!me())return `<section class="onhero"><h3>Play somebody real</h3><p>Race a friend on the same challenge, throw them the pitches they have to hit, go one on one from the penalty spot, or box them. Wins move your online rating.</p>${MEMBERS()?'<button type="button" class="btn" onclick="openAcc()">Sign in or join to play</button>':'<p class="bmut">Online play needs BFS accounts, which are not set up on this copy of the site.</p>'}</section>${games.replace(/<div class="ongb">.*?<\/div>/g,'')}`;
  if(!(await live()))return `<section class="onhero"><h3>Online play is almost here</h3><p>${typeof isAdmin==='function'&&isAdmin()?'It opens the moment the new database rules are published: Firebase console, Firestore Database, Rules, paste <code>firestore.rules</code> from the repository, Publish.':'It is being switched on. Every game plays on your own until then.'}</p><a class="btn" href="#s/play/games">All games</a></section>${games.replace(/<div class="ongb">.*?<\/div>/g,'')}`;
  await load().catch(()=>{});const top=await topR();const r=O.rec||{r:1000,w:0,l:0,t:0};await Promise.all([...new Set(O.fr.flatMap(f=>f.members).concat(O.mt.flatMap(m=>m.pl)))].filter(u=>u&&u!==uid()).slice(0,60).map(who));
  if(hash){st.arg='';setTimeout(()=>enter(hash),50)}

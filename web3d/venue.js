@@ -44,12 +44,13 @@ const WP={vpars:'varying vec3 vW;',vert:'vW=(modelMatrix*vec4(position,1.)).xyz;
 export function turfMat(map,o={}){return hook(new THREE.MeshStandardMaterial({map,roughness:.95,color:o.color||'#ffffff',transparent:!!o.fade}),'bfs-turf'+(o.dirt?1:0)+(o.fade?1:0),`
 vec4 mp=texture2D(map,vMapUv);col*=mp.rgb;ao=1.;${o.fade?'diffuseColor.a*=mp.a;':''}vec3 w=vW;float fr=length(fwidth(w.xz)),near=1.-smoothstep(.004,.022,fr),mid=1.-smoothstep(.03,.16,fr);float soil=${o.dirt?'smoothstep(.02,.10,mp.r-mp.g*.92)':'0.'},line=smoothstep(.55,.8,min(mp.r,mp.b));
 float bl=vn(vec3(w.x*210.,w.z*70.,1.))*.6+vn(vec3(w.x*80.+3.,w.z*34.,2.))*.4,tuft=fbm(vec3(w.x*7.,w.z*7.,3.)),patchy=fbm(vec3(w.x*.42,w.z*.42,5.));
-vec3 g=col*(1.+(patchy-.5)*.42);g*=mix(1.,.45+1.1*bl,near*.85*(1.-line*.6));g*=mix(1.,.74+.52*tuft,mid*(1.-line*.5));g=mix(g,g*vec3(1.22,1.06,.72),smoothstep(.55,.85,vn(vec3(w.x*3.1,w.z*3.1,8.)))*.30*(1.-line));
+vec3 g=col*(1.+(patchy-.5)*.42);g*=mix(1.,.45+1.1*bl,near*.85*(1.-line*.6));g*=mix(1.,.74+.52*tuft,mid*(1.-line*.5));g=mix(g,g*vec3(1.22,1.06,.72),smoothstep(.55,.85,vn(vec3(w.x*3.1,w.z*3.1,8.)))*.30*(1.-line));g=mix(g,mix(vec3(dot(g,vec3(.3,.6,.1))),g,.70)*vec3(1.0,.90,.84),1.-line);   // real turf is duller and browner than a painted green
 float gr=vn(vec3(w.x*150.,w.z*150.,4.)),cl=fbm(vec3(w.x*11.,w.z*11.,6.));vec3 s=col*(.72+.56*cl)*mix(1.,.7+.6*gr,near);col=mix(g,s,soil);hgt=mix((bl-.5)*.010*near+(tuft-.5)*.02*mid,(gr-.5)*.004*near+(cl-.5)*.02*mid,soil);rgh=.96;`,{},{...WP,keepMap:true})}
+const dull=c=>{const l=c.r*.3+c.g*.6+c.b*.1;return c.setRGB((l+(c.r-l)*.7),(l+(c.g-l)*.7)*.9,(l+(c.b-l)*.7)*.84)};
 // blades of grass standing up around the spot where the play is (moved there by the game). They match the turf under them
 export function blades(scene,o={}){const n=o.n||16000,R=o.r||7,g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-1,0,0,1,0,0,.25,1,0],3));const a=new Float32Array(n*4);
  for(let i=0;i<n;i++){const r=Math.sqrt(Math.random())*R,t=Math.random()*6.283;a.set([Math.cos(t)*r,Math.sin(t)*r,Math.random()*3.14,Math.random()],i*4)}g.setAttribute('aB',new THREE.InstancedBufferAttribute(a,4));g.instanceCount=n;
- const u=THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{uC:{value:new THREE.Color(o.color||'#2f6b2c')},uR:{value:R},uK:{value:o.light??1},uH:{value:o.h||.034}}]);
+ const u=THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{uC:{value:dull(new THREE.Color(o.color||'#2f6b2c'))},uR:{value:R},uK:{value:o.light??1},uH:{value:o.h||.034}}]);
  const m=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:u,fog:true,side:THREE.DoubleSide,vertexShader:`attribute vec4 aB;uniform float uR,uH;varying float vY,vN;
 #include <fog_pars_vertex>
 void main(){float e=1.-smoothstep(uR*.6,uR,length(aB.xy)),h=uH*(.5+.8*aB.w)*e;vec3 p=vec3(aB.x,0.,aB.y);vec2 d=vec2(cos(aB.z),sin(aB.z));p.xz+=d*position.x*.0042+vec2(d.y,-d.x)*position.y*h*(.3+.6*fract(aB.w*7.));p.y=position.y*h;vY=position.y;vN=aB.w;

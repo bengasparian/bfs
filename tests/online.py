@@ -30,7 +30,7 @@ def main():
         try: urllib.request.urlopen(f"http://127.0.0.1:{R.PORT}/", timeout=2); break
         except Exception: time.sleep(.4)
     with sync_playwright() as pw:
-        b = pw.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]); A, C = page(b, "ua", "Ann"), page(b, "ub", "Bob")
+        b = pw.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-features=WebRtcHideLocalIpsWithMdns"]); A, C = page(b, "ua", "Ann"), page(b, "ub", "Bob")
         for p in (A, C): p.goto(URL + "#s/play/online")
         pid = A.evaluate("FBC.projectId"); R.ROOT = R.ROOT.replace("projects/bfs/", f"projects/{pid}/"); R.NAME = R.NAME.replace("projects/bfs/", f"projects/{pid}/")
         for u, n in (("ua", "Ann"), ("ub", "Bob")): assert R.commit("owner", R.W("profiles/" + u, {"username": n, "uname": n.lower(), "av": "spraycan" if u == "ua" else "flame", "pic": "", "picOk": False}), R.W("usernames/" + n.lower(), {"uid": u}), R.W("users/" + u, {"data": json.dumps({"terms": {"v": A.evaluate("TERMS_V"), "at": "2026-01-01"}, "name": n, "data": {}})}))[0] == 200
@@ -54,6 +54,9 @@ def main():
             if g == "dr":
                 for p in (A, C): p.wait_for_selector(".oncall", timeout=20000)
                 C.screenshot(path=f"{OUT}/on_dr_set.png"); [p.click("[data-x=go]") for p in (A, C)]
+            if g == "bx":       # both say yes to a direct line (or, with the word no, one of them does not)
+                for p in (A, C): p.wait_for_selector("#onyes", timeout=20000)
+                C.screenshot(path=f"{OUT}/on_bx_ask.png"); A.click("#onyes"); C.click("#onno" if "no" in sys.argv else "#onyes")
             shot = 0; end = time.time() + 260; hold = {}
             while time.time() < end and not all(p.query_selector(".onres") or p.query_selector("#onok") for p in (A, C)):
                 for p in (A, C):

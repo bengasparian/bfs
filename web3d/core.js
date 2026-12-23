@@ -17,6 +17,8 @@ import {Lens} from './lens.js';
 import * as M from './cloth.js';
 import {broadcast} from './hud.js';
 import {crowd,seatMat,turfMat,blades,floorMat,mirror,surroundings,glare,nightSky,soccerBall,netTexture} from './venue.js';
+{const k='tonemapping_pars_fragment',c=THREE.ShaderChunk[k],q=/vec3 CustomToneMapping\(\s*vec3 color\s*\)\s*\{[^}]*\}/;if(!q.test(c))console.warn('BFS arcade: tone mapping text changed');
+ THREE.ShaderChunk[k]=c.replace(q,'vec3 CustomToneMapping(vec3 color){float L=dot(color,vec3(.2126,.7152,.0722));color=max(mix(vec3(L),color,1.08),vec3(0.));return AgXToneMapping(pow(color/.1,vec3(1.31))*.1);}')}
 export {crowd,seatMat,turfMat,blades,floorMat,glare,nightSky,soccerBall,netTexture};
 import {RoomEnvironment} from '../vendor/three/examples/jsm/environments/RoomEnvironment.js';
 export {THREE};
@@ -66,7 +68,7 @@ export function career(id){let c=null;try{c=JSON.parse(localStorage.getItem('bfs
 export async function stage(el,opt={}){
  const wrap=document.createElement('div');wrap.className='a3wrap';el.innerHTML='';el.appendChild(wrap);
  const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
- renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=opt.exposure||1;
+ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.AgXToneMapping;renderer.toneMappingExposure=(opt.exposure||1)*1.12;   // the way film and broadcast cameras take light: strong colours fall off toward white instead of glowing like paint
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;wrap.appendChild(renderer.domElement);
  const scene=new THREE.Scene();scene.background=new THREE.Color(opt.bg||'#05070f');
  // how much of the surroundings each surface reflects, set the moment it joins the scene (never later: that showed as the players
@@ -80,15 +82,15 @@ export async function stage(el,opt={}){
  const camera=new THREE.PerspectiveCamera(opt.fov||50,1,.05,600);const S0={fov:opt.fov||50,hfov:opt.hfov||0};  // hfov: the narrowest side-to-side view, so portrait phones still see the target
  const low=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
  const crt=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:low?2:4});crt.depthTexture=new THREE.DepthTexture(4,4,THREE.UnsignedIntType);const composer=new EffectComposer(renderer,crt);   // smooth edges: the picture is multisampled before the glow is added
- composer.addPass(new RenderPass(scene,camera));const lens=new Lens(camera,low);Object.assign(lens.o,opt.lens||{});composer.addPass(lens);let foc=0;
- const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),opt.bloom??.3,.4,2.4);   // only real highlights bloom (lamps, glints, sun on chrome), never lit skin, white shorts or shoes
+ composer.addPass(new RenderPass(scene,camera));const lens=new Lens(camera,low);Object.assign(lens.o,opt.lens||{});lens.o.con+=.24;composer.addPass(lens);let foc=0;
+ const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),opt.bloom??.3,.4,5.2);   // only real highlights bloom (lamps, glints, sun on chrome), never lit skin, white shorts or shoes
  composer.addPass(bloom);composer.addPass(new OutputPass());
  const ui=document.createElement('div');ui.className='a3ui';ui.innerHTML=`<div class="a3bug"><b></b><span></span></div><div class="a3call"><b></b><small></small></div><div class="a3tip"></div><button class="a3snd" type="button" aria-label="Sound">${MUTE?'🔇':'🔊'}</button>`;wrap.appendChild(ui);
  const fit=()=>{const w=wrap.clientWidth||el.clientWidth||360,h=wrap.clientHeight||el.clientHeight||640;renderer.setSize(w,h,false);composer.setSize(w,h);
   camera.aspect=w/h;camera.fov=baseFov();camera.updateProjectionMatrix()};
  const baseFov=()=>S0.hfov?Math.max(S0.fov,2*Math.atan(Math.tan(S0.hfov*Math.PI/360)/camera.aspect)*180/Math.PI):S0.fov;
  const ro=new ResizeObserver(fit);ro.observe(wrap);
- const S={scene,camera,renderer,ui,lens,focus:null,t:0,alive:true,onFrame:null,onDown:null,onMove:null,onUp:null,onKey:null,
+ const S={scene,camera,renderer,ui,look:lens.o,focus:null,t:0,alive:true,onFrame:null,onDown:null,onMove:null,onUp:null,onKey:null,
   bug(l,r){ui.querySelector('.a3bug b').textContent=l||'';ui.querySelector('.a3bug span').textContent=r||''},
   call(big,cls='',sub=''){const c=ui.querySelector('.a3call');c.className='a3call show '+cls;c.querySelector('b').textContent=big;c.querySelector('small').textContent=sub;clearTimeout(c._t);c._t=setTimeout(()=>c.classList.remove('show'),1600)},
   tip(t){const e=ui.querySelector('.a3tip');e.textContent=t||'';e.classList.toggle('show',!!t)},
@@ -239,7 +241,7 @@ export async function stage(el,opt={}){
  // quality: 2 = full (bloom, soft shadows, sharp), 1 = no bloom pass, 0 = lower resolution and no shadows. It steps down by itself
  // when frames take too long, and the level is remembered for next time.
  let Q;try{Q=+(window.__bfs3dQ??localStorage.getItem('bfs3dq')??(low?1:2))}catch(e){Q=low?1:2}if(!(Q>=0&&Q<=2))Q=low?1:2;
- S.quality=q=>{Q=clamp(q,0,2);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,Q===2?(low?1.5:2):Q===1?(low?1.25:1.5):.8));bloom.enabled=Q===2;
+ S.quality=q=>{Q=clamp(q,0,2);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,Q===2?(low?1.5:2):Q===1?(low?1.25:1.5):.8));bloom.enabled=Q===2;renderer.toneMapping=Q===2?THREE.AgXToneMapping:THREE.CustomToneMapping;   // (below full quality there is no lens pass, so the same contrast is part of the tone mapping)
   const sh=Q>0;if(renderer.shadowMap.enabled!==sh){renderer.shadowMap.enabled=sh;scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true)})}fit();try{localStorage.setItem('bfs3dq',Q)}catch(e){}};
  S.quality(Q);if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;CREW.clear();S.clipping=()=>{const o=overlap([...CREW]);if(S.ballIs&&S.ballIs[0].visible)o.ball=ballIn([...CREW],S.ballIs[0].position,S.ballIs[1]);return o};S.tick=()=>ticks.forEach(p=>p.tick());S.apart=dt=>{const C=[...CREW],R=C.filter(a=>a.rag&&a.obj.parent);if(R.length){fallStep(R.map(a=>a.rag),dt,C.filter(a=>!a.rag&&a.obj.visible&&a._near));for(const a of R)selfContact(a)}if(!window.__noContact)contacts(C,dt);for(const a of R){a.afterContact();if(a.dyn)M.swing(a,dt)}};S.faults=()=>[...CREW].filter(a=>a.rag).map(a=>faults(a.rag));   // one 3D game at a time; the play page stops it through this
  let last=performance.now(),fr=0,ft=0,checks=0,frames=0;
@@ -511,7 +513,7 @@ export function kit(sport,col,trim,num='',name='',b={}){const live={};const dyn=
  else if(sport==='keeper')Object.assign(m,{pants:cloth('pants',K,col),sock:cloth('sock',col,K),sleeve:cloth('sleeve',col,K),glove:cloth('glove',W,col),shoe:M.shoeMat('#23262b',W,K)});
  else if(sport==='football')Object.assign(m,{pants:cloth('pants','#c3c8cf',col,W),sock:cloth('sock',col,W),belt:cloth('belt',K),shoe:M.shoeMat(K,W,'#2a2c30'),helmet:M.shellMat(col,trim,W),mask:M.steelMat('#aeb4bb'),strap:M.plainMat(W)});
  else if(sport==='baseball'||sport==='pitcher')Object.assign(m,{pants:cloth('pants','#e3e5e6',col),sock:cloth('sock',col),belt:cloth('belt',K),shoe:M.shoeMat(K,W,'#2a2c30')},sport==='baseball'?{helmet:M.shellMat(col,trim,W,1)}:{cap:cloth('cap',col,col,W,{tex:numTex('BFS','',fill,edge,null),back:0,front:0}),mitt:M.leatherMat('#7a4524','#d9b27c')});
- else if(sport==='boxing')Object.assign(m,{shirt:null,pants:cloth('pants',col,trim),sock:cloth('sock',W),belt:cloth('belt',col,trim,W,{tex:canvasTex(1024,190,(c,w,h)=>{c.clearRect(0,0,w,h);c.font='800 165px "Barlow Condensed",Impact,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle=trim;c.fillText(String(name||'BFS').toUpperCase().slice(0,12),w/2,h/2+8,w*.96)}),back:0,front:0}),shoe:M.shoeMat(lum(col)<.5?W:K,col,'#2a2c30',true),glove:M.gloveMat(b.glove||'#b3121d',live),cuff:M.cuffMat('#e9e9e6',b.glove||'#b3121d')});
+ else if(sport==='boxing')Object.assign(m,{shirt:null,pants:cloth('pants',col,trim),sock:cloth('sock',W),belt:cloth('belt',col,trim,W,{tex:canvasTex(1024,190,(c,w,h)=>{c.clearRect(0,0,w,h);c.font='800 165px "Barlow Condensed",Impact,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle=trim;c.fillText(String(name||'BFS').toUpperCase().slice(0,12),w/2,h/2+8,w*.96)}),back:0,front:0}),shoe:M.shoeMat(lum(col)<.5?W:K,col,'#2a2c30',true),skin:Object.assign(m.skin,{side:THREE.DoubleSide}),glove:M.gloveMat(b.glove||'#b3121d',live),cuff:M.cuffMat('#e9e9e6',b.glove||'#b3121d')});
  else if(sport==='hockey')Object.assign(m,{pants:cloth('pants',K,trim),sock:cloth('sock',col),glove:cloth('glove',col,W),shoe:M.shoeMat(K,'#3a3d42','#1a1b1d',true),blade:M.steelMat(),helmet:M.shellMat(col,trim,W,1),visor:M.visorMat()});
  else if(sport==='goalie')Object.assign(m,{pants:cloth('pants',K,trim),sock:cloth('sock',W,col),glove:cloth('glove',col,W),shoe:M.shoeMat(K,'#3a3d42','#1a1b1d',true),blade:M.steelMat(),helmet:M.shellMat(W,col,trim,2),mask:M.steelMat('#cfd4da'),pad:M.padMat('#e9ebec',col),blocker:M.padMat('#e9ebec',col),mitt:M.leatherMat('#2a2320',col)});
  else Object.assign(m,{pants:cloth('pants',K),sock:cloth('sock',W),shoe:M.shoeMat(W,col,W)});

@@ -7,7 +7,7 @@ from PIL import Image
 S = "window.__bfs3dCur"
 # game: (address, when: a test on the stage, then seconds of game time after it)
 G = {"baseball": ("baseball&user=0&inn=9", f"{S}.state().phase=='pitch'", .5), "hoops": ("hoops&k=one&lv=2", f"{S}.t>1", 7.2), "penalty": ("penalty", f"{S}.state().phase=='run'", .2),
-     "derby": ("derby", f"{S}.t>.3", 1.6), "football": ("football&lv=2", f"{S}.state().phase=='live'&&{S}.state().P.t>.5", .5), "fieldgoal": ("fieldgoal", f"{S}.t>2", 3.9), "shootout": ("shootout", f"{S}.t>2", 1.5)}
+     "derby": ("derby", f"{S}.t>.3", 1.6), "football": ("football&lv=2", f"{S}.state().phase=='live'&&{S}.state().P.t>.5", .5), "fieldgoal": ("fieldgoal", f"{S}.t>2", 3.9), "shootout": ("shootout", f"{S}.t>2", 1.5), "boxing": ("boxing&lv=3", f"{S}.state().phase=='fight'", 1.6)}
 sheet = "--sheet" in sys.argv; W = [a for a in sys.argv[1:] if a in G] or list(G); at = [float(a[3:]) for a in sys.argv if a.startswith("at=")]
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
