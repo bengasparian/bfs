@@ -441,6 +441,7 @@
   "fit": "2019-2026, Division I games only; home edge larger early (research/bt_college.py, bt_college_final.py)",
   "home_early": 0.9425,
   "minor_win": 0.9803,
+  "bend": [0.93, 0.015, 2.94],
   "roster": {
    "coef": [
     0.11599,

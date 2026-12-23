@@ -678,7 +678,7 @@ def diagnosis_story(sport, D, T, P, per, L, t, ADV, FAN, story, NOW, mode):
                          f"There isn't one thing they do well: their best factor, {FACT_TEXT[k][0]}, is {sg(v)} per 100 against an average team.")})
     else:
         k, v = srt[0]
-        bl.append({"p": (f"The weak spot: **{FACT_TEXT[k][0]}** ({sg(v)} per 100), because {FACT_TEXT[k][1]}. {factor_line(k, f, per, t, sport)}. "
+        bl.append({"p": (f"The weak spot: **{FACT_TEXT[k][0]}** ({sg(v)} per 100). {factor_line(k, f, per, t, sport)}. "
                          + ("" if mid or sport == "ncaam" else "In a playoff series the other team gets a week to work on that.")
                          if v < -0.5 else f"There's no real hole: their weakest factor, {FACT_TEXT[k][0]}, is still {sg(v)} per 100 against an average team.")})
     # ---- players

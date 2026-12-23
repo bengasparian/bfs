@@ -1,0 +1,40 @@
+# The faults found by reading a story of every kind in every sport, each kept from coming back (python tests/stories.py). The first part asks the
+# generators directly; the second reads every stored story (data/stories.json) the way the site would show it after the next hourly run.
+import sys,os,json,re,datetime
+sys.path.insert(0,os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import sports.stories as S, sports.stories_more as X, sports.stories_season as SE, sports.stories_news as N, sports.explain as E, sports.stories_soccer as SO
+bad=0
+def ok(name,v,got=''):
+    global bad
+    bad+=not v;print('OK ' if v else 'BAD',name,'' if v else got)
+# a forecast that misses by almost four standard errors is not chance, one that misses by two can be; every group that is off is named
+row=lambda lo,p,y,n:{'lo':lo,'hi':lo+.1,'p':p,'y':y,'n':n,'z':(y-p)/(p*(1-p)/n)**.5}
+R=[row(.5,.549,.517,315),row(.6,.647,.589,358),row(.7,.75,.671,444),row(.8,.854,.841,521)];v=X._calib_verdict(R,min(R,key=lambda r:r['z']),2094,2030,-3.5)
+ok('a big miss is called a real flaw','real flaw' in v and 'chance alone almost never' in v,v);ok('the other group that is off is named','60' in v and 'same direction' in v,v)
+R=[row(.7,.744,.647,102),row(.5,.556,.553,114)];v=X._calib_verdict(R,R[0],271,287,-1.7);ok('a small miss is left open','before anybody calls it a flaw' in v,v)
+# one good day can close a gap of one goal, not of two shutouts, and 14 goals to 12 is no safe lead in December
+ok('two shutouts','one good day' not in SE._lead_says('shutouts',2,6) and 'a night' in SE._lead_says('shutouts',2,6));ok('a one-goal lead','nothing' in SE._lead_says('goals',1,14));ok('14 goals to 12','big night' in SE._lead_says('goals',2,14))
+# 35 games of his team's 36 (22-12-2) is not every game
+ok('he missed one',not N.played_all('22-12-2',35));ok('he missed none',N.played_all('22-12-2',36))
+ok('conference names',E.conf_('Southeastern')=='the SEC' and E.conf_('Conference USA')=='Conference USA' and E.conf_('Big Ten')=='the Big Ten')
+# a preview goes when its game is over, not three days later, also over New Year
+pv=lambda t:{'kind':'preview','blocks':[{'p':f'**A** at **B**, Monday, {t} on ESPN.'}]};at=lambda *a:datetime.datetime(*a,tzinfo=datetime.timezone.utc)
+ok('played last night',S.played(pv('December 21, 10:00 PM ET'),at(2026,12,22,14)));ok('still being played',not S.played(pv('December 21, 10:00 PM ET'),at(2026,12,22,5)));ok('tomorrow',not S.played(pv('December 23, 7:00 PM ET'),at(2026,12,22,14)))
+ok('next year',not S.played(pv('January 2, 1:00 PM ET'),at(2026,12,30,14)));ok('last year',S.played(pv('December 31, 1:00 PM ET'),at(2027,1,2,14)))
+# soccer previews say more than the odds, and never the same empty line
+for lg in ('epl','laliga','bund','seriea','ligue1'):
+    f=f'data/{lg}.json'
+    if not os.path.exists(f):continue
+    D=json.load(open(f,encoding='utf-8'));T=D['teams'];g=next((g for g in D['next'] if g['h'] in T and g['a'] in T),None)
+    if not g or D.get('state')!='in':continue
+    B=SO.preview_body(D,g,g['h'],g['a']);t=' '.join(b['p'] for b in B if 'p' in b);ok(f'{lg} preview has a body',len(t.split())>90 and sum('h' in b for b in B)>=3,t[:200]);ok(f'{lg} preview reads clean',not re.search(r"None|nan|\{|\}|  |\.\.",t),t[:300])
+# every stored story, after the corrections
+L=json.load(open('data/stories.json',encoding='utf-8'))['stories'];P=[(None,r'\bnan\b|\bNone\b(?! of)|\{\w+\}|undefined','a value that is missing'),(None,r"Don't skip the middle",'the empty draw line'),('calib',r'(?:2\.[6-9]|[3-9]\.\d) standard errors .*can still be chance','a big miss called chance'),
+ ('nhl',r'Shootout specialists|a missed kick','another sport in a hockey story'),('news',r"hasn't missed a game",'a claim about games missed'),(None,r'as safe as a lead gets','a lead called safe')]
+hit={}
+for s in L:
+    S.mend(s);t='\n'.join(b['p'] for b in s['blocks'] if isinstance(b,dict) and isinstance(b.get('p'),str))
+    for k,a,n in P:
+        if (k in (None,s['kind'],s['sport'])) and re.search(a,t):hit.setdefault(n,[]).append(s['id'])
+for _,_,n in P:ok('no story has '+n,n not in hit,hit.get(n,[])[:3])
+print('ALL OK' if not bad else f'{bad} BAD');sys.exit(bool(bad))

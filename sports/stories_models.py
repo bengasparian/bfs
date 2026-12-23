@@ -59,6 +59,10 @@ def pbinom(ps):
 def binom(n, p=.5): return np.array([math.comb(n, k) * p ** k * (1 - p) ** (n - k) for k in range(n + 1)])
 
 
+# what one late moment looks like in each sport
+LATE = {"nfl": "a missed kick", "ncaaf": "a missed kick", "nba": "a shot at the buzzer", "ncaam": "a shot at the buzzer", "wnba": "a shot at the buzzer", "nhl": "an empty-net scramble", "mlb": "one swing"}
+
+
 def close_story(sport, D, story, NOW):
     """the most extreme record in close games, tested two ways"""
     if sport not in CLOSE: return None
@@ -86,7 +90,7 @@ def close_story(sport, D, story, NOW):
     ov = [{"k": str(j), "p": round(float(model[j]), 5)} for j in range(n + 1)] if have_odds else None
     blocks = [
         {"p": f"The **{team}** are **{rec}** in {CLOSE_TXT[sport]} this season. Their overall record is {T.get('rec', '')}. "
-              f"Close games are where luck lives: a bounce, a call or a missed kick decides them. So here is the question a statistician "
+              f"Close games are where luck lives: a bounce, a call or {LATE.get(sport, "one late mistake")} decides them. So here is the question a statistician "
               f"would ask: **if those games were decided by chance, how often would a team end up {rec}{orx}?**"},
         {"h": "Model 1: every close game is a coin flip"},
         {"p": f"The simplest model says each close game is a 50/50 coin flip, and the flips don't affect each other. The number of wins in "
@@ -108,12 +112,12 @@ def close_story(sport, D, story, NOW):
         verdict = ("That is rare even after giving them credit for being " + ("good" if exp_odds > n / 2 else "the underdog in many of them") + ". Some of it is probably real (a closer, a coach's late-game calls), "
                    "but history says records like this are mostly luck and tend to even out." if t_odds < .05 else
                    "Once their real odds are counted, the record looks much less strange: a lot of it is simply how good (or not) they are.")
-        blocks.append({"p": f"They have **{gap:+.1f} {'wins' if abs(gap) >= 1.5 else 'win'}** against model 2's expectation. {verdict}"})
+        blocks.append({"p": f"That leaves them **{abs(gap):.1f} win{'s' if f'{abs(gap):.1f}' != '1.0' else ''} {'ahead of' if gap > 0 else 'behind'}** what model 2 expects. {verdict}"})
     blocks += [
         {"h": "What the models can't say"},
         {"p": "Both models assume one game doesn't change the next, and neither knows who was injured. A small sample cuts both ways: "
               f"{n} games is enough to call a record unusual, not enough to prove it's skill. Watch the next stretch of close games: luck "
-              "has no memory, so a lucky team's close-game record usually drifts back toward the model."},
+              f"has no memory, so {'a lucky' if hi else 'an unlucky'} team's close-game record usually drifts back toward the model."},
         {"learn": {"t": "The binomial distribution, step by step", "fold": True, "p": [
             "Repeat the same yes-or-no trial n times, with the same chance p of yes each time and no trial affecting another. The number of yeses follows a binomial distribution.",
             "The chance of exactly k yeses is C(n, k) × p^k × (1 − p)^(n − k), where C(n, k) counts the ways to choose which k trials were the yeses.",

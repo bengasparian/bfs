@@ -96,6 +96,16 @@ def nfl_names(meta):
         m["ab"] = {"LA": "LAR", "WAS": "WSH"}.get(i, i)
 
 
+def behind(rec, own, fresh):
+    """the league's standings page can run a few hours behind the final scores (LSU stood at 12-0 there after its 13th win): true when it is
+    missing exactly the games finished in the last day, no more than that, so BFS's own count is the right one"""
+    try: a = [int(v) for v in rec.split("-")]
+    except (ValueError, AttributeError): return False
+    if len(a) < 2: return False
+    a += [0] * (3 - len(a)); gap = [y - x for x, y in zip(a, own)]
+    return min(gap) >= 0 and 0 < sum(gap) <= fresh
+
+
 def record(gs, team, sport):
     """W-L(-T) from finished games of one season, last 10, streak, points for/against per game"""
     rows = gs[(gs.home == team) | (gs.away == team)].sort_values("t")
@@ -389,6 +399,7 @@ def build(sport):
         if rc["gp"] and rc["pf"] is not None and rc["pf"] + rc["pa"] > 0:
             pyth = rc["pf"] ** pyx / (rc["pf"] ** pyx + rc["pa"] ** pyx)
         s_ = st.get(t, {})
+        if sport != "nhl" and behind(s_.get("rec"), (rc["w"], rc["l"], rc["t"]), int((((cs.home == t) | (cs.away == t)) & (cs.t > asof - 1)).sum())): s_ = {**s_, "rec": rc["rec"]}
         # the league's own standings record wins when the schedule feed disagrees (a suspended game listed twice, an exhibition)
         w_, l_, t_, gp_ = rc["w"], rc["l"], rc["t"], rc["gp"]
         try:
@@ -423,7 +434,7 @@ def build(sport):
             g[7] = 2; xs[g[2]] -= 1; xs[g[3]] -= 1
     out = {"sport": sport, "label": LABEL[sport], "unit": UNIT[sport], "season": season, "slabel": season_label(sport, season), "state": "in" if in_season else "off",
            "at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes"), "asof": r1(asof, 3),
-           "model": {"s": M.s, "c": list(M.c), "hfa": r1(hfaP, 3),
+           "model": {"s": M.s, "c": list(M.c), "hfa": r1(hfaP, 3), **({"bend": M.bend} if M.bend else {}),
                      "situ": "nfl" if sport in ("nfl", "ncaaf") else "b2b", "test": res, "w": {"a": M.a, "b": M.b, "k": M.k}, "aux": M.aux_kind, **({"ro": {k: v for k, v in M.ro.items() if k != "coef"}} if M.ro else {}),
                      "rp": {k: M.p[k] for k in ("cap", "win_w", "half", "carry", "lam")}, "elo": {k: PARAMS[sport]["elo"][k] for k in ("K", "home", "revert")},
                      **({"auxp": {k: M.aux[k] for k in ("half", "carry", "lam")}} if M.aux else {}),

@@ -13,6 +13,7 @@ betting lines); stories.py decides when each is worth publishing.
   corr    what wins this season: which box-score factors line up with winning
 """
 import math, hashlib, datetime
+from .model import bend
 import numpy as np, pandas as pd
 
 UNIT = {"nba": "points", "wnba": "points", "nhl": "goals", "mlb": "runs", "ncaam": "points", "ncaaf": "points", "nfl": "points"}
@@ -93,7 +94,7 @@ RATE_SD = {"nba": 2.1, "wnba": 3.5, "nhl": 0.28, "mlb": 0.26, "nfl": 3.5, "ncaaf
 
 def winp(M, Ph, Pa, neutral):
     z = M["s"] * (Ph - Pa + (0 if neutral else M["hfa"]))
-    return 1 / (1 + math.exp(-z))
+    return 1 / (1 + math.exp(-bend(z, M.get("bend"))))
 
 
 def margins(D, t):
@@ -175,6 +176,19 @@ def sim_story(sport, D, story, now):
 
 
 # ------------------------------------------------------------------------------------------------ calibration
+def _calib_verdict(rows, worst, exp_w, got, zt):
+    """what to say when at least one group of games missed its forecast by two standard errors or more: how many did, which way, and whether chance explains it"""
+    off = [r for r in rows if abs(r["z"]) >= 2]; low = sum(r["z"] < 0 for r in off); z = abs(worst["z"]); side = "too confident" if worst["z"] < 0 else "too cautious"
+    band = lambda r: f"{int(r['lo'] * 100)}\u2013{int(round(r['hi'] * 100))}%"
+    v = f"**Verdict: {'mostly right, with one group off' if len(off) == 1 else 'off in more than one place'}.** "
+    v += f"The {band(worst)} group is {z:.1f} standard errors {'below' if worst['z'] < 0 else 'above'} its forecast, so BFS has been {side} there. "
+    if len(off) > 1: v += "The " + " and ".join(band(r) for r in off if r is not worst) + (f" group{'s miss' if len(off) > 2 else ' misses'} by more than two as well" + (", all in the same direction. " if low in (0, len(off)) else ". "))
+    v += (f"With {worst['n']} games, a miss that size is what chance does now and then, so it needs more games before anybody calls it a flaw." if z < 2.6 else
+          f"With {worst['n']} games, chance alone almost never misses by that much. It's a real flaw in this season's odds, not bad luck.")
+    if abs(zt) >= 2: v += f" Overall the favorites have won {abs(got - exp_w):.0f} {'fewer' if got < exp_w else 'more'} games than expected ({abs(zt):.1f} standard errors)."
+    return v
+
+
 def calib_story(sport, D, story, now):
     G = [(g[6], g[4] > g[5]) for g in D["games"] if g[6] is not None and g[4] is not None and g[4] != g[5]]
     need = 400 if sport in ("ncaam", "ncaaf") else 150
@@ -204,8 +218,7 @@ def calib_story(sport, D, story, now):
               {"p": (pick(sid + "v", "**Verdict: the odds are honest.**", "**Verdict: the numbers mean what they say.**") + " Every band is within normal random variation of its forecast (less than two standard errors off)."
                      + (f" Overall the favorites have won {exp_w - got:.0f} fewer games than expected, {abs(zt):.1f} standard errors short: a lean toward overconfidence worth watching, not yet a clear miss." if zt < -1.5 else
                         f" Overall the favorites have won {got - exp_w:.0f} more games than expected, so if anything BFS has been a little cautious." if zt > 1.5 else "")
-                     if honest else f"**Verdict: mostly right, with one band off.** The {int(worst['lo'] * 100)}–{int(round(worst['hi'] * 100))}% band is {abs(worst['z']):.1f} standard errors "
-                                    f"{'above' if worst['z'] > 0 else 'below'} its forecast, so BFS has been {'too cautious' if worst['z'] > 0 else 'too confident'} there so far; with {worst['n']} games that can still be chance.")
+                     if honest else _calib_verdict(rows, worst, exp_w, got, zt))
                     + f" Log loss this season: {ll:.3f} (a coin flip scores 0.693; lower is better). Brier score: {brier:.3f}."}]
     s = story(sid, sport, "calib", pick(sid + "t", f"Are BFS's {lab} odds honest? The season audit", f"Checking the math: how BFS's {lab} win chances have held up", f"{len(G)} {lab} games later, do BFS's percentages mean what they say?"),
               "Predicted chances against what actually happened, game by game.", blocks)
@@ -232,7 +245,7 @@ def quad_story(sport, D, story, now):
               {"chart": {"type": "scatter", "title": f"Offense vs defense, {D['slabel']}", "x": f"offense ({u} per game vs average)", "y": f"defense ({u} kept off the board vs average)",
                          "pts": pts, "quad": ["Good at both", "Defense first", "Struggling", "Offense first"], "note": "Up and right is better on both sides. Highlighted: the teams named below."}}]
     if both: blocks.append({"p": "Good at both: " + "; ".join(f"**{nm(D, t, False)}** (offense {f1(T[t]['off'])}, defense {f1(T[t]['def'])})" for t in both) + "."})
-    if offonly: blocks.append({"p": pick(sid + "o", "All offense: ", "Outscoring their problems: ", "Shootout specialists: ") + "; ".join(f"**{nm(D, t, False)}** ({f1(T[t]['off'])} on offense, {f1(T[t]['def'])} on defense)" for t in offonly) + "."})
+    if offonly: blocks.append({"p": pick(sid + "o", "All offense: ", "Outscoring their problems: ", *([] if sport == "nhl" else ["Shootout specialists: "])) + "; ".join(f"**{nm(D, t, False)}** ({f1(T[t]['off'])} on offense, {f1(T[t]['def'])} on defense)" for t in offonly) + "."})
     if defonly: blocks.append({"p": pick(sid + "d", "Winning ugly: ", "Defense first: ", "Grinders: ") + "; ".join(f"**{nm(D, t, False)}** ({f1(T[t]['def'])} on defense, {f1(T[t]['off'])} on offense)" for t in defonly) + "."})
     blocks.append({"p": f"The No. 1 team in BFS Power, {the(sport)}{nm(D, t1, False)}, gets about **{pct(share)}** of its edge from offense. Across the league, offense and defense ratings have a correlation of {r:.2f}: "
                         + ("good teams tend to be good at both." if r > .3 else "being good at one says little about the other." if r > -.2 else "teams that score a lot tend to give up a lot.")})
@@ -345,7 +358,7 @@ def turn_story(sport, D, story, now, BX=None, four=None, pdo=None, recent_teams=
                         + (pick(sid + "v", "If the new version is the real one, they are a different team than their season numbers say.", "Keep an eye on them: the season averages have not caught up yet.") if up else
                            pick(sid + "v", "If this is who they are now, the season averages still flatter them.", "The question now is whether they can find the old version again."))})
     title = pick(sid + "t", f"Did {the(sport)}{poss(TN)} season turn on {d0.strftime('%B %-d')}?", f"When it changed for {the(sport)}{TN}: {d0.strftime('%B %-d')}", f"{TN}: a different team since {d0.strftime('%B %-d')}")
-    s = story(sid, sport, "turn", title, f"{f1(mb - ma)} {u} a game better since {d0.strftime('%b %-d')}" if up else f"{f1(mb - ma)} {u} a game worse since {d0.strftime('%b %-d')}", blocks, team=t)
+    s = story(sid, sport, "turn", title, f"{abs(mb - ma):.1f} {u} a game {'better' if up else 'worse'} since {d0.strftime('%B %-d')}. Is it real?", blocks, team=t)
     s["score"] = 0.5 + min(.3, (abs(tt) - 3.0) * .1)
     return s
 
@@ -372,7 +385,7 @@ def sched_story(sport, D, story, now):
                          "note": "Expected wins against the real opponents minus expected wins against average ones. Right of the line: an easier road."}},
               {"p": "Toughest roads: " + "; ".join(f"**{nm(D, r[0], False)}** ({r[4]} games left, opponents average {f1(r[1])}, {pct(r[2])} at home: {f1(r[3])} wins)" for r in hard) + "."},
               {"p": "Easiest roads: " + "; ".join(f"**{nm(D, r[0], False)}** ({r[4]} left, opponents {f1(r[1])}: {f1(r[3])} wins)" for r in easy) + ". "
-                    + pick(sid + "c", "In a tight race, that can be the difference.", "Bank it now: schedules are one thing nobody can change.", "It will not decide everything, but it decides some of it.")}]
+                    + pick(sid + "c", "In a tight race, that can be the difference.", "None of it is up to the teams, and it still counts in the standings.", "It will not decide everything, but it decides some of it.")}]
     s = story(sid, sport, "sched", pick(sid + "t", f"The road ahead: {POSS(sport, D)} toughest and easiest remaining schedules", f"{cap(LG(sport, D))} schedule check: who has it easy from here?", f"Strength of schedule, the rest of the way: {LG(sport, D)} edition"),
               "Remaining opponents' strength for every team, in wins.", blocks, teams=[r[0] for r in hard[:2] + easy[:2]])
     s["score"] = 0.42

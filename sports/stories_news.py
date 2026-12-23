@@ -72,6 +72,15 @@ OFFICIAL = {"nfl": "The team's injury report before each game is the one that co
             "mlb": "In baseball the injured list is what counts: a hitter who goes on it misses at least 10 days, a pitcher at least 15."}
 
 
+INJ = {"ir": "injured reserve", "pup": "physically unable to perform", "il": "injured list", "dtd": "day to day", "o": "out", "q": "questionable", "d": "doubtful"}
+
+
+def played_all(rec, g):
+    """a man has missed nothing only if his games add up to his team's (22-12-2 is 36 games)"""
+    n = sum(int(x) for x in re.findall(r"\d+", str(rec or "")))
+    return bool(n) and g >= n
+
+
 def settled(n, firm, spec):
     """how much of the coverage is fact and how much is talk, in words"""
     W = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine"}
@@ -287,7 +296,7 @@ def write(sport, pid, heads, D, story, NOW, S_):
     elif line and sport != "mlb": line += " this season" + (", his two teams combined" if done else "")
     bl.append({"p": (f"{name} ({who.get('pos') or ''}{', ' + re.sub('^the ', '', team) if tm else ''}) " + (line or "is on the team's roster") + (f" in {who['gp']} games" if who.get('gp') and line else "") + ". "
                      + (f"He's been averaging {who['fpg']:.1f} fantasy points a game" + (f" as the team's {who['role']}" if who.get("role") else "") + ". " if who.get("fpg") else "")
-                     + (f"His current status on the official injury report: {who['inj'].replace('_', ' ').lower()}." if who.get("inj") else ""))})
+                     + (f"His current status on the official injury report: {INJ.get(who['inj'].replace('_', ' ').lower(), who['inj'].replace('_', ' ').lower())}." if who.get("inj") else ""))})
     if who.get("cmp"): bl.append({"p": who["cmp"]})
     # the team
     if tm:
@@ -299,7 +308,7 @@ def write(sport, pid, heads, D, story, NOW, S_):
             rec = lambda r: (f"{r['W']} wins in {r['g']} games" if r.get("wins_only") else f"{r['W']}-{r['L']}" + (f"-{r['T']}" if r.get("T") else ""))
             have = lambda r: ("they have " if r.get("wins_only") else "they're ")
             txt += (f"With {sur} in the lineup this season {have(w)}{rec(w)} and {verb(w['m'])} by {abs(w['m']):.1f} {unit}"
-                    + (f"; without him {have(x)}{rec(x)} and {verb(x['m'])} by {abs(x['m']):.1f}." if x["g"] else ". He hasn't missed a game this season."))
+                    + (f"; without him {have(x)}{rec(x)} and {verb(x['m'])} by {abs(x['m']):.1f}." if x["g"] else ". He has played in every game this season." if played_all(tm.get("rec"), w["g"]) else "."))
             if x["g"] and x["g"] < 4: txt += f" That's only {x['g']} game{'s' if x['g'] > 1 else ''} without him, too few to read much into; the opponents matter as much as the absence."
             bl.append({"p": txt})
             rc = lambda r: str(r["W"]) if r.get("wins_only") else f"{r['W']}-{r['L']}" + (f"-{r['T']}" if r.get("T") else "")
@@ -310,7 +319,7 @@ def write(sport, pid, heads, D, story, NOW, S_):
                 d = w["e"] - x["e"]
                 bl.append({"p": f"The offense has averaged {w['e']:+.3f} expected points added (EPA) per play with him and {x['e']:+.3f} without, "
                                 + (f"a drop of {abs(d):.3f} a play when he sits, roughly {abs(d) * 62:.1f} points over a typical 62-play game." if d > 0 else
-                                   "so it hasn't been worse without him." if d <= 0 else "")})
+                                   (f"so it has been a little better without him, by {abs(d):.3f} a play." if abs(d) >= .02 else "so there has been next to no difference.") if d <= 0 else "")})
             if sp_.get("share"):
                 bl.append({"p": sp_["share"]})
             txt = ""
@@ -342,7 +351,7 @@ def write(sport, pid, heads, D, story, NOW, S_):
                         "nhl": "The cap hit, which is the contract's average value per season, and whether it comes with trade protection. Both matter more to the team than the total.",
                         "mlb": "The structure: opt-outs, deferred money and how much lands in each year. Those details decide what the contract really costs."}.get(sport, "The final terms, until the deal is signed and announced."),
            "suspension": "Whether there will be an appeal, and the exact games he'll miss.",
-           "injury": f"When {sur} is back. Early estimates move in both directions. {OFFICIAL.get(sport, '')}".strip(),
+           "injury": f"When {sur} is back. Early estimates move in both directions, and the first date reported is rarely the last.",
            "return": "How much he'll play right away, and whether there's a setback.",
            "news": "How this develops."}[topic]
     bl.append({"p": unk})

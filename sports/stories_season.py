@@ -124,6 +124,16 @@ def chase(sport, c, R, D, PR, key=""):
         else: out.pop()
     return out
 
+def _lead_says(stat, gap, top):
+    """a lead counted in whole things (goals, shutouts, sacks): could one game close it, and is it a big share of what the leader has?"""
+    n = {1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five"}.get(gap, str(gap))
+    if "shutout" in stat: return f"{n} shutout{'s' if gap > 1 else ''} is a real lead, because nobody gets more than one a night."
+    if gap <= 1: return "One is nothing: a single good night ties it."
+    if gap >= .25 * top: return f"A lead of {gap} on a total of {top} is a big one, with a lot of games still to play."
+    if gap <= 3: return f"{n} is a lead one big night can wipe out."
+    return f"{n} is a lead that takes a hot week or two to close."
+
+
 def race(sport, LD, story, NOW, D=None, PR=None):
     cats = [c for c in (LD or {}).get("cats") or [] if len(c.get("rows") or []) >= 5 and not DULL.search(c.get("n") or "")]
     if not cats: return None
@@ -147,8 +157,8 @@ def race(sport, LD, story, NOW, D=None, PR=None):
         if tie: raise ValueError
         gap = float(a["v"]) - float(b["v"]); rel = gap / max(1e-9, abs(float(b["v"])))
         if float(b["v"]) < 20 and float(a["v"]) == int(float(a["v"])):   # small counts: say how many, not a percentage
-            g_ = int(round(gap)); lede += " " + (f"A lead of {g_} is thin: one good day changes it." if g_ <= 2 else f"That's a {g_}-{c['n'].lower().split()[0].rstrip('s')} cushion."); raise ValueError
-        lede += " " + (f"That's a gap of {abs(rel) * 100:.0f}%, a big one." if rel > .12 else
+            g_ = int(round(gap)); lede += " " + _lead_says(c["n"].lower(), g_, int(float(a["v"]))); raise ValueError
+        lede += " " + (f"That's a gap of {abs(rel) * 100:.0f}%, a big one." if rel > .20 else
                        f"That's close enough that one good day could flip it." if rel < .04 else f"That's a gap of {abs(rel) * 100:.0f}%: a real lead, but one that can go.")
     except Exception: pass
     blocks = [{"p": lede},

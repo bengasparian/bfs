@@ -705,7 +705,7 @@ def talk_scatter(c, s, D):
         both = [p for p in P if p["x"] > 0 and p["y"] > 0]; o_ = [p for p in P if p["x"] > 0 >= p["y"]]; d_ = [p for p in P if p["y"] > 0 >= p["x"]]
         good = [p for p in P if p["x"] + p["y"] > 0] or P
         bal = max(P, key=lambda p: min(p["x"], p["y"])); lop = max(good, key=lambda p: abs(p["x"] - p["y"])); w = "offense" if lop["x"] > lop["y"] else "defense"
-        return [f"{len(both)} of {len(P)} teams are above average at both ends. Another {len(o_)} get by mostly on offense and {len(d_)} mostly on defense. "
+        return [(f"All {len(P)} of these teams, the best in BFS Power, are above average at both ends. " if len(both) == len(P) else f"{len(both)} of {'the top ' if sp in ('ncaaf', 'ncaam') else ''}{len(P)} teams are above average at both ends." + (" " + " and ".join(x for x in (f"{len(o_)} {'gets' if len(o_) == 1 else 'get'} by mostly on offense" if o_ else "", f"{len(d_)} mostly on defense" if d_ else "") if x) + "." if o_ or d_ else "") + " ") +
                 f"{cap(t)}{bal['nm']} {vb(sp, 'has', 'have')} the fewest holes ({sg(bal['x'])} on offense, {sg(bal['y'])} on defense). {cap(t)}{lop['nm']} {vb(sp, 'is', 'are')} the most one-sided of the good teams: "
                 f"{sg(lop[('x' if w == 'offense' else 'y')])} on {w}, {sg(lop[('y' if w == 'offense' else 'x')])} on the other end."]
     if s["kind"] == "poll":
@@ -736,7 +736,7 @@ def talk_dumbbell(c, s, D):
         sd = abs(r["lg"]) * .1 if r.get("lg") else 1
         return (r["b"] - r["a"]) * (-1 if r.get("good") == "low" else 1) / (sd or 1)
     up = max(R, key=rel); dn = min(R, key=rel); un = c.get("unit") or ""
-    f = lambda r: f"{r['k']} ({plain(r['a'])}{un} to {plain(r['b'])}{un})"
+    f = lambda r: f"{PLAIN.get(r['k'], r['k'])} ({plain(r['a'])}{un} to {plain(r['b'])}{un})"
     parts = []
     if rel(dn) < -.35: parts.append(f"The biggest slip is {f(dn)}")
     if rel(up) > .35: parts.append(f"{'the biggest gain' if parts else 'The biggest gain is'} {f(up)}")
@@ -750,7 +750,7 @@ def talk_bars(c, s, D):
     sp = s["sport"]; u = unit(sp)
     if s["kind"] in ("race", "sim"):
         B = sorted(B, key=lambda b: -b["v"]); live = [b for b in B if b["v"] >= 5]
-        return [f"Only {len(live)} team{'s have' if len(live) != 1 else ' has'} better than a 1-in-20 chance." if len(live) < len(B) else (f"All {len(B)} teams here have at least a 1-in-20 chance." if len(B) > 2 else "")]
+        return [f"Only {len(live)} team{'s have' if len(live) != 1 else ' has'} better than a 1-in-20 chance." if len(live) < len(B) else (f"All {len(B)} of them are real contenders: nobody listed is under 1 in 20." if len(B) > 2 else "")]
     if "won by" not in str(c.get("y") or "") or c.get("of"): return []     # ranked bars speak for themselves; the story's own text covers them
     m = lambda L: sum(b["v"] for b in L) / len(L) if L else None
     hi = [b for b in B if b.get("hi")]
@@ -782,6 +782,12 @@ def talk_calib(c, s, D):
             + (f" The biggest miss with a real sample is the {pc(worst['p'])} group: {worst['n']} games, and favorites won {pc(worst['y'])} of them." if worst else "")]
 
 
+# what the box score's short names mean
+PLAIN = {"TOV%": "turnover rate", "ORB%": "offensive rebound rate", "FT/FGA": "free throws per shot", "eFG%": "effective field-goal percentage", "Shot share %": "share of the shots", "Shooting %": "shooting percentage", "Save %": "save percentage"}
+CONF = {"Southeastern": "the SEC", "Atlantic Coast": "the ACC", "Mid-American": "the MAC", "American Athletic": "the American", "Conference USA": "Conference USA"}
+def conf_(k): return CONF.get(k) or f"the {k}"
+
+
 def talk_range(c, s, D):
     R = c.get("rows") or []
     if not R: return []
@@ -792,7 +798,7 @@ def talk_range(c, s, D):
                 + (f" ({names([t + k for k in over[:4]])}{' among them' if len(over) > 4 else ''})." if over else ".")] if over else [f"No other team's 80% range reaches {t}{poss(a['k'])} middle projection of {plain(a['mid'], 0)}."]
     if s["kind"] == "conf":
         best = max(R, key=lambda r: r["mid"]); deep = min(R, key=lambda r: r["hi"] - r["lo"]); wide = max(R, key=lambda r: r["hi"] - r["lo"])
-        return [f"The {best['k']} has the best average ({sg(best['mid'])}). The {deep['k']} is the most even from top to bottom, and the {wide['k']} has the biggest gap between its best team and its worst."]
+        return [f"{cap(conf_(best['k']))} has the best average ({sg(best['mid'])}). {cap(conf_(deep['k']))} is the most even from top to bottom, and {conf_(wide['k'])} has the biggest gap between its best team and its worst."]
     return []
 
 
@@ -811,7 +817,7 @@ def talk_cbar(c, s, D):
 
 def talk_odds(c, s, D):
     R = c.get("rows") or []
-    if len(R) == 3 and s["kind"] not in ("upset", "recap"): return [f"Don't skip the middle: BFS has a draw at {pc(R[1]['v'])}."] if R[1]["v"] > .05 else []
+    if len(R) == 3 and s["kind"] not in ("upset", "recap"): return [f"No result is likelier than a draw, at {pc(R[1]['v'])}."] if R[1]["v"] >= max(R[0]["v"], R[2]["v"]) else []
     return []
 
 
@@ -830,7 +836,7 @@ def talk_fight(c, s, D):
         close = [r for r in R if abs(r["v"] - .5) < .1]
         return [f"{len(close)} of the {len(R)} bouts are between 40% and 60%, close enough to call toss-ups."] if close else ["None of these bouts is a toss-up by BFS's numbers."]
     ups = [r for r in R if r["v"] < .5]
-    return [f"BFS had the winner as the underdog in {len(ups)} of {len(R)} bouts" + (f". The longest shot to come in: {min(ups, key=lambda r: r['v'])['k']}, at {pc(min(r['v'] for r in ups))}." if ups else ".")]
+    return [f"The surest winner by BFS's numbers was {max(R, key=lambda r: r['v'])['k'].replace(' def. ', ' over ')}, at {pc(max(r['v'] for r in R))}." + (f" The longest shot to come in was {min(ups, key=lambda r: r['v'])['k'].replace(' def. ', ' over ')}, at {pc(min(r['v'] for r in ups))}." if len(ups) > 3 else "")]
 
 
 TALK = {"scatter": talk_scatter, "dumbbell": talk_dumbbell, "bars": talk_bars, "line": talk_line, "calib": talk_calib, "range": talk_range, "cbar": talk_cbar,

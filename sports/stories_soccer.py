@@ -164,6 +164,58 @@ def upset_story(lg, D, story, NOW, ET):
                  f"{max(hs, as_)}-{min(hs, as_)}, and how often BFS's long shots really land.", blocks, teams=[w, l])
 
 
+def preview_body(D, g, h, a):
+    """what a match preview says after the odds: home and away form, the last few results with who they came against, the earlier
+    meeting, what is at stake in the simulated season, and how the underdog wins. Only what the league's own file holds."""
+    T = D["teams"]; H, A = nm(D, h, True), nm(D, a, True); R = D.get("rules", {}); bl = []
+    G = [x for x in D["games"] if not x[9]]
+    def split(t, home):
+        L = [(x[4], x[5]) if home else (x[5], x[4]) for x in G if (x[2] if home else x[3]) == t and not x[10]]
+        return {"n": len(L), "w": sum(p > q for p, q in L), "d": sum(p == q for p, q in L), "l": sum(p < q for p, q in L), "gf": sum(p for p, _ in L), "ga": sum(q for _, q in L)}
+    sh, sa = split(h, True), split(a, False)
+    if sh["n"] >= 3 and sa["n"] >= 3:
+        f = lambda s: f"{s['w']}-{s['d']}-{s['l']} (wins, draws, losses)"
+        ph, pa = (sh["w"] * 3 + sh["d"]) / sh["n"], (sa["w"] * 3 + sa["d"]) / sa["n"]
+        t = (f"At home, {H} are {f(sh)}, scoring {sh['gf'] / sh['n']:.1f} goals a match and allowing {sh['ga'] / sh['n']:.1f}. "
+             f"On the road, {A} are {sa['w']}-{sa['d']}-{sa['l']}, {sa['gf'] / sa['n']:.1f} scored and {sa['ga'] / sa['n']:.1f} allowed. ")
+        t += (f"The ground matters here: {H} take {ph:.1f} points a home match, {A} only {pa:.1f} away." if ph - pa >= .8 else
+              f"The trip hasn't bothered {A} this season: {pa:.1f} points an away match, more than {H} take at home ({ph:.1f})." if pa - ph >= .3 else
+              f"That's {ph:.1f} points a match for one and {pa:.1f} for the other, so the ground alone doesn't settle it.")
+        bl += [{"h": "Home and away"}, {"p": t}]
+    def last(t):
+        L = [x for x in G if t in (x[2], x[3])][-3:][::-1]; o = []
+        for x in L:
+            me, op, ot = (x[4], x[5], x[3]) if x[2] == t else (x[5], x[4], x[2])
+            o.append(f"{'beat' if me > op else 'drew with' if me == op else 'lost to'} {nm(D, ot, True)} {max(me, op)}-{min(me, op)}")
+        return ", ".join(o[:-1]) + (" and " if len(o) > 1 else "") + o[-1] if o else ""
+    lh, la = last(h), last(a)
+    if lh and la: bl += [{"h": "How they come in"}, {"p": f"{H} {lh} in their last three, newest first. {A} {la}."
+                          + (f" Over the last week BFS has moved {H} from {ordinal(T[h]['rk7'])} to {ordinal(T[h]['rk'])}." if T[h].get("rk7") and abs(T[h]["rk7"] - T[h]["rk"]) >= 2 else "")
+                          + (f" {A} went from {ordinal(T[a]['rk7'])} to {ordinal(T[a]['rk'])}." if T[a].get("rk7") and abs(T[a]["rk7"] - T[a]["rk"]) >= 2 else "")}]
+    m = next((x for x in G if {x[2], x[3]} == {h, a}), None)
+    if m:
+        hs, as_ = m[4], m[5]; w = m[2] if hs > as_ else m[3]
+        bl.append({"p": f"They have met once already this season: {nm(D, w, True)} won {max(hs, as_)}-{min(hs, as_)}{' at home' if w == m[2] else ' away'}." if hs != as_ else f"They have met once already this season, a {hs}-{as_} draw at {nm(D, m[2], True)}."})
+    st = []; top, rel = R.get("top", 4), R.get("rel", 3)
+    for t, n in ((h, H), (a, A)):
+        x = T[t]; p1, pt, pr = x.get("p1") or 0, x.get("ptop") or 0, x.get("prel") or 0
+        if p1 >= .03: st.append(f"{n} win the league in {pc(p1)} of BFS's simulated seasons")
+        elif .03 <= pt <= .97: st.append(f"{n} finish in the top {top} in {pc(pt)} of " + ("them" if st and "simulated" in st[0] else "BFS's simulated seasons"))
+        elif pr >= .03: st.append(f"{n} go down in {pc(pr)} of " + ("them" if st and "simulated" in st[0] else "BFS's simulated seasons"))
+        elif x.get("xpts"): st.append(f"{n} are on course for about {x['xpts']:.0f} points, safe but short of the top {top}")
+    if st: bl += [{"h": "What's at stake"}, {"p": ". ".join(s[:1].upper() + s[1:] for s in st) + ". Three points here move both numbers."}]
+    fav, dog, pf, pdg = (H, A, g["pH"], g["pA"]) if g["pH"] >= g["pA"] else (A, H, g["pA"], g["pH"]); f_, d_ = (h, a) if fav == H else (a, h)
+    od, df = T[d_].get("off"), T[f_].get("def")
+    t = (f"There isn't a favorite worth the name: {fav} at {pc(pf)}, {dog} at {pc(pdg)}. " if pf - pdg < .06 else f"{dog} win this {pc(pdg)} of the time and get at least a point in {pc(pdg + g['pD'])}. ")
+    if od is not None and df is not None:
+        t += (f"{dog}'s best route is their attack, {od:.2f} goals a match better than average." if od > .15 and od >= (T[d_].get("def") or 0) else
+              f"{dog}'s best route is a low-scoring match: their defense is {T[d_]['def']:.2f} goals a match better than average." if (T[d_].get("def") or 0) > .1 else
+              f"Neither {dog}'s attack nor their defense is much better than average, so they'd need {fav} to have an off day.")
+        if df > .25: t += f" Watch the first goal: {fav}'s defense is {df:.2f} goals a match better than average, and it is hard to come back against."
+        elif df < -.05: t += f" They should get chances: {fav}'s defense is {-df:.2f} goals a match worse than average."
+    return bl + [{"h": "How the other side wins" if pf - pdg >= .06 else "What could decide it"}, {"p": t}]
+
+
 def preview_story(lg, D, story, NOW, ET):
     T = D["teams"]; nx = [g for g in D["next"] if g["h"] in T and g["a"] in T and g.get("state", "pre") == "pre" and g["t"] <= D["asof"] + 3.5]
     if not nx: return None
@@ -179,11 +231,9 @@ def preview_story(lg, D, story, NOW, ET):
               {"chart": {"type": "odds", "title": "BFS chances", "rows": [{"k": nm(D, h, True), "v": g["pH"], "c": col(D, h)}, {"k": "Draw", "v": g["pD"], "c": "#8d9cbc"},
                                                                         {"k": nm(D, a, True), "v": g["pA"], "c": col(D, a)}]}},
               {"chart": {"type": "versus", "title": "How they compare (goals per match vs an average side)", "rows": rows, "left": nm(D, a, True), "right": nm(D, h, True), "lc": col(D, a), "rc": col(D, h)}},
-              {"p": f"Form, last five: {nm(D, h, True)} {T[h].get('form') or 'n/a'}, {nm(D, a, True)} {T[a].get('form') or 'n/a'}."
-                    + (f" What it means for the title: {nm(D, h, True)} win the league in {pc(T[h].get('p1'))} of BFS's simulated seasons, {nm(D, a, True)} in {pc(T[a].get('p1'))}."
-                       if (T[h].get('p1') or 0) + (T[a].get('p1') or 0) >= 0.1 else "")}]
+              *preview_body(D, g, h, a)]
     return story(sid, lg, "preview", pick(sid + "t", f"Match to watch: {nm(D, h)} vs {nm(D, a)}", f"Circle this one: {nm(D, h)} vs {nm(D, a)}"),
-                 f"BFS: {nm(D, h, True)} {pc(g['pH'])}, draw {pc(g['pD'])}, {nm(D, a, True)} {pc(g['pA'])}.", blocks, teams=[h, a], game=g["id"])
+                 f"BFS: {nm(D, h, True)} {pc(g['pH'])}, draw {pc(g['pD'])}, {nm(D, a, True)} {pc(g['pA'])}.", blocks, teams=[h, a], game=g["id"], own=1)
 
 
 def soccer_stories(load, story, NOW, ET, last, age_days):

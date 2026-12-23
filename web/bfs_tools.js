@@ -75,7 +75,7 @@ function teamBox(sport,t){const {D,R,R0}=LAST[sport],T=D.teams,m=T[t],x=R.teams[
  <p><button class="btn" type="button" onclick="location.hash='team/${sport}/${E(t)}'">Team page</button></p></div>`}
 function play(sport,picks){const {D,R0}=LAST[sport],T=D.teams,S=q0(sport),mine=new Set(((lg('bfs_fav',{})||{}).t||[]).filter(k=>k.startsWith(sport+':')).map(k=>k.split(':')[1])),days={};
  let L=D.rest.filter(r=>T[r[1]]&&T[r[2]]);if(S.team)L=L.filter(r=>r[1]===S.team||r[2]===S.team);
- const P=new Map(R0.games.map(g=>[gk(g.r),g.p])),M=D.model,pr=r=>P.get(gk(r))??1/(1+Math.exp(-M.s*(T[r[1]].P-T[r[2]].P+(r[3]?0:M.hfa))));
+ const P=new Map(R0.games.map(g=>[gk(g.r),g.p])),M=D.model,pr=r=>P.get(gk(r))??B.winP(M,T[r[1]].P-T[r[2]].P+(r[3]?0:M.hfa));
  L.forEach(r=>(days[dt(r[0]).toLocaleDateString('en-CA')]=days[dt(r[0]).toLocaleDateString('en-CA')]||[]).push(r));const ks=Object.keys(days),sh=ks.slice(0,S.team?S.days*4:S.days);
  const b=(r,s,p)=>{const t=T[s==='h'?r[1]:r[2]],on=picks[gk(r)]===s;return `<button type="button" class="odp${on?' on':''}" aria-pressed="${on}" data-odp="${E(gk(r))}" data-s="${s}">${lgo(t)}<b>${E(t.ab||nm(t))}</b><small>${pct(p)}</small></button>`};
  return `<h3>Play it out yourself</h3><p class="bmut">Pick the winners you expect${S.team?` in the ${E(nm(T[S.team]))} games`:''} and every chance above changes with them. Tap a pick again to take it back. Your picks stay on this device.</p>
@@ -92,7 +92,7 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
 
 // ---------------------------------------------------------------- any two teams side by side
 function wins(D,sport,a,b,home){const T=D.teams,M=D.model,g={h:{id:a},a:{id:b},neutral:!home,date:0,id:'x'};
- if(B.isSoc(sport))return B.bfsOdds3(sport,g,{...D,next:[]});const p=1/(1+Math.exp(-M.s*(T[a].P-T[b].P+(home?M.hfa:0))));return {h:p,a:1-p}}
+ if(B.isSoc(sport))return B.bfsOdds3(sport,g,{...D,next:[]});const p=B.winP(M,T[a].P-T[b].P+(home?M.hfa:0));return {h:p,a:1-p}}
 B.showVs=async(sport,a,b)=>{
  B.ov('<div class="bload">Loading…</div>','team');const [D,PR]=await Promise.all([B.data(sport),B.data('pr_'+sport).catch(()=>null)]);if(!D||!D.teams){B.ov('<div class="panel">These teams are not available right now.</div>');return}
  const T=D.teams,O=D.order;a=T[a]?a:O[0];b=T[b]&&b!==a?b:O.find(t=>t!==a);const A=T[a],C=T[b],soc=B.isSoc(sport),post=g=>!soc&&!!g[7],dg=['nhl','mlb'].includes(sport)||soc?2:1;

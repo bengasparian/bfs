@@ -251,7 +251,7 @@ def streak_story(sport, D, BX, t, hot):
              if hot else pick(sid0 + "t", f"What is behind {poss(full(D, t, sport))} {k}-game skid?", f"{cap1(the(sport) + nm(D, t))} {'have' if the(sport) else 'has'} lost {k} straight. How worried should {'they' if the(sport) else 'it'} be?", f"{k} losses in a row for {full(D, t, sport)}: bad luck or a bad team?"))
     blocks = [{"p": f"{cap1(bold(full(D, t, sport)))} ({m['rec']}) {'has' if full(D, t, sport)[:4] != 'the ' else 'have'} {'won' if hot else 'lost'} {k} straight. During the run they "
                     f"{'outscored opponents' if mg > 0 else 'were outscored'} by **{abs(mg):.1f} {u} a game**"
-                    + (f" (before it: {mg0:+.1f})" if mg0 is not None else "") + f", {home} of the {k} games {'was' if home == 1 else 'were'} at home, and the opponents averaged "
+                    + (f" (before it: {mg0:+.1f})" if mg0 is not None else "") + f", {'none' if not home else 'all' if home == k else home} of the {k} games {'was' if home in (0, 1) else 'were'} at home, and the opponents averaged "
                     f"**{f1(opp)}** in BFS Power" + (" (about average)." if abs(opp) < .05 else " (better than average)." if opp > 0 else " (worse than average).")}]
     if ps:
         blocks.append({"p": f"Before each game BFS gave its own win chance. Added up, it expected **{exp:.1f} {'wins' if hot else 'losses'}** in these {k} games. "
@@ -450,9 +450,41 @@ def _how_it_happened(sport, D, BX, g, w, l):
     e = sorted(((W8[k] * (x_[k] - s_[k]) / SD[k] * (-1 if k == "TOV%" else 1) * sg_, k, who, x_[k], s_[k]) for x_, s_, who, sg_ in ((me, sw, W_, 1), (op, sl, L_, -1)) for k in N_), key=lambda z: -z[0])
     def say(z): return f"{z[2]} had {'an' if N_[z[1]][0] in 'aeiou' else 'a'} {N_[z[1]]} of {f(z[1], z[3])}, against {f(z[1], z[4])} for the season" if z[1] != "FT/FGA" else f"{z[2]} made {f(z[1], z[3])} free throws per shot, against {f(z[1], z[4])} for the season"
     top = [z for z in e if z[0] > .45][:2]
-    if top: t = say(top[0]); out.append({"p": t[:1].upper() + t[1:] + ". " + ((cap1(say(top[1])) + ". ") if len(top) > 1 else "") + ("That's a shooting night, the part of basketball that swings the most from game to game." if all(z[1] == "eFG%" for z in top) else "Those are the numbers that were furthest from normal, and they all point the same way.")})
+    if top: t = say(top[0]); out.append({"p": t[:1].upper() + t[1:] + ". " + (("They also" + say(top[1])[len(top[1][2]):] if top[1][2] == top[0][2] else cap1(say(top[1]))) + ". " if len(top) > 1 else "") + ("That's a shooting night, the part of basketball that swings the most from game to game." if all(z[1] == "eFG%" for z in top) else "Those are the numbers that were furthest from normal, and they all point the same way.")})
     else: out.append({"p": "Nothing in the box score was far from either team's normal night. Sometimes a close game just goes to the underdog."})
     return out
+
+
+MEND = [   # sentences older stories were published with that were wrong or said nothing (found reading every kind of story on December 23, 2026)
+    (("news",), None, r" He hasn't missed a game this season\.", ""),
+    (("calib",), None, r"(is (?:2\.[6-9]|[3-9]\.\d) standard errors [^;]+); with (\d+) games that can still be chance\.", r"\1. With \2 games, chance alone almost never misses by that much."),
+    (("quad",), "nhl", r"^Shootout specialists: ", "All offense: "),
+    (("close",), "nhl", r"a bounce, a call or a missed kick decides them", "a bounce, a call or an empty-net scramble decides them"),
+    (("close",), "nba", r"a bounce, a call or a missed kick decides them", "a bounce, a call or a shot at the buzzer decides them"),
+    (("season",), None, r"(shutouts? .*) A lead of (\d) is thin: one good day changes it\.", r"\1"),
+    (("season",), None, r", which is about as safe as a lead gets\.", "."),
+    (("preview",), None, r"^Don't skip the middle: BFS has a draw at \d+%\.$", ""),
+    (("upset",), None, r"games BFS gave 30% or less to the eventual winner: BFS", "counting every underdog at 30% or less, BFS"),
+]
+
+
+def mend(s):
+    for kinds, sport, a, b in MEND:
+        if s["kind"] not in kinds or sport not in (None, s["sport"]): continue
+        for x in s["blocks"]:
+            if isinstance(x, dict) and isinstance(x.get("p"), str): x["p"] = re.sub(a, b, x["p"], flags=re.S)
+    s["blocks"] = [x for x in s["blocks"] if not (isinstance(x, dict) and x.get("p") == "")]
+
+
+def played(s, now):
+    """is the game this preview is about over by now? (its first paragraph says when it starts; five hours covers the longest)"""
+    p = next((b["p"] for b in s["blocks"] if isinstance(b, dict) and isinstance(b.get("p"), str)), "")
+    m = re.search(r"(January|February|March|April|May|June|July|August|September|October|November|December) (\d{1,2}), (\d{1,2}):(\d\d) (AM|PM) ET", p)
+    if not m: return False
+    n = now.astimezone(ET); t = datetime.datetime.strptime(f"{n.year} {m[1]} {m[2]} {m[3]}:{m[4]} {m[5]}", "%Y %B %d %I:%M %p").replace(tzinfo=ET)
+    if (t - n).days > 200: t = t.replace(year=n.year - 1)
+    if (n - t).days > 200: t = t.replace(year=n.year + 1)
+    return n - t > datetime.timedelta(hours=5)
 
 
 def _calib(D):
@@ -530,7 +562,7 @@ def player_stories(sport, F):
                   "AVG": "batting average", "SV": "saves", "K": "strikeouts", "ERA": "ERA", "WHIP": "WHIP"}
             good = [r for r in rows if r["k"] != "TO"] or rows
             hi_ = max(good, key=lambda r: r["v"]); lo_ = min(rows, key=lambda r: r["v"])
-            blocks.append({"p": f"In category leagues he helps most in **{CN.get(hi_['k'], hi_['k'])}** ({ordinal(round(hi_['v']))} percentile) and least in {CN.get(lo_['k'], lo_['k'])} ({ordinal(round(lo_['v']))}). Those are his rest-of-season projections against other rostered players at his position."})
+            blocks.append({"p": f"In category leagues he helps most in **{CN.get(hi_['k'], hi_['k'])}** ({ordinal(round(hi_['v']))} percentile) and least in {CN.get(lo_['k'], lo_['k'])} ({ordinal(round(lo_['v']))} percentile). Those are his rest-of-season projections against other rostered players at his position."})
         sid = f"{sport}-form-{'hot' if isHot else 'cold'}-{p['id']}-{NOW.strftime('%Y%W')}"
         out.append(story(sid, sport, "player", pick(sid + "t", f"{'Heating up' if isHot else 'Cooling off'}: {p['n']}", f"{p['n']} is {'on fire' if isHot else 'in a slump'}. Should fantasy managers {'buy' if isHot else 'worry'}?",
                                                      f"{'Hot' if isHot else 'Cold'} streak check: {p['n']}") , f"{d:+.1f} fantasy points a game over two weeks. Is it real?",
@@ -550,7 +582,7 @@ def mma_stories(M):
         nmf = lambda i: Fi.get(i, {}).get("n", "?")
         rows = [{"k": f"{nmf(b['a'])} vs {nmf(b['b'])}", "v": b["p"], "wc": b.get("wc")} for b in bs]
         blocks = [{"p": f"**{e['name']}**{', ' + e['venue'] if e.get('venue') else ''}. The main event: **{A.get('n')}** ({A.get('rec') or 'record n/a'}, BFS rating "
-                        f"{A.get('elo', 1500):.0f}) vs **{B.get('n')}** ({B.get('rec') or 'record n/a'}, {B.get('elo', 1500):.0f}). BFS gives {A.get('n')} a **{pct(main['p'], 0)}** chance."},
+                        f"{A.get('elo', 1500):.0f}) vs **{B.get('n')}** ({B.get('rec') or 'record n/a'}, {B.get('elo', 1500):.0f}). BFS gives {(A if main['p'] >= .5 else B).get('n')} a **{pct(max(main['p'], 1 - main['p']), 0)}** chance."},
                   {"chart": {"type": "fight", "title": "BFS win chance for the first-named fighter, every bout", "rows": rows}},
                   {"p": f"Biggest favorite on the card: {nmf(fav['a']) if fav['p'] >= .5 else nmf(fav['b'])} at {pct(max(fav['p'], 1 - fav['p']), 0)}. "
                         f"Closest call: {nmf(tight['a'])} vs {nmf(tight['b'])}, {pct(tight['p'], 0)}-{pct(1 - tight['p'], 0)}. "
@@ -748,6 +780,7 @@ def build():
         if s["kind"] == "perf" and "like it" in s.get("dek", ""):
             m = next((re.search(r"only ([\d,]+) (.+?), about one in", b.get("p", "")) for b in s["blocks"] if isinstance(b, dict) and "there have been only" in b.get("p", "")), None)
             if m: s["dek"] = re.sub(r"Only [\d,]+ (games )?like it", f"Only {m.group(1)} {m.group(2)}", s["dek"])
+    for s in kept: mend(s)
     # the same subject written twice within three days (a fault fixed on December 21, 2026): only the newest stays
     subj = lambda s: (s["sport"], s.get("sub"), s.get("fact") or s.get("team")) if s["kind"] == "deep" else None
     newest = {}
@@ -758,8 +791,8 @@ def build():
     # a season that has ended gets one final rankings story: weekly ones written after its last game leave
     fin = {s["id"][:-5]: s for s in new + kept if s["id"].endswith("-final") and s["kind"] == "power"}
     kept = [s for s in kept if not (s["kind"] == "power" and any(s["id"].startswith(k + "w") and s["at"] > f["since"] for k, f in fin.items()))]
-    # previews of games already played leave after three days, and older titles get the fixes newer ones have
-    kept = [s for s in kept if not (s["kind"] == "preview" and age_days(s["at"]) > 3)]
+    # a preview leaves when its game has been played, and older titles get the fixes newer ones have
+    kept = [s for s in kept if not (s["kind"] == "preview" and (age_days(s["at"]) > 3 or played(s, NOW)))]
     for s in kept:
         s["title"] = s["title"].replace("Serie An", "Serie A"); s["title"] = s["title"][:1].upper() + s["title"][1:]
         s["blocks"] = [b for b in s["blocks"] if not (isinstance(b, dict) and (b.get("hook") or b.get("kick")))]

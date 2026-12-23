@@ -82,6 +82,15 @@ def elo_at(H, t_cut, season_start, revert):
     return out
 
 
+def bend(z, b):
+    """college basketball: middling favorites win a little less often than the formula says and big ones a little more, in every
+    season since 2022 (research/bt_bend.py, fitted there on 2022-2026 and tested on 2027). b = [k1, k3, top]: z -> k1 z + k3 z^3,
+    and past `top` (a 95% favorite, where the past seasons run out of games) the same shift is kept."""
+    if not b: return z
+    k1, k3, top = b; x = max(-top, min(top, z))
+    return z + (k1 - 1) * x + k3 * x ** 3
+
+
 class Model:
     """the fitted model for one sport. BFS Power is in points-equivalents: (a*R + b*(Elo-1500)/25) / s, where s is the slope
     of the ridge ratings alone, so 1 point of Power moves the odds as much as 1 point of rating would on its own."""
@@ -98,7 +107,7 @@ class Model:
         if P.get("market"): self.line = P["market"]["with_spread"]     # football, a game with a betting line
         if self.aux_kind: self.a, self.b = c[0], c[1]; self.c = c[2:-2]; self.k = c[-2]; self.d = c[-1]
         else: self.a, self.b = c[0], c[1]; self.c = c[2:-1]; self.d = c[-1]
-        self.s = float(self.p["scale"]); self.d2 = float(P.get("home_early", 0.0)); self.minor = P.get("minor_win")
+        self.s = float(self.p["scale"]); self.d2 = float(P.get("home_early", 0.0)); self.minor = P.get("minor_win"); self.bend = P.get("bend")
 
     def power(self, R, E, teams, A=None):
         """BFS Power for `teams` (not yet centred); A = the third rating (shots or market), when the sport has one"""
@@ -120,18 +129,18 @@ class Model:
 
     def prob(self, P_h, P_a, hfa_power, neutral, rest_h, rest_a):
         z = self.s * (P_h - P_a + (0.0 if neutral else hfa_power)) + float(np.dot(self.c, situ_row(self.sport, rest_h, rest_a)))
-        return 1.0 / (1.0 + math.exp(-z))
+        return 1.0 / (1.0 + math.exp(-bend(z, self.bend)))
 
     def prob_raw(self, X, Xe, rest_h, rest_a, Xa=0.0, neutral=False, n=0):
         """from the separate gaps, each with its own home edge (walk-forward checks)"""
         z = self.a * X + self.b * Xe / 25.0 + self.k * Xa + float(np.dot(self.c, situ_row(self.sport, rest_h, rest_a))) + (0.0 if neutral else self.d + self.early(n))
-        return 1.0 / (1.0 + math.exp(-z))
+        return 1.0 / (1.0 + math.exp(-bend(z, self.bend)))
 
     def prob_roster(self, X, Xe, rest_h, rest_a, A, D=0.0, neutral=False, n=0):
         """with the roster gap A and tonight's part D (regulars out, or the starting pitchers)"""
         c = self.ro["coef"]
         z = c[0] * X + c[1] * Xe / 25.0 + float(np.dot(c[2:4], situ_row(self.sport, rest_h, rest_a))) + c[4] * A + self.ro.get("out", 0.0) * D + (0.0 if neutral else c[5] + self.ro.get("home_early", 0.0) / (max(n, 0) + 3.0))
-        return 1.0 / (1.0 + math.exp(-z))
+        return 1.0 / (1.0 + math.exp(-bend(z, self.bend)))
 
     def prob_line(self, X, Xe, rest_h, rest_a, spread, neutral=False):
         """football, a game with a betting line: BFS's ratings plus the line (spread > 0 = home favored by that many points).

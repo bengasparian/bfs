@@ -98,12 +98,14 @@ async function headlines(sport,n=12){
   v=(d.articles||[]).filter(a=>a.headline&&a.links&&a.links.web).map(a=>({t:a.headline,d:a.description||'',u:a.links.web.href,img:((a.images||[]).find(i=>i.url)||{}).url,at:a.published,by:a.byline||'',sport,type:a.type}))}catch(e){v=[];lost=1}}
  HLC[sport]={at:Date.now()-(lost?57e4:0),v};return v.slice(0,n)}
 
+// a rating gap (home edge included) as a win chance; college basketball bends it a little (sports/model.py bend)
+function winP(M,gap){let z=M.s*gap;const b=M.bend;if(b){const x=Math.max(-b[2],Math.min(b[2],z));z+=(b[0]-1)*x+b[1]*x*x*x}return 1/(1+Math.exp(-z))}
 // BFS's win chance for an ESPN game: the data job's number when it has the game, else from the published ratings (no rest)
 function bfsOdds(sport,g,D){
  if(!D||!g.h||!g.a||isSoc(sport))return null;const n=(D.next||[]).find(x=>String(x.id)===String(g.id));if(n&&n.p!=null)return n.p;
  if(sport==='nfl'){const n2=(D.next||[]).find(x=>x.h===g.h.id&&x.a===g.a.id&&Math.abs(new Date(g.date)/864e5-(x.t+10957))<3);if(n2&&n2.p!=null)return n2.p}
  const T=D.teams||{},h=T[g.h.id],a=T[g.a.id],M=D.model;if(!h||!a||!M)return null;
- const z=M.s*(h.P-a.P+(g.neutral?0:M.hfa));return 1/(1+Math.exp(-z))}
+ return winP(M,h.P-a.P+(g.neutral?0:M.hfa))}
 const pctS=p=>Math.round(p*100)+'%';
 // soccer: BFS's home win / draw / away win chances (the data job's numbers, else from Power with the tested formula)
 function bfsOdds3(sport,g,D){
@@ -269,7 +271,7 @@ function aiFacts(q){const lo=' '+String(q||'').toLowerCase()+' ',out=[];const f=
  const S=st.D.stories;if(S&&S.stories){const words=lo.split(/[^a-z0-9']+/).filter(w=>w.length>3);const hits=S.stories.filter(s=>words.filter(w=>(s.title+' '+(s.dek||'')).toLowerCase().includes(w)).length>=2).slice(0,2);
   hits.forEach(s=>out.push(`BFS story (${(SP[s.sport]||{}).n||s.sport}, ${new Date(s.first||s.at).toDateString()}): "${s.title}". ${s.dek||''} ${(s.blocks||[]).filter(b=>b.p&&!b.x).slice(0,2).map(b=>b.p.replace(/\*\*/g,'')).join(' ')}`.slice(0,900)))}
  return out.join('\n')}
-return {SP,ORDER,TEAMS,SOC,isSoc,lastSoc,bfsOdds3,odds3Bar,SEC,st,data,scoreboard,headlines,bfsOdds,gameCard,chip,logo,etDay,addDays,niceDay,bar,paint,go,openHub,refresh,ov,closeOv,route,render:{},pctS,tid,views,prefetch,aiFacts,ICON,
+return {SP,ORDER,TEAMS,SOC,isSoc,lastSoc,bfsOdds3,odds3Bar,SEC,st,data,scoreboard,headlines,bfsOdds,winP,gameCard,chip,logo,etDay,addDays,niceDay,bar,paint,go,openHub,refresh,ov,closeOv,route,render:{},pctS,tid,views,prefetch,aiFacts,ICON,
  showStory(){},showTeam(){},showGame(){},showFighter(){},search:{open(){},results(){}}};   // the show* functions are filled in by bfs_views.js, search by bfs_news.js
 })();
 
