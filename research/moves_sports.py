@@ -15,7 +15,7 @@ def load(f):
         J,M=bvh(f'{SRC}/{int(f.split("_")[0]):03d}/{f}.bvh');M=np.concatenate([M[:1],M[1::3]]);Q,P=world(J,M);C[f]=(J,Q,P)
     return C[f]
 # turn: 't' the way he travels from the start to the key frame, 'h0' the way his hips face at the start, 'v' the way his hips travel, 'c' the way his chest faces, 'h' the way his hips face (each averaged over the clip for a loop, at the
-# key frame for a move), or 'to:<bone>' from his hips to that bone at the key frame; the number after it is added on (degrees)
+# key frame for a move), 'f:<bone>' the way that bone is moving at the key frame, or 'to:<bone>' from his hips to that bone at the key frame; the number after it is added on (degrees)
 def clip(f,a,b,key=None,turn='c',add=0,loop=None,smooth=.6,ball=None,tk=None,**kw):
     J,Q,P=load(f);ix={j['n']:k for k,j in enumerate(J) if j['n'] and not j['n'].endswith('_end')}
     k=LEG/(P[0,ix['LeftUpLeg'],1]-P[0,ix['LeftToeBase'],1]);P=P*k;Y0=P[0,ix['LeftToeBase'],1]-.028;H=P[:,ix['Hips']]
@@ -35,6 +35,7 @@ def clip(f,a,b,key=None,turn='c',add=0,loop=None,smooth=.6,ball=None,tk=None,**k
     def ang(v): return np.arctan2(v[...,0],v[...,2])
     if turn=='v': v=gaussian_filter1d(H,3,axis=0);d=v[b]-v[a] if loop else v[min(key+5,len(v)-1)]-v[key-5]
     elif turn=='t': d=(H[key]-H[a])*[1,0,1]
+    elif turn[:2]=='f:': d=P[key+2,ix[turn[2:]]]-P[key-1,ix[turn[2:]]]
     elif turn[:3]=='to:': t_=tk or key;d=P[t_,ix[turn[3:]]]-H[t_]
     elif turn=='h0': d=D['Hips'][a].apply([0,0,1])
     else:
@@ -100,6 +101,15 @@ SPORTS=dict(
   divef=dict(f='90_16',a=112,b=172,key=149,turn='t'),
   toss=dict(f='141_11',a=78,b=126,key=105,turn='to:RightHand',tk=108),
   sling=dict(f='79_91',a=58,b=112,key=84,turn='to:RightHand',tk=90)),
+ soccer=dict(
+  place=dict(f='10_01',a=150,b=232,key=199,turn='f:RightFoot'),      # side foot, a short run
+  curl=dict(f='10_05',a=54,b=132,key=100,turn='f:RightFoot'),
+  laces=dict(f='10_06',a=90,b=170,key=137,turn='f:RightFoot'),
+  drive=dict(f='11_01',a=82,b=172,key=136,turn='f:RightFoot'),        # everything he has
+  jog=dict(f='02_03',a=1,b=60,turn='v',loop=(24,38,14)),
+  run5=dict(f='16_46',a=1,b=46,turn='v',loop=(24,30,16)),
+  leap=dict(f='13_40',a=16,b=104,key=60,turn='h0'),
+  divef=dict(f='90_16',a=112,b=172,key=149,turn='t')),
  football=dict(
   dash=dict(f='143_01',a=1,b=33,turn='v',loop=(26,30,3)),       # flat out
   spinr=dict(f='78_17',a=1,b=54,key=20,turn='v'),
@@ -114,6 +124,7 @@ SPORTS=dict(
   shuffle=dict(f='78_29',a=20,b=57,turn='c',loop=(16,24,14)),
   juke=dict(f='127_14',a=10,b=46,key=26,turn='t'),
   cut=dict(f='127_10',a=14,b=50,key=32,turn='t'),
+  push=dict(f='82_06',a=95,b=250,turn='v',loop=(55,100,50)),      # driving a heavy load: blocking
   hurdle=dict(f='127_25',a=12,b=60,key=33,turn='t'),
   roll=dict(f='127_23',a=14,b=84,key=40,turn='t'),
   divef=dict(f='90_16',a=112,b=172,key=149,turn='t'),

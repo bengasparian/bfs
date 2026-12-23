@@ -237,7 +237,7 @@ export async function stage(el,opt={}){
  let Q;try{Q=+(window.__bfs3dQ??localStorage.getItem('bfs3dq')??(low?1:2))}catch(e){Q=low?1:2}if(!(Q>=0&&Q<=2))Q=low?1:2;
  S.quality=q=>{Q=clamp(q,0,2);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,Q===2?(low?1.5:2):Q===1?(low?1.25:1.5):.8));bloom.enabled=Q===2;
   const sh=Q>0;if(renderer.shadowMap.enabled!==sh){renderer.shadowMap.enabled=sh;scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true)})}fit();try{localStorage.setItem('bfs3dq',Q)}catch(e){}};
- S.quality(Q);if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;CREW.clear();S.clipping=()=>{const o=overlap([...CREW]);if(S.ballIs&&S.ballIs[0].visible)o.ball=ballIn([...CREW],S.ballIs[0].position,S.ballIs[1]);return o};S.apart=dt=>{const C=[...CREW],R=C.filter(a=>a.rag&&a.obj.parent);if(R.length){fallStep(R.map(a=>a.rag),dt,C.filter(a=>!a.rag&&a.obj.visible&&a._near));for(const a of R)selfContact(a)}if(!window.__noContact)contacts(C,dt);for(const a of R){a.afterContact();if(a.dyn)M.swing(a,dt)}};S.faults=()=>[...CREW].filter(a=>a.rag).map(a=>faults(a.rag));   // one 3D game at a time; the play page stops it through this
+ S.quality(Q);if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;CREW.clear();S.clipping=()=>{const o=overlap([...CREW]);if(S.ballIs&&S.ballIs[0].visible)o.ball=ballIn([...CREW],S.ballIs[0].position,S.ballIs[1]);return o};S.tick=()=>ticks.forEach(p=>p.tick());S.apart=dt=>{const C=[...CREW],R=C.filter(a=>a.rag&&a.obj.parent);if(R.length){fallStep(R.map(a=>a.rag),dt,C.filter(a=>!a.rag&&a.obj.visible&&a._near));for(const a of R)selfContact(a)}if(!window.__noContact)contacts(C,dt);for(const a of R){a.afterContact();if(a.dyn)M.swing(a,dt)}};S.faults=()=>[...CREW].filter(a=>a.rag).map(a=>faults(a.rag));   // one 3D game at a time; the play page stops it through this
  let last=performance.now(),fr=0,ft=0,checks=0,frames=0;
  const loop=now=>{if(!S.alive)return;const raw=(now-last)/1000;last=now;let dt=Math.min(.05,raw);
   if(raw<.5){fr++;ft+=raw;if(fr>=45){const avg=ft/fr;fr=0;ft=0;if(avg>.024&&Q>0&&checks<4&&window.__bfs3dQ==null)S.quality(Q-1);checks++}}
@@ -346,6 +346,7 @@ export async function athlete(kit={}){
    for(const [B,f] of [[N,.4],[H,.6]]){B.getWorldQuaternion(_pq);_q.setFromAxisAngle(_up,G.y*f);_q2.setFromAxisAngle(_v3.copy(rt),-G.p*f);_pq.premultiply(_q2).premultiply(_q);B.parent.getWorldQuaternion(_q2);B.quaternion.copy(_q2.invert().multiply(_pq));B.updateMatrixWorld(true)}},
   // physics takes him: knocked down, tackled, knocked out (web3d/ragdoll.js). rise() gives him back to the recordings
   fallDown(o={}){if(ath.rag)return ath.rag;ath.pose={};ath.cur={};ath.tw=0;ath._gw=0;return ragdoll(ath,o)},
+  up(){ath.rag=null;ath._was=ath._is=null;ath._from=null},
   rise(fade=.35){if(!ath.rag)return;ath.snap(fade);ath.rag=null;ath._was=ath._is=null},
   update(dt){if(ath.rag)return;ath.lean(dt);mixer.update(dt);
    // poses blend in and out smoothly (about a tenth of a second), so every move reads as motion, not a snap
@@ -458,10 +459,15 @@ export const POSES={
  stickShoot:{Spine:[.2,1,.5],RightArm:[.1,-.5,.85],RightForeArm:[.4,-.3,.85],LeftArm:[.6,0,.8],LeftForeArm:[.5,.3,.8],RightUpLeg:[-.2,-1,.5],RightLeg:[0,-1,-.3],LeftUpLeg:[.2,-1,.6],LeftLeg:[0,-1,-.35],drop:.1}};
 // a right-footed kick, recorded from a real one: he waits a few steps behind and to the left of the ball, runs up, plants, strikes at
 // t = 0 and lands. ready(ball, yaw) puts him there (yaw: the way he will kick), go() starts him, at(t) sets the moment
-export function kicking(ath){const HIT=new THREE.Vector3(-.55,0,.13),GO=new THREE.Vector3(.42,0,-2.2),LEAD=1.1,RATE=1.2,A=new THREE.Vector3();let on=false,st=false;
- return {lead:LEAD/RATE,ready(ball,yaw){on=st=false;ath.mv=null;ath._from=null;A.copy(HIT).applyAxisAngle(_up,yaw).multiplyScalar(-1).add(ball);A.y=0;ath.obj.rotation.set(0,yaw,0);ath.obj.position.copy(GO).applyAxisAngle(_up,yaw).add(A);ath.rate=8;setPose(ath,'stand',1,true);ath.play('idle')},
-  go(){ath.snap(.28);ath.obj.position.copy(A);ath.move('kick',{at:-LEAD,rate:0,hold:true,snap:true});setPose(ath,{},0);on=true},
-  at(t){if(!on||!ath.mv)return;const m=ath.mv.m,x=t<0?t*RATE:t;ath.mv.t=Math.max(0,m.key/m.fps+x);if(t>1.05&&!st){st=true;on=false;ath.settle(.45);ath.rate=8;setPose(ath,'stand',1,true)}},
+export function kicking(ath,name='kick'){const A=new THREE.Vector3(),C={},Z=new THREE.Vector3();let on=false,st=false,N=name,R=1.2,Y=0,B=new THREE.Vector3();
+ // what each recorded kick needs: where he starts, how long he takes, and where the ball has to be for his foot to meet it
+ const of=n=>{if(C[n])return C[n];const m=getMove(n);if(!m)return of('kick');const o=ath.obj,p=o.position.clone(),r=o.rotation.y,lead=Math.min(1.1,m.key/m.fps);o.position.copy(Z);o.rotation.set(0,0,0);const t=ath.at(n,0,'RightToeBase'),h=ath.at(n,-lead,'Hips');o.position.copy(p);o.rotation.set(0,r,0);return C[n]={lead,hit:new THREE.Vector3(t.x,0,t.z+.06),go:new THREE.Vector3(h.x,0,h.z)}};
+ const stand=()=>{const c=of(N);A.copy(c.hit).applyAxisAngle(_up,Y).multiplyScalar(-1).add(B);A.y=0;return c};
+ return {get lead(){return of(N).lead/R},get name(){return N},
+  ready(ball,yaw,n=name){N=n;Y=yaw;B.copy(ball);on=st=false;ath.mv=null;ath._from=null;const c=stand();ath.obj.rotation.set(0,yaw,0);ath.obj.position.copy(c.go).applyAxisAngle(_up,yaw).add(A);ath.rate=8;setPose(ath,'stand',1,true);ath.play('idle')},
+  // n: which kick, r: how fast he goes at it (a slower run for a chip)
+  go(n,r=1.2){if(n)N=n;R=r;const c=stand();ath.snap(.3);ath.obj.position.copy(A);ath.move(N,{at:-c.lead,rate:0,hold:true,snap:true});setPose(ath,{},0);on=true},
+  at(t){if(!on||!ath.mv)return;const m=ath.mv.m,x=t<0?t*R:t;ath.mv.t=Math.max(0,m.key/m.fps+x);if(t>Math.min(1.05,(m.n-1-m.key)/m.fps-.05)&&!st){st=true;on=false;ath.settle(.45);ath.rate=8;setPose(ath,'stand',1,true)}},
   get done(){return st}}}
 export function setPose(ath,p,w=1,snap=false){const P=typeof p==='string'?POSES[p]:p,O=ath.pose;ath.pose=P?{...P}:{};
  // arms placed by the hands (hR, hL) keep last frame's answer until the solver runs again, so a pose can be set anew every frame
@@ -505,7 +511,7 @@ export function kit(sport,col,trim,num='',name='',b={}){const dyn=M.dress(b);con
 // how each sport builds a man: muscle, weight round the middle, neck and shoulders, limbs; a little different for everybody
 const SHAPE={basketball:[.55,0,.35,.05],soccer:[.42,0,.25,0],keeper:[.45,0,.3,.1],football:[.80,.10,.95,.35],hockey:[.6,.12,.6,.2],goalie:[.5,.12,.5,.2],baseball:[.62,.14,.6,.25],pitcher:[.5,.12,.5,.2]};
 export function shape(sport,o={}){const s=SHAPE[sport]||[.5,0,.5,0],j=k=>(Math.random()-.5)*k;return {muscle:clamp(s[0]+j(.4),0,1.2),weight:clamp(s[1]+j(.16),0,1.2),neck:clamp(s[2]+j(.3),0,1.3),limb:clamp(s[3]+j(.2),0,1),...o}}
-const MOVES={baseball:['baseball'],pitcher:['baseball'],basketball:['basketball'],football:['football'],football_far:['football']};
+const MOVES={baseball:['baseball'],pitcher:['baseball'],basketball:['basketball'],football:['football'],football_far:['football'],soccer:['soccer'],keeper:['soccer']};
 // a left-handed fielder wears it on his right: the same mitt, reflected, and hung on the other hand
 export function swapMitt(a,left){const p=a.parts.mitt;if(!p||!p.isSkinnedMesh)return;p.userData.g??=p.geometry;if(left&&!p.userData.gm){const g=p.userData.g.clone(),bn=p.skeleton.bones.map(b=>b.name),sw=bn.map(n=>{const k=n.replace(/Left|Right/,x=>x==='Left'?'Right':'Left'),i=bn.indexOf(k);return i<0?bn.indexOf(n):i});const ps=g.attributes.position,nr=g.attributes.normal,si=g.attributes.skinIndex;for(let i=0;i<ps.count;i++){ps.setX(i,-ps.getX(i));if(nr)nr.setX(i,-nr.getX(i));for(let k=0;k<4;k++)si.setComponent(i,k,sw[si.getComponent(i,k)])}
   if(g.index){const x=g.index.array.slice();for(let i=0;i<x.length;i+=3){const t=x[i];x[i]=x[i+1];x[i+1]=t}g.setIndex(new THREE.BufferAttribute(x,1))}p.userData.gm=g}

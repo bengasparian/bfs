@@ -1,0 +1,22 @@
+// The falling body, checked against the laws it claims to follow (web3d/ragdoll.js): run with `node tests/fall_sim.mjs`
+// nobody rises by himself, no bone stretches, nobody sinks into the ground, a pair in the air keeps its momentum, energy never goes up
+import {createRequire} from 'module';import {register} from 'module';import {pathToFileURL} from 'url';import path from 'path';
+const root=path.resolve(import.meta.dirname,'..');register('data:text/javascript,'+encodeURIComponent(`export async function resolve(s,c,n){return s==='three'?{url:${JSON.stringify(pathToFileURL(root+'/vendor/three/build/three.module.min.js').href)},shortCircuit:true}:n(s,c)}`));
+globalThis.window=globalThis.window||{};const T=await import('three'),{ragdoll,step,faults}=await import('../web3d/ragdoll.js');
+const V=(x,y,z)=>new T.Vector3(x,y,z);
+// a stand-in man: the joints of the athletes, in the T-pose
+const J={Hips:[0,1.04,.02,null],Spine:[0,1.14,.02,'Hips'],Spine1:[0,1.24,.01,'Spine'],Spine2:[0,1.33,0,'Spine1'],Neck:[0,1.52,-.02,'Spine2'],Head:[0,1.61,.01,'Neck'],LeftShoulder:[.06,1.46,-.02,'Spine2'],RightShoulder:[-.06,1.46,-.02,'Spine2']};
+for(const [s,q] of [['Left',1],['Right',-1]])Object.assign(J,{[s+'Arm']:[q*.2,1.44,-.02,s+'Shoulder'],[s+'ForeArm']:[q*.32,1.19,0,s+'Arm'],[s+'Hand']:[q*.36,.92,.06,s+'ForeArm'],[s+'UpLeg']:[q*.1,.97,0,'Hips'],[s+'Leg']:[q*.12,.53,.04,s+'UpLeg'],[s+'Foot']:[q*.12,.09,-.02,s+'Leg'],[s+'ToeBase']:[q*.13,.03,.12,s+'Foot']});
+const man=(x,z,yaw,o={})=>{const obj=new T.Group(),model=new T.Group(),b={};obj.add(model);for(const n of ['Hips','Spine','Spine1','Spine2','Neck','Head','LeftShoulder','LeftArm','LeftForeArm','LeftHand','RightShoulder','RightArm','RightForeArm','RightHand','LeftUpLeg','LeftLeg','LeftFoot','LeftToeBase','RightUpLeg','RightLeg','RightFoot','RightToeBase']){const [px,py,pz,q]=J[n],B=new T.Bone();B.name=n;b[n]=B;const P=q?J[q]:[0,0,0];B.position.set(px-P[0],py-P[1],pz-P[2]);(q?b[q]:model).add(B)}
+ obj.position.set(x,0,z);obj.rotation.y=yaw;obj.updateMatrixWorld(true);return {obj,model,bones:b,lift:0,body:{k:1,hd:.12}}};
+const E=R=>{let k=0,u=0;R.p.forEach((x,i)=>{k+=.5/R.w[i]*R.v[i].lengthSq();u+=9.81/R.w[i]*x.y});return k+u},mom=L=>{const m=V(0,0,0);for(const R of L)R.p.forEach((x,i)=>m.addScaledVector(R.v[i],1/R.w[i]));return m};
+let bad=0;const ok=(c,t)=>{console.log((c?'OK   ':'BAD  ')+t);if(!c)bad++};const h=1/60;
+let worst={st:0,un:0,up:0,E:0,rest:0,far:0};let seed=5;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+for(let k=0;k<40;k++){const two=k%2,a=man(0,0,0),A=ragdoll(a,{vel:V((rnd()-.5)*6,0,rnd()*7),mass:80+rnd()*60,tuck:k%4===1?'R':null}),L=[A];
+ if(two){const b=man((rnd()-.5)*.3,-.5,0),B=ragdoll(b,{vel:V((rnd()-.5)*4,-.7,3+rnd()*6),mass:80+rnd()*60});B.grips.push({i:9,to:A,at:1,len:.17,until:1.3},{i:10,to:A,at:0,len:.17,until:1.3});L.push(B)}
+ let e0=L.reduce((s,R)=>s+E(R),0),top=0;for(let i=0;i<240;i++){step(L,h);const e=L.reduce((s,R)=>s+E(R),0);worst.E=Math.max(worst.E,e-e0);e0=e;for(const R of L){const f=faults(R);if(i>3)worst.st=Math.max(worst.st,f.stretch);worst.un=Math.max(worst.un,f.under);if(i>150)worst.up=Math.max(worst.up,(R.p[0].y+R.p[1].y)/2)}}
+ for(const R of L){worst.rest=Math.max(worst.rest,...R.v.map(v=>v.length()));worst.far=Math.max(worst.far,Math.hypot(R.p[2].x,R.p[2].z))}}
+ok(worst.st<.12,`bones hold their length: worst stretch ${(worst.st*100).toFixed(1)}%`);ok(worst.un<.03,`nobody sinks: ${(worst.un*100).toFixed(1)} cm at worst`);ok(worst.up<.62,`everybody ends up on the ground: highest hips ${worst.up.toFixed(2)} m`);
+ok(worst.rest<.6,`and lies still after four seconds: fastest part ${worst.rest.toFixed(2)} m/s`);ok(worst.far<9,`nobody slides away: furthest ${worst.far.toFixed(1)} m`);ok(worst.E<25,`energy never rises: worst step +${worst.E.toFixed(1)} J (a man running has about 2500)`);
+{const a=man(0,0,0),b=man(0,-.45,0);for(const m of [a,b])m.obj.position.y=20;a.obj.updateMatrixWorld(true);b.obj.updateMatrixWorld(true);const A=ragdoll(a,{vel:V(0,0,-6),mass:97}),B=ragdoll(b,{vel:V(0,0,6),mass:110});const m0=mom([A,B]);for(let i=0;i<30;i++)step([A,B],h);const m1=mom([A,B]);const fall=-(207*9.81*.5),d=Math.hypot(m1.x-m0.x,m1.z-m0.z);ok(d<40,`a collision in the air keeps its momentum: off by ${d.toFixed(0)} of ${(97*6+110*6)} kg m/s`);ok(Math.abs(m1.y-m0.y-fall)<120,`and falls at g: ${(m1.y-m0.y).toFixed(0)} against ${fall.toFixed(0)} kg m/s`)}
+process.exit(bad?1:0);

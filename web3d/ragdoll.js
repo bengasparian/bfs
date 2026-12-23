@@ -48,8 +48,9 @@ const toward=(R,i,x,k)=>{R.p[i].lerp(x,k)};
 const BR={7:[.27,-.10,.20],8:[-.27,-.10,.20],9:[.20,.10,.42],10:[-.20,.10,.42]},BK={7:[.34,-.16,-.10],8:[-.34,-.16,-.10],9:[.44,-.34,.06],10:[-.44,-.34,.06]};
 const LG={11:[.12,-.36,.22],12:[-.12,-.38,.12],13:[.14,-.74,.02],14:[-.14,-.76,-.10]};
 /* grip: a hand holds on to somebody. R.grips.push({i: 9 or 10 (left, right hand), to: his ragdoll, at: which point of his, len, until}) */
-export function step(rags,dt,others=[]){if(!rags.length)return;const n=Math.max(1,Math.ceil(dt/.0084)),h=dt/n;
- for(let s=0;s<n;s++){for(const R of rags){R.t+=h;const damp=Math.exp(-h*(R.t>1.1?5:R.t>.6?1.6:.35));R.p.forEach((x,i)=>{R.o[i].copy(x);const v=R.v[i];v.y-=G*h;v.multiplyScalar(damp);x.addScaledVector(v,h)})}
+export function step(rags,dt,others=[]){if(!rags.length)return;const n=Math.max(1,Math.ceil(dt/.0084)),h=dt/n;if(rags[0]._n!==rags.length)rags[0]._E=null;
+ for(let s=0;s<n;s++){for(const R of rags){R.t+=h;const down=R.on&&(R.on[0]||R.on[1]||R.on[2]||R.on[5]||R.on[6]),damp=down?Math.exp(-h*(R.t>1.1?5:1.2)):1;R.p.forEach((x,i)=>{R.o[i].copy(x);const v=R.v[i];v.y-=G*h;v.multiplyScalar(damp);x.addScaledVector(v,h)})}
+  if(rags[0]._E==null){let e=0;for(const R of rags)R.p.forEach((x,i)=>{const v=R.v[i];e+=(.5*((v.x*v.x+v.z*v.z)+(v.y+G*h)**2)+G*(R.o[i].y-R.floor))/R.w[i]});rags[0]._E=e;rags[0]._n=rags.length}
   for(const R of rags){R.on=[];muscles(R,h)}
   for(let it=0;it<7;it++){for(const R of rags)joints(R);
    for(const R of rags)for(const g of R.grips){if(R.t>g.until||g.off)continue;const O=g.to;d_.subVectors(R.p[g.i],O.p[g.at]);const l=d_.length();if(l>g.len+.75){g.off=1;continue}if(l>g.len){const wa=R.w[g.i],wb=O.w[g.at],k=(l-g.len)/l*clamp((R.t-(g.from||0))/.16,.05,1)*.7/(wa+wb);R.p[g.i].addScaledVector(d_,-k*wa);O.p[g.at].addScaledVector(d_,k*wb)}}
@@ -60,14 +61,17 @@ export function step(rags,dt,others=[]){if(!rags.length)return;const n=Math.max(
  for(const R of rags)pose(R)}
 // the law of the thing: after a hit nobody gains energy. What the solver would add by pulling bodies apart is taken out again, and a body's
 // own tissue soaks up its tumbling (the speed of its parts about its centre)
-const cm=V(),cv=V();
-function law(rags,h){let K=0,U=0;for(const R of rags){let m=0;cm.set(0,0,0);cv.set(0,0,0);R.p.forEach((x,i)=>{const w=1/R.w[i];m+=w;cv.addScaledVector(R.v[i],w)});cv.divideScalar(m);const k=Math.exp(-h*(R.t<.25?.8:2.6));R.p.forEach((x,i)=>{const v=R.v[i],w=1/R.w[i];v.sub(cv).multiplyScalar(k).add(cv);K+=.5*w*v.lengthSq();U+=w*G*(x.y-R.floor)})}
- const L=rags[0],key=rags.length;if(L._E!=null&&L._n===key&&K>1){const most=L._E-U;if(K>most){const f=Math.sqrt(Math.max(0,most)/K);for(const R of rags)for(const v of R.v)v.multiplyScalar(f);K=Math.max(0,most)}}L._E=K+U;L._n=key}
-function muscles(R,h){const p=R.p,t=R.t;frames(R);const back=F_.cz.y>.15,X=V().subVectors(p[5],p[6]).normalize();const k0=R.tone*(t<.12?.02:t<.9?.05:.018)*h*120;const tot=V(),put=(m,c,up,z,k)=>{for(const i in m){if(R.grips.some(g=>!g.off&&t<g.until&&(g.i==i||g.i-2==i)))continue;if(R.keep&&R.keep.includes(+i))continue;const o=m[i];d_.copy(c).addScaledVector(X,o[0]*R.size).addScaledVector(up,o[1]*R.size).addScaledVector(z,o[2]*R.size).sub(p[i]).multiplyScalar(k);p[i].add(d_);tot.addScaledVector(d_,-1/R.w[i])}};
+const cv=V();
+function law(rags,h){let C=0,K=0,U=0;for(const R of rags){let m=0;cv.set(0,0,0);R.p.forEach((x,i)=>{const w=1/R.w[i];m+=w;cv.addScaledVector(R.v[i],w);U+=w*G*(x.y-R.floor)});cv.divideScalar(m);R.cv=(R.cv||V()).copy(cv);C+=.5*m*cv.lengthSq();const k=Math.exp(-h*(R.t<.25?.8:R.t<1.5?2.6:2.6+(R.t-1.5)*9));R.p.forEach((x,i)=>{K+=.5/R.w[i]*R.v[i].sub(cv).multiplyScalar(k).lengthSq()})}
+ const L=rags[0],over=C+K+U-L._E;let f=1,g=1;if(over>0){const r=Math.max(0,K-over);f=K>1e-6?Math.sqrt(r/K):0;const left=over-(K-r);if(left>0&&C>1e-6)g=Math.sqrt(Math.max(0,C-left)/C);K=r;C*=g*g}
+ for(const R of rags)for(const v of R.v)v.multiplyScalar(f).addScaledVector(R.cv,g);L._E=C+K+U}
+function muscles(R,h){const p=R.p,t=R.t;frames(R);const back=F_.cz.y>.15,X=V().subVectors(p[5],p[6]).normalize();const k0=R.tone*(t<.12?.02:t<.9?.05:.018*Math.max(0,1-(t-.9)/.9))*h*120;const tot=V(),put=(m,c,up,z,k)=>{for(const i in m){if(R.grips.some(g=>!g.off&&t<g.until&&(g.i==i||g.i-2==i)))continue;if(R.keep&&R.keep.includes(+i))continue;const o=m[i];d_.copy(c).addScaledVector(X,o[0]*R.size).addScaledVector(up,o[1]*R.size).addScaledVector(z,o[2]*R.size).sub(p[i]).multiplyScalar(k);p[i].add(d_);tot.addScaledVector(d_,-1/R.w[i])}};
  const Y=V().copy(F_.c),Zc=V().copy(F_.cz),Yp=V().copy(F_.p),Zp=V().copy(F_.pz);put(back?BK:BR,V().lerpVectors(p[2],p[3],.6),Y,Zc,k0*R.brace);put(LG,V().addVectors(p[0],p[1]).multiplyScalar(.5),Yp,Zp,k0*.55);
  // what the arms gain the trunk gives back (nobody pulls himself off the ground), and the chin stays tucked
  let m=0;for(const i of [0,1,2,3,5,6])m+=1/R.w[i];tot.divideScalar(m);for(const i of [0,1,2,3,5,6])p[i].add(tot);
- d_.copy(p[3]).addScaledVector(Y,R.L[9]*.94).addScaledVector(Zc,R.L[9]*(back?.42:.12)).sub(p[4]).multiplyScalar(.16);p[4].add(d_);p[3].addScaledVector(d_,-R.w[3]/R.w[4]*.4)}
+ d_.copy(p[3]).addScaledVector(Y,R.L[9]*.94).addScaledVector(Zc,R.L[9]*(back?.42:.12)).sub(p[4]).multiplyScalar(t>1.8?.04:.16);p[4].add(d_);d_.multiplyScalar(-1/R.w[4]/m);for(const i of [0,1,2,3,5,6])p[i].add(d_)}
+// a joint pushes both of its bones, each by its weight: the one moves, the other gives
+const give=(R,i,j,n,g)=>{const a=R.w[i],b=R.w[j];R.p[i].addScaledVector(n,g*a/(a+b));R.p[j].addScaledVector(n,-g*b/(a+b))};
 function joints(R){const p=R.p;for(const [i,j,l] of R.tuck)push(R,i,j,l,.5);RIGID.forEach(([i,j],q)=>push(R,i,j,R.L[q]));
  // the trunk folds and twists only so far
  for(const [i,j,lo,hi] of [[0,5,.80,1.03],[1,6,.80,1.03],[0,6,.80,1.10],[1,5,.80,1.10]]){const l=p[i].distanceTo(p[j]),a=lo*R.trunk*.97,b=hi*R.trunk;if(l<a)push(R,i,j,a,.6);else if(l>b)push(R,i,j,b,.6)}
@@ -75,9 +79,9 @@ function joints(R){const p=R.p;for(const [i,j,l] of R.tuck)push(R,i,j,l,.5);RIGI
  REACH.forEach(([a,e,m,lo],q)=>{const l=p[a].distanceTo(p[e]),f=R.full[q];if(l<f*lo)push(R,a,e,f*lo,.7);else if(l>f*.992)push(R,a,e,f*.992,.7)});
  // a knee does not bend forward or sideways, a thigh goes only a little way behind him, and the knees stay apart
  F_.x.subVectors(p[0],p[1]).normalize();a_.copy(p[2]).addScaledVector(p[0],-.5).addScaledVector(p[1],-.5).normalize();const z=n2.crossVectors(F_.x,a_).normalize();
- for(const [h,k,a] of [[0,11,13],[1,12,14]]){c_.subVectors(p[k],p[h]);const l=c_.length(),bk=c_.dot(z);if(bk<-.42*l){const g=(-.42*l-bk)*.5;p[k].addScaledVector(z,g);p[h].addScaledVector(z,-g*.4)}const up=c_.dot(a_);if(up>.45*l)p[k].addScaledVector(a_,(.45*l-up)*.5);const side=c_.dot(F_.x)*(h?-1:1);if(side>.62*l)p[k].addScaledVector(F_.x,(.62*l-side)*.5*(h?-1:1));else if(side<-.28*l)p[k].addScaledVector(F_.x,(-.28*l-side)*.5*(h?-1:1));
+ for(const [h,k,a] of [[0,11,13],[1,12,14]]){c_.subVectors(p[k],p[h]);const l=c_.length(),bk=c_.dot(z),up=c_.dot(a_),q=h?-1:1,side=c_.dot(F_.x)*q;if(bk<-.42*l)give(R,k,h,z,(-.42*l-bk)*.6);if(up>.45*l)give(R,k,h,a_,(.45*l-up)*.6);if(side>.62*l)give(R,k,h,F_.x,(.62*l-side)*.6*q);else if(side<-.28*l)give(R,k,h,F_.x,(-.28*l-side)*.6*q);
   // the knee's own front: in front of the line from hip to ankle
-  b_.addVectors(p[h],p[a]).multiplyScalar(.5);d_.subVectors(p[k],b_);const f=d_.dot(z)*(1-Math.abs(up)/l*0);const shin=c_.subVectors(p[a],p[k]).dot(z);if(f<0&&shin>0){const g=Math.min(.05,-f)*.5;p[k].addScaledVector(z,g);p[a].addScaledVector(z,-g)}}
+  b_.addVectors(p[h],p[a]).multiplyScalar(.5);const f=d_.subVectors(p[k],b_).dot(z),shin=c_.subVectors(p[a],p[k]).dot(z);if(f<0&&shin>0)give(R,k,a,z,Math.min(.05,-f)*.7)}
  for(const [i,j,d] of [[11,12,.165],[13,14,.13],[9,2,.17],[10,2,.17],[11,2,.26],[12,2,.26],[7,8,.24]]){if(p[i].distanceTo(p[j])<d*R.size)push(R,i,j,d*R.size,.5)}
  for(const [t,k,q] of [[15,11,18],[16,12,19]]){const a=t===15?13:14,s=p[a].distanceTo(p[k]),f=R.L[q],lo=Math.sqrt(s*s+f*f*.55),hi=Math.sqrt(s*s+f*f)+f*.75,l=p[t].distanceTo(p[k]);if(l<lo)push(R,t,k,lo,.5);else if(l>hi)push(R,t,k,hi,.5)}}
 function ground(R){const p=R.p,o=R.o;for(let i=0;i<p.length;i++){const r=(i===4&&R.ath.body?R.ath.body.hd:RAD[i])*R.size,g=R.floor+r-p[i].y;if(g>-.004)R.on[i]=1;if(g>0){p[i].y+=g;if(i<7&&g>.004&&R.v[i].y<-1.2)R.hits.push([i,-R.v[i].y]);const x=p[i].x-o[i].x,z=p[i].z-o[i].z,l=Math.hypot(x,z);if(l>1e-7){const f=Math.min(1,R.mu*g/l*1.4);p[i].x-=x*f;p[i].z-=z*f}}}}
