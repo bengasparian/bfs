@@ -93,7 +93,11 @@ export function contacts(list,dt=1/60){const L=list.filter(a=>a.body&&!a.noConta
    part(a,m+'Leg',p[m+'Leg'],p[m+'Foot'],b,n+'Leg',r[n+'Leg'],r[n+'Foot'],a.body.sh+b.body.sh,.5);
    part(a,m+'ForeArm',p[m+'ForeArm'],p[m+'Hand'],b,n+'UpLeg',c0(r[n+'UpLeg'],r[n+'Leg'],'Right'),r[n+'Leg'],a.body.fa+b.body.th*.9,1);part(b,n+'ForeArm',r[n+'ForeArm'],r[n+'Hand'],a,m+'UpLeg',c0(p[m+'UpLeg'],p[m+'Leg'],'Left'),p[m+'Leg'],b.body.fa+a.body.th*.9,1)}}
   for(const a of L)if(a._near&&a._hit)for(const sd of ['Left','Right'])armOut(a,sd,a,true);mx=Math.max(mx,any);if(any<.006)break}
+ // an arm that is still caught between two bodies: the men give each other that much more room
+ for(let q=0;q<2;q++){let any=0;for(const [a,b] of P){if(a.down||b.down||a.rag||b.rag)continue;const g=Math.min(.08,Math.max(armIn(a,b),armIn(b,a)));if(g<.008)continue;any=1;dir.subVectors(a._J.p.Spine1,b._J.p.Spine1).setY(0);if(dir.lengthSq()<1e-6)dir.set(1,0,0);dir.normalize();const wa=a.fix?0:b.fix?1:.5;move(a,dir,g*wa);move(b,dir,-g*(1-wa));a._mv=b._mv=false;a.obj.updateMatrixWorld(true);b.obj.updateMatrixWorld(true);a._hit=b._hit=true}if(!any)break}
  for(const a of L)if(a._hit&&a.afterContact)a.afterContact();return mx}
+// how deep a man's forearms and elbows are in somebody's body
+function armIn(a,o){let m=0;const p=a._J.p,k=a.body.k;for(const sd of ['Left','Right']){for(const u of [.3,.6,1]){e3.lerpVectors(p[sd+'ForeArm'],p[sd+'Hand'],u);m=Math.max(m,outOf(o,e3,.022*k,e1))}m=Math.max(m,outOf(o,p[sd+'ForeArm'],.03,e1))}return m}
 function move(a,n,d){if(!d)return;a.obj.position.addScaledVector(n,d);a._mv=true;const J=a._J;for(const k in J.p)J.p[k].addScaledVector(n,d);J.top.addScaledVector(n,d);J.hc.addScaledVector(n,d);J.low.addScaledVector(n,d)}
 // a ball being dribbled goes round a leg, never through it: moved out sideways from his thighs, shins and body (p is changed)
 export function offLegs(a,p,r){if(!a.body)return p;read(a);const J=a._J.p,k=a.body.k;for(let n=0;n<2;n++){for(const sd of ['Left','Right'])for(const [A,B,q] of [[J[sd+'UpLeg'],J[sd+'Leg'],a.body.th],[J[sd+'Leg'],J[sd+'Foot'],a.body.sh]]){
