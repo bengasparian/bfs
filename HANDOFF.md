@@ -1,4 +1,8 @@
-# Handoff: the site-wide recheck and the second to fifth rounds (December 23, 2026)
+# Handoff: the site-wide recheck and the second to sixth rounds (December 23, 2026)
+
+> **Where it stands: the sixth round is finished on the owner's computer and NOT published.** It is all on the local branch `blender-upgrade`; nothing
+> was pushed, no workflow was run and nothing changed in Firebase. The owner looks at it first (WAITING_FOR_BEN.md says how) and says when to publish.
+> The fifth round is on that branch too and is not live either.
 
 The job: recheck the whole site, make it more accurate, improve formulas where testing supports it, remove code that isn't
 needed, make the articles better and more human, make the games' models, graphics and mechanics better, then run a full check
@@ -50,7 +54,7 @@ and fix every error it finds.
   The owner had the small arcade modes and the whole points system taken out: a game is a game against the computer, a season (or the
   boxing career), or somebody online, with a win-loss record; training points only improve your own player. Best scores exist only for the quiz games and
   Flappy Dunk (the Records page), and Pick'em keeps your record of right and wrong picks.
-- **Fifth round** (December 23, 2026, on the owner's computer with Blender).
+- **Fifth round** (December 23, 2026, on the owner's computer with Blender; not published).
   Uniforms have folds from a real cloth simulation (`research/cloth_blender.py`, 12 seconds a sport), and hockey shoulders are the right width.
   Recorded moves are back on the ground (`research/moves_ground.py`): runs, cuts and shots used to float 5 to 25 cm up. Nobody sinks into it either
   (`feet` in `core.js`; football players could start a play waist-deep), skaters bend the inside knee so both blades stay on the ice (`edges` in `contact.js`), and
@@ -61,8 +65,34 @@ and fix every error it finds.
   game cards (Flappy Dunk has one). Articles: the luck reports never expect less than no wins or more than all of them, "now" on a rating chart is the Eastern
   date, and older streak pieces get their missing "the". No rating formula changed: nothing new was tested against unseen seasons.
 
+- **Sixth round** (December 23, 2026, on the owner's computer; not published). README.md explains the new parts.
+  - *Players and places*: photographed skin, fourteen faces with expressions, real hair, new shoes; a crowd of sixteen different fans; outdoor games by day,
+    at dusk or at night; a backstop and net behind the plate, masks for the catcher and the umpire.
+  - *Speed*: games open in about 3 seconds where they took 6 to 10; quality steps that go down and come back up and never touch the rules. Numbers below.
+  - *Movement*: one fixed clock for rules and physics in every game, so the frame rate never changes a result. Nothing in soccer is left to a coin: a man on
+    you pushes the shot away from himself, and a first-time shot is as good as its timing.
+  - *Controllers*: every game, menu and page. Tested with a pretend controller only.
+  - *Site*: the 3D stage, objects, cards and scores that turn over.
+  - *Articles and numbers*: one story of every type in every sport read and the generators fixed; soccer previews are fuller; records are right when the standings page is a
+    day late; college basketball odds corrected (`research/bt_bend.py`: better on 2,224 games of a season it was not fitted on; college football gained nothing
+    from the same correction and was left alone).
+  - *Found by three outside reviews and fixed, each with a test*: a three on three game never ended when its last shot was in the air at 0:00; a pump fake
+    close to a defender broke off halfway; men who had been knocked down slid back to where they fell; things that were due in a second happened in a paused game.
+
+## Speed, measured
+@@SPEED@@
+
 ## Left to do
-Nothing open. Found and fixed in the December 22 full check: rain-shortened MLB games were left out and a suspended one counted twice (records were right, ratings
+Open from the sixth round:
+- **The owner's own tests**: a real phone and a real controller (lists in WAITING_FOR_BEN.md). Every phone number here is simulated on the laptop.
+- **A physics engine (Rapier) was not tried.** It has to be downloaded first. The rules run on BFS's own physics with a fixed step, and the tests for falls, bounces
+  and contact pass, so it is a question of better, not of broken.
+- **"Without him" deep dives** count games from box scores, so one missing late box score puts a team's record one game off the standings.
+- The hockey "goals a game early" line in already stored stories is not corrected by `MEND`; new stories have it right.
+- `tests/formulas.py` does not check streaks and last-ten records (`tests/audit.py` does the streaks).
+
+Before the sixth round:
+Nothing was open. Found and fixed in the December 22 full check: rain-shortened MLB games were left out and a suspended one counted twice (records were right, ratings
 were not), and the weekly rankings story now turns into one final story when a season ends (`season_over` in `sports/stories_soccer.py`). Offense and defense
 are measured apart from BFS Power and don't add up to it; a version that did was tested and not adopted (`research/off_def_split.py`). The owner published `firestore.rules` on December 22, 2026 (online play answers on the live database); the fourth round changed it again
 (boxing and baseball online, no points and nothing to buy, best scores only for five games), so it has to be published once more. After any change
@@ -81,6 +111,8 @@ This needs a session that runs on the owner's computer, not in the cloud. What t
 - **The stage** is `web3d/core.js` (renderer, light, tone mapping, players); places are `venue.js` and `ballpark.js`; bodies stay apart through
   `contact.js`, falls are `ragdoll.js`, balls are `flight.js`. The rules of each game have no graphics in them, so new art can't break them.
 - **Look at the result** with `tests/game.html?g=<game>`, `tests/seq.py` (contact sheets), `tests/kit.py` and `tests/look.py`; then run the checks below.
+- **The fans** are drawn by `research/crowd_bake.py <the sheet before it>`; **the objects on the pages** by `research/hero_blender.py`, then `ob_compress.mjs <out folder> <in.glb>`,
+  and the still as a 640 pixel webp beside it in `assets3d/ob`.
 - Only use art that is free to use and give credit on the Sources page. No real teams, logos or likenesses.
 
 ## Checks
@@ -103,6 +135,12 @@ python3 tests/audit.py                   # the site's records, margins, tables a
 python3 tests/stick.py; python3 tests/bat_aim.py   # the thumb stick, and the bat going where you point
 python3 tests/rules.py; python3 tests/online.py    # the database rules and two members playing each other, in Google's emulator
 python3 tests/covers.py                  # retakes the pictures on the game cards
+node tests/clock_sim.mjs                 # the same match on five screens ends the same way, and drawing never moves anybody
+python3 tests/moments.py                 # the last shot at 0:00, pauses, other windows, a controller pulled out, less motion
+python3 tests/pad.py; python3 tests/pad.py --ps    # every game and page with a pretend controller
+python3 tests/bodies.py                  # every body in every game, picture by picture: jumps, sinking, floating
+python3 tests/ob3d.py; python3 tests/speed.py      # the 3D on the pages, and what a page costs on a slow phone
+python3 tests/formulas.py; python3 tests/stories.py   # the shown numbers against the raw games, every stored story read for known mistakes
 BFS_OUT=data python3 -m sports.check
 ```
 Before committing, delete the `bfs*.js` and `bfs*.css` files the local build leaves in the repo root (the site's own job writes

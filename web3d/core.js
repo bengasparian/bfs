@@ -72,7 +72,12 @@ export function career(id){let c=null;try{c=JSON.parse(localStorage.getItem('bfs
 export const wlOf=(c,lv)=>{const w=[0,0,0];for(const k in c.wl)if(!lv||+k===lv)(Array.isArray(c.wl[k])?c.wl[k]:[]).forEach((x,i)=>{if(i<3)w[i]+=+x||0});return w[0]+w[1]+w[2]?`${w[0]}-${w[1]}${w[2]?'-'+w[2]:''}`:''};
 
 // ------------------------------------------------------------------ the stage
-export async function stage(el,opt={}){
+// Faces, hair and gear are shared by all games, and three.js leaves a note on each of them for every renderer that drew it. A game that is over takes
+// its notes back, or it could never be cleared from memory (tests/ten.py)
+let NOTES=null;{const E=THREE.EventDispatcher.prototype,add=E.addEventListener,rem=E.removeEventListener;
+ E.addEventListener=function(t,f){if(t==='dispose'&&NOTES){let q=NOTES.get(this);if(!q)NOTES.set(this,q=new Set());q.add(f)}add.call(this,t,f)};E.removeEventListener=function(t,f){if(t==='dispose'&&NOTES){const q=NOTES.get(this);if(q&&q.delete(f)&&!q.size)NOTES.delete(this)}rem.call(this,t,f)}}
+const forgetNotes=N=>{if(NOTES===N)NOTES=null;for(const [o,q] of N)for(const f of q)o.removeEventListener('dispose',f);N.clear()};
+export async function stage(el,opt={}){const notes=NOTES=new Map();
  const wrap=document.createElement('div');wrap.className='a3wrap';el.innerHTML='';el.appendChild(wrap);
  const low=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent),pipe=choose(low,window.__bfs3dQ),FULL=pipe==='full';let pr=1;
  const renderer=new THREE.WebGLRenderer({antialias:!FULL,powerPreference:'high-performance'});
@@ -180,7 +185,7 @@ export async function stage(el,opt={}){
    if(best){cam.position.copy(best.pos);cam.lookAt(best.look);cam.fov=best.fv;cam.updateProjectionMatrix();S._fov=best.fv}else{cam.fov=fov0;cam.updateProjectionMatrix();S._fov=null}S._look=best?best.look:null;return best},
   confetti(p,n=120,cols=['#ff4fd8','#22d3ee','#facc15','#ffffff']){if(CALM())return;for(let i=0;i<n&&conf.length<600;i++){const m=new THREE.Mesh(cgeo,new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide}));m.material.userData.lamp=1;m.position.copy(p);scene.add(m);
    conf.push({m,v:new THREE.Vector3(rand(-3,3),rand(2,7),rand(-3,3)),r:new THREE.Vector3(rand(-9,9),rand(-9,9),rand(-9,9)),l:rand(1.6,2.6)})}},
-  stop(){if(!S.alive)return;S.alive=false;later.length=0;if(window.__bfs3dCur===S){CREW.clear();GEN++}S._unpause&&S._unpause();if(window.__bfs3dCur===S)window.__bfs3dCur=null;ro.disconnect();S._unkey();try{if(lens)lens.dispose();if(S._mir)S._mir.dispose&&S._mir.dispose();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose()});renderer.dispose();renderer.forceContextLoss()}catch(e){}wrap.remove()},
+  stop(){if(!S.alive)return;S.alive=false;later.length=0;if(window.__bfs3dCur===S){CREW.clear();GEN++}S._unpause&&S._unpause();if(window.__bfs3dCur===S)window.__bfs3dCur=null;ro.disconnect();S._unkey();try{if(lens)lens.dispose();if(S._mir)S._mir.dispose&&S._mir.dispose();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose()});renderer.dispose();renderer.forceContextLoss()}catch(e){}forgetNotes(notes);wrap.remove()},
   intro(o){return new Promise(res=>{const C=career(o.id);S._first=!C.plays&&!window.__bfs3dAuto;if(window.__bfs3dAuto){res(o.level||1);return}
    const d=document.createElement('div');d.className='a3intro';const start=clamp(C.last||1,1,5);const line=k=>o.ramp?o.ramp[k-1]:'Every level is open. Each one is harder than the last.';
    // the same start screen as the games with ways to play (web3d/modes.js): levels and Play on one side, how to play on the other
@@ -542,7 +547,7 @@ export function kit(sport,col,trim,num='',name='',b={}){const live={},Y=b.me||{}
  const NP={basketball:{back:1.085,front:1.075,f:{y:250,px:230,word:name||'',wy:100,wpx:92}},soccer:{back:1.12,front:1.13,f:{y:260,px:120}},keeper:{back:1.12,front:1.13,f:{y:260,px:120}},football:{back:1.115,front:1.10,f:{y:250,px:300}},baseball:{back:1.13,front:1.12,f:{y:0}},pitcher:{back:1.13,front:1.12,f:{y:0}},hockey:{back:1.08,front:1.1,f:null},goalie:{back:1.08,front:1.1,f:null}}[sport]||{back:1.1,front:1.1,f:null};
  const nt=num===''?null:{tex:numTex(String(num),name,fill,edge,NP.f&&NP.f.y?NP.f:null),back:NP.back,front:NP.front};
  const cloth=(p,a,b=trim,c=third,n)=>{const q=M.clothMat(P[p],st,a,b,c,n);q.userData.main=a;return q};
- const m={skin:M.skinMat(who.t,{maps:FACE.bodyMaps(tn<3),wet,hurt,glove:sport==='baseball'?Y.grip||(dark?col:K):null,band:sport==='basketball'?(Y.band!=null?Y.band||null:j()<.6?W:null):null,bare:sport==='boxing',live}),head:FACE.headMat(who.t,man,{hair:hc,beard,cut:cut==='bald'?.12:cut==='buzz'?1:.9,wet,hurt}),eye:FACE.eyeMat(who.e,{gaze}),lash:FACE.lashMat(),teeth:FACE.teethMat(),shirt:cloth('shirt',col,trim,third,nt)};
+ const m={skin:M.skinMat(who.t,{maps:FACE.bodyMaps(tn<3),wet,hurt,glove:sport==='baseball'?Y.grip||(dark?col:K):null,band:sport==='basketball'?(Y.band!=null?Y.band||null:j()<.6?W:null):null,bare:sport==='boxing',live}),head:FACE.headMat(who.t,man,{hair:hc,beard,cut:cut==='bald'?.12:cut==='buzz'?1:/hair02|short01/.test(cut)?2.4/* (some skulls are wider than this hair: short sides under it, never bare skin) */:.9,wet,hurt}),eye:FACE.eyeMat(who.e,{gaze}),lash:FACE.lashMat(),teeth:FACE.teethMat(),shirt:cloth('shirt',col,trim,third,nt)};
  if(sport==='basketball')Object.assign(m,{pants:cloth('pants',col),sock:cloth('sock',W,col),shoe:M.shoeMat(Y.shoe||W,col,W)});
  else if(sport==='soccer')Object.assign(m,{pants:cloth('pants',lum(trim)>.4?trim:W,col),sock:cloth('sock',col),shoe:M.shoeMat(Y.shoe||(j()<.5?'#e8eef0':'#d6f04a'),K,K)});
  else if(sport==='keeper')Object.assign(m,{pants:cloth('pants',K,col),sock:cloth('sock',col,K),sleeve:cloth('sleeve',col,K),glove:cloth('glove',W,col),shoe:M.shoeMat('#23262b',W,K)});

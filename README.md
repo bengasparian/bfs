@@ -67,6 +67,13 @@ the device, so return visits open fast and the site still opens offline.
 To try a change without the data job: `BFS_LOCAL=1 python3 assemble.py` writes `local.html`, the whole page from the
 current sources around the data already in `index.html`.
 
+**3D on the pages.** Every page is words, scores and still pictures first. `web/bfs_ui.js` then adds the depth: the lead story and the page titles
+stand on a small lit stage with the sport's own ball, puck, glove or trophy, cards lean toward the pointer, and scores turn over when they change.
+The object starts as a photograph (`assets3d/ob/*.webp`). On a computer with power to spare `web3d/object.js` puts a real model in its place on the
+one shared canvas; it draws only while something moves, never off the screen, and never under a story or a game. Phones, slow lines, weak
+devices and visitors who ask for less motion keep the photograph. Everything was modelled for BFS in Blender (`research/hero_blender.py`,
+`halls.py`, made small by `ob_compress.mjs`). `tests/ob3d.py` checks all of that and `tests/speed.py` measures what a page costs.
+
 ## BFS Power: the formula and how it was tested (`sports/`, `research/`)
 1. **The BFS rating** (`sports/ratings.py`): a ridge regression of every game's margin on the two teams and a home edge,
    with blowouts capped (cap·tanh(margin/cap)), recent games weighted more (a half-life in days) and last season carried
@@ -183,6 +190,19 @@ of Sports Medicine, 2005). Recorded movements for each sport are in `assets3d/mo
 folds in the cloth from a real cloth simulation in Blender (`research/cloth_blender.py`). No foot or knee is ever under the ground: `S.hover()` on a
 running game says how far every player's lower sole is off it, as `S.clipping()` does for bodies.
 
+**Players.** Fourteen men with photographed skin, eyes, brows, lashes, real hair and moving faces (`faces.js`, art from MakeHuman, packed by
+`research/faces.py`, `skin_maps.py`, `hair_build.py` and `faces_pack.mjs`). The people in the stands are drawn from the same men
+(`research/crowd_bake.py`). Outdoor games are played by day, at dusk or under the lights.
+
+**Smooth on every device.** Rules and physics move in steps of the same size whatever the screen does (`clock.js`), so the same play ends the same way
+at 30 pictures a second or 144; `tests/clock_sim.mjs` proves it. `quality.js` measures each picture and takes the graphics down or up one step at a
+time; it touches only what is drawn, never the game. `built.js` prepares the graphics chip before a game appears, `bones.js` moves skeletons cheaply and
+`far.js` draws men far away with fewer points. A computer that was once too slow for the full look is asked again after two days, then after four.
+
+**Controllers and pausing.** `pad.js` plays every game and walks every page with an Xbox, PlayStation or ordinary controller: button hints, rumble,
+changing the buttons, two controllers, and a pause when one comes unplugged. `pause.js` stops everything, also when you go to another window.
+Whatever a game has planned for a moment later (`S.after`) waits too. A game online cannot wait, so there the pause screen only covers it.
+
 **What there is to play.** Every sport is one game against the computer, at five levels, and a season with your own club (boxing: a career);
 basketball has a one on one too, and every sport can be played online. Beside them are Flappy Dunk, the quiz games and Pick'em.
 There are no points to earn. A sports game ends in a result and adds to a win-loss record at its level; a win brings a training point,
@@ -213,6 +233,10 @@ sorted and centred, records that add up, every win chance between 0 and 1, enoug
 numbers in stories, no NaN anywhere. A file that fails goes back to its last good version, so the site never shows a
 broken number. `python tests/audit.py` recomputes the site's records, margins, streaks, schedules, tables and pick record from the
 finished games and compares.
+`tests/formulas.py` checks the shown numbers against each other and against the raw games, and `tests/stories.py` reads every
+stored story for the mistakes found so far. For the games, `tests/moments.py` plays the awkward moments (the last shot at 0:00, a controller pulled out
+in the middle of a shot, a pause while something is due), `tests/pad.py` plays all of them with a pretend controller, and `tests/bodies.py` watches
+every body. HANDOFF.md lists every check.
 
 ---
 
