@@ -270,7 +270,7 @@ const _dv=new THREE.Vector3(),_tq=new THREE.Quaternion(),_up=new THREE.Vector3(0
 const bones0=m=>{let h=null;m.traverse(n=>{if(!h&&n.isBone&&/Hips$/.test(n.name))h=n});const v=new THREE.Vector3();if(h)h.getWorldPosition(v);return v};
 // each sport's athlete, in his uniform and gear (research/athlete_build.py): the parts are named and dressed below
 const GLB={};const loadGLB=(b='base')=>GLB[b]||(GLB[b]=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(`../assets3d/pro_${b}.glb`,import.meta.url).href).catch(()=>b==='base'?Promise.reject(new Error('no athlete model')):loadGLB('base')));
-export const BUILD={football:'football',basketball:'basketball',soccer:'soccer',keeper:'soccer',hockey:'hockey',goalie:'goalie',baseball:'baseball',pitcher:'baseball'};
+export const BUILD={football:'football',basketball:'basketball',soccer:'soccer',keeper:'soccer',hockey:'hockey',goalie:'goalie',baseball:'baseball',pitcher:'baseball',boxing:'boxing'};
 // which bone each bone points at (a segment's direction runs from the bone to this child)
 const CHILD={Hips:'Spine',Spine:'Spine1',Spine1:'Spine2',Spine2:'Neck',Neck:'Head',Head:'HeadTop_End',
  LeftShoulder:'LeftArm',LeftArm:'LeftForeArm',LeftForeArm:'LeftHand',LeftHand:'LeftHandMiddle1',RightShoulder:'RightArm',RightArm:'RightForeArm',RightForeArm:'RightHand',RightHand:'RightHandMiddle1',
@@ -309,7 +309,7 @@ export async function athlete(kit={}){
  const FING=[];for(const sd of ['Left','Right'])for(const f of ['Thumb','Index','Middle','Ring','Pinky'])for(const k of [1,2,3]){const n=sd+'Hand'+f+k,b=bones[n];if(!b)continue;const L=sd==='Left';
   const ax=f==='Thumb'?new THREE.Vector3(.75,L?.35:-.35,L?-.4:.4).normalize():new THREE.Vector3(0,0,L?-1:1);FING.push({b,sd:L?'L':'R',base:L0[n],ax:ax.applyQuaternion(T0[n].clone().invert()),a:f==='Thumb'?[.25,.5,.5][k-1]:[1.25,1.6,1.1][k-1]*(f==='Index'?.93:f==='Pinky'?1.08:1)})}
  const mixer=new THREE.AnimationMixer(model);const acts={};for(const c of g.animations)acts[c.name]=mixer.clipAction(c);let cur=null;
- const ath={obj,model,bones,dyn:kit.dyn,mixer,parts,T0,pose:{},cur:{},w:0,tw:0,drop:0,tdrop:0,gear:[],lift:kit.lift||0,grip:{L:.22,R:.22},_grip:{L:.22,R:.22},
+ const ath={obj,model,bones,dyn:kit.dyn,live:kit.live,mixer,parts,T0,pose:{},cur:{},w:0,tw:0,drop:0,tdrop:0,gear:[],lift:kit.lift||0,grip:{L:.22,R:.22},_grip:{L:.22,R:.22},
   // play a recorded move. o.at: where in it to start (seconds before its key moment: the release, the contact, the strike), o.rate:
   // speed, o.hold: stay on the last frame, o.root: how much of his travel to keep (0..1), o.fade: seconds to blend in
   move(name,o={}){const m=getMove(name);if(!m){ath.mv=null;return false}if(ath.mv&&ath.mv.w>.5&&!o.cut&&!o.snap)ath.snap(o.fade??.15);if(o.snap)o.cut=true;ath.mv={m,name,skip:o.skip==='arms'?ARMS:o.skip||null,t:(o.at??-m.key/m.fps)+m.key/m.fps,rate:o.rate??1,w:ath.mv?ath.mv.w:0,fade:o.fade??.15,hold:o.hold,root:o.root??1,end:(o.end??1e9)+m.key/m.fps,out:false};if(o.cut||ath._from)ath.mv.w=1;return true},
@@ -494,26 +494,27 @@ function numTex(num,name,fill,edge,front){return canvasTex(1024,512,(c,w,h)=>{c.
 // what each sport wears: main colour, trim, and the parts of the body that show
 export const TONES=[{t:'#5b3a28',f:[1,0,0],h:'#0d0a08',e:'#24140b'},{t:'#7b5038',f:[.8,0,.2],h:'#0f0b09',e:'#2a180d'},{t:'#9a6a4a',f:[.5,.1,.4],h:'#120d0a',e:'#331e10'},{t:'#b98660',f:[.15,.35,.5],h:'#17100b',e:'#3a2413'},{t:'#cf9f7c',f:[0,.1,.9],h:'#24170e',e:'#4a3420'},{t:'#dcb092',f:[0,0,1],h:'#3a2616',e:'#3f5a63'},{t:'#d3a47e',f:[0,.9,.1],h:'#0f0c0b',e:'#2b190e'}];
 export const SKIN=TONES.map(x=>x.t);
-export function kit(sport,col,trim,num='',name='',b={}){const dyn=M.dress(b);const who=TONES[Math.floor(Math.random()*TONES.length)],W='#eef0f2',K='#14161a',st=M.STYLE[sport]||0,P=M.PART,dark=lum(col)<.45,edge=lum(trim)>.4&&dark?trim:(dark?W:K),fill=dark?W:K;
+export function kit(sport,col,trim,num='',name='',b={}){const live={};const dyn=M.dress(b);const who=TONES[b.tone??Math.floor(Math.random()*TONES.length)],W='#eef0f2',K='#14161a',st=M.STYLE[sport]||0,P=M.PART,dark=lum(col)<.45,edge=lum(trim)>.4&&dark?trim:(dark?W:K),fill=dark?W:K;
  const j=Math.random,face=[0,1,2].map(i=>who.f[i]*.8+(j()-.5)*.45);const beard=j()<.35?rand(.6,.95):rand(.12,.4);
  const third={basketball:W,soccer:trim,keeper:W,football:W,baseball:W,pitcher:W,hockey:lum(trim)>.4?K:W,goalie:lum(trim)>.4?K:W}[sport]||W;
  const NP={basketball:{back:1.085,front:1.075,f:{y:250,px:230,word:name||'',wy:100,wpx:92}},soccer:{back:1.12,front:1.13,f:{y:260,px:120}},keeper:{back:1.12,front:1.13,f:{y:260,px:120}},football:{back:1.115,front:1.10,f:{y:250,px:300}},baseball:{back:1.13,front:1.12,f:{y:0}},pitcher:{back:1.13,front:1.12,f:{y:0}},hockey:{back:1.08,front:1.1,f:null},goalie:{back:1.08,front:1.1,f:null}}[sport]||{back:1.1,front:1.1,f:null};
  const nt=num===''?null:{tex:numTex(String(num),name,fill,edge,NP.f&&NP.f.y?NP.f:null),back:NP.back,front:NP.front};
  const cloth=(p,a,b=trim,c=third,n)=>M.clothMat(P[p],st,a,b,c,n);
- const m={skin:M.skinMat(who.t,{hair:who.h,beard,scalp:.9,glove:sport==='baseball'?(dark?col:K):null,band:sport==='basketball'&&j()<.6?W:null}),eye:M.eyeMat(who.e),shirt:cloth('shirt',col,trim,third,nt)};
+ const m={skin:M.skinMat(who.t,{hair:who.h,beard,scalp:.9,glove:sport==='baseball'?(dark?col:K):null,band:sport==='basketball'&&j()<.6?W:null,bare:sport==='boxing',live}),eye:M.eyeMat(who.e),shirt:cloth('shirt',col,trim,third,nt)};
  if(j()<.85)m.hair=M.hairMat(who.h,who.f[0]>.4?{strand:44,clump:34}:{strand:70,clump:12});
  if(sport==='basketball')Object.assign(m,{pants:cloth('pants',col),sock:cloth('sock',W,col),shoe:M.shoeMat(W,col,W)});
  else if(sport==='soccer')Object.assign(m,{pants:cloth('pants',lum(trim)>.4?trim:W,col),sock:cloth('sock',col),shoe:M.shoeMat(j()<.5?'#e8eef0':'#d6f04a',K,K)});
  else if(sport==='keeper')Object.assign(m,{pants:cloth('pants',K,col),sock:cloth('sock',col,K),sleeve:cloth('sleeve',col,K),glove:cloth('glove',W,col),shoe:M.shoeMat('#23262b',W,K)});
  else if(sport==='football')Object.assign(m,{pants:cloth('pants','#c3c8cf',col,W),sock:cloth('sock',col,W),belt:cloth('belt',K),shoe:M.shoeMat(K,W,'#2a2c30'),helmet:M.shellMat(col,trim,W),mask:M.steelMat('#aeb4bb'),strap:M.plainMat(W)});
  else if(sport==='baseball'||sport==='pitcher')Object.assign(m,{pants:cloth('pants','#e3e5e6',col),sock:cloth('sock',col),belt:cloth('belt',K),shoe:M.shoeMat(K,W,'#2a2c30')},sport==='baseball'?{helmet:M.shellMat(col,trim,W,1)}:{cap:cloth('cap',col,col,W,{tex:numTex('BFS','',fill,edge,null),back:0,front:0}),mitt:M.leatherMat('#7a4524','#d9b27c')});
+ else if(sport==='boxing')Object.assign(m,{shirt:null,pants:cloth('pants',col,trim),sock:cloth('sock',W),belt:cloth('belt',col,trim,W,{tex:canvasTex(1024,190,(c,w,h)=>{c.clearRect(0,0,w,h);c.font='800 165px "Barlow Condensed",Impact,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle=trim;c.fillText(String(name||'BFS').toUpperCase().slice(0,12),w/2,h/2+8,w*.96)}),back:0,front:0}),shoe:M.shoeMat(lum(col)<.5?W:K,col,'#2a2c30',true),glove:M.gloveMat(b.glove||'#b3121d',live),cuff:M.cuffMat('#e9e9e6',b.glove||'#b3121d')});
  else if(sport==='hockey')Object.assign(m,{pants:cloth('pants',K,trim),sock:cloth('sock',col),glove:cloth('glove',col,W),shoe:M.shoeMat(K,'#3a3d42','#1a1b1d',true),blade:M.steelMat(),helmet:M.shellMat(col,trim,W,1),visor:M.visorMat()});
  else if(sport==='goalie')Object.assign(m,{pants:cloth('pants',K,trim),sock:cloth('sock',W,col),glove:cloth('glove',col,W),shoe:M.shoeMat(K,'#3a3d42','#1a1b1d',true),blade:M.steelMat(),helmet:M.shellMat(W,col,trim,2),mask:M.steelMat('#cfd4da'),pad:M.padMat('#e9ebec',col),blocker:M.padMat('#e9ebec',col),mitt:M.leatherMat('#2a2320',col)});
  else Object.assign(m,{pants:cloth('pants',K),sock:cloth('sock',W),shoe:M.shoeMat(W,col,W)});
  // nobody has the same face: jaw, cheeks, nose, brow, length and lips each run a little either way
- const r=k=>(j()+j()-1)*k;M.dress(null);return {mats:m,dyn,face:[...face,r(.9),.15+r(.9)-(b.weight||0)*.6,r(.8)+who.f[0]*.25,.15+r(.6),r(.8),r(.7)],mitt:sport==='pitcher'||sport==='goalie',lift:/hockey|goalie/.test(sport)?.047:0}}
+ const r=k=>(j()+j()-1)*k;M.dress(null);return {mats:m,dyn,live,face:[...face,r(.9),.15+r(.9)-(b.weight||0)*.6,r(.8)+who.f[0]*.25,.15+r(.6),r(.8),r(.7)],mitt:sport==='pitcher'||sport==='goalie',lift:/hockey|goalie/.test(sport)?.047:0}}
 // how each sport builds a man: muscle, weight round the middle, neck and shoulders, limbs; a little different for everybody
-const SHAPE={basketball:[.55,0,.35,.05],soccer:[.42,0,.25,0],keeper:[.45,0,.3,.1],football:[.80,.10,.95,.35],hockey:[.6,.12,.6,.2],goalie:[.5,.12,.5,.2],baseball:[.62,.14,.6,.25],pitcher:[.5,.12,.5,.2]};
+const SHAPE={basketball:[.55,0,.35,.05],soccer:[.42,0,.25,0],keeper:[.45,0,.3,.1],football:[.80,.10,.95,.35],hockey:[.6,.12,.6,.2],goalie:[.5,.12,.5,.2],baseball:[.62,.14,.6,.25],pitcher:[.5,.12,.5,.2],boxing:[.85,0,.55,.12]};
 export function shape(sport,o={}){const s=SHAPE[sport]||[.5,0,.5,0],j=k=>(Math.random()-.5)*k;return {muscle:clamp(s[0]+j(.4),0,1.2),weight:clamp(s[1]+j(.16),0,1.2),neck:clamp(s[2]+j(.3),0,1.3),limb:clamp(s[3]+j(.2),0,1),...o}}
 const MOVES={baseball:['baseball'],pitcher:['baseball'],basketball:['basketball'],football:['football'],football_far:['football'],soccer:['soccer'],keeper:['soccer'],hockey:['floor'],boxing:['boxing','floor']};
 // a left-handed fielder wears it on his right: the same mitt, reflected, and hung on the other hand

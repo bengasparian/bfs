@@ -29,7 +29,7 @@ def target(p):
 V0,VT,G=obj(MD+'3dobjs/base.obj')
 # fan and fanf: a man and a woman in street clothes, drawn once into the crowd's picture (research/crowd_bake.py), never shipped
 # each sport's build: how muscular (0 average, 1 most), how heavy (-1 light, 0 average, 1 heavy), and the girth of limbs and trunk
-B={'base':(.45,0,1,1),'basketball':(.45,-.25,.97,.96),'soccer':(.35,-.25,.97,.95),'football':(.95,.35,1.06,1.05),'hockey':(.7,.15,1.03,1.02),'baseball':(.65,.1,1.02,1.01),'goalie':(.6,.1,1.02,1.02),'fan':(.15,.35,1,1),'fanf':(.1,0,1,1)}[SPORT];FEM=SPORT=='fanf';SEX='female' if FEM else 'male';FAN=SPORT in('fan','fanf');GOALIE=SPORT=='goalie';SPORT='hockey' if GOALIE else SPORT
+B={'base':(.45,0,1,1),'basketball':(.45,-.25,.97,.96),'soccer':(.35,-.25,.97,.95),'football':(.95,.35,1.06,1.05),'hockey':(.7,.15,1.03,1.02),'baseball':(.65,.1,1.02,1.01),'goalie':(.6,.1,1.02,1.02),'boxing':(.86,-.12,1.02,1.0),'fan':(.15,.35,1,1),'fanf':(.1,0,1,1)}[SPORT];FEM=SPORT=='fanf';SEX='female' if FEM else 'male';FAN=SPORT in('fan','fanf');GOALIE=SPORT=='goalie';SPORT='hockey' if GOALIE else SPORT
 mus,wt,limb,trunk=B
 def mix(pat):
     out=0
@@ -126,7 +126,7 @@ for b,L_ in Wj.items():
     for k in range(len(morph)): np.add.at(mo[k],ix,w[:,None]*(morph[k][ix]@M.T))
 ok=tot>1e-6;pos[ok]/=tot[ok,None];W[ok]/=tot[ok,None]
 hd_=(W[:,JI['Head']]>.9)&(pos[:,1]>1.56);moc=[]
-for k in range(len(morph)): mo[k][ok]/=tot[ok,None];moc.append(mo[k][hd_].mean(0));mo[k]-=moc[k];mo[k]*=(1 if SPORT in('basketball','soccer','base') else np.clip((1.715-pos[:,1:2])/.04,0,1)*np.clip((pos[:,2:3]+.03)/.05,0,1))*np.clip((pos[:,1:2]-1.50)/.06,0,1)*np.clip(W[:,[JI['Head']]]*1.5,0,1)      # only the face varies: the body has to fit its clothes
+for k in range(len(morph)): mo[k][ok]/=tot[ok,None];moc.append(mo[k][hd_].mean(0));mo[k]-=moc[k];mo[k]*=(1 if SPORT in('basketball','soccer','base','boxing') else np.clip((1.715-pos[:,1:2])/.04,0,1)*np.clip((pos[:,2:3]+.03)/.05,0,1))*np.clip((pos[:,1:2]-1.50)/.06,0,1)*np.clip(W[:,[JI['Head']]]*1.5,0,1)      # only the face varies: the body has to fit its clothes
 eyes=[sorted({i for f in G['helper-%s-eye'%s] for i,_ in f}) for s in 'lr']
 a,o,M=X_['H']
 for ix in eyes: pos[ix]=(src[ix]-a)@M.T+o;W[ix]=0;W[ix,JI['Head']]=1;[mo[k].__setitem__(ix,morph[k][ix]@M.T-moc[k]) for k in range(len(morph))]
@@ -274,7 +274,7 @@ def legs(name,hem,topy,loose,hang,amp,gap=0,tight=0,pad=None,merge=True,own=True
     cover|=(y<topy-.03)&(y>hem+.035)&(arm<.3)&(ax<.32)
 def W_side(M):
     l=M.W[:,[JI['LeftUpLeg'],JI['LeftLeg'],JI['LeftFoot']]].sum(1);r=M.W[:,[JI['RightUpLeg'],JI['RightLeg'],JI['RightFoot']]].sum(1);return np.where(np.abs(l-r)<1e-6,M.p[:,0]>0,l>r)
-shoe_top={'hockey':.205,'basketball':.135,'football':.125}.get(SPORT,.098)
+shoe_top={'boxing':.215,'hockey':.205,'basketball':.135,'football':.125}.get(SPORT,.098)
 def sock(top,off,shin=0,knee=None):
     M=region((y<top+.08)&(y>.03)&(legw>.5));N=normals(M.p,M.F);f=np.clip(N[:,2],0,1);b=np.exp(-((M.p[:,1]-(top-.16))/.13)**2);M.p+=N*(off+shin*f*b)[:,None];M.smooth(2 if shin>.02 else 0)
     M=M.cut(top-M.p[:,1],[0,-1,0]);M=M.cut(M.p[:,1]-(shoe_top-.022),[0,1,0]);parts['sock']=M.rim(.004);cover[(y<top-.012)&(legw>.5)]=1
@@ -287,6 +287,8 @@ elif SPORT=='football':
     shirt(1.020,.345,.005,1.505,.040,sl=.010,tuck=True,pads=True,hang=.90,amp=.003);legs('pants',.430,1.060,.0065,0,lambda p:.0012+0*p[:,1],tight=.005,pad=pads);belt(1.026,1.062);sock(.45,.0025)
 elif SPORT=='hockey':
     legs('pants',.545,1.040,.034,.99,lambda p:.004+.002*np.clip((.8-p[:,1])/.2,0,1),gap=.008);shirt(.900,.690,.018,1.510,.030,sl=.022,pads=True,hang=.98,amp=.0055);sock(.60,.012,.026)
+elif SPORT=='boxing':      # bare chest; loose satin trunks to the knee with a wide band, high laced boots, a rim of sock
+    legs('pants',.575,1.085,.020,.995,lambda p:.006+.010*np.clip((.88-p[:,1])/.25,0,1),gap=.004);belt(1.012,1.086);sock(.262,.004)
 elif FAN: legs('pants',.070,1.02,.010,.93,lambda p:.004+0*p[:,1],gap=.002);shirt(.93,.375,.006,1.50,.030,sl=.012,hang=.95,amp=.004);sock(.12,.003)
 else: legs('pants',.60,1.050,.010,.97,lambda p:.004+0*p[:,1],gap=.006);shirt(.930,.375,.007,1.505,.030,sl=.014,hang=.95,amp=.004);sock(.30,.004)
 # ------------------------------------------------------------------ shoes: a last, an upper with a tongue and collar, a sole cut flat on the ground
@@ -312,6 +314,7 @@ def shoes():
 shoes()
 if SPORT=='hockey':      # hockey gloves: thick padded fingers and a flared cuff
     M=region((ax>.64)&(arm>.5));N=normals(M.p,M.F);c=np.clip((.80-np.abs(M.p[:,0]))/.10,0,1);M.p+=N*(.010+.016*c+.008*np.clip(N[:,1],0,1))[:,None];M.smooth(4);M=M.split();M=M.cut(np.abs(M.p[:,0])-.660);parts['glove']=M.rim(.01);cover[(ax>.70)&(arm>.5)]=1
+if SPORT=='boxing': cover[(ax>.715)&(arm>.5)]=1      # his fists are inside the gloves
 # ------------------------------------------------------------------ gear, sculpted to fit him: helmets, masks, caps, mitts, pads, skates
 def solid(f,lo,hi,h=.004,sm=2):      # the surface where f(points) = 0
     ax_=[np.arange(a,b+h,h) for a,b in zip(lo,hi)];Q=np.stack(np.meshgrid(*ax_,indexing='ij'),-1).reshape(-1,3);v,F,_,_=marching_cubes(f(Q).reshape(*map(len,ax_)),0,spacing=(h,)*3);v+=np.array(lo);M=Mesh(v,F,np.zeros((len(v),1)))
@@ -372,6 +375,18 @@ elif SPORT=='soccer':      # the goalkeeper's long sleeves and gloves (only he w
     for X in (1,-1): pass
     M=M.cut(np.abs(M.p[:,0])-.33);M=M.cut(.752-np.abs(M.p[:,0]));parts['sleeve']=M.rim(.004)
     M=region((ax>.69)&(arm>.5));N=normals(M.p,M.F);w=np.abs(M.p[:,0]);M.p+=N*(.0085+.004*np.clip((w-.85)/.04,0,1)+.004*np.clip((.775-w)/.03,0,1))[:,None];M.smooth(3);M=M.cut(np.abs(M.p[:,0])-.722);parts['glove']=M.rim(.006)
+elif SPORT=='boxing':      # gloves: a fat curved mitt over the closed fist, the thumb laid along it, a long cuff over the wrist
+    G_=[];C_=[]
+    for s_,X in (('Left',1),('Right',-1)):
+        H_=P[s_+'Hand']
+        def f(P_):
+            q=(P_-H_)*[X,1,1];d=ell(q-[.098,.004,-.004],np.array([.086,.060,.064]));d=smin(d,ell(q-[.128,-.026,-.004],np.array([.058,.052,.060])),.035);d=smin(d,rcone(q,(.030,.0,0),(.075,0,0),.043,.052),.03)
+            t=rcone(q,(.045,-.012,.048),(.128,-.034,.062),.026,.025);return smin(d,t,.007)
+        G_.append(rigid(solid(f,H_+[X*.09-.125,-.115,-.10],H_+[X*.09+.125,.09,.12],.0045),s_+'Hand'))
+        def c(P_):
+            q=(P_-H_)*[X,1,1];r=np.hypot(q[:,1],q[:,2]*.96);R_=.041+.007*np.clip((-q[:,0]-.02)/.08,0,1);return smax(smax(r-R_,-(q[:,0]+.105),.006),q[:,0]-.036,.006)
+        m_=solid(c,H_+[-X*.035-.09,-.07,-.07],H_+[-X*.035+.09,.07,.07],.0045);k=np.clip((-(m_.p[:,0]-H_[0])*X-.015)/.05,0,1);m_.W=np.zeros((len(m_.p),len(names)));m_.W[:,JI[s_+'Hand']]=1-k;m_.W[:,JI[s_+'ForeArm']]=k;C_.append(m_)
+    parts['glove']=join(G_);parts['cuff']=join(C_)
 elif SPORT=='hockey':
     L_=[]
     for s_,X in (('Left',1),('Right',-1)):
@@ -416,7 +431,7 @@ elif SPORT=='hockey':
 # ------------------------------------------------------------------ hair: a few thin shells over the scalp (short, faded hair)
 if FEM:
     parts['hair']=rigid(solid(lambda P_:smax(smin(ell(P_-[0,1.700,.000],np.array([.094,.108,.122])),rcone(P_,(0,1.66,-.055),(0,1.44,-.075),.080,.060,(1.15,1,.8)),.04),-ell(P_-[0,1.635,.125],np.array([.066,.092,.10])),.015)+.004*np.sin(P_[:,0]*160)*np.sin(P_[:,1]*22+1),(-.13,1.34,-.17),(.13,1.83,.15),.006),'Head')
-if SPORT in('basketball','soccer','base','fan'):
+if SPORT in('basketball','soccer','base','fan','boxing'):
     ec=(eyeC[0]+eyeC[1])/2;dz=pos[:,2]-ec[2];dy=pos[:,1]-ec[1]
     hl=np.where(dz>-.06,.066+.02*np.clip(ax/.06-.4,0,1)*-1.2,np.where(dz>-.105,.012+(dz+.06)*0,-.035+0*dz));hair=(headw>.6)&(dy>-.09)
     M0=region(hair);d=M0.p-[0,ec[1],ec[2]]

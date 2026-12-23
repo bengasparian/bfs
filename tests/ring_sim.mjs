@@ -1,0 +1,17 @@
+// Whole fights with no graphics: U=none|beginner|decent|good node tests/ring_sim.mjs [fights a level]
+import * as R from '../web3d/ring.js';
+const N=+process.argv[2]||60,U=process.env.U||'none',rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296};
+// how a person plays it: rt: seconds before he reacts, ok: how often he reacts right, br: how much he minds his breath
+const MAN={beginner:{rt:.34,ok:.25,pace:.55,br:.15,combo:.25,rise:.62},decent:{rt:.25,ok:.50,pace:.42,br:.30,combo:.6,rise:.8},good:{rt:.19,ok:.72,pace:.36,br:.38,combo:.9,rise:.93}}[U];
+const hum=(G,m,r,s)=>{const f=G.F[0],o=G.F[1],d=Math.hypot(f.x-o.x,f.z-o.z);s.w=(s.w||0)-1/60;s.g=(s.g||0)-1/60;
+ if(f.down>0){s.u=(s.u||0)+1/60;if(s.u>.75){s.u=0;R.rise(G,f,r()<m.rise-.06*f.kd)}return {x:0,z:0}}
+ if(o.act&&o.act.t<Math.min(9,o.act.at)&&s.id!==o.act.id&&o.act.t>m.rt-.07*(U==='good')){s.id=o.act.id;if(r()<m.ok&&d<o.act.p.r1+.1){if(r()<.5&&!o.act.p.bd&&R.slip(G,f,o.act.p.path==='r'?'d':r()<.5?'l':'r'))s.c=.2;else{R.guard(f,true);s.g=.35}}}
+ if(s.g<=0)R.guard(f,!f.act&&s.w>.12&&r()<m.ok*.9);if(s.c>0){s.c-=1/60;if(s.c<=0&&r()<m.ok){R.throwIt(G,f,d>.95?'cross':'hook');s.w=.3}}
+ if(s.w<=0&&f.sta>m.br&&d<1.1&&!f.act){const k=d>.95?(r()<.6?'jab':'cross'):['hook','upper','bodyl','bodyr','cross'][Math.floor(r()*5)];R.throwIt(G,f,k);if(r()<m.combo)s.n=R.PUNCH[k].h==='L'?(d>.9?'cross':'bodyr'):'hook';s.w=m.pace*(.5+r())}
+ else if(s.n&&f.act&&f.act.hit){R.throwIt(G,f,s.n);s.n=null}
+ const want=f.sta<m.br||f.dz>1?1.55:.98,e=Math.max(-1,Math.min(1,(d-want)*4));return {x:Math.sin(f.f)*e+Math.cos(f.f)*.35,z:Math.cos(f.f)*e-Math.sin(f.f)*.35}};
+const wins=[];for(let lv=1;lv<=5;lv++){const D=[0,.25,.5,.75,1][lv-1];let w=0,dr=0,ko=0,koL=0,S=[0,0,0,0,0,0],kd=[0,0],T=0,bad=0,blk=0,sl=0,bd=0,st=0,vmax=0,rnds=0;for(let i=0;i<N;i++){const r=rng(i*7919+lv*101+5),G=R.bout({D,rnd:r,style:R.STYLES[i%4],auto:{D:.5,S:R.STYLES[(i>>2)%4]}}),s={};let k=0;for(;k<60*420&&!G.over;k++){const inp=MAN&&(G.phase==='fight'||G.phase==='count')?hum(G,MAN,r,s):MAN?{x:0,z:0}:null;R.step(G,1/60,inp);
+   for(const e of G.ev){if(e[0]==='hit'){if(e[3].k==='block')blk++;if(e[3].why==='slip')sl++}}G.ev.length=0;for(const f of G.F){vmax=Math.max(vmax,Math.hypot(f.vx,f.vz));for(const q of ['x','z','sta','head','body','hx','hy','hz','f'])if(!Number.isFinite(f[q])||(q==='x'||q==='z')&&Math.abs(f[q])>2.73)bad++;if(f.sta<0||f.sta>1.001||f.head<0||f.head>1)bad++}if(Math.hypot(G.F[0].x-G.F[1].x,G.F[0].z-G.F[1].z)<.55&&G.phase==='fight')bad++}
+  if(!G.over){console.log('BAD never ended',G.phase,G.rn,G.clock);continue}const O=G.over;if(O.w===0)w++;if(O.w<0)dr++;if(/KO/.test(O.how)){O.w===0?ko++:koL++}G.F.forEach((f,q)=>{S[q]+=f.st.t;S[2+q]+=f.st.l;kd[q]+=f.kd});T+=G.t;rnds+=O.rn;bd+=G.F[0].st.b+G.F[1].st.b;st+=G.F[0].sta}
+ wins.push(Math.round(100*w/N)+'%');console.log(`${U.padEnd(8)} level ${lv} punches a round ${(S[0]/rnds).toFixed(0)}-${(S[1]/rnds).toFixed(0)}, landed ${(100*S[2]/S[0]).toFixed(0)}%-${(100*S[3]/S[1]).toFixed(0)}%, body ${(bd/N).toFixed(1)}, blocked ${(blk/N).toFixed(0)}, slipped ${(sl/N).toFixed(0)}, down ${(kd[0]/N).toFixed(2)}-${(kd[1]/N).toFixed(2)}, KO won ${Math.round(100*ko/N)}% lost ${Math.round(100*koL/N)}%, draws ${dr}, breath left ${(st/N).toFixed(2)}, ${(T/N).toFixed(0)} s${bad?`  BAD ${bad}`:''}`)}
+console.log(U.padEnd(8),'wins',wins.join('  '));

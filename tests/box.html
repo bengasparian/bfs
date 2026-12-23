@@ -1,0 +1,7 @@
+<!doctype html><html><head><meta charset="utf-8"><script type="importmap">{"imports":{"three":"../vendor/three/build/three.module.min.js"}}</script><link rel="stylesheet" href="../web/bfs.css"></head><body style="margin:0;background:#000"><div id="st" style="position:fixed;inset:0"></div><script type="module">
+// two boxers in an empty room, for looking at the model and the recorded punches: ?m=jab&t=0
+import {THREE,stage,player,setPose} from '../web3d/core.js';
+const q=new URLSearchParams(location.search),S=await stage(document.getElementById('st'),{env:'arena',envI:.6,bg:'#1a1d26',fov:32});S.scene.add(new THREE.HemisphereLight('#c9dcff','#3a2c24',.7));const k=new THREE.DirectionalLight('#fff',2.4);k.position.set(3,6,4);k.castShadow=true;S.scene.add(k);const f=new THREE.Mesh(new THREE.PlaneGeometry(20,20),new THREE.MeshStandardMaterial({color:'#5a6472'}));f.rotation.x=-Math.PI/2;f.receiveShadow=true;S.scene.add(f);
+const T=q.get('tones')?q.get('tones').split(',').map(Number):[1,4];window.A=[];for(let i=0;i<2;i++){const a=await player('boxing',i?'#b91c1c':'#1d4ed8',i?'#111827':'#facc15','',i?'RED':'BFS',undefined,{tone:T[i],glove:i?'#b3121d':'#1e3a8a'});a.obj.position.x=i?.62:-.62;S.scene.add(a.obj);A.push(a);a.play('idle')}
+S.camera.position.set(0,1.25,4.6);S.camera.lookAt(0,.95,0);S.onFrame=dt=>{A.forEach(a=>a.update(dt))};window.S=S;window.THREE=THREE;window.setPose=setPose;window.ready=1;
+</script></body></html>
