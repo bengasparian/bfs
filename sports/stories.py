@@ -225,8 +225,9 @@ def power_story(sport, D):
         blocks.append({"p": pick(sid + "z", "This late in the season the ratings rest on a big sample, so moves now mean more than they did in the first weeks.", "With most of the season played, these numbers are about as settled as they get.")})
     acc = D.get("acc", {}).get("all", {})
     if acc.get("n"):
-        blocks.append({"p": f"BFS has picked {acc['right']} of {acc['n']} {LEAGUE[sport]} games right this season ({acc['pct']}%), each pick made "
-                            f"before the game from earlier results only."})
+        blocks.append({"p": f"BFS has picked {acc['right']} of {acc['n']} {LEAGUE[sport]} games right this season ({acc['pct']}%), going back over "
+                            f"the season with today's formula and, for each game, only the results from before it"
+                            + (" and the betting line." if sport in ("nfl", "ncaaf") else ".")})
     return story(sid, sport, "power", title, f"The season is over. The final top {len(top)} by BFS Power." if over else f"The top {len(top)} by BFS Power, who moved this week, and what moved them.",
                  blocks, team=t1, teams=top[:5], **({"since": last_day(D)} if over else {}))
 
@@ -458,6 +459,7 @@ def _how_it_happened(sport, D, BX, g, w, l):
 MEND = [   # sentences older stories were published with that were wrong or said nothing (found reading every kind of story on December 23, 2026)
     (("news",), None, r" He hasn't missed a game this season\.", ""),
     (("calib",), None, r"(is (?:2\.[6-9]|[3-9]\.\d) standard errors [^;]+); with (\d+) games that can still be chance\.", r"\1. With \2 games, chance alone almost never misses by that much."),
+    (("calib",), None, r"^\*\*Verdict: mostly right, with one band off\.\*\*(?= The \S+ band is (?:2\.[6-9]|[3-9]\.\d) standard)", "**Verdict: off in at least one place.**"),
     (("quad",), "nhl", r"^Shootout specialists: ", "All offense: "),
     (("close",), "nhl", r"a bounce, a call or a missed kick decides them", "a bounce, a call or an empty-net scramble decides them"),
     (("close",), "nba", r"a bounce, a call or a missed kick decides them", "a bounce, a call or a shot at the buzzer decides them"),
@@ -468,7 +470,24 @@ MEND = [   # sentences older stories were published with that were wrong or said
 ]
 
 
+# the line under the headline, and paragraphs about a team on the unlucky side
+def _side(s):
+    if s["kind"] == "turn" and isinstance(s.get("dek"), str): s["dek"] = re.sub(r"^[-+\u2212](\d+(?:\.\d+)?) (\w+) a game (better|worse) since", r"\1 \2 a game \3 since", s["dek"])
+    if s["kind"] == "close":
+        for x in s["blocks"]:
+            if not (isinstance(x, dict) and isinstance(x.get("p"), str)): continue
+            m = re.match(r"They have \*\*([-+\u2212])(\d+\.\d) wins?\*\* against model 2's expectation\.", x["p"])
+            if m: x["p"] = f"That leaves them **{m[2]} win{'' if m[2] == '1.0' else 's'} {'ahead of' if m[1] == '+' else 'behind'}** what model 2 expects." + x["p"][m.end():]; s["_low"] = m[1] != "+"
+        if s.pop("_low", False):
+            for x in s["blocks"]:
+                if isinstance(x, dict) and isinstance(x.get("p"), str): x["p"] = x["p"].replace("so a lucky team's close-game record", "so an unlucky team's close-game record")
+    if s["kind"] == "upset":      # the chance said twice, a point apart: 27% in one line, 26 times in 100 in the next
+        for x in s["blocks"]:
+            if isinstance(x, dict) and isinstance(x.get("p"), str): x["p"] = re.sub(r"A (\d+)% underdog should win about \d+ times in 100 tries", r"A \1% underdog should win about \1 times in 100 tries", x["p"])
+
+
 def mend(s):
+    _side(s)
     for kinds, sport, a, b in MEND:
         if s["kind"] not in kinds or sport not in (None, s["sport"]): continue
         for x in s["blocks"]:

@@ -96,14 +96,28 @@ def nfl_names(meta):
         m["ab"] = {"LA": "LAR", "WAS": "WSH"}.get(i, i)
 
 
-def behind(rec, own, fresh):
-    """the league's standings page can run a few hours behind the final scores (LSU stood at 12-0 there after its 13th win): true when it is
-    missing exactly the games finished in the last day, no more than that, so BFS's own count is the right one"""
+def behind(rec, own, before, odd=False):
+    """college: the league's standings page can run a few hours behind the final scores (LSU stood at 12-0 there after its 13th win). True
+    when the page's record is exactly BFS's own count without the last day's games. `odd`: this team's record already differed from its games
+    before (a vacated win, a game listed twice), so there the league is right and BFS's count is not."""
     try: a = [int(v) for v in rec.split("-")]
     except (ValueError, AttributeError): return False
-    if len(a) < 2: return False
-    a += [0] * (3 - len(a)); gap = [y - x for x, y in zip(a, own)]
-    return min(gap) >= 0 and 0 < sum(gap) <= fresh
+    if len(a) < 2 or odd: return False
+    a = tuple(a + [0] * (3 - len(a)))
+    return a == tuple(before) and a != tuple(own)
+
+
+def odd_records(prev, season):
+    """the teams whose record in the last saved file was not simply a day late: even without that file's last day of games the count was higher"""
+    out = set()
+    if not prev or prev.get("season") != season: return out
+    n = {}
+    for g in prev["games"]:
+        if g[1] < prev["asof"] - 1 and g[4] is not None:
+            for t in (g[2], g[3]): n[t] = n.get(t, 0) + 1
+    for t, m in prev["teams"].items():
+        if m.get("gp", 0) < n.get(t, 0): out.add(t)
+    return out
 
 
 def record(gs, team, sport):
@@ -391,6 +405,8 @@ def build(sport):
         if "xs" in cs: keep &= ~cs["xs"].fillna(False).astype(bool)
         cr = cs[keep]
     else: cr = cs
+    try: odd = odd_records(json.load(open(os.path.join(OUT, f"{sport}.json"), encoding="utf-8")), season)
+    except (OSError, ValueError, KeyError): odd = set()
     for t in ranked:
         m = meta.get(t, {}); rc = record(cr, t, sport)
         opp = list(cs.loc[cs.home == t, "away"]) + list(cs.loc[cs.away == t, "home"])
@@ -399,7 +415,9 @@ def build(sport):
         if rc["gp"] and rc["pf"] is not None and rc["pf"] + rc["pa"] > 0:
             pyth = rc["pf"] ** pyx / (rc["pf"] ** pyx + rc["pa"] ** pyx)
         s_ = st.get(t, {})
-        if sport != "nhl" and behind(s_.get("rec"), (rc["w"], rc["l"], rc["t"]), int((((cs.home == t) | (cs.away == t)) & (cs.t > asof - 1)).sum())): s_ = {**s_, "rec": rc["rec"]}
+        if sport in ("ncaam", "ncaaf"):      # only here: the pro leagues' pages leave out the in-season cup finals on purpose
+            rb = record(cr[cr.t < asof - 1], t, sport)
+            if behind(s_.get("rec"), (rc["w"], rc["l"], rc["t"]), (rb["w"], rb["l"], rb["t"]), t in odd): s_ = {**s_, "rec": rc["rec"]}
         # the league's own standings record wins when the schedule feed disagrees (a suspended game listed twice, an exhibition)
         w_, l_, t_, gp_ = rc["w"], rc["l"], rc["t"], rc["gp"]
         try:

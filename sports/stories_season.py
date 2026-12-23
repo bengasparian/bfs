@@ -129,7 +129,7 @@ def _lead_says(stat, gap, top):
     n = {1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five"}.get(gap, str(gap))
     if "shutout" in stat: return f"{n} shutout{'s' if gap > 1 else ''} is a real lead, because nobody gets more than one a night."
     if gap <= 1: return "One is nothing: a single good night ties it."
-    if gap >= .25 * top: return f"A lead of {gap} on a total of {top} is a big one, with a lot of games still to play."
+    if gap >= .25 * top: return f"A lead of {gap} on a total of {top} is a big one."
     if gap <= 3: return f"{n} is a lead one big night can wipe out."
     return f"{n} is a lead that takes a hot week or two to close."
 
@@ -156,13 +156,14 @@ def race(sport, LD, story, NOW, D=None, PR=None):
     try:
         if tie: raise ValueError
         gap = float(a["v"]) - float(b["v"]); rel = gap / max(1e-9, abs(float(b["v"])))
-        if float(b["v"]) < 20 and float(a["v"]) == int(float(a["v"])):   # small counts: say how many, not a percentage
+        if float(b["v"]) < 20 and float(a["v"]) == int(float(a["v"])) and float(b["v"]) == int(float(b["v"])):   # small counts: say how many, not a percentage
             g_ = int(round(gap)); lede += " " + _lead_says(c["n"].lower(), g_, int(float(a["v"]))); raise ValueError
         lede += " " + (f"That's a gap of {abs(rel) * 100:.0f}%, a big one." if rel > .20 else
                        f"That's close enough that one good day could flip it." if rel < .04 else f"That's a gap of {abs(rel) * 100:.0f}%: a real lead, but one that can go.")
     except Exception: pass
     blocks = [{"p": lede},
-              {"p": f"Behind them: " + "; ".join(f"**{r['n']}** ({r['tm']}) {r['dv']}" for r in R[2:6]) + "."},
+              {"p": ((lambda E: f"Level with {b['n']}: " + "; ".join(f"**{r['n']}** ({r['tm']})" for r in E) + ". ")([r for r in R[2:6] if r["dv"] == b["dv"]]) if cc["dv"] == b["dv"] else "")
+                    + (lambda E: "Behind them: " + "; ".join(f"**{r['n']}** ({r['tm']}) {r['dv']}" for r in E) + "." if E else "")([r for r in R[2:6] if r["dv"] != b["dv"]])},
               {"chart": {"type": "bars", "title": f"{c['n']}, {LD.get('season', '')}", "y": c.get("ab") or c["n"], "of": "player",
                          "bars": [{"x": surname(r["n"]), "v": round(float(r["v"]), 3), "hi": i == 0, "tip": f"{r['n']} ({r['tm']}) {r['dv']}"} for i, r in enumerate(R)],
                          "note": "The league's own leaderboard (only players who qualify)."}}]

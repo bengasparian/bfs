@@ -83,9 +83,9 @@ def elo_at(H, t_cut, season_start, revert):
 
 
 def bend(z, b):
-    """college basketball: middling favorites win a little less often than the formula says and big ones a little more, in every
-    season since 2022 (research/bt_bend.py, fitted there on 2022-2026 and tested on 2027). b = [k1, k3, top]: z -> k1 z + k3 z^3,
-    and past `top` (a 95% favorite, where the past seasons run out of games) the same shift is kept."""
+    """college basketball: favorites up to 80% have won less often than the formula says, taking 2022-2026 together (research/bt_bend.py,
+    which also says how strong the evidence is). b = [k1, k3, top]: z -> k1 z + k3 z^3; past `top` (a 95% favorite) the shift stops growing,
+    a limit set by hand to be careful."""
     if not b: return z
     k1, k3, top = b; x = max(-top, min(top, z))
     return z + (k1 - 1) * x + k3 * x ** 3

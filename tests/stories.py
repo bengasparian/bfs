@@ -21,6 +21,16 @@ ok('conference names',E.conf_('Southeastern')=='the SEC' and E.conf_('Conference
 pv=lambda t:{'kind':'preview','blocks':[{'p':f'**A** at **B**, Monday, {t} on ESPN.'}]};at=lambda *a:datetime.datetime(*a,tzinfo=datetime.timezone.utc)
 ok('played last night',S.played(pv('December 21, 10:00 PM ET'),at(2026,12,22,14)));ok('still being played',not S.played(pv('December 21, 10:00 PM ET'),at(2026,12,22,5)));ok('tomorrow',not S.played(pv('December 23, 7:00 PM ET'),at(2026,12,22,14)))
 ok('next year',not S.played(pv('January 2, 1:00 PM ET'),at(2026,12,30,14)));ok('last year',S.played(pv('December 31, 1:00 PM ET'),at(2027,1,2,14)))
+# the claims an outside reader caught on December 23, 2026
+ok('a big lead says nothing about the calendar','to play' not in SE._lead_says('sacks',4,13))
+mk=lambda k,p,dek='':{'kind':k,'sport':'nhl','dek':dek,'blocks':[{'p':p}]}
+s=mk('turn','x','-2.7 goals a game worse since Nov 12');S.mend(s);ok('worse is not minus',s['dek']=='2.7 goals a game worse since Nov 12',s['dek'])
+s=mk('close',"They have **-4.0 wins** against model 2's expectation. x");s['blocks'].append({'p':"luck has no memory, so a lucky team's close-game record drifts"});S.mend(s);ok('an unlucky team is called unlucky','4.0 wins behind' in s['blocks'][0]['p'] and 'an unlucky team' in s['blocks'][1]['p'],s['blocks'])
+s=mk('upset','A 27% underdog should win about 26 times in 100 tries, so');S.mend(s);ok('27% is 27 in 100','27 times' in s['blocks'][0]['p'])
+def soc(pt=.5,p1=0,off=0,de=0,pH=.5,pA=.25):
+    T={k:{'n':k,'s':k,'rk':i+1,'P':0,'off':off,'def':de,'p1':p1,'ptop':pt,'prel':0,'xpts':60} for i,k in enumerate('AB')};D={'sport':'epl','teams':T,'rules':{'top':4,'rel':3},'games':[]}
+    return ' '.join(b['p'] for b in SO.preview_body(D,{'pH':pH,'pD':1-pH-pA,'pA':pA},'A','B') if 'p' in b)
+ok('97% to finish in the top four is not short of it','short of' not in soc(pt=.974) and 'all but sure' in soc(pt=.974),soc(pt=.974));ok('a bad team is called below average','below average at both ends' in soc(off=-.3,de=-.63),soc(off=-.3,de=-.63));ok('an even match has no off day','off day' not in soc(pH=.37,pA=.34),soc(pH=.37,pA=.34))
 # soccer previews say more than the odds, and never the same empty line
 for lg in ('epl','laliga','bund','seriea','ligue1'):
     f=f'data/{lg}.json'

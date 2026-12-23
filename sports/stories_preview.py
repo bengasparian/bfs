@@ -256,6 +256,8 @@ def preview(sport, D, story, BX=None, four=None, F=None, ADV=None):
     if len(X_) >= 15: x += f" BFS has rated {len(X_)} underdogs within five points of that this season, and {sum(X_)} of them won ({pc(np.mean(X_))})."
     if path: x += f" For {dog.name}, the likeliest way there is to {path}."
     B.append({"p": x})
+    if sport == "nfl" and g.get("spread") is not None and not g.get("line"):
+        v = float(g["spread"]); B.append({"p": f"BFS's chance also counts the betting spread ({'even' if not v else f'{H.s if v > 0 else A.s} by {n1(abs(v))}'}), which is why it can differ from what the ratings alone would give."})
     if g.get("line"): B.append({"p": f"The betting line on ESPN: {g['line']}." + (" BFS's chance counts it." if sport == "ncaaf" else " BFS's chance doesn't use it.")})
     title = f"{A.s} {at} {H.s}: " + (lead[1] if lead else pick(sid + "t", "what decides it", "the matchup, broken down", "where the edge is"))
     dek = f"BFS has {fav.name} at {pc(pf)}. Where that number comes from, the matchup that matters most, and what {dog.name} {dog.v('needs', 'need')} to go right."

@@ -621,6 +621,7 @@ def diagnosis_story(sport, D, T, P, per, L, t, ADV, FAN, story, NOW, mode):
     bl.append({"h": "How they got here"})
     bl += season_arc(D, t, sport, tm)
     sp = splits(D, G, sport)
+    if any(g_[7] == 2 and t in (g_[2], g_[3]) for g_ in D["games"]): bl.append({"p": f"One thing about the records below: they count the Cup final, a game the league leaves out of its standings, so they add up to one more than {m['rec']}."})
     bl.append({"p": f"At home they're {sp['home'][0]} ({sg(sp['home'][1])} a game); on the road, {sp['road'][0]} ({sg(sp['road'][1])}). "
                     f"Against teams that are above average in BFS Power they're {sp['good'][0]} ({sg(sp['good'][1])}), and against the rest {sp['bad'][0]} ({sg(sp['bad'][1])}). "
                     + (("The road record is a big part of the problem." if sp["road"][1] < sp["home"][1] - 6 and sp["road"][1] < 0 and sp["road"][2] >= 3 else "")

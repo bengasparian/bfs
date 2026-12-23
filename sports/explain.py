@@ -788,7 +788,7 @@ def talk_range(c, s, D):
     t = the_(s["sport"])
     if s["kind"] in ("sim", "race"):
         a = R[0]; over = [r["k"] for r in R[1:] if r["hi"] >= a["mid"]]
-        return [f"The bars overlap a lot. {cap(t)}{a['k']} are projected for {plain(a['mid'], 0)}, and {len(over)} other team{'s' if len(over) != 1 else ''} could reach that number inside their own 80% range"
+        return [f"{'The bars overlap a lot. ' if len(over) >= max(3, len(R) // 3) else ''}{cap(t)}{a['k']} are projected for {plain(a['mid'], 0)}, and {len(over)} other team{'s' if len(over) != 1 else ''} could reach that number inside their own 80% range"
                 + (f" ({names([t + k for k in over[:4]])}{' among them' if len(over) > 4 else ''})." if over else ".")] if over else [f"No other team's 80% range reaches {t}{poss(a['k'])} middle projection of {plain(a['mid'], 0)}."]
     if s["kind"] == "conf":
         best = max(R, key=lambda r: r["mid"]); deep = min(R, key=lambda r: r["hi"] - r["lo"]); wide = max(R, key=lambda r: r["hi"] - r["lo"])
