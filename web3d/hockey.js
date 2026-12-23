@@ -23,7 +23,7 @@ function ice(){return canvasTex(1024,2400,(c,w,h)=>{const s=w/(2*RW),X=m=>(m+RW)
   c.save();c.translate(X(0),Z(e*GZ));c.scale(1,-e*q);c.fillStyle='rgba(56,132,226,.55)';c.beginPath();c.moveTo(-1.22*s,0);c.lineTo(-1.22*s,1.37*s);c.arc(0,0,1.83*s,Math.PI/2+Math.acos(1.22/1.83)*.6,Math.PI/2-Math.acos(1.22/1.83)*.6,true);c.lineTo(1.22*s,1.37*s);c.lineTo(1.22*s,0);c.fill();c.stroke();c.restore()}
  c.save();c.translate(X(0),Z(0));c.scale(1,q);c.font=`italic 900 ${s*3.1}px "Barlow Condensed",Impact,sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillStyle='rgba(30,58,138,.5)';c.fillText('BFS',0,0);c.restore()},{})}
 export async function start(el,done,hud,cfg){
- const S=await stage(el,{lens:{fall:.55,grade:[.96,1,1.05],con:1.1,sat:1.12},bg:'#04060e',bloom:.3,exposure:.76,fov:36,hfov:34,envI:.6,env:'arena',ground:'#c9d6e2'});const {scene,camera}=S,mir=S.mirror();scene.fog=new THREE.Fog('#04060e',60,130);
+ const S=await stage(el,{game:'hockey',lens:{fall:.55,grade:[.96,1,1.05],con:1.1,sat:1.12},bg:'#04060e',bloom:.3,exposure:.76,fov:36,hfov:34,envI:.6,env:'arena',ground:'#c9d6e2'});const {scene,camera}=S,mir=S.mirror();scene.fog=new THREE.Fog('#04060e',60,130);
  const iceM=floorMat(ice(),'ice',mir);iceM.color.set('#c3ced8');const fl=new THREE.Mesh(new THREE.PlaneGeometry(2*RW,2*RL),iceM);fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;scene.add(fl);mir.hide.push(fl);
  scene.add(new THREE.HemisphereLight('#c9dcff','#1b2433',.55));
  const key=new THREE.DirectionalLight('#ffffff',1.5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-15,right:15,top:17,bottom:-17,near:1,far:60});key.shadow.bias=-.0004;scene.add(key,key.target);

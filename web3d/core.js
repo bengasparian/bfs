@@ -8,6 +8,8 @@ import {quality,choose,guess} from './quality.js';
 import {quick,pose as posing} from './bones.js';
 import {farBody,weld} from './far.js';
 import {built as shaders} from './built.js';
+import * as PAD from './pad.js';
+import {pausing} from './pause.js';
 export {weld};
 import {bodyOf,selfContact,contacts,overlap,ballIn} from './contact.js';
 import {ragdoll,remember,step as fallStep,faults} from './ragdoll.js';
@@ -87,8 +89,8 @@ export async function stage(el,opt={}){
  const camera=new THREE.PerspectiveCamera(opt.fov||50,1,.05,600);const S0={fov:opt.fov||50,hfov:opt.hfov||0};  // hfov: the narrowest side-to-side view, so portrait phones still see the target
  let lens=null,foc=0;const look={...opt.lens};
  if(FULL){lens=new Lens(renderer,scene,camera,guess(renderer.getContext(),low)>=3,opt.bloom??.3);Object.assign(lens.o,look);lens.o.con+=.24}
- const ui=document.createElement('div');ui.className='a3ui';ui.innerHTML=`<div class="a3bug"><b></b><span></span></div><div class="a3call"><b></b><small></small></div><div class="a3tip"></div><button class="a3snd" type="button" aria-label="Sound">${MUTE?'🔇':'🔊'}</button>`;wrap.appendChild(ui);
- const fit=()=>{const w=wrap.clientWidth||el.clientWidth||360,h=wrap.clientHeight||el.clientHeight||640;renderer.setSize(w,h,false);if(lens)lens.setSize(w*pr,h*pr);
+ const ui=document.createElement('div');ui.className='a3ui';ui.innerHTML=`<div class="a3bug"><b></b><span></span></div><div class="a3call"><b></b><small></small></div><div class="a3tip"></div><button class="a3psb" type="button" aria-label="Pause"><i></i><i></i></button>`;wrap.appendChild(ui);
+ const fit=()=>{S._resized=true;const w=wrap.clientWidth||el.clientWidth||360,h=wrap.clientHeight||el.clientHeight||640;renderer.setSize(w,h,false);if(lens)lens.setSize(w*pr,h*pr);
   camera.aspect=w/h;camera.fov=baseFov();camera.updateProjectionMatrix()};
  const baseFov=()=>S0.hfov?Math.max(S0.fov,2*Math.atan(Math.tan(S0.hfov*Math.PI/360)/camera.aspect)*180/Math.PI):S0.fov;
  const ro=new ResizeObserver(fit);ro.observe(wrap);
@@ -107,11 +109,11 @@ export async function stage(el,opt={}){
    ticks.push(P);return P},
   // a different lens: fov top to bottom, and the narrowest side-to-side view
   lens(f,h=0){S0.fov=f;S0.hfov=h;S._fov=null;camera.fov=baseFov();camera.updateProjectionMatrix()},
-  shake(a){shk=Math.max(shk,a)},
+  shake(a){shk=Math.max(shk,a);PAD.rumble(90+a*900,Math.min(1,.3+a*5))},
   // a true reflection for a polished floor at y = 0 (drawn at full quality only): pass what must not appear in it
   mirror(...hide){const m=mirror(S);m.hide=hide;S._mir=m;return m},
   // phone vibration (ignored where unsupported, and when the sound is muted)
-  haptic(p){try{if(!MUTE&&navigator.vibrate)navigator.vibrate(p)}catch(e){}},
+  haptic(p){PAD.rumble([].concat(p).reduce((a,b)=>a+b,0)*1.4,[].concat(p)[0]>30?.7:.35);try{if(!MUTE&&navigator.vibrate)navigator.vibrate(p)}catch(e){}},
   // the instant read on an action, the way 2K grades a release: big, quick, coloured by tier ('perfect'|'good'|'ok'|'bad')
   grade(text,tier='good',sub=''){let g=ui.querySelector('.a3grade');if(!g){g=document.createElement('div');g.className='a3grade';g.innerHTML='<b></b><small></small>';ui.appendChild(g)}
    g.className='a3grade '+tier;void g.offsetWidth;g.classList.add('show');g.querySelector('b').textContent=text;g.querySelector('small').textContent=sub||'';clearTimeout(g._t);g._t=setTimeout(()=>g.classList.remove("show"),1400);
@@ -177,7 +179,7 @@ export async function stage(el,opt={}){
    if(best){cam.position.copy(best.pos);cam.lookAt(best.look);cam.fov=best.fv;cam.updateProjectionMatrix();S._fov=best.fv}else{cam.fov=fov0;cam.updateProjectionMatrix();S._fov=null}S._look=best?best.look:null;return best},
   confetti(p,n=120,cols=['#ff4fd8','#22d3ee','#facc15','#ffffff']){for(let i=0;i<n&&conf.length<600;i++){const m=new THREE.Mesh(cgeo,new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide}));m.material.userData.lamp=1;m.position.copy(p);scene.add(m);
    conf.push({m,v:new THREE.Vector3(rand(-3,3),rand(2,7),rand(-3,3)),r:new THREE.Vector3(rand(-9,9),rand(-9,9),rand(-9,9)),l:rand(1.6,2.6)})}},
-  stop(){if(!S.alive)return;S.alive=false;if(window.__bfs3dCur===S)window.__bfs3dCur=null;ro.disconnect();S._unkey();try{if(lens)lens.dispose();if(S._mir)S._mir.dispose&&S._mir.dispose();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose()});renderer.dispose();renderer.forceContextLoss()}catch(e){}wrap.remove()},
+  stop(){if(!S.alive)return;S.alive=false;S._unpause&&S._unpause();if(window.__bfs3dCur===S)window.__bfs3dCur=null;ro.disconnect();S._unkey();try{if(lens)lens.dispose();if(S._mir)S._mir.dispose&&S._mir.dispose();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose()});renderer.dispose();renderer.forceContextLoss()}catch(e){}wrap.remove()},
   intro(o){return new Promise(res=>{const C=career(o.id);S._first=!C.plays&&!window.__bfs3dAuto;if(window.__bfs3dAuto){res(o.level||1);return}
    const d=document.createElement('div');d.className='a3intro';const start=clamp(C.last||1,1,5);const line=k=>o.ramp?o.ramp[k-1]:'Every level is open. Each one is harder than the last.';
    // the same start screen as the games with ways to play (web3d/modes.js): levels and Play on one side, how to play on the other
@@ -192,7 +194,7 @@ export async function stage(el,opt={}){
   record(id,lv,r){const C=career(id);C.plays++;C.last=lv;const w=Array.isArray(C.wl[lv])?C.wl[lv].map(x=>+x||0):[0,0,0];w[r>0?0:r<0?1:2]++;C.wl[lv]=w;try{localStorage.setItem('bfs3d_'+id,JSON.stringify(C))}catch(e){}return `Your record at ${LEVELS[lv-1]}: ${wlOf(C,lv)}.`},
   // a game with a score of its own (Flappy Dunk)
   best(id,lv,score){const C=career(id),prev=C.best[lv];C.plays++;C.last=lv;if(prev==null||score>prev)C.best[lv]=score;try{localStorage.setItem('bfs3d_'+id,JSON.stringify(C))}catch(e){}return prev==null?` Your first at ${LEVELS[lv-1]}.`:score>prev?` New best at ${LEVELS[lv-1]}. The old one was ${prev}.`:` Your best at ${LEVELS[lv-1]}: ${prev}.`}};
- ui.querySelector('.a3snd').onclick=e=>{e.stopPropagation();MUTE=!MUTE;try{localStorage.setItem('bfs3dmute',MUTE?'1':'0')}catch(x){}e.currentTarget.textContent=MUTE?'🔇':'🔊';if(!MUTE)ac()};
+ ui.querySelector('.a3psb').onclick=e=>{e.stopPropagation();S.pause(true)};S.sound=on=>{MUTE=!on;try{localStorage.setItem('bfs3dmute',MUTE?'1':'0')}catch(x){}if(!MUTE)ac()};
  // input: everything is a press, a drag and a release, in canvas pixels with a time stamp
  let path=[];const P=e=>{const r=renderer.domElement.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top,w:r.width,h:r.height,t:S.t}};
  const cv=renderer.domElement;cv.style.touchAction='none';
@@ -224,7 +226,7 @@ export async function stage(el,opt={}){
    z.addEventListener('pointermove',e=>{if(e.pointerId===id)mv(e)});const end=e=>{if(e.pointerId===id)home()};z.addEventListener('pointerup',end);z.addEventListener('pointercancel',end);z.addEventListener('contextmenu',e=>e.preventDefault());J.home=home}
   J.el.classList.toggle('show',!!show);J.el.classList.toggle('small',!!small);   // small: only the stick itself takes the touch, where the rest of the screen is for dragging and flicking
   if(!show)J.home()};
- S.axis=()=>J.on?{x:J.x,y:J.y}:keyAxis();
+ S.axis=()=>J.on?{x:J.x,y:J.y}:PAD.axis()||keyAxis();
  const fire=(a,on)=>{const A=S[a];if(!A||A.off||ui.querySelector('.a3intro'))return;ac();if(on){A._on=true;A.down&&A.down()}else if(A._on){A._on=false;A.up&&A.up()}};
  const which=c=>S.keys&&S.keys[c]||(c==='Space'||c==='Enter'?'act':c==='ShiftLeft'||c==='ShiftRight'?'act2':null);   // S.keys={KeyJ:'jab'}: more actions of a game's own
  const kd=e=>{if(!S.alive||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test((e.target||{}).tagName||''))return;const go=ui.querySelector('.a3go');
@@ -234,22 +236,23 @@ export async function stage(el,opt={}){
  const ku=e=>{HELD.delete(e.code);const a=which(e.code);if(a&&S[a])fire(a,false)},kb=()=>{HELD.clear();fire('act',false);fire('act2',false);if(S.keys)for(const c in S.keys)fire(S.keys[c],false)};
  addEventListener('keydown',kd);addEventListener('keyup',ku);addEventListener('blur',kb);S._unkey=()=>{removeEventListener('keydown',kd);removeEventListener('keyup',ku);removeEventListener('blur',kb)};
  // S.pads([{a:'act',label:'SHOOT'},...]) puts the thumb buttons up (touch screens only); S.pad('act',{label,off}) changes one
- S.pads=L=>{if(!TOUCH)return;ui.querySelectorAll('.a3pad').forEach(b=>b.remove());ui.classList.add('haspads');for(const q of L){const b=document.createElement('button');b.type='button';b.className='a3pad '+q.a;b.dataset.a=q.a;b.textContent=q.label;const dn=e=>{e.preventDefault();e.stopPropagation();try{b.setPointerCapture(e.pointerId)}catch(x){}b.classList.add('on');S.haptic(8);fire(q.a,true)},up_=e=>{e.preventDefault();b.classList.remove('on');fire(q.a,false)};
+ S._acts={};S.pads=L=>{S._acts={};for(const q of L)S._acts[q.a]={label:q.label};if(!TOUCH)return;ui.querySelectorAll('.a3pad').forEach(b=>b.remove());ui.classList.add('haspads');for(const q of L){const b=document.createElement('button');b.type='button';b.className='a3pad '+q.a;b.dataset.a=q.a;b.textContent=q.label;const dn=e=>{e.preventDefault();e.stopPropagation();try{b.setPointerCapture(e.pointerId)}catch(x){}b.classList.add('on');S.haptic(8);fire(q.a,true)},up_=e=>{e.preventDefault();b.classList.remove('on');fire(q.a,false)};
    b.addEventListener('pointerdown',dn);b.addEventListener('pointerup',up_);b.addEventListener('pointercancel',up_);b.addEventListener('contextmenu',e=>e.preventDefault());ui.appendChild(b)}};
- S.pad=(a,o)=>{const b=ui.querySelector('.a3pad.'+a);if(b){if(o.label)b.textContent=o.label;if(o.off!=null)b.classList.toggle('off',!!o.off)}};
+ S.pad=(a,o)=>{const q=S._acts[a];if(q)Object.assign(q,o);const b=ui.querySelector('.a3pad.'+a);if(b){if(o.label)b.textContent=o.label;if(o.off!=null)b.classList.toggle('off',!!o.off)}};
  // effects
  const cgeo=new THREE.PlaneGeometry(.06,.1),conf=[],ticks=[],late=[];broadcast(S,late);let tsc=1,slowUntil=0,shk=0;
  // what is drawn, step by step (quality.js); nothing here rebuilds a shader
  let shN=1,frames=0;const QY=quality(S,{pipe,low,fix:window.__bfs3dQ,gl:renderer.getContext(),apply:q=>{pr=Math.max(.4,Math.min(window.devicePixelRatio||1,FULL?1.75:low?1.6:1.5)*q.res);renderer.setPixelRatio(pr);HALF=q.cpu>0&&!!S.warm;if(lens)lens.on={ao:q.ao,dof:q.dof,bloom:q.bloom};
   shN=q.sh;S._mirOn=FULL&&!!q.mir;scene.traverse(o=>{const k=o.userData.thin;if(k)o.geometry.instanceCount=Math.round(k*q.crowd)});fit()}});S.q=QY;
-  if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;CREW.clear();S.clipping=()=>{const o=overlap([...CREW]);if(S.ballIs&&S.ballIs[0].visible)o.ball=ballIn([...CREW],S.ballIs[0].position,S.ballIs[1]);return o};S.hover=()=>[...CREW].filter(a=>a.obj.parent&&a.obj.visible&&!a.rag).map(a=>({y:a.sole(true),mv:a.mv?a.mv.name:'',at:a.obj.position.toArray(),a}));   // how far each man's lower sole is off the ground, for the tests
+  if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;S.opt=opt;pausing(S,{kb,ac,get sound(){return !MUTE},hush:on=>{if(AC&&AC.state!=='closed')on?AC.suspend():AC.resume()}});CREW.clear();S.clipping=()=>{const o=overlap([...CREW]);if(S.ballIs&&S.ballIs[0].visible)o.ball=ballIn([...CREW],S.ballIs[0].position,S.ballIs[1]);return o};S.hover=()=>[...CREW].filter(a=>a.obj.parent&&a.obj.visible&&!a.rag).map(a=>({y:a.sole(true),mv:a.mv?a.mv.name:'',at:a.obj.position.toArray(),a}));   // how far each man's lower sole is off the ground, for the tests
  S.tick=()=>ticks.forEach(p=>p.tick());S.apart=dt=>{const C=[...CREW],R=C.filter(a=>a.rag&&a.obj.parent);if(R.length){fallStep(R.map(a=>a.rag),dt,C.filter(a=>!a.rag&&a.obj.visible&&a._near));for(const a of R)selfContact(a)}if(!window.__noContact){if(S.warm)warmUp(C,dt);contacts(C,dt);if(S.warm)for(const a of C)if(a._bs){a._of.subVectors(a.obj.position,a._bs).setY(0);if(a._of.lengthSq()>.36)a._of.setLength(.6);a._af.copy(a.obj.position)}}for(const a of R){a.afterContact();if(a.dyn)M.swing(a,dt)}};S.faults=()=>[...CREW].filter(a=>a.rag).map(a=>faults(a.rag));   // one 3D game at a time; the play page stops it through this
  let last=performance.now(),busy=0,built=0;let shown=false,up_t=0;renderer.domElement.style.opacity=0;   // nothing shows until the camera has been put somewhere
  const loop=now=>{if(!S.alive)return;const raw=(now-last)/1000;last=now;let dt=Math.min(.05,raw);
   // the first thing, once a game has put everything in place: every shader is built side by side, away from the game, and every picture sent
   // to the graphics chip, so nothing has to stop for it later. The game waits behind its curtain until that is done
   if(built<2){if(!built&&(S.onFrame||ui.querySelector('.a3intro'))){built=1;QY.put();ready().then(()=>{built=2;last=performance.now()})}if(built<2){requestAnimationFrame(loop);return}}
-  const t0=performance.now();if(shown)QY.tick(raw,busy);
+  PAD.poll(now);if(S.paused&&!S.netted()){if(S._resized){S._resized=false;paint(0)}requestAnimationFrame(loop);return}
+   const t0=performance.now();if(shown)QY.tick(raw,busy);
   // what nobody can see is not drawn: lashes and teeth of men further off, eyes of men who are only specks, half the layers of their hair
   if(frames%6===0){const k=Math.tan(camera.fov*Math.PI/360);for(const a of CREW){if(!a.obj.parent)continue;const d=camera.position.distanceTo(a.obj.position)*k,P=a.parts,px=1.85/(2*d)*renderer.domElement.height,lim=window.__bfs3dFar??([80,140,200][QY.cpu]||80);   /* (__bfs3dFar: for the tests) */
    if(a.far)a.far(px<(a.small?lim*1.12:lim));if(a.small)continue;for(const n of ['lash','teeth','strap'])if(P[n])P[n].visible=d<4.2;if(P.eye)P.eye.visible=d<8;const h=a.hairM;if(h){const n=h.geometry.index.count,L=h.userData.layers||1;h.geometry.drawRange.count=Infinity;h.visible=d<16;if(L>4&&d>4.2)h.onBeforeRender=()=>{h.geometry.drawRange.count=n/L*Math.ceil(L*.6)};else if(L>4)h.onBeforeRender=()=>{h.geometry.drawRange.count=Infinity}}}}

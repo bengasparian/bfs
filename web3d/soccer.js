@@ -24,7 +24,7 @@ function pitch(){return canvasTex(1792,2528,(c,w,h)=>{const s=w/TW,X=m=>(m+TW/2)
  const dot=(x,z)=>{c.fillStyle='rgba(255,255,255,.9)';c.beginPath();c.arc(X(x),Z(z),s*.12,0,7);c.fill()};dot(0,0);
  for(const e of [-1,1]){c.strokeRect(X(-BXW),e<0?Z(-PL):Z(PL-BOX),2*BXW*s,BOX*s);dot(0,e*(PL-SPOT));c.beginPath();c.arc(X(0),Z(e*(PL-SPOT)),3*s,e<0?.17:Math.PI+.17,e<0?Math.PI-.17:-.17);c.stroke();for(const x of [-1,1]){c.beginPath();const a=x<0?(e<0?0:-Math.PI/2):(e<0?Math.PI/2:Math.PI);c.arc(X(x*PW),Z(e*PL),.8*s,a,a+Math.PI/2);c.stroke()}}},{})}
 export async function start(el,done,hud,cfg){
- const S=await stage(el,{lens:{fall:.45,grade:[.99,1.01,1]},bg:'#050a18',bloom:.3,exposure:.98,fov:30,hfov:34,envI:.55,env:'night',ground:'#2c4a22'});const {scene,camera}=S;scene.fog=new THREE.Fog('#050a18',55,150);nightSky(scene,{haze:'#1a2743'});
+ const S=await stage(el,{game:'soccer',lens:{fall:.45,grade:[.99,1.01,1]},bg:'#050a18',bloom:.3,exposure:.98,fov:30,hfov:34,envI:.55,env:'night',ground:'#2c4a22'});const {scene,camera}=S;scene.fog=new THREE.Fog('#050a18',55,150);nightSky(scene,{haze:'#1a2743'});
  const field=new THREE.Mesh(new THREE.PlaneGeometry(TW,TL),turfMat(pitch()));field.rotation.x=-Math.PI/2;field.receiveShadow=true;scene.add(field);
  const apron=new THREE.Mesh(new THREE.PlaneGeometry(220,220),new THREE.MeshStandardMaterial({color:'#2c4a22',roughness:1}));apron.rotation.x=-Math.PI/2;apron.position.y=-.03;scene.add(apron);
  scene.add(new THREE.HemisphereLight('#a5c8ff','#173312',.5));

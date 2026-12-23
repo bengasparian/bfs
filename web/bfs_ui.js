@@ -42,6 +42,8 @@ const idle=f=>'requestIdleCallback' in window?requestIdleCallback(f,{timeout:400
 function object3(){clearTimeout(want3);want3=setTimeout(()=>{if(document.body.classList.contains('ingame')||document.querySelector('.pgstage canvas')){D3&&D3.hide();return}
   const o=$('bfsov'),L=[...((o&&!o.hidden?o:document.querySelector('main .pane:not([hidden])'))||document).querySelectorAll('.hob[data-ob]')].filter(x=>x.clientWidth>=150&&x.querySelector('img,svg'));if(!L.length){D3&&D3.hide();return}if(!able())return;
   const x=L.sort((a,b)=>b.clientWidth-a.clientWidth)[0];if(x.classList.contains('live'))return;idle(async()=>{try{D3??=await import('./web3d/object.js');if(x.isConnected)await D3.show(x,x.dataset.ob)}catch(e){}})},700)}
+// ---- a game controller works on the pages too: its code comes in with the first press of one of its buttons
+addEventListener('gamepadconnected',()=>import('./web3d/pad.js').catch(()=>{}),{once:true});
 // ---- the title at the top of a page stands on a small stage: the ground of that sport behind it, its ball, puck or trophy at the right (the words
 // and everything under them stay flat). Put on before the page is ever painted, so nothing moves
 function stageTitle(){const p=document.querySelector('main .pane:not([hidden])');if(!p||!window.BFS||!BFS.hob)return;const d=p.querySelector('.bday,.vh:not(.hvh)');if(!d||d.dataset.stg||d.closest('.panel')||d.getBoundingClientRect().top-p.getBoundingClientRect().top>160)return;d.dataset.stg=1;

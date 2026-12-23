@@ -7,7 +7,7 @@ import {stage,lvD,SND,clamp,lerp,rand} from './core.js';
 const VIEW=10;            // the screen is 10 units tall
 const G=24,FLAP=7.6,BR=.34,FLOOR=1.1,CEIL=VIEW-.35;   // FLOOR: only the lowest a hoop sits; there's no floor, the ball can fall off the screen
 export async function start(el,done,hud){
- const S=await stage(el,{bg:'#05060f',bloom:0});S.renderer.domElement.style.display='none';
+ const S=await stage(el,{game:'flappy',bg:'#05060f',bloom:0});S.renderer.domElement.style.display='none';
  const cv=document.createElement('canvas');cv.className='a3c2d';cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block';
  S.ui.parentNode.insertBefore(cv,S.ui);const c=cv.getContext('2d');
  let W=0,H=0,DPR=1,U=1;const fit=()=>{const r=cv.getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);U=H/VIEW};

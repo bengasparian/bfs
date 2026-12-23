@@ -13,7 +13,7 @@ function pitch(){return canvasTex(2048,2048,(c,w,h)=>{const s=w/60;      // 60 x
  c.beginPath();c.moveTo(0,Z(0));c.lineTo(w,Z(0));c.stroke();c.strokeRect(X(-20.16),Z(0),40.32*s,16.5*s);c.strokeRect(X(-9.16),Z(0),18.32*s,5.5*s);
  c.beginPath();c.arc(X(0),Z(SPOT),9.15*s,Math.asin(5.5/9.15),Math.PI-Math.asin(5.5/9.15));c.stroke();c.fillStyle='rgba(255,255,255,.85)';c.beginPath();c.arc(X(0),Z(SPOT),s*.11,0,7);c.fill()},{})}
 export async function start(el,done,hud,cfg){
- const S=await stage(el,{lens:{fall:.45,grade:[.99,1.01,1.0]},bg:'#050a18',bloom:.3,exposure:.98,fov:34,hfov:34,envI:.55,env:'night',ground:'#2c4a22'});const {scene,camera}=S;scene.fog=new THREE.Fog('#050a18',40,110);
+ const S=await stage(el,{game:'penalty',lens:{fall:.45,grade:[.99,1.01,1.0]},bg:'#050a18',bloom:.3,exposure:.98,fov:34,hfov:34,envI:.55,env:'night',ground:'#2c4a22'});const {scene,camera}=S;scene.fog=new THREE.Fog('#050a18',40,110);
  nightSky(scene,{haze:'#1a2743'});
  const field=new THREE.Mesh(new THREE.PlaneGeometry(60,60),turfMat(pitch()));field.rotation.x=-Math.PI/2;field.position.set(0,0,24);field.receiveShadow=true;scene.add(field);const gb=blades(scene,{color:'#4a7a32',light:1.25,r:5});gb.position.set(0,0,SPOT+.6);
  const out=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:'#2c4a22',roughness:1}));out.rotation.x=-Math.PI/2;out.position.y=-.02;scene.add(out);
