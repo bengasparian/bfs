@@ -2,26 +2,25 @@
    A game between two members is one database record (matches/{code}): who plays, both sides' scores and moves, and nothing anybody
    typed (reactions are numbers), so there is no way to talk to a stranger. Each player writes only their own side; the result and
    both ratings are written in one step that the database rules check against the scores (firestore.rules, tests/rules.py).
-   Three kinds of game: races (both get the very same challenge, drawn from the match's seed, and see each other's score), duels you
-   set up for each other (the pitches they have to hit, the defense they have to beat), and penalties, where you keep goal
-   against each other's kicks. Loaded after bfs_play.js. Until the owner publishes the rules, the page says so and nothing breaks. */
+   Three kinds of game: races (both play the very same opponent, drawn from the match's seed, and see each other's score), a duel you
+   set up for each other (the defense they have to beat), and live games: baseball and penalties move by move through the record,
+   boxing over a direct line. Loaded after bfs_play.js. Until the owner publishes the rules, the page says so and nothing breaks. */
 (()=>{
 const B=BFS,E=esc,st=B.st,$=id=>document.getElementById(id),P=window.BFSPLAY;if(!P)return;
 const {G,upd,un}=P,uid=()=>ACC.user&&ACC.user.uid,me=()=>PROF.me&&PROF.me.username,ready=()=>!!(MEMBERS()&&uid()&&me());
 const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 // what each online game is, in a line (kind: race, duel = you set something up for each other, live = both must be there)
 const ON={
- bx:{kind:'live',t:'Title fight',d:'Three rounds against each other, live. If your two devices can\'t be joined directly, you both fight the same man and the better fight wins.',max:200},
- pk:{kind:'live',t:'Head to head',d:'You both kick, then you both keep goal against each other\'s shot. Five rounds, then sudden death.',max:12},
- hr:{kind:'duel',t:'Pitch and hit',d:'Pick the eight pitches they have to hit. They pick yours. Most points wins.',set:'pitches'},
+ ft:{kind:'race',t:'Same opponent',d:'You each play the same club, three on three, with their score ticking next to yours. The bigger win takes it.'},
  dr:{kind:'duel',t:'Call the defense',d:'Choose the coverages they have to beat on three drives, then beat theirs.',set:'calls'},
- ft:{kind:'race',t:'Race',d:'The same ten spots for both of you, with their score ticking next to yours.'},
- fg:{kind:'race',t:'Race',d:'The same eight kicks in the same wind.'},
- so:{kind:'race',t:'Race',d:'Five breakaways each against the same goalie.'},
+ bb:{kind:'live',t:'Head to head',d:'You pitch to them, they pitch to you. Two innings, live, then one more if it is level.',max:99},
+ so:{kind:'race',t:'Same opponent',d:'You each play the same club, three on three. The bigger win takes it.'},
+ pk:{kind:'live',t:'Penalty shootout',d:'You both kick, then you both keep goal against each other\'s shot. Five rounds, then sudden death.',max:12},
+ bx:{kind:'live',t:'Head to head',d:'Three rounds against each other, live. If your two devices can\'t be joined directly, you both fight the same man and the better fight wins.',max:200},
  tr:{kind:'race',t:'Race',d:'The same ten questions, 90 seconds.'}};
-const MOD={bx:'boxing',pk:'penalty',hr:'derby',dr:'football',ft:'hoops',fg:'fieldgoal',so:'shootout'};
+const MOD={bx:'boxing',pk:'penalty',dr:'football',ft:'hoops',so:'hockey',bb:'pitchduel'};
 const EMO=['Good luck','Nice one','Wow','So close','Oops','Good game'],EMI=['🤝','👏','🤯','😬','🙈','🏆'];
-const IC={bx:'box',pk:'soccer',hr:'mlb',dr:'nfl',ft:'nba',fg:'nfl',so:'nhl',tr:'all'};
+const IC={bx:'box',pk:'soccer',bb:'mlb',dr:'nfl',ft:'nba',so:'nhl',tr:'all'};
 const ico=g=>`<svg viewBox="0 0 24 24" aria-hidden="true">${B.ICON[IC[g]]||B.ICON.all}</svg>`;
 
 // ------------------------------------------------------------------ the database
@@ -114,20 +113,7 @@ const fresh=x=>x.host!==uid()&&!x.guest&&now()-T(x.h&&x.h.p)<70e3;
 async function meet(c){const N=c.net,M=N.M;N.fast=0;const f=N.foe,[a,b]=await Promise.all([who(uid()),f?who(M[N.o==='h'?'host':'guest']):null]);if(c.dead)return;
  card(`<small class="onk">${E(ON[M.game].t)}</small><div class="onvs">${face(N.my.n,N.my.r,a)}<span class="onv">V</span>${f?face(f.n,f.r,b):face('Waiting to join')}</div><p>${E(ON[M.game].d)}</p>`,'vs');
  N.on(()=>bar(c));bar(c);await new Promise(r=>setTimeout(r,2600));if(c.dead)return;if(ON[M.game].set&&!N.my.m)setup(c);else begin(c)}
-function setup(c){const N=c.net,g=N.M.game,f=N.foe?N.foe.n:'your opponent';(g==='hr'?pitchSheet:callSheet)($('pgstage'),f,async m=>{card('<span class="onring"></span><h3>Sending it</h3>','wait');if(!(await N.send({m}))){toast('That did not send. Check your connection.','bad')}if(!c.dead)begin(c)})}
-// pick the eight pitches they have to hit
-const PT=[['Fastball','Hard and straight'],['Changeup','Slower than it looks'],['Curveball','Drops off the table'],['Cutter','Late break away'],['Sinker','Hard with sink']];
-const ZW=.216,ZL=.5,ZH=1.07;
-function pitchSheet(el,name,ok){const L=[];let t=0;const balls=()=>L.filter(p=>!inZ(p)).length,inZ=p=>Math.abs(p[1])<=ZW+.037&&p[2]>=ZL-.037&&p[2]<=ZH+.037,VW=1.1,VH=1.25,Y0=.15;
- const px=(x,y)=>[(x+VW/2)/VW*100,(1-(y-Y0)/VH)*100];
- const draw=()=>{const [x1,y1]=px(-ZW,ZH),[x2,y2]=px(ZW,ZL);el.innerHTML=`<div class="oncard set"><small class="onk">Pitch ${Math.min(8,L.length+1)} of 8</small><h3>Pitch to ${E(name)}</h3><p>Pick a pitch, then tap where it goes. Three at most can miss the zone, and a ball they leave alone is worth 5 points to them.</p>
-  <div class="onpt" role="group" aria-label="Pitch">${PT.map((p,i)=>`<button type="button" data-t="${i}" class="${i===t?'on':''}"><b>${p[0]}</b><small>${p[1]}</small></button>`).join('')}</div>
-  <svg class="onzone" viewBox="0 0 100 113.6" role="img" aria-label="Strike zone: tap to place the pitch"><rect x="${x1}" y="${y1*1.136}" width="${x2-x1}" height="${(y2-y1)*1.136}"/><path d="M${x1+(x2-x1)/3} ${y1*1.136}v${(y2-y1)*1.136}M${x1+(x2-x1)*2/3} ${y1*1.136}v${(y2-y1)*1.136}M${x1} ${(y1+(y2-y1)/3)*1.136}h${x2-x1}M${x1} ${(y1+(y2-y1)*2/3)*1.136}h${x2-x1}"/>${L.map((p,i)=>{const [x,y]=px(p[1],p[2]);return `<g class="${inZ(p)?'':'out'}"><circle cx="${x}" cy="${y*1.136}" r="4.2"/><text x="${x}" y="${y*1.136+1.7}">${i+1}</text></g>`}).join('')}</svg>
-  <div class="onbt"><button type="button" class="ghost" data-x="undo"${L.length?'':' disabled'}>Undo</button><button type="button" class="ghost" data-x="mix">Pick for me</button><button type="button" class="btn" data-x="go"${L.length<8?' disabled':''}>Send them</button></div></div>`};
- const add=(x,y)=>{if(L.length>=8)return;const p=[t,+Math.max(-.5,Math.min(.5,x)).toFixed(2),+Math.max(.2,Math.min(1.35,y)).toFixed(2)];if(!inZ(p)&&balls()>=3){toast('Three pitches off the plate is the limit.','bad');return}L.push(p);draw()};
- el.onclick=e=>{const b=e.target.closest('button'),z=e.target.closest('.onzone');if(b){if(b.dataset.t){t=+b.dataset.t;draw()}else if(b.dataset.x==='undo'){L.pop();draw()}else if(b.dataset.x==='mix'){while(L.length<8){t=Math.floor(Math.random()*5);const s=Math.random()<.8;add((Math.random()-.5)*(s?.4:.72),s?ZL+Math.random()*(ZH-ZL):ZL-.1+Math.random()*.7);if(balls()>=3&&!s)break}draw()}else if(b.dataset.x==='go'&&L.length===8){el.onclick=null;ok(L.map(p=>p.join(',')).join(';'))}return}
-  if(z){const r=z.getBoundingClientRect();add(((e.clientX-r.left)/r.width-.5)*VW,Y0+(1-(e.clientY-r.top)/r.height)*VH)}};draw()}
-const readPitches=m=>{const L=String(m||'').split(';').map(p=>p.split(',').map(Number)).filter(p=>p.length===3&&p.every(Number.isFinite)).slice(0,8).map(p=>[Math.max(0,Math.min(4,Math.round(p[0]))),Math.max(-.5,Math.min(.5,p[1])),Math.max(.2,Math.min(1.35,p[2]))]);while(L.length<8)L.push([0,0,.8]);return L};
+function setup(c){const N=c.net,g=N.M.game,f=N.foe?N.foe.n:'your opponent';callSheet($('pgstage'),f,async m=>{card('<span class="onring"></span><h3>Sending it</h3>','wait');if(!(await N.send({m}))){toast('That did not send. Check your connection.','bad')}if(!c.dead)begin(c)})}
 // the defense's call sheet: two calls for each spot, mixed by the match's seed
 const DEFN={c1:['Man','One safety deep'],c2:['Two deep','Zone, hard on long outside throws'],c3:['Three deep','Zone, safe against the bomb'],c4:['Four deep','Gives up the short stuff'],c0:['All-out blitz','No help behind it'],zb:['Zone blitz','Rushes a linebacker']};
 const SPOT=[['First down','a'],['Second and short, or third and short','s'],['Long to go','l'],['Near your end zone','r']];
@@ -150,15 +136,14 @@ async function direct(c){const N=c.net,f=N.foe.n;let yes=null;N.fast=1;const the
 async function begin(c){const N=c.net,g=N.M.game,o=ON[g];
  // a duel waits for the other half of the setup
  if(o.set&&!(N.foe&&N.foe.m)){if(!N.M.live){late(c,N.foe?`${N.foe.n} has not sent theirs yet.`:'Nobody has taken it yet.');return}
-  N.fast=1;card(`<span class="onring"></span><h3>${E(N.foe?N.foe.n:'They')} ${g==='hr'?'is picking your pitches':'is drawing up the defense'}</h3><p>This starts by itself.</p>`,'wait');
+  N.fast=1;card(`<span class="onring"></span><h3>${E(N.foe?N.foe.n:'They')} is drawing up the defense</h3><p>This starts by itself.</p>`,'wait');
   await new Promise(r=>{const f=()=>{if(c.dead||N.foe&&(N.foe.m||N.foe.d||gone(N.M,N.foe)))r()};N.on(f);f()});if(c.dead)return;N.fast=0;if(!N.foe.m){N.put({s:0,d:true});await N.flush().catch(()=>{});wait(c);return}}
  let lk=null;if(g==='bx'){lk=await direct(c);if(c.dead){if(lk)lk.close();return}}
  for(const s of ['3','2','1']){card(`<div class="oncount">${s}</div>`,'cnt');await new Promise(r=>setTimeout(r,620));if(c.dead)return}
  const on={seed:N.M.seed,live(v){v=Math.max(0,Math.min(200,Math.round(v)));if(v!==N.my.s&&!N.my.d){N.put({s:v});bar(c)}},finish(sc,line){end(c,sc,line)}};
  if(g==='bx'){on.name=N.foe.n;on.link=lk;on.host=N.k==='h'}
- if(g==='hr')on.pitches=readPitches(N.foe.m);
  if(g==='dr'){const L=readCalls(N.foe.m);on.defence=(d,r)=>{const x=L[spotOf(d)];return x[Math.floor(r()*x.length)]}}
- if(g==='pk'){const S=[],A=[],get=(k,i)=>{const L=String(N.foe&&N.foe[k]||'').split(';').filter(Boolean);return L[i]||null};
+ if(g==='pk'||g==='bb'){const S=[],A=[],get=(k,i)=>{const L=String(N.foe&&N.foe[k]||'').split(';').filter(Boolean);return L[i]||null};
   on.duel={name:N.foe.n,shoot(i,v){S[i]=v;N.put({m:S.join(';')});N.fast=1;N.wake()},answer(i,v){A[i]=v;N.put({k:A.join(';')});N.fast=1;N.wake()},mine:i=>S[i],shot:i=>get('m',i),reply:i=>get('k',i),left:()=>!!(N.foe&&(N.foe.s<0||gone(N.M,N.foe)))}}
  const hud=t=>{const h=$('pghud');if(h)h.innerHTML=t};$('pgstage').innerHTML='';$('pgstage').onclick=null;
  if(g==='tr')c.run=P.trivia($('pgstage'),(s,l)=>end(c,s,l),hud,on);else c.run=window.BFS3D(MOD[g],$('pgstage'),()=>{},hud,{k:'online',on})}
@@ -191,7 +176,7 @@ async function quick(g){if(!(await guard()))return;if(g==='any'){const L=(await 
   if(c.dead)return;const id=await create(g,{open:true}),M=await rd('matches/'+id);if(c.dead){fsCommit([wDel('matches/'+id)]).catch(()=>{});return}lobby(c,M,'quick')}catch(e){fail(e)}}
 async function withCode(g){if(!(await guard()))return;const c=shell(g);card('<span class="onring"></span>','wait');try{const M=await rd('matches/'+await create(g,{live:true}));if(!c.dead)lobby(c,M,'code')}catch(e){fail(e)}}
 async function challenge(g,to,name){if(!(await guard()))return;const c=shell(g);c.to=name;card('<span class="onring"></span>','wait');
- try{const lv=ON[g].kind==='live',M=await rd('matches/'+await create(g,{to,live:lv}));if(c.dead)return;if(lv){lobby(c,M,'friend');return}c.net=new Net(M);c.on_=1;c.net.on(()=>bar(c));if(ON[g].set){(g==='hr'?pitchSheet:callSheet)($('pgstage'),name,async m=>{await c.net.send({m});late(c,`${name} gets the challenge now.`)})}else begin(c)}catch(e){fail(e)}}
+ try{const lv=ON[g].kind==='live',M=await rd('matches/'+await create(g,{to,live:lv}));if(c.dead)return;if(lv){lobby(c,M,'friend');return}c.net=new Net(M);c.on_=1;c.net.on(()=>bar(c));if(ON[g].set){callSheet($('pgstage'),name,async m=>{await c.net.send({m});late(c,`${name} gets the challenge now.`)})}else begin(c)}catch(e){fail(e)}}
 async function enter(id){if(!(await guard()))return;id=String(id||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(id.length!==6){toast('A game code has six letters and numbers.','bad');return}
  try{let M=await rd('matches/'+id);if(!M){toast('No game with that code. It may have been taken down.','bad');return}const mine=(M.pl||[]).includes(uid())&&(M.host===uid()||M.guest===uid());
   if(M.guest&&!mine){toast('That game already has two players.','bad');return}if(M.host===uid()&&!M.guest&&M.live){toast('That is your own game. Send the code to a friend.','bad');return}
@@ -218,7 +203,7 @@ const RANK=[[1500,'Hall of Famer'],[1350,'MVP'],[1200,'All-Star'],[1080,'Pro'],[
 const nm=u=>{const p=prof.get(u);return p&&p.username||'member'};
 B.render.online=async()=>{const hash=/^[A-Za-z0-9]{6}$/.test(st.arg||'')?st.arg:'';
  const games=`<div class="ongl">${Object.entries(ON).map(([k,o])=>`<div class="ong" style="--i:${Object.keys(ON).indexOf(k)}"><span class="oni">${ico(k)}</span><div><b>${E(G[k].n)}</b><small>${E(o.t)}</small><p>${E(o.d)}</p></div><div class="ongb"><button type="button" class="btn" data-onq="${k}">Quick Match</button><button type="button" class="ghost" data-onc="${k}">Get a code</button></div></div>`).join('')}</div>`;
- if(!MEMBERS()||!uid()||!me())return `<section class="onhero"><h3>Play somebody real</h3><p>Race a friend on the same challenge, throw them the pitches they have to hit, go one on one from the penalty spot, or box them. Wins move your online rating.</p>${MEMBERS()?'<button type="button" class="btn" onclick="openAcc()">Sign in or join to play</button>':'<p class="bmut">Online play needs BFS accounts, which are not set up on this copy of the site.</p>'}</section>${games.replace(/<div class="ongb">.*?<\/div>/g,'')}`;
+ if(!MEMBERS()||!uid()||!me())return `<section class="onhero"><h3>Play somebody real</h3><p>Pitch to a friend and hit what they throw back, go one on one from the penalty spot, draw up the defense they have to beat, or box them. Wins move your online rating.</p>${MEMBERS()?'<button type="button" class="btn" onclick="openAcc()">Sign in or join to play</button>':'<p class="bmut">Online play needs BFS accounts, which are not set up on this copy of the site.</p>'}</section>${games.replace(/<div class="ongb">.*?<\/div>/g,'')}`;
  if(!(await live()))return `<section class="onhero"><h3>Online play is almost here</h3><p>${typeof isAdmin==='function'&&isAdmin()?'It opens the moment the new database rules are published: Firebase console, Firestore Database, Rules, paste <code>firestore.rules</code> from the repository, Publish.':'It is being switched on. Every game plays on your own until then.'}</p><a class="btn" href="#s/play/games">All games</a></section>${games.replace(/<div class="ongb">.*?<\/div>/g,'')}`;
  await load().catch(()=>{});const top=await topR();const r=O.rec||{r:1000,w:0,l:0,t:0};await Promise.all([...new Set(O.fr.flatMap(f=>f.members).concat(O.mt.flatMap(m=>m.pl)))].filter(u=>u&&u!==uid()).slice(0,60).map(who));
  if(hash){st.arg='';setTimeout(()=>enter(hash),50)}

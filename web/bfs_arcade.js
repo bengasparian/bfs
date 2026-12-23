@@ -1,7 +1,7 @@
-/* BFS Play arcade: Around the World, Penalty Shootout, Home Run Derby, Field Goal, Shootout and Flappy Dunk. Each game is its
+/* BFS Play arcade: basketball, football, hockey, soccer, boxing and Flappy Dunk. Each game is its
    own file (web3d/*.js, drawn with three.js) and loads only when you open it, so nothing here slows the rest of the site.
    A game that can't start says why and offers another try; it never leaves a blank screen. */
-(function(){const MOD={FT:'hoops',PK:'penalty',HR:'derby',FG:'fieldgoal',SO:'shootout',FD:'flappy',DR:'football',BX:'boxing'};
+(function(){const MOD={FT:'hoops',PK:'soccer',SO:'hockey',FD:'flappy',DR:'football',BX:'boxing'};
  const gl2=()=>{try{const c=document.createElement('canvas'),x=c.getContext('webgl2');if(x){const e=x.getExtension('WEBGL_lose_context');if(e)e.loseContext()}return !!x}catch(e){return false}};
  const msg=(el,title,text,again)=>{el.innerHTML=`<div class="a3load"><b>${title}</b><small>${text}</small>${again?'<button type="button" class="btn">Try again</button>':''}</div>`;
   const b=el.querySelector('button');if(b)b.onclick=again};

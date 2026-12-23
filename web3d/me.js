@@ -1,5 +1,5 @@
 // Your player: one for each sport, with your name, number, colours, face, build and gear, plus the upgrades that make him better. Kept on
-// this device. The look never changes how he plays; the upgrades do (everywhere except Classic, the daily challenge and online play).
+// this device. The look never changes how he plays; the upgrades do (in the seasons and the boxing career; never in a single game or online).
 // No graphics in here: core.js turns look() into a body, locker.js is the page where you make him, bfs_play.js shows him on the site.
 const cl=(x,a,b)=>Math.max(a,Math.min(b,x)),ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 export const MAXUP=5,COST=[2,3,4,5,6];
@@ -7,20 +7,18 @@ export const MAXUP=5,COST=[2,3,4,5,6];
 export const UPS={
  ft:[{k:'rel',n:'Release',d:'A wider green on the shot meter.'},{k:'range',n:'Range',d:'Your aim drifts less as you rise, most of all from deep.'},{k:'touch',n:'Touch',d:'Shots that catch the rim roll in more often.'}],
  dr:[{k:'arm',n:'Arm',d:'The ball gets there faster and goes further.'},{k:'hands',n:'Accuracy',d:'A catchable ball: receivers win more of the tight ones.'},{k:'line',n:'Pocket sense',d:'You feel the rush coming, so you get longer to throw.'},{k:'legs',n:'Legs',d:'Jukes come back sooner and it takes longer to drag you down.'}],
- fg:[{k:'leg',n:'Leg strength',d:'More distance: about two extra yards a level.'},{k:'acc',n:'Accuracy',d:'A wider middle on the accuracy needle.'},{k:'nerve',n:'Nerves',d:'The needle moves slower.'}],
  so:[{k:'shot',n:'Shot speed',d:'The puck gets there sooner.'},{k:'hands',n:'Soft hands',d:'A wider green on the wind-up, and you can shoot while you are still turning.'},{k:'edge',n:'Edges',d:'You cut across the ice faster, so your dekes pull him further.'}],
- pk:[{k:'pow',n:'Shot power',d:'The ball gets there sooner, so the keeper has less time.'},{k:'plc',n:'Placement',d:'A wider green on the strike meter.'},{k:'glv',n:'Goalkeeping',d:'You dive faster and reach further.'}],
- hr:[{k:'pow',n:'Power',d:'The ball comes off your bat harder.'},{k:'con',n:'Contact',d:'A bigger sweet spot: near misses still do damage.'},{k:'eye',n:'Batting eye',d:'A little more time to swing. From level 2 every pitch is called out as it leaves his hand.'}],
+ pk:[{k:'pow',n:'Shot power',d:'The ball gets there sooner, so the keeper has less time.'},{k:'plc',n:'Placement',d:'A wider green on the strike meter.'},{k:'pace',n:'Pace',d:'A quicker top speed and a tighter touch on the ball.'}],
  bx:[{k:'pw',n:'Power',d:'Heavier hands'},{k:'sp',n:'Hand speed',d:'Quicker punches and feet'},{k:'chin',n:'Chin',d:'Takes a better shot'},{k:'eng',n:'Engine',d:'More breath, and it comes back sooner'}]};
-export const GAME={ft:['hoops','Around the World and seasons'],dr:['football','BFS Football'],fg:['fieldgoal','Field Goal'],so:['shootout','Shootout and seasons'],pk:['penalty','Penalty Shootout'],hr:['derby','Home Run Derby'],bx:['boxing','Title Fight']};
+export const GAME={ft:['hoops','BFS Basketball'],dr:['football','BFS Football'],so:['hockey','BFS Hockey'],pk:['soccer','BFS Soccer'],bx:['boxing','BFS Boxing']};
 /* the sports: games he plays in, how tall they run (metres), what he is called, and the gear you can change (key: [label, [[value, name], ...]]) */
 const W='#f1f3f5',K='#15171b',SHOE=[[W,'White'],[K,'Black'],['#dc2626','Red'],['#2563eb','Blue'],['#facc15','Yellow'],['#22c55e','Green'],['#f97316','Orange'],['#ec4899','Pink']],ON=[[0,'Off'],[1,'On']];
 export const SPORTS={
  basketball:{n:'Basketball',games:['ft'],h:[1.83,2.10,1.96],role:'Guard',gear:{shoe:['Shoes',SHOE],band:['Wristband',[[0,'None'],[W,'White'],[K,'Black'],['team','Team color']]]}},
- football:{n:'Football',games:['dr','fg'],h:[1.80,2.00,1.90],role:'Quarterback',gear:{shoe:['Cleats',SHOE],mask:['Face mask',[['#aeb4bb','Steel'],[W,'White'],[K,'Black'],['team','Team color']]]}},
+ football:{n:'Football',games:['dr'],h:[1.80,2.00,1.90],role:'Quarterback',gear:{shoe:['Cleats',SHOE],mask:['Face mask',[['#aeb4bb','Steel'],[W,'White'],[K,'Black'],['team','Team color']]]}},
  hockey:{n:'Hockey',games:['so'],h:[1.75,1.98,1.85],role:'Center',gear:{tape:['Stick tape',[[K,'Black'],[W,'White'],['#facc15','Yellow'],['#ec4899','Pink']]]}},
  soccer:{n:'Soccer',games:['pk'],h:[1.70,1.93,1.80],role:'Striker',gear:{shoe:['Boots',SHOE]}},
- baseball:{n:'Baseball',games:['hr'],h:[1.75,1.98,1.86],role:'Slugger',gear:{shoe:['Cleats',SHOE],grip:['Batting gloves',[[K,'Black'],[W,'White'],['team','Team color'],['#dc2626','Red']]]}},
+ baseball:{n:'Baseball',games:[],h:[1.75,1.98,1.86],role:'Slugger',gear:{shoe:['Cleats',SHOE],grip:['Batting gloves',[[K,'Black'],[W,'White'],['team','Team color'],['#dc2626','Red']]]}},
  boxing:{n:'Boxing',games:['bx'],h:[1.75,1.87,1.81],role:'Fighter',gear:{glove:['Gloves',[['#1e3a8a','Navy'],['#b3121d','Red'],[K,'Black'],['#d4a017','Gold'],['#15803d','Green'],['#7c3aed','Purple'],['#e5e7eb','White']]],shoe:['Boots',SHOE]}}};
 export const OF=Object.fromEntries(Object.entries(SPORTS).flatMap(([s,x])=>x.games.map(g=>[g,s])));
 export const COLORS=[['#1d4ed8','#f8fafc','Blue'],['#b91c1c','#f8fafc','Red'],['#166534','#fef9c3','Green'],['#111827','#facc15','Black and gold'],['#7c3aed','#f5f3ff','Purple'],['#ea580c','#fef3c7','Orange'],['#0f766e','#fde68a','Teal'],['#f1f5f9','#1d4ed8','White']];
@@ -39,6 +37,13 @@ export function look(s,m=read(s),c1,c2){const c=COLORS[m.c];c1=c1||c[0];c2=c2||c
 export const colors=(s,m=read(s))=>COLORS[m.c];
 export const label=(s,m=read(s))=>(m.n||'').toUpperCase();
 // how good he is, out of 99, from what you have trained
+// upgrades that no longer exist are paid back once: goalkeeping (soccer) in soccer points, the old kicking game's in football points and the
+// old home run game's in coins for the baseball club
+const paid=n=>{let s=0;for(let i=0;i<cl(Math.floor(+n)||0,0,MAXUP);i++)s+=COST[i];return s};
+export function settleOld(){try{const add=(id,n)=>{if(n>0){const p=ls.get('bfsm_'+id)||{};p.tp=cl(Math.floor(+p.tp)||0,0,9999)+n;ls.set('bfsm_'+id,p)}};
+ const k=ls.get('bfsm_pk');if(k&&k.up&&k.up.glv!=null){const n=paid(k.up.glv);delete k.up.glv;ls.set('bfsm_pk',k);add('pk',n)}
+ for(const [o,to] of [['fg','dr'],['hr','bb']]){const p=ls.get('bfsm_'+o);if(!p)continue;const n=(Math.floor(+p.tp)||0)+Object.values(p.up||{}).reduce((s,x)=>s+paid(x),0);if(to==='dr')add('dr',n);else{const c=ls.get('bfsb_club');if(c&&typeof c==='object'&&c.coins!=null){c.coins+=n*40;ls.set('bfsb_club',c)}}localStorage.removeItem('bfsm_'+o);localStorage.removeItem('bfs3d_'+o)}}catch(e){}}
+settleOld();
 export const levels=id=>{const p=ls.get('bfsm_'+id),u=p&&p.up&&typeof p.up==='object'?p.up:{};return UPS[id].map(x=>cl(Math.floor(+u[x.k])||0,0,MAXUP))};
 export const rating=id=>{const L=levels(id);return Math.round(64+30*L.reduce((a,b)=>a+b,0)/(L.length*MAXUP))};
 export const points=id=>{const p=ls.get('bfsm_'+id);return cl(Math.floor(+(p&&p.tp))||0,0,9999)};

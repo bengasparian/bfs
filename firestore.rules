@@ -215,8 +215,8 @@ service cloud.firestore {
 
     // ---- BFS Play: points and the leaderboards
     function wk() { return int(math.floor((request.time.toMillis() + 259200000) / 604800000)); }   // weeks starting Monday (UTC)
-    function cap(g) { return {'ft': 100, 'pk': 100, 'hr': 100, 'fg': 100, 'so': 100, 'hl': 150, 'gp': 100, 'tr': 100, 'gr': 200, 'spin': 100, 'fd': 100, 'ps': 100, 'qb': 100, 'gk': 100, 'bb': 100, 'dr': 100, 'bx': 100}.get(g, 0); }
-    function gap(g) { return {'ft': 25, 'pk': 25, 'hr': 25, 'fg': 25, 'so': 20, 'hl': 20, 'gp': 20, 'tr': 30, 'gr': 72000, 'spin': 60, 'fd': 20, 'ps': 45, 'qb': 25, 'gk': 25, 'bb': 120, 'dr': 60, 'bx': 60}.get(g, 86400); }
+    function cap(g) { return {'ft': 100, 'pk': 100, 'so': 100, 'hl': 150, 'gp': 100, 'tr': 100, 'gr': 200, 'spin': 100, 'fd': 100, 'ps': 100, 'qb': 100, 'gk': 100, 'bb': 100, 'dr': 100, 'bx': 100}.get(g, 0); }
+    function gap(g) { return {'ft': 45, 'pk': 60, 'so': 90, 'hl': 20, 'gp': 20, 'tr': 30, 'gr': 72000, 'spin': 60, 'fd': 20, 'ps': 45, 'qb': 25, 'gk': 25, 'bb': 120, 'dr': 60, 'bx': 60}.get(g, 86400); }
     function wallet(uid) { return get(/databases/$(database)/documents/wallets/$(uid)).data; }
     function walletAfter(uid) { return getAfter(/databases/$(database)/documents/wallets/$(uid)).data; }
     function earnOk(o, n) {
@@ -328,7 +328,7 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn() && mid.matches('[A-HJ-NP-Z2-9]{6}')
         && request.resource.data.keys().hasOnly(['game', 'seed', 'live', 'open', 'to', 'host', 'guest', 'pl', 'h', 'g', 'at', 'st', 'f', 'w'])
-        && request.resource.data.game in ['ft', 'pk', 'hr', 'fg', 'so', 'dr', 'tr', 'bx']
+        && request.resource.data.game in ['ft', 'pk', 'so', 'dr', 'tr', 'bx', 'bb']
         && request.resource.data.seed is int && request.resource.data.live is bool
         && request.resource.data.host == request.auth.uid && request.resource.data.guest == ''
         && request.resource.data.open in ['', request.resource.data.game]
