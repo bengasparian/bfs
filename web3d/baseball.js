@@ -221,14 +221,14 @@ export async function start(el,done,hud,cfg){
   if(NET)netTick();else if(phase==='wait'&&t-waitT>PW()+hold&&!after)cpuThrow();
   if(phase==='wait'&&!sw&&!window.__bfs3dAuto){const u=clamp((t-waitT-.35)/1.1,0,1);HT.bt=SET+Math.sin(u*Math.PI)*.24;HT.put()}   // he times one up while the pitcher gets the sign
   if(phase==='pitch'&&batting()&&pt&&!sw&&LV<=2&&pt.t>-.1){const l=pt.T-SWING-pt.t,k=clamp(l/.55,0,1);cue.visible=ring.visible&&l>-.12;cue.position.copy(ring.position);cue.scale.setScalar(1+k*2.4);cue.material.opacity=.85*(1-k*.75);cue.material.color.set(Math.abs(l)<.05?'#4ade80':'#f8fafc')}else cue.visible=false;
-  if(phase!=='play'){if(sw){sw.t+=dt;HT.bt=sw.t<SWING?lerp(sw.b0,0,sw.t/SWING):Math.min(.72,HT.bt+dt)}else if(phase==='pitch'&&pt)HT.bt=clamp(pt.t-pt.T,SET,LOAD);else HT.bt=Math.max(SET,HT.bt-dt*.7);HT.put()}
+  if(phase!=='play'){if(sw&&!sw.wait){sw.t+=dt;HT.bt=sw.t<SWING?lerp(sw.b0,0,sw.t/SWING):Math.min(.72,HT.bt+dt)}else if(phase==='pitch'&&pt)HT.bt=clamp(pt.t-pt.T,SET,LOAD);else HT.bt=Math.max(SET,HT.bt-dt*.7);HT.put()}
   if(phase==='pitch'&&pt){pt.t+=dt;if(pitcher.mv)pitcher.mv.t=Math.max(0,pitcher.mv.m.key/pitcher.mv.m.fps+beatAt(pitcher.st,pt.t+REL));
    if(pt.t<0){ball.visible=pt.t>-.62;pitcher.bones[pitcher.st&&pitcher.st.left?'LeftHandMiddle1':'RightHandMiddle1'].getWorldPosition(ball.position)}
    else{if(!pt.thrown){pt.thrown=true;ball.visible=true;SND.tone(160,.06,.15);if(!batting()){spot.position.set(pt.x,pt.y,.22)}}
     ball.position.copy(ballAt(Math.min(pt.t,pt.T+.12)));ball.rotation.x+=dt*40;
     if(!batting()&&!pt.f&&NET){pt.f=1;if(pt.o.swing)sw={t:0,at:pt.T+pt.o.s.e,cpu:1,b0:0,wait:1}}
     if(!batting()&&!pt.f){pt.f=1;const b=g.half,h=T[b].hit[g.up[b]],a=lvlAdj();const o=B.face(g,who(1-b,'P'),Object.assign({},pt.p,{x:pt.x,y:pt.y}),{...h,con:clamp(h.con+a,5,99),pow:clamp(h.pow+a*.5,5,99)},{},mem);pt.o=o;if(o.swing||window.__bfs3dHit){const e=o.s?o.s.e:0;sw={t:0,at:pt.T+clamp(e,-.09,.09),cpu:1,b0:0,wait:1}}}
-    if(batting()&&window.__bfs3dAuto&&!pt.f){pt.f=1;const b=g.half,h=T[b].hit[g.up[b]];pt.o=B.face(g,who(1-b,'P'),Object.assign({},pt.p,{x:pt.x,y:pt.y}),h,{},mem);if(window.__bfs3dHit)sw={t:0,at:pt.T,b0:HT.bt,cpu:1,wait:1};else if(pt.o.swing)sw={t:0,at:pt.T+clamp(pt.o.s.e,-.09,.09),cpu:1,wait:1}}
+    if(batting()&&window.__bfs3dAuto&&!pt.f){pt.f=1;const b=g.half,h=T[b].hit[g.up[b]];pt.o=B.face(g,who(1-b,'P'),Object.assign({},pt.p,{x:pt.x,y:pt.y}),h,{},mem);if(window.__bfs3dHit)sw={t:0,at:pt.T,b0:HT.bt,cpu:1,wait:1};else if(pt.o.swing)sw={t:0,at:pt.T+clamp(pt.o.s.e,-.09,.09),b0:0,cpu:1,wait:1}}
     if(sw&&sw.cpu&&sw.wait){sw.t=0;if(pt.t>=sw.at-SWING){sw.wait=0;sw.b0=HT.bt=LOAD;HT.swinging=true;HT.aim(ballAt(pt.T));SND.swish()}else HT.bt=clamp(pt.t-pt.T,SET,LOAD)}
     if(sw&&!sw.done&&!sw.wait&&pt.t>=sw.at){sw.done=true;const b=g.half,h=T[b].hit[g.up[b]];let c;
      /* test hook */if(window.__bfs3dHit)c=window.__bfs3dHit;else if(sw.cpu)c=NET&&!batting()?pt.o.hit||pt.o.tip||null:lefty(pt.o.hit||pt.o.tip||null);else{const e=sw.at-pt.T;c=lefty(B.contact(e,HT.st.left?-sw.dx:sw.dx,sw.dy,h,sw.m,1-D));const ms=Math.round(Math.abs(e)*1000),tq=Math.abs(e)<.022?'PERFECT TIMING':Math.abs(e)<.055?'ON TIME':e<0?'EARLY':'LATE';
