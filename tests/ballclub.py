@@ -11,7 +11,7 @@ with sync_playwright() as p:
     pg.route("**/*",lambda r:r.continue_() if r.request.url.startswith(("http://127.0.0.1","data:","blob:")) else r.abort())
     pg.add_init_script("""if(!localStorage.bfsme_baseball)localStorage.bfsme_baseball=JSON.stringify({v:1,n:'Test Slugger',num:44,tone:1,hair:3,hc:0,beard:2,face:4,build:2,h:1.9,c:2,g:{}})""")
     pg.goto(U+"#s/play/me");pg.wait_for_selector(".mypl",timeout=40000);pg.click("[data-mesp=baseball]");pg.wait_for_selector("[data-play=bb]");ok("no club yet, said plainly","No club yet" in pg.inner_text(".mypl"))
-    pg.click("[data-play=bb]");pg.wait_for_selector("#bcgo",timeout=20000);pg.click("[data-bpos=SS]");pg.click("#bcgo");pg.wait_for_selector(".bcv")
+    pg.click("[data-play=bb]");pg.click("[data-q=club]");pg.wait_for_selector("#bcgo",timeout=20000);pg.click("[data-bpos=SS]");pg.click("#bcgo");pg.wait_for_selector(".bcv")
     S=lambda:pg.evaluate("JSON.parse(localStorage.bfs_ball)");clk=lambda s:pg.evaluate("s=>{const e=document.querySelector(s);if(!e||e.disabled)return false;e.click();return true}",s)
     me=lambda c:[h for h in c["team"]["hit"] if h.get("me")]
     m=me(S());ok("you are at shortstop with your name and number",len(m)==1 and (m[0]["pos"],m[0]["n"],m[0]["no"])==("SS","Test Slugger",44),m[0]["n"])
@@ -41,6 +41,6 @@ with sync_playwright() as p:
     # a save from before all this
     pg.evaluate("()=>{const c=JSON.parse(localStorage.bfs_ball);delete c.farm;delete c.hist;delete c.dr;c.team.hit.forEach(h=>delete h.me);localStorage.bfs_ball=JSON.stringify(c)}")
     pg.goto(U+"#s/nba");pg.reload();pg.goto(U+"#s/play/me");pg.wait_for_selector(".mypl",timeout=40000);pg.click("[data-mesp=baseball]");pg.wait_for_timeout(500);t=pg.inner_text(".mpcar");ok("an old club on the My Player page","your rating" in t and "BFS Sprays" in t);pg.screenshot(path="/tmp/bfs_tests/bc_page.png",full_page=True)
-    pg.click("[data-play=bb]");pg.wait_for_selector("[data-bact=play]",timeout=20000);c=S();ok("an old club takes you in at DH",len(me(c))==1 and me(c)[0]["pos"]=="DH" and c["farm"]==[] and c["hist"]==[])
+    pg.click("[data-play=bb]");pg.click("[data-q=club]");pg.wait_for_selector("[data-bact=play]",timeout=20000);c=S();ok("an old club takes you in at DH",len(me(c))==1 and me(c)[0]["pos"]=="DH" and c["farm"]==[] and c["hist"]==[])
     ok("no page errors",not er,er[:3]);b.close()
 print('BAD:',bad);sys.exit(bool(bad))

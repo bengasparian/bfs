@@ -81,4 +81,5 @@ with sync_playwright() as p:
         for m in os.environ.get('MODES','keys phone wide').split():
             try: bad+=not run(b,g,m)
             except Exception as e: bad+=1;print('BAD',g,m,str(e)[:160],er[:2])
+            for c in b.contexts:c.close()      # a game left running slows the next one down
 sys.exit(bad>0)
