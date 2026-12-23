@@ -179,7 +179,9 @@ Physics: `contact.js` gives every player a solid body, so limbs stay out of his 
 what they push; `ragdoll.js` makes tackles and falls out of masses, joints and gravity; `flight.js` flies the ball and the puck with drag, spin
 and bounce. Punches in `ring.js` start from the speeds and forces measured on Olympic boxers (Walilko, Viano and Bir, British Journal
 of Sports Medicine, 2005). Recorded movements for each sport are in `assets3d/moves_*.json`, cut from the CMU recordings by
-`research/moves_sports.py`; uniforms and bodies come from `research/athlete_build.py`.
+`research/moves_sports.py` and set on the ground by `research/moves_ground.py`; uniforms and bodies come from `research/athlete_build.py`, and the
+folds in the cloth from a real cloth simulation in Blender (`research/cloth_blender.py`). No foot or knee is ever under the ground: `S.hover()` on a
+running game says how far every player's lower sole is off it, as `S.clipping()` does for bodies.
 
 **What there is to play.** Every sport is one game against the computer, at five levels, and a season with your own club (boxing: a career);
 basketball has a one on one too, and every sport can be played online. Beside them are Flappy Dunk, the quiz games and Pick'em.

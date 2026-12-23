@@ -165,10 +165,12 @@ export async function start(el,done,hud,cfg){
   else if(k==='end')finish()};
  const finish=()=>{if(ended)return;ended=true;const [x,y]=G.s,w=x>y,pos=Math.round(100*G.poss[0]/Math.max(1,G.poss[0]+G.poss[1]));SND.whistle();S.stick(false);S.call(w?'YOU WIN':x===y?'ALL SQUARE':'FULL TIME',w?'gold':x===y?'':'bad',`${x}-${y}${G.ot?' after extra time':''}`);if(w){SND.cheer(1.5);fans.cheer(1.4)}const line=`Shots ${G.sh[0]}-${G.sh[1]}, on target ${G.on[0]}-${G.on[1]}. You had the ball ${pos}% of the time.`;setTimeout(()=>{if(S.alive)GM.finish({x,y,ot:G.ot,st:ST},line)},2100)};
  // ---------------------------------------------------------------- the camera
- const cp=V(26,13,0),cl_=V();let first=1,cut=9,was=null;const cam=dt=>{const B=G.ball,p=me(),w=wide();if(w!==was){was=w;near.visible=!w;end_.visible=w;first=1}cut+=dt;const sc=G.scorer;let k=3,fv=w?27:40;
+ const cp=V(26,13,0),cl_=V();let first=1,cut=9,was=null,cAng=null;const cam=dt=>{if(G.phase!=='goal')cAng=null;const B=G.ball,p=me(),w=wide();if(w!==was){was=w;near.visible=!w;end_.visible=w;first=1}cut+=dt;const sc=G.scorer;let k=3,fv=w?26:40;
   if(G.phase==='goal'&&sc&&cut>1.1&&cut<4){// down at pitch level with the man who scored
-   const q=M[sc.k].obj.position;_a.set(clamp(q.x+(w?6.6:1.5),-PW-2,PW+3.0),1.9,q.z+(w?1.8:6.6)*(q.z>0?-1:1));_b.set(q.x,1.15,q.z);k=4;fv=36}
-  else if(w){const z=clamp(lerp(B.z,p.z,.18)+B.vz*.16,-PL+7.5,PL-7.5),x=lerp(B.x,p.x,.25);_a.set(PW+10.2+x*.16,11.4,z*.93);_b.set(x*.52-1.2,0,z);k=2.6}
+   const q=M[sc.k].obj.position,sz=q.z>0?-1:1;   // from wherever nobody stands in the way
+   const at=a=>[clamp(q.x+Math.sin(a)*6.8,-PW-2,PW+3),q.z+Math.cos(a)*6.8],bad=a=>{const [x,z]=at(a),dx=q.x-x,dz=q.z-z,L=H(dx,dz)||1;let n=Math.max(0,4.5-L)*.6+(Math.abs(z)>PL+1?2:0);for(const m of [...M,...GK]){if(m===M[sc.k])continue;const o=m.obj.position,u=((o.x-x)*dx+(o.z-z)*dz)/L;if(u>-1&&u<L-.5&&Math.abs((o.x-x)*dz-(o.z-z)*dx)/L<.35+u*.06+.45)n+=1}return n};
+   const a0=w?Math.atan2(6.6,1.8*sz):Math.atan2(1.5,6.6*sz);if(cAng==null)cAng=a0;if(bad(cAng)>=1){let bst=bad(cAng)-.4;for(const o of [0,.5,-.5,1,-1,1.6,-1.6,2.3,-2.3,3.1]){const s=bad(a0+o)+Math.abs(o)*.08;if(s<bst){bst=s;cAng=a0+o}}}const [ax_,az_]=at(cAng);_a.set(ax_,1.9,az_);_b.set(q.x,1.15,q.z);k=4;fv=36}
+  else if(w){const z=clamp(lerp(B.z,p.z,.18)+B.vz*.16,-PL+7.5,PL-7.5),x=lerp(B.x,p.x,.25);_a.set(PW+7.6+x*.20,9.0,z*.94);_b.set(x*.60-.7,0,z);k=2.6}
   else{const z=clamp(lerp(B.z,p.z,.3)+B.vz*.12,-PL+3,PL-3),x=lerp(B.x,p.x,.35)*.72;_a.set(x*.92,10.4,z+14.6);_b.set(x,0,z-2.6)}
   if(first){cp.copy(_a);cl_.copy(_b);first=0}else{cp.lerp(_a,1-Math.exp(-dt*k));cl_.lerp(_b,1-Math.exp(-dt*(k+.8)))}camera.position.copy(cp);camera.lookAt(cl_);S._fov=lerp(S._fov||fv,fv,Math.min(1,dt*3));if(Math.abs(camera.fov-S._fov)>.02&&!S.keep){camera.fov=S._fov;camera.updateProjectionMatrix()}
   key.position.set(cl_.x-8,26,cl_.z+9);key.target.position.set(cl_.x,0,cl_.z)};

@@ -8,7 +8,9 @@ function slide(bar,sel,cls,mode){if(!bar)return;const on=bar.querySelector(sel);
  const x=on.offsetLeft,w=on.offsetWidth,first=!p;if(first){p=document.createElement('span');p.className=cls;p.setAttribute('aria-hidden','true');bar.prepend(p);const o=bar._was;p.style.transition='none';set(o||{x,w,y:on.offsetTop,h:on.offsetHeight});void p.offsetWidth;p.style.transition=''}
  function set(o){p.style.width=(mode?o.w-20:o.w)+'px';p.style.transform=`translate(${mode?o.x+10:o.x}px,${mode?0:o.y}px)`;if(!mode)p.style.height=o.h+'px'}
  const o={x,w,y:on.offsetTop,h:on.offsetHeight};bar._was=o;set(o)}
-let q=0;const lights=()=>{if(q)return;q=raf(()=>{q=0;slide($('sportbar'),'a.on','navp');slide($('subnav'),'a.on','navu',1)})};
+// (a label that changes width, when the site's own font arrives or its count does, moves the light with it)
+const sized=new WeakSet(),ro='ResizeObserver' in window?new ResizeObserver(()=>lights()):null;
+let q=0;const lights=()=>{if(q)return;q=raf(()=>{q=0;if(ro)for(const i of ['sportbar','subnav']){const b=$(i);if(b)b.querySelectorAll('a').forEach(a=>{if(!sized.has(a)){sized.add(a);ro.observe(a)}})}slide($('sportbar'),'a.on','navp');slide($('subnav'),'a.on','navu',1)})};
 // ---- the header folds while you read down
 let ly=0,acc=0;
 function onScroll(){const y=Math.max(0,scrollY),d=y-ly;ly=y;acc=Math.sign(d)===Math.sign(acc)?acc+d:d;const b=document.body.classList;

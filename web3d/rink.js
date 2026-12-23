@@ -15,7 +15,7 @@ export function match(o={}){const G={D:o.D||0,mate:o.mate??lp(.5,.72,cl(o.D||0,0
 const lvl=(G,p)=>Math.max(0,(p.t?G.D:G.mate)+p.lv);
 // a faceoff at one of the dots: the puck drops after a moment nobody can know in advance
 export function face(G,x,z){G.phase='face';G.fx=x;G.fz=z;G.wait=1.5+G.rnd()*1.1;G.drop=0;G.early=false;const B=G.puck;Object.assign(B,{x,y:0,z,vx:0,vy:0,vz:0,by:null,last:null,shot:null,to:null,held:null,in:0});G.me=0;
- for(const p of G.P){const s=p.t?-1:1,q=p.i;p.vx=p.vz=0;p.stun=p.down=p.wind=p.go=0;p.cd=0;p.hold=0;p.x=cl(q===0?x:x+(q===1?-4.6:4.6),-11.8,11.8);p.z=z+s*(q===0?.95:3.4);p.f=p.t?0:Math.PI}
+ for(const p of G.P){const s=p.t?-1:1,q=p.i;p.vx=p.vz=0;p.stun=p.down=p.wind=p.go=0;p.cd=0;p.hold=0;p.x=cl(q===0?x:x+(q===1?-4.6:4.6),-11.8,11.8);p.z=z+s*(q===0?1.12:3.4);p.f=p.t?0:Math.PI}
  for(const g of G.g){g.x=0;g.vx=0;g.down=0;g.see=null;g.frz=0}}
 export function draw(G){if(G.phase!=='face')return;if(!G.drop){G.early=true;return}if(G.won==null)win(G,0)}
 function win(G,t){G.won=t;const w=G.rnd()<.5?1:2,m=G.P.find(p=>p.t===t&&p.i===w),B=G.puck;G.phase='live';B.last=t;const d=H(m.x-B.x,m.z-B.z);B.vx=(m.x-B.x)/d*8;B.vz=(m.z-B.z)/d*8;B.to=m;G.ev.push(['draw',t])}

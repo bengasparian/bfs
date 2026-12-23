@@ -13,7 +13,7 @@ From the open NHL box scores (sportsdataverse team, skater and goalie box scores
 import math, re, datetime
 import numpy as np, pandas as pd
 from .teams import NHL_ABBR
-from .stories_deep import (sg, pc, ordn, rec, plural, cap, fl, nice_date, table, pick, rk_txt, poss_, surname, next_games)
+from .stories_deep import (sg, pc, ordn, rec, plural, cap, fl, nice_date, table, pick, rk_txt, poss_, surname, next_games, to_now)
 from .stories_deep import n1 as _n1
 from .lasts import r as LR, f2, seasons as LN, L as LASTS, shuffle_p, chance
 
@@ -367,7 +367,7 @@ def diagnosis_story(D, T, S, Gd, per, L, t, names, story, NOW, mode):
                      ["PDO", n1(f["pdo"]), "luck gauge (100 is average)"]]}]
     hist = m.get("hist") or []
     if len(hist) >= 4:
-        pts_ = [list(h) for h in hist] + [[D["at"][:10], m["P"]]]
+        pts_ = to_now(hist, D, m["P"])
         hi_ = max(pts_, key=lambda h: h[1]); lo_ = min(pts_, key=lambda h: h[1])
         bl.append({"h": "How they got here"})
         bl.append({"chart": {"type": "line", "title": f"{D['teams'][t]['s']}: BFS Power through the season", "y": "goals a game vs an average team",

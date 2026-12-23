@@ -127,11 +127,12 @@ export async function start(el,done,hud,cfg){
    tx=mx+camF.x*1.85;tz=mz+camF.z*1.85;const m=2.65;if(Math.abs(tx)>m||Math.abs(tz)>m){const s=Math.sign(camR.x*-mx+camR.z*-mz)||1;tx=clamp(tx,-m,m)+camR.x*s*.7;tz=clamp(tz,-m,m)+camR.z*s*.7}tx=clamp(tx,-m,m);tz=clamp(tz,-m,m)}
   // never through anybody
   for(const f of G.F){const d=H(tx-f.x,tz-f.z);if(d<1.05){const k=(1.05-d)/(d||1);tx+=(tx-f.x)*k;tz+=(tz-f.z)*k}}
-  let dx=tx-rx,dz=tz-rz,d=H(dx,dz);const sp=Math.min(dn?2.6:1.7,d*2.2);let wx=d>.12?dx/d*sp:0,wz=d>.12?dz/d*sp:0;for(const f of G.F){const ex=rx-f.x,ez=rz-f.z,e=H(ex,ez);if(e<1.15&&e>.01){wx+=ex/e*(1.15-e)*5;wz+=ez/e*(1.15-e)*5}}
+  let dx=tx-rx,dz=tz-rz,d=H(dx,dz);const nr=(rx-mx)*camF.x+(rz-mz)*camF.z<.5,sp=Math.min(dn||nr?2.9:1.9,d*2.4);let wx=d>.12?dx/d*sp:0,wz=d>.12?dz/d*sp:0;if(nr&&!dn){const s=Math.sign((rx-mx)*camR.x+(rz-mz)*camR.z)||1;wx+=camR.x*s*1.6;wz+=camR.z*s*1.6}   // on our side of them he goes round, wide, not across
+  for(const f of G.F){const ex=rx-f.x,ez=rz-f.z,e=H(ex,ez);if(e<1.15&&e>.01){wx+=ex/e*(1.15-e)*5;wz+=ez/e*(1.15-e)*5}}
   const k=1-Math.exp(-dt*6);rvx+=(wx-rvx)*k;rvz+=(wz-rvz)*k;rx=clamp(rx+rvx*dt,-2.75,2.75);rz=clamp(rz+rvz*dt,-2.75,2.75);const v=H(rvx,rvz);
   REF.obj.position.set(rx,0,rz);const face=Math.atan2(lx-rx,lz-rz);let e=Math.atan2(Math.sin(face-REF.obj.rotation.y),Math.cos(face-REF.obj.rotation.y));REF.obj.rotation.y+=clamp(e,-4*dt,4*dt);const f=REF.obj.rotation.y,fw=rvx*Math.sin(f)+rvz*Math.cos(f);
   if(v>.45){REF.stride(v,fw<-.1);if(!dn){REF.tw=0}else REF.tw=1;REF.pose={}}else{REF.stride(0);setPose(REF,dn&&G.phase==='count'?RK:'stand',1);if(dn&&G.phase==='count'){const u=(G.count%1),c=Math.sin(Math.min(1,u*3)*Math.PI);REF.pose.hR=[-.22,1.42-.16*c,.44+.16*c]}else if(G.phase==='over'){}}
-  REF.look=_e.set(lx,dn&&dn.down>0?.3:1.4,lz).clone();REF.update(dt)};
+  REF.obj.visible=!(H(rx-cp.x,rz-cp.z)<H(mx-cp.x,mz-cp.z)-.5&&Math.abs((rx-mx)*camR.x+(rz-mz)*camR.z)<.95&&!dn);REF.look=_e.set(lx,dn&&dn.down>0?.3:1.4,lz).clone();REF.update(dt)};
  // ---------------------------------------------------------------- sweat in the lights
  const spray=[],sm=new THREE.MeshBasicMaterial({color:'#e9f3ff',transparent:true,opacity:.8});for(let k=0;k<90;k++){const m=new THREE.Mesh(new THREE.SphereGeometry(.0065,5,4),sm.clone());m.visible=false;scene.add(m);spray.push({m,v:V(),l:0})}
  const mist=(p,d,n,sp)=>{for(let k=0;k<n;k++){const s=spray.find(q=>q.l<=0);if(!s)return;s.l=rand(.35,.75);s.m.visible=true;s.m.position.copy(p).add(_e.set(rand(-.05,.05),rand(-.05,.05),rand(-.05,.05)));s.m.scale.setScalar(rand(.5,1.5));s.v.copy(d).multiplyScalar(rand(.3,1)*sp).add(_e.set(rand(-.8,.8),rand(-.1,1.3),rand(-.8,.8)))}};
@@ -172,9 +173,9 @@ export async function start(el,done,hud,cfg){
  const cp=V(0,1.5,4),ct=V(0,1.2,0),camR=V(1,0,0),camF=V(0,0,-1);let cut=1,side=1,yaw=0,mq=.5;
  const cam=dt=>{const [p,q]=G.F,dn=G.F.find(f=>f.down>0)||(G.phase==='ready'?G.F[G.riser]:null),fk=dn?.80:.5,u0=dn&&dn.i===0?fk:dn?1-fk:.5,ph=camera.aspect<.9;mq=lerp(mq,u0,cut?1:1-Math.exp(-dt*2.2));const mx=lerp(q.x,p.x,mq),mz=lerp(q.z,p.z,mq),d=dn?1.35:H(p.x-q.x,p.z-q.z);
   // the way across the screen is from you to him, turned a little so that we look over your near shoulder; it lags, so circling is seen
-  const want=Math.atan2(-(q.z-p.z),q.x-p.x)-.20;if(cut)yaw=want;else yaw+=Math.atan2(Math.sin(want-yaw),Math.cos(want-yaw))*(1-Math.exp(-dt*(dn?.5:1.9)));
-  camR.set(Math.cos(yaw),0,-Math.sin(yaw));camF.set(-Math.sin(yaw),0,-Math.cos(yaw));const w=Math.max(d,.9)+(ph?.72:1.15),D_=clamp(w/2/Math.tan(camera.fov*Math.PI/360)/Math.max(.45,Math.min(camera.aspect,1.15)),3.1,ph?5.6:4.7)+(dn?.7:0);
-  _a.set(mx,0,mz).addScaledVector(camF,-D_);_a.y=dn?1.85:ph?1.55:1.42;_b.set(mx,dn?.75:ph?1.02:1.16,mz);if(cut){cp.copy(_a);ct.copy(_b);cut=0;S.cut()}else{cp.lerp(_a,1-Math.exp(-dt*5));ct.lerp(_b,1-Math.exp(-dt*6))}camera.position.copy(cp);camera.lookAt(ct);
+  const want=Math.atan2(-(q.z-p.z),q.x-p.x)-.20;if(cut)yaw=want;else yaw+=clamp(Math.atan2(Math.sin(want-yaw),Math.cos(want-yaw))*(1-Math.exp(-dt*(dn?.5:1.9))),-1.05*dt,1.05*dt);
+  camR.set(Math.cos(yaw),0,-Math.sin(yaw));camF.set(-Math.sin(yaw),0,-Math.cos(yaw));const w=Math.max(d,.9)+(ph?.72:1.15),D_=clamp(w/2/Math.tan(camera.fov*Math.PI/360)/Math.max(.45,Math.min(camera.aspect,1.15)),3.1,ph?5.6:4.7)+(dn?.7:0),D1=dn||ph?0:1.10/Math.tan(camera.fov*Math.PI/360);   // (far enough back for their feet: footwork is half of it)
+  _a.set(mx,0,mz).addScaledVector(camF,-Math.max(D_,D1));_a.y=dn?1.85:ph?1.55:1.42;_b.set(mx,dn?.75:ph?1.02:1.0,mz);if(cut){cp.copy(_a);ct.copy(_b);cut=0;S.cut()}else{cp.lerp(_a,1-Math.exp(-dt*5));ct.lerp(_b,1-Math.exp(-dt*6))}camera.position.copy(cp);camera.lookAt(ct);
   side=1;for(const G of POST){_c.subVectors(G.position,cp);G.visible=_c.x*(ct.x-cp.x)+_c.z*(ct.z-cp.z)<=0||(_c.x*(ct.x-cp.x)+_c.z*(ct.z-cp.z))/H(ct.x-cp.x,ct.z-cp.z)>H(ct.x-cp.x,ct.z-cp.z)-.9}
   // the ropes between us and them fade out
   for(const s of SIDE){const o=(cp.x*s.n.x+cp.z*s.n.z)>RP-.35?0:1;s.a=lerp(s.a,o,1-Math.exp(-dt*7));s.ropes.forEach(r=>{r.m.visible=s.a>.10;r.m.material.opacity=s.a;r.m.castShadow=s.a>.5;r.m.material.depthWrite=s.a>.6})}};

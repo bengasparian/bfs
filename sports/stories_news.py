@@ -10,7 +10,7 @@ characterize a player's state of mind or speculate beyond the reports, and it le
 """
 import os, re, json, math, datetime
 import pandas as pd
-from .stories_deep import surname, pick
+from .stories_deep import surname, pick, to_now
 
 OUT = os.environ.get("BFS_OUT", "data")
 LEAGUE = {"nfl": "NFL", "nba": "NBA", "nhl": "NHL", "mlb": "MLB", "ncaam": "college basketball", "ncaaf": "college football"}
@@ -487,7 +487,7 @@ def write_team(sport, t, heads, D, story, NOW):
     H = tm.get("hist") or []
     if len(H) >= 6:
         bl.append({"chart": {"type": "line", "title": f"{tm['s']}: BFS Power through the {D.get('slabel', '')} season", "y": f"{unit} vs an average team",
-                             "series": [{"name": tm["s"], "color": "#" + (tm.get("c") or "888888"), "pts": [[h[0], h[1]] for h in H] + [[D["at"][:10], tm["P"]]]}]}})
+                             "series": [{"name": tm["s"], "color": "#" + (tm.get("c") or "888888"), "pts": to_now([[h[0], h[1]] for h in H], D, tm["P"])}]}})
     if tm.get("l10"): bl.append({"p": f"Their last ten: {tm['l10']}" + (f", and the current streak is {tm['strk']}." if tm.get("strk") else ".")})
     nx = [g for g in sorted(D.get("next") or [], key=lambda g: g["t"]) if t in (g["h"], g["a"])][:3]
     if nx:

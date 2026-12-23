@@ -55,10 +55,13 @@ const OLDV={today:'news',stories:'news',shop:'me'};      // old links keep worki
 const st={sport:'all',view:'news',day:null,timer:null,live:{},D:{},at:{},req:0};
 
 // ------------------------------------------------------------------ data
+// a file that fails on a bad connection is asked for twice more before the page says it isn't there; two asks at once share one download
+const nap=ms=>new Promise(r=>setTimeout(r,ms)),PEND={};
+async function grab(u,o,tries=3){for(let i=0;;i++){try{const r=await fetch(u,o);if(r.ok)return await r.json();const e=new Error(r.status);e.no=r.status<500&&r.status!==429;throw e}catch(e){if(e.no||i>=tries-1)throw e;await nap(500*(i*2+1))}}}
 async function data(name,maxAge=6e5){
  if(name==='ucl')return null;      // the Champions League is scores, tables and news only: there is no model file for it
  if(st.D[name]&&Date.now()-st.at[name]<maxAge)return st.D[name];
- try{const r=await fetch(`data/${name}.json`,{cache:'no-cache'});if(!r.ok)throw new Error(r.status);st.D[name]=await r.json();st.at[name]=Date.now()}
+ try{const d=await (PEND[name]||(PEND[name]=grab(`data/${name}.json`,{cache:'no-cache'}).finally(()=>delete PEND[name])));st.D[name]=d;st.at[name]=Date.now()}
  catch(e){console.warn('BFS data',name,e);if(!st.D[name])return null}
  return st.D[name]}
 const etDay=(d=new Date())=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);return p.replace(/-/g,'')};
@@ -88,11 +91,11 @@ async function scoreboard(sport,ymd){
 const HLC={};
 async function headlines(sport,n=12){
  if(HLC[sport]&&Date.now()-HLC[sport].at<6e5)return HLC[sport].v.slice(0,n);
- let v=[];
+ let v=[],lost=0;
  if(sport==='boxing'){const X=await data('boxing');v=((X&&X.news)||[]).map(x=>({t:x.t,d:x.d,u:x.u,img:x.img,at:x.at,by:x.by,sport}))}
- else{try{const r=await fetch(`https://site.api.espn.com/apis/site/v2/sports/${SP[sport].e}/news?limit=25`);const d=await r.json();
-  v=(d.articles||[]).filter(a=>a.headline&&a.links&&a.links.web).map(a=>({t:a.headline,d:a.description||'',u:a.links.web.href,img:((a.images||[]).find(i=>i.url)||{}).url,at:a.published,by:a.byline||'',sport,type:a.type}))}catch(e){v=[]}}
- HLC[sport]={at:Date.now(),v};return v.slice(0,n)}
+ else{try{const d=await grab(`https://site.api.espn.com/apis/site/v2/sports/${SP[sport].e}/news?limit=25`,undefined,2);
+  v=(d.articles||[]).filter(a=>a.headline&&a.links&&a.links.web).map(a=>({t:a.headline,d:a.description||'',u:a.links.web.href,img:((a.images||[]).find(i=>i.url)||{}).url,at:a.published,by:a.byline||'',sport,type:a.type}))}catch(e){v=[];lost=1}}
+ HLC[sport]={at:Date.now()-(lost?57e4:0),v};return v.slice(0,n)}
 
 // BFS's win chance for an ESPN game: the data job's number when it has the game, else from the published ratings (no rest)
 function bfsOdds(sport,g,D){

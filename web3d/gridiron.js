@@ -68,7 +68,7 @@ export function newPlay(o){const {yl,bx=0,D=0,up={}}=o,rnd=o.rnd||Math.random,pl
  if(!pl.run){const dl=['D1','D2','D3','D4'].map(k=>P[k]);[['LT',0],['LG',1],['RG',2],['RT',3]].forEach(([k,i])=>hold(P[k],dl[i],T()));const bz=rush.filter(p=>p.pos!=='DL');
   if(bz.length){hold(P.C,bz[0],lerp(2.5,1.7,Math.min(1,D))+P.up.line*.14);if(bz[1]&&(pl.B==='block'||pl.B==='check')){hold(P.B,bz[1],lerp(2.3,1.6,Math.min(1,D))+P.up.line*.14);P.B.stay=1}}else{const k=rnd()<.5?1:2;dl[k].free+=.6;P.C.help=dl[k]}
   if(pl.Y==='block'){P.Y.stay=1;P.Y.help=dl[f>0?0:3];dl[f>0?0:3].free+=.5}if(pl.scr)rush.forEach(p=>p.free=Math.min(p.free,.95+(p.pos==='DL'?.2:0)))}
- else{const s=pl.hole>=0?f:-f,RT=(a,b)=>a+rnd()*(b-a)+P.up.line*.14,h=lerp(1.2,1.12,Math.min(1,D))-P.top*.07;P.dir=s;
+ else{const s=pl.hole>=0?f:-f,RT=(a,b)=>a+rnd()*(b-a)+P.up.line*.14,h=lerp(1.45,1.4,Math.min(1,D))-P.top*.07;P.dir=s;
   [['LT',0],['LG',1],['RG',2],['RT',3]].forEach(([k,i])=>hold(P[k],P['D'+(i+1)],RT(1.5,2.7)*h));
   const near=P.M.x*s>P.W.x*s?P.M:P.W,far=near===P.M?P.W:P.M;hold(P.C,far,RT(1.1,2)*h);if(pl.k==='power'){const g=s>0?P.LG:P.RG;const old=g.blk;old.by=null;old.free=0;hold(g,near,RT(1.2,2.1)*h);P.C.blk&&(P.C.blk.by=null,P.C.blk.free=0);hold(P.C,old,RT(1.4,2.2)*h);g.pull=1}
   hold(P.X,P.CX,RT(1.5,2.6)*h);hold(P.Z,P.CZ,RT(1.5,2.6)*h);hold(P.H,P.N,RT(1.3,2.3)*h);hold(P.Y,s<0||pl.k==='iz'?P.SS:P.M===far?P.SS:P.SS,RT(1.2,2)*h)}
@@ -141,7 +141,8 @@ export function step(P,dt,inp={},di=null){if(P.phase==='pre'||P.phase==='dead')r
    const bl=d.by&&t<d.free&&!(P.air&&d.pos!=='DL');if(di.hit&&d.lc<=0){if(bl){d.free-=.32;d.lc=.28;P.ev.push('shed')}else{const u=P.carrier||q,z=dist(u,d)||1,on=z<3.2,ux=on?(u.x+u.vx*.18-d.x)/z:d.fx,uy=on?(u.y+u.vy*.18-d.y)/z:d.fy,l=hyp(ux,uy)||1,v=Math.max(7.2,hyp(d.vx,d.vy)*1.05);d.lng=.30;d.lc=1.2;d.vx=ux/l*v;d.vy=uy/l*v;P.ev.push('lunge');continue}}
    if(!bl&&hyp(di.x,di.y)>.15){if(d.by){d.by.blk=null;d.by=null}const s=hyp(di.x,di.y);go(d,d.x+di.x/s*6,d.y+di.y/s*6,d.spd*1.02*Math.min(1,s),dt,21);d.x=clamp(d.x,-SIDE,SIDE);d.y=clamp(d.y,-9,109);continue}}
   if(d.by&&(t<d.free)&&!(P.air&&d.pos!=='DL'))continue;if(d.by){d.by.blk=null;d.by=null}
-  const read=pl.run?(P.handed?.0:9)+P.react*1.1+(d.job==='zone'&&d.deep?.35:0)+(pl.k==='draw'&&d.job!=='rush'?.25:0):P.react;
+  // (nobody reads a handoff the instant it happens: a linebacker needs about a quarter of a second to see it and get going)
+  const read=pl.run?(P.handed?.06+.10*Math.min(1,P.D):9)+P.react*1.1+(d.job==='zone'&&d.deep?.35:0)+(pl.k==='draw'&&d.job!=='rush'?.25:0):P.react;
   if(cr&&t>(P.runT||P.catchT||P.scrT||(P.scrT=t))+read-(pl.run?0:0)&&(!pl.run||P.handed)){pursue(d,cr,P,dt);continue}
   if(P.air&&d.job!=='rush'){const a=P.air,mine=d.who===a.k;if(a.t>P.brk*(mine?.7:1)){const dd=hyp(a.x-d.x,a.y-d.y),l=Math.max(.05,a.T-a.t);if(mine||dd<d.spd*l+2.5){go(d,a.x,a.y,Math.min(d.spd,dd/l*1.06+1),dt,18);continue}}}
   if(pl.run&&!P.handed&&d.job!=='rush'){go(d,d.x,d.y+(d.deep?.6:0),2,dt);continue}

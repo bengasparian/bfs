@@ -1,4 +1,4 @@
-# Handoff: the site-wide recheck and the second, third and fourth rounds (December 23, 2026)
+# Handoff: the site-wide recheck and the second to fifth rounds (December 23, 2026)
 
 The job: recheck the whole site, make it more accurate, improve formulas where testing supports it, remove code that isn't
 needed, make the articles better and more human, make the games' models, graphics and mechanics better, then run a full check
@@ -50,6 +50,16 @@ and fix every error it finds.
   The owner had the small arcade modes and the whole points system taken out: a game is a game against the computer, a season (or the
   boxing career), or somebody online, with a win-loss record; training points only improve your own player. Best scores exist only for the quiz games and
   Flappy Dunk (the Records page), and Pick'em keeps your record of right and wrong picks.
+- **Fifth round** (December 23, 2026, on the owner's computer with Blender).
+  Uniforms have folds from a real cloth simulation (`research/cloth_blender.py`, 12 seconds a sport), and hockey shoulders are the right width.
+  Recorded moves are back on the ground (`research/moves_ground.py`): runs, cuts and shots used to float 5 to 25 cm up. Nobody sinks into it either
+  (`feet` in `core.js`; football players could start a play waist-deep), skaters bend the inside knee so both blades stay on the ice (`edges` in `contact.js`), and
+  games open without players standing arms out. Cameras in one on one, boxing, hockey, soccer, football and pitching are closer and show the feet. Baseball has
+  a regulation mound with the pitcher on the rubber. An incomplete pass falls and bounces like a football. Linebackers need a human moment to read a
+  handoff, so runs average 3 to 5 yards at the middle and upper levels (real football's is about 4.4) where they had 1.6 to 2.8.
+  Site: the light under the menu stays on its tab when the font loads, data files are asked for three times before a page gives up, new pictures on the
+  game cards (Flappy Dunk has one). Articles: the luck reports never expect less than no wins or more than all of them, "now" on a rating chart is the Eastern
+  date, and older streak pieces get their missing "the". No rating formula changed: nothing new was tested against unseen seasons.
 
 ## Left to do
 Nothing open. Found and fixed in the December 22 full check: rain-shortened MLB games were left out and a suspended one counted twice (records were right, ratings
@@ -58,9 +68,11 @@ are measured apart from BFS Power and don't add up to it; a version that did was
 (boxing and baseball online, no points and nothing to buy, best scores only for five games), so it has to be published once more. After any change
 to that file the owner has to publish it again: Firebase console > Firestore Database > Rules > paste > Publish.
 
-## Next: Blender, in a session on the owner's computer
-The owner wants the graphics, animations, mechanics and interface of the whole site taken further with Blender connected, which needs a session that runs
-on their computer, not in the cloud. What to know before starting:
+## Working on the graphics with Blender
+This needs a session that runs on the owner's computer, not in the cloud. What to know before starting:
+- **Cloth**: `blender --background --factory-startup --python-exit-code 1 --python research/cloth_blender.py -- <sport> <in.glb> <out.glb>`. Always start from
+  the models as they were before the folds (commit 1f75ab3): pressing a pressed model doubles them. `research/glb_edit.py` reads and writes the compressed files.
+- **After adding or changing a recorded move** run `python research/moves_ground.py` (server on 8790); `--check` says whether anything floats.
 - **Models** are in `assets3d/*.glb` (bodies, uniforms, gear, heads). `research/athlete_build.py` makes the bodies and uniforms from MakeHuman; a Blender
   export can replace a file as long as the skeleton's bone names, the mesh names and the scale (metres, feet at y = 0) stay the same. Keep files
   small: a phone downloads them.

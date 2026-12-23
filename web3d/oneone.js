@@ -10,7 +10,7 @@ export async function play({S,scene,camera,GM,me,ball,fans,hud,step,physics}){S.
  const OP=R.OPP,NM=[me_.num,me_.n];
  const foe=await player('basketball',...rival('basketball'),OP[0].num,'',undefined,BODY[0]);scene.add(foe.obj);
  const P=[{a:me,s:0,yaw:Math.PI},{a:foe,s:1,yaw:0}];for(const p of P){p.a.obj.position.y=0;p.a.play('idle');p.ph=0;p.sh=0}
- let k=0,g=null,phase='idle',wait=0,fly=null,ph=0,side=1,sideT=1,axis={x:0,y:0},meterOn=false,zt=0,camP=V(0,3.1,14),camL=V(0,1.5,2),said={},grab=null,held=null;
+ let k=0,g=null,phase='idle',wait=0,fly=null,ph=0,side=1,sideT=1,axis={x:0,y:0},meterOn=false,zt=0,camP=V(0,3.1,14),camL=V(0,1.5,2),said={},grab=null,held=null,camS=1;
  const chg=S.charge({fill:.62,label:'RELEASE'}),D=GM.D,help=D<.15,_a=V(0,0,0),_b=V(0,0,0);S.arc(chg,()=>[_a.copy(me.obj.position),_b.copy(me.obj.position).setY(me.obj.position.y+1.98)]);
  S.tag(()=>g&&phase!=='done'?_a.copy(me.obj.position).setY(0):null,{n:`${NM[0]} ${NM[1]}`,c:'#38bdf8'});S.tag(()=>g&&phase!=='done'?_b.copy(foe.obj.position).setY(0):null,{n:()=>`${OP[k].num} ${OP[k].n.replace(/^The /,'').toUpperCase()}`,c:'#f87171',ring:false});
  const label=()=>{const o=OP[k];hud(`${o.n} · ${g.s[0]}-${g.s[1]}`);S.board({style:'nba',t:[{n:'You',v:g.s[0],c:me_.c1},{n:o.n.replace(/^The /,''),v:g.s[1],c:'#b91c1c'}],c:[[g.turn===0?'Your ball':'Defend','hi'],[String(Math.max(0,Math.ceil(g.clock))),g.clock<4?'hot clk':'clk']]})};
@@ -60,9 +60,9 @@ export async function play({S,scene,camera,GM,me,ball,fans,hud,step,physics}){S.
   else if(grab){grab.t+=dt;P[grab.who].a.bones.RightHandMiddle1.getWorldPosition(_r);ball.position.lerpVectors(grab.from,_r,clamp(grab.t/.22,0,1))}
   else carry(P[g.turn],g.A,dt,t);
   if(phase==='rest'&&t>wait)nextUp();
-  // the camera: over the ball handler's shoulder, always looking at the rim
-  const A=g.A,ph_=camera.aspect<.9,r=Math.hypot(A.x,A.z)||1,bx=A.x/r,bz=A.z/r,back=ph_?4.6:3.3,near=clamp((4-r)/4,0,1);const tx=A.x+bx*back*.55+(ph_?0:.5),tz=Math.max(A.z+bz*back*.6+back*.55,ph_?5.2:4.4),ty=(ph_?2.9:2.25)+near*.6;
-  camP.lerp(_w.set(clamp(tx,-8.6,8.6),ty,Math.min(tz,15.8)),1-Math.exp(-dt*3.2));const see=fly&&!fly.block?.35:0;camL.lerp(_l.set(lerp(A.x*.42,ball.position.x,see),lerp(ph_?1.72:1.62,ball.position.y*.6+1,see),lerp(A.z*.30-1.2,ball.position.z,see)),1-Math.exp(-dt*4));camera.position.copy(camP);camera.lookAt(camL)};
+  // the camera: over the ball handler's shoulder, always looking at the rim, his feet in the picture
+  const A=g.A,ph_=camera.aspect<.9,r=Math.hypot(A.x,A.z)||1,bx=A.x/r,bz=A.z/r,back=ph_?4.9:4.1,near=clamp((4-r)/4,0,1);camS=lerp(camS,-(g.hand||1),1-Math.exp(-dt*1.4));const sh=camS*(ph_?.7:1.35)*(1-near*.4),tx=A.x+bx*back*.55+bz*sh,tz=Math.max(A.z+bz*back*.6+back*.55-bx*sh,ph_?5.4:4.9),ty=(ph_?3.0:2.55)+near*.5;   // off the shoulder away from the ball, so the man guarding you and the dribble are both in view
+  camP.lerp(_w.set(clamp(tx,-8.6,8.6),ty,Math.min(tz,15.8)),1-Math.exp(-dt*3.2));const see=fly&&!fly.block?.35:0;camL.lerp(_l.set(lerp(A.x*.42,ball.position.x,see),lerp(ph_?1.5:1.24,ball.position.y*.6+1,see),lerp(A.z*.30-1.2,ball.position.z,see)),1-Math.exp(-dt*4));camera.position.copy(camP);camera.lookAt(camL)};
  // test hook: plays both ends well enough to finish a run
  const bot=dt=>{const A=g.A,B=g.B;if(g.turn===0){if(g.shot){if(meterOn&&chg.value>=.9)letGo();return}const c=R.cover(A,B,false),r=Math.hypot(A.x,A.z);axis={x:Math.sin(S.t*2.2)*.9,y:.7};if(S.t%1.3<dt)S.act2.down();if(r<2.6||c<.25&&r<8.5&&g.t>.6||g.clock<1.2)S.act.down()}
   else{const r=Math.hypot(A.x,A.z)||1,tx=A.x-A.x/r*1.1,tz=A.z-A.z/r*1.1;axis={x:clamp((tx-B.x)*3,-1,1),y:clamp(-(tz-B.z)*3,-1,1)};if(g.shot&&g.shot.t>.2&&B.air<0&&!g.shot.j2){g.shot.j2=1;S.act.down()}}};

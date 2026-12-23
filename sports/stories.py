@@ -251,7 +251,7 @@ def streak_story(sport, D, BX, t, hot):
     blocks = [{"p": f"{cap1(bold(full(D, t, sport)))} ({m['rec']}) {'has' if full(D, t, sport)[:4] != 'the ' else 'have'} {'won' if hot else 'lost'} {k} straight. During the run they "
                     f"{'outscored opponents' if mg > 0 else 'were outscored'} by **{abs(mg):.1f} {u} a game**"
                     + (f" (before it: {mg0:+.1f})" if mg0 is not None else "") + f", {home} of the {k} games {'was' if home == 1 else 'were'} at home, and the opponents averaged "
-                    f"**{f1(opp)}** in BFS Power" + (" (better than average)." if opp > 0 else " (worse than average).")}]
+                    f"**{f1(opp)}** in BFS Power" + (" (about average)." if abs(opp) < .05 else " (better than average)." if opp > 0 else " (worse than average).")}]
     if ps:
         blocks.append({"p": f"Before each game BFS gave its own win chance. Added up, it expected **{exp:.1f} {'wins' if hot else 'losses'}** in these {k} games. "
                             f"The chance of {'winning' if hot else 'losing'} all {k}, from those numbers, was **{pct(chance, 1 if chance >= .01 else 2)}**. "
@@ -358,7 +358,7 @@ def luck_story(sport, D):
     if len(ts) < 8: return None
     x = np.array([T[t]["mov"] for t in ts]); y = np.array([(T[t]["w"] + T[t].get("t", 0) / 2) / T[t]["gp"] for t in ts])
     r = float(np.corrcoef(x, y)[0, 1]); b1, b0 = np.polyfit(x, y, 1)
-    resid = {t: (T[t]["w"] + T[t].get("t", 0) / 2) - (b0 + b1 * T[t]["mov"]) * T[t]["gp"] for t in ts}
+    resid = {t: (T[t]["w"] + T[t].get("t", 0) / 2) - min(1.0, max(0.0, b0 + b1 * T[t]["mov"])) * T[t]["gp"] for t in ts}      # the line can't expect less than no wins or more than all of them
     lucky = sorted(ts, key=lambda t: -resid[t])[:3]; unlucky = sorted(ts, key=lambda t: resid[t])[:3]
     u = UNIT[sport]
     wk = datetime.datetime.now(ET).isocalendar()[1]
@@ -786,6 +786,12 @@ def build():
         if sp not in DS:
             try: DS[sp] = json.load(open(os.path.join(OUT, f"{sp}.json")))
             except Exception: DS[sp] = None
+        # an older streak piece gets the "the" its headline should have had, and its words about an average schedule put right
+        if s.get("kind") in ("streak", "skid") and sp in ("nba", "nhl", "nfl", "mlb", "wnba"):
+            n_ = (((DS[sp] or {}).get("teams") or {}).get(s.get("team")) or {}).get("n")
+            if n_: s["title"] = cap1(re.sub(r"(?<![Tt]he )" + re.escape(n_), "the " + n_, s["title"]))
+            for b in s["blocks"]:
+                if isinstance(b.get("p"), str): b["p"] = re.sub(r"(\*\*[+\-−]?0\.0\*\* in BFS Power) \((?:better|worse) than average\)", r"\1 (about average)", b["p"]).replace("were outscored by opponents by", "were outscored by")
         # every chart gets its folded 'How to read this chart' box; stories that carry their own analysis get only that
         enrich(s, DS[sp], charts_only=s.get("kind") in ("deep", "news", "close", "poisson", "regress"))
     # house style and grammar on every sentence (a/an before numbers, "1 assist", doubled words, stray spaces): sports/prose.py

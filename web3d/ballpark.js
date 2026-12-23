@@ -12,6 +12,9 @@ const HOME=9;function plate(){return canvasTex(2048,2048,(c,w,h)=>{const s=w/HOM
  c.fillStyle='#e9e8e4';c.beginPath();c.moveTo(X(-.216),Z(-.216));c.lineTo(X(.216),Z(-.216));c.lineTo(X(.216),Z(0));c.lineTo(X(0),Z(.216));c.lineTo(X(-.216),Z(0));c.fill();noise(c,w,h,.03,20000,'80,50,30');
  // it melts into the ground around it
  c.globalCompositeOperation='destination-in';const g=c.createRadialGradient(w/2,h/2,s*2.9,w/2,h/2,s*3.75);g.addColorStop(0,'#000');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,w,h)},{})}
+// how high the ground is at a spot (only the mound rises)
+const MR=2.743,MC=.457;
+export const moundH=(x,z)=>{const r=Math.hypot(x,z-MOUND-MC);if(r>=MR)return 0;const u=Math.min(1,(MR-r)/1.5),e=.254*u*u*(3-2*u),f=z-MOUND-.152;return Math.max(0,Math.min(e,f>0?.254-f/12:.254))};
 function ground(){return canvasTex(2048,2048,(c,w,h)=>{const s=w/170,X=m=>(m+85)*s,Z=m=>(m+150)*s;      // x -85..85, z -150..20
  c.fillStyle='#4b7236';c.fillRect(0,0,w,h);
  for(let i=-30;i<30;i++)for(let j=-30;j<30;j++){if((i+j)%2)continue;c.save();c.translate(X(0),Z(0));c.rotate(Math.PI/4);c.fillStyle='rgba(255,255,255,.055)';c.fillRect(i*6*s,j*6*s,6*s,6*s);c.restore()}
@@ -19,7 +22,7 @@ function ground(){return canvasTex(2048,2048,(c,w,h)=>{const s=w/170,X=m=>(m+85)
  // the infield dirt: an arc 95 ft from the mound, the grass inside the base paths, the mound and the plate circle
  c.fillStyle='#8f5f41';c.beginPath();c.moveTo(X(0),Z(4));c.lineTo(X(-30),Z(-26));c.arc(X(0),Z(MOUND),28.96*s,Math.PI+Math.atan2(7.6,30)*.9,-Math.atan2(7.6,30)*.9);c.lineTo(X(0),Z(4));c.fill();
  c.fillStyle='#4b7236';c.beginPath();c.moveTo(X(0),Z(-1.6));c.lineTo(X(-17.8),Z(-19.4));c.lineTo(X(0),Z(-37.2));c.lineTo(X(17.8),Z(-19.4));c.closePath();c.fill();
- noise(c,w,h,.05,40000,'10,40,10');c.fillStyle='#8f5f41';c.beginPath();c.arc(X(0),Z(MOUND),2.74*s,0,7);c.fill();c.beginPath();c.arc(X(0),Z(0),3.96*s,0,7);c.fill();
+ noise(c,w,h,.05,40000,'10,40,10');c.fillStyle='#8f5f41';c.beginPath();c.arc(X(0),Z(MOUND+MC),2.74*s,0,7);c.fill();c.beginPath();c.arc(X(0),Z(0),3.96*s,0,7);c.fill();
  noise(c,w,h,.06,30000,'60,30,10');
  c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=s*.1;c.beginPath();c.moveTo(X(0),Z(0));c.lineTo(X(-105),Z(-105));c.moveTo(X(0),Z(0));c.lineTo(X(105),Z(-105));c.stroke();
  c.strokeRect(X(-1.52),Z(-.9),1.22*s,1.83*s);c.strokeRect(X(.3),Z(-.9),1.22*s,1.83*s);
@@ -31,7 +34,10 @@ export function park(S,o={}){const {scene}=S;
  const gr=new THREE.Mesh(new THREE.PlaneGeometry(170,170),turfMat(ground(),{dirt:1}));gr.rotation.x=-Math.PI/2;gr.position.set(0,0,-65);gr.receiveShadow=true;scene.add(gr);
  const pm=turfMat(plate(),{dirt:1,fade:1});const pl=new THREE.Mesh(new THREE.PlaneGeometry(HOME,HOME),pm);pl.rotation.x=-Math.PI/2;pl.position.set(0,.004,0);pl.receiveShadow=true;scene.add(pl);
  const out=new THREE.Mesh(new THREE.PlaneGeometry(600,600),new THREE.MeshStandardMaterial({color:'#0b1a10',roughness:1}));out.rotation.x=-Math.PI/2;out.position.y=-.03;scene.add(out);
- const mound=new THREE.Mesh(new THREE.CylinderGeometry(1.2,2.74,.25,32),new THREE.MeshStandardMaterial({color:'#8d5f3c',roughness:1}));mound.position.set(0,.125,MOUND);mound.receiveShadow=true;scene.add(mound);
+ // the mound, to the rule book: 18 feet across, its middle 18 inches in front of the rubber, ten inches high, down an inch a foot to the plate
+ {const n=22,q=48,P=[],I=[];for(let i=0;i<=n;i++)for(let j=0;j<q;j++){const r=MR*i/n,a=j/q*Math.PI*2,x=Math.sin(a)*r,z=MOUND+MC+Math.cos(a)*r;P.push(x,moundH(x,z)+(i===n?-.01:.004),z);if(i<n){const k=i*q+j,l=i*q+(j+1)%q;I.push(k,k+q,l,l,k+q,l+q)}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();const mound=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:'#8d5f3c',roughness:1}));mound.receiveShadow=true;scene.add(mound);
+  const rub=new THREE.Mesh(new THREE.BoxGeometry(.61,.03,.152),new THREE.MeshStandardMaterial({color:'#eef1f4',roughness:.6}));rub.position.set(0,.249,MOUND-.076);rub.receiveShadow=true;scene.add(rub)}
  scene.add(new THREE.HemisphereLight("#9db8ff","#13200f",.45));
  const key=new THREE.DirectionalLight("#fff7e8",2.5);key.position.set(-20,40,25);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-25,right:25,top:10,bottom:-45,near:1,far:120});key.shadow.bias=-.0004;scene.add(key);
  // the outfield wall: padded, with the distances painted on

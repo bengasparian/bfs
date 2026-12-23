@@ -113,6 +113,17 @@ def adj_margin(D, rows):
     return float(np.mean(v)) if v else float("nan")
 
 
+def at_day(D):
+    """the US Eastern date the ratings were made on (the file's own stamp is in UTC, a day ahead every evening)"""
+    from .games import ET
+    return datetime.datetime.fromisoformat(D["at"]).astimezone(ET).date().isoformat()
+
+
+def to_now(hist, D, p):
+    """a team's rating history with today's value at the end, once"""
+    d = at_day(D); return [list(h) for h in hist if h[0] < d] + [[d, p]]
+
+
 def win_exp(net, sport):
     """expected winning percentage from a net rating (each point of net rating is worth about WINS_PER_PT wins over a season),
     kept between 10% and 90%: real teams almost never finish outside that range"""
@@ -236,13 +247,13 @@ def season_arc(D, t, sport, tm):
     """a line chart of BFS Power through the season and a sentence about its high and low points"""
     hist = D["teams"][t].get("hist") or []
     if len(hist) < 4: return []
-    now = D["teams"][t]["P"]; pts_ = [list(h) for h in hist] + [[D["at"][:10], now]]
+    now = D["teams"][t]["P"]; pts_ = to_now(hist, D, now); d_now = at_day(D)
     hi_ = max(pts_, key=lambda h: h[1]); lo_ = min(pts_, key=lambda h: h[1])
     txt = (f"{tm.Short} peaked at {sg(hi_[1])} in BFS Power (points better than an average team) on {nice_date(hi_[0])} and bottomed out at {sg(lo_[1])} on {nice_date(lo_[0])}. "
-           + (f"They're at {sg(now)} now." if lo_[0] != D["at"][:10] and hi_[0] != D["at"][:10] else "That low point is right now." if lo_[0] == D["at"][:10] else "That high point is right now."))
+           + (f"They're at {sg(now)} now." if lo_[0] != d_now and hi_[0] != d_now else "That low point is right now." if lo_[0] == d_now else "That high point is right now."))
     return [{"chart": {"type": "line", "title": f"{tm.Short[4:] if tm.Short.startswith('The ') else tm.Short}: BFS Power through the {D.get('slabel', '')} season",
                        "y": "points vs an average team", "series": [{"name": D["teams"][t]["s"], "color": "#" + (D["teams"][t].get("c") or "888888"),
-                                                                       "pts": [[h[0], h[1]] for h in hist] + [[D["at"][:10], now]]}]}},
+                                                                       "pts": [[h[0], h[1]] for h in pts_]}]}},
             {"p": txt}]
 
 
@@ -418,7 +429,7 @@ def without_story(sport, D, T, P, per, L, t, a, FAN, ADV, story, NOW):
     close_l = x_rows[(x_rows.m < 0) & (x_rows.m >= -B.CLOSE[sport])]; blow_l = x_rows[x_rows.m <= -15]
     if worse:
         bl.append({"p": (f"{plural(len(close_l), 'loss', 'losses')} came by {B.CLOSE[sport]} or fewer, " if len(close_l) else "None of the losses were close, ")
-                        + (f"and {plural(len(blow_l), 'was', 'were')} by 15 or more." if len(blow_l) else "and none were blowouts.")
+                        + (f"and {plural(len(blow_l), 'was', 'were')} by 15 or more." if len(blow_l) else "and it wasn't a blowout." if int((x_rows.m < 0).sum()) == 1 else "and none of them was a blowout.")
                         + (" They were outplayed in those, not unlucky." if len(blow_l) >= len(close_l) and len(blow_l) else " So the record is a bit harsher than the play." if len(close_l) > len(blow_l) else "")})
     # ---- where it shows up
     pw_, px_ = B.points(fw, L), B.points(fx, L)

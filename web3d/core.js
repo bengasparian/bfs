@@ -244,8 +244,9 @@ export async function stage(el,opt={}){
  let Q;try{Q=+(window.__bfs3dQ??localStorage.getItem('bfs3dq')??(low?1:2))}catch(e){Q=low?1:2}if(!(Q>=0&&Q<=2))Q=low?1:2;
  S.quality=q=>{Q=clamp(q,0,2);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,Q===2?(low?1.5:2):Q===1?(low?1.25:1.5):.8));bloom.enabled=Q===2;renderer.toneMapping=Q===2?THREE.AgXToneMapping:THREE.CustomToneMapping;   // (below full quality there is no lens pass, so the same contrast is part of the tone mapping)
   const sh=Q>0;if(renderer.shadowMap.enabled!==sh){renderer.shadowMap.enabled=sh;scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true)})}fit();try{localStorage.setItem('bfs3dq',Q)}catch(e){}};
- S.quality(Q);if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;CREW.clear();S.clipping=()=>{const o=overlap([...CREW]);if(S.ballIs&&S.ballIs[0].visible)o.ball=ballIn([...CREW],S.ballIs[0].position,S.ballIs[1]);return o};S.tick=()=>ticks.forEach(p=>p.tick());S.apart=dt=>{const C=[...CREW],R=C.filter(a=>a.rag&&a.obj.parent);if(R.length){fallStep(R.map(a=>a.rag),dt,C.filter(a=>!a.rag&&a.obj.visible&&a._near));for(const a of R)selfContact(a)}if(!window.__noContact){if(S.warm)warmUp(C,dt);contacts(C,dt);if(S.warm)for(const a of C)if(a._bs){a._of.subVectors(a.obj.position,a._bs).setY(0);if(a._of.lengthSq()>.36)a._of.setLength(.6);a._af.copy(a.obj.position)}}for(const a of R){a.afterContact();if(a.dyn)M.swing(a,dt)}};S.faults=()=>[...CREW].filter(a=>a.rag).map(a=>faults(a.rag));   // one 3D game at a time; the play page stops it through this
- let last=performance.now(),fr=0,ft=0,checks=0,frames=0;let shown=false;renderer.domElement.style.opacity=0;   // nothing shows until the camera has been put somewhere
+ S.quality(Q);if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;CREW.clear();S.clipping=()=>{const o=overlap([...CREW]);if(S.ballIs&&S.ballIs[0].visible)o.ball=ballIn([...CREW],S.ballIs[0].position,S.ballIs[1]);return o};S.hover=()=>[...CREW].filter(a=>a.obj.parent&&a.obj.visible&&!a.rag).map(a=>({y:a.sole(true),mv:a.mv?a.mv.name:'',at:a.obj.position.toArray(),a}));   // how far each man's lower sole is off the ground, for the tests
+ S.tick=()=>ticks.forEach(p=>p.tick());S.apart=dt=>{const C=[...CREW],R=C.filter(a=>a.rag&&a.obj.parent);if(R.length){fallStep(R.map(a=>a.rag),dt,C.filter(a=>!a.rag&&a.obj.visible&&a._near));for(const a of R)selfContact(a)}if(!window.__noContact){if(S.warm)warmUp(C,dt);contacts(C,dt);if(S.warm)for(const a of C)if(a._bs){a._of.subVectors(a.obj.position,a._bs).setY(0);if(a._of.lengthSq()>.36)a._of.setLength(.6);a._af.copy(a.obj.position)}}for(const a of R){a.afterContact();if(a.dyn)M.swing(a,dt)}};S.faults=()=>[...CREW].filter(a=>a.rag).map(a=>faults(a.rag));   // one 3D game at a time; the play page stops it through this
+ let last=performance.now(),fr=0,ft=0,checks=0,frames=0;let shown=false,up_t=0;renderer.domElement.style.opacity=0;   // nothing shows until the camera has been put somewhere
  const loop=now=>{if(!S.alive)return;const raw=(now-last)/1000;last=now;let dt=Math.min(.05,raw);
   if(raw<.5){fr++;ft+=raw;if(fr>=45){const avg=ft/fr;fr=0;ft=0;if(avg>.024&&Q>0&&checks<4&&window.__bfs3dQ==null)S.quality(Q-1);checks++}}
   if(S.t>slowUntil)tsc=lerp(tsc,1,Math.min(1,dt*6));dt*=tsc;S.t+=dt;frames++;
@@ -253,7 +254,8 @@ export async function stage(el,opt={}){
   ticks.forEach(p=>p.tick());
   try{S.onFrame&&S.onFrame(dt,S.t);S.apart(dt)}catch(err){console.error(err)}
   late.forEach(p=>p.tick());
-  if(!shown&&(S.onFrame||ui.querySelector('.a3intro'))){shown=true;renderer.domElement.style.transition='opacity .25s';renderer.domElement.style.opacity=1}
+  if(!shown&&(S.onFrame||ui.querySelector('.a3intro'))&&(up_t+=Math.min(.05,raw))>(S.onFrame?.32:.9)){shown=true;   // (once everybody has moved out of the pose he was modelled in)
+   renderer.domElement.style.transition='opacity .25s';renderer.domElement.style.opacity=1}
   for(let i=conf.length-1;i>=0;i--){const c=conf[i];c.l-=dt;c.v.y-=6*dt;c.v.multiplyScalar(1-dt*.8);c.m.position.addScaledVector(c.v,dt);c.m.rotation.x+=c.r.x*dt;c.m.rotation.y+=c.r.y*dt;if(c.l<=0||c.m.position.y<0){scene.remove(c.m);c.m.material.dispose();conf.splice(i,1)}}
   // keep in frame: each game lists the points that must stay on screen (its players, the target); the view widens just enough
   // that they clear the score bar at the top and the tips and meters at the bottom, on a tall phone or a wide laptop alike
@@ -416,7 +418,7 @@ export async function athlete(kit={}){
     _q.setFromAxisAngle(ax,a);_pq.premultiply(_q);B.parent.getWorldQuaternion(_q2);B.quaternion.copy(_q2.invert().multiply(_pq));B.updateMatrixWorld(true)}}};
  // the feet: whichever is lowest stands flat on the ground, the other hangs as it will, and his whole body is set so that nothing sinks or floats
  const SOLE=[[0,-.086,-.075],[0,-.086,.10],[0,-.080,.185]];ath.gy=0;
- const feet=dt=>{const mv=ath.mv?ath.mv.w:0,w=ath.ground===false||ath.pose.ground===false?0:Math.max(ath.tw,mv);ath._gw=(ath._gw||0)+(w-(ath._gw||0))*Math.min(1,dt*14);if(ath._gw<.01)return;ath.obj.updateMatrixWorld(true);ath.obj.getWorldQuaternion(_ow);
+ const feet=dt=>{const mv=ath.mv?ath.mv.w:0,w=ath.ground===false||ath.pose.ground===false?0:Math.max(ath.tw,mv);ath._gw=(ath._gw||0)+(w-(ath._gw||0))*Math.min(1,dt*14);if(ath._gw<.01&&Math.abs(ath.obj.quaternion.x)+Math.abs(ath.obj.quaternion.z)>.05)return;ath.obj.updateMatrixWorld(true);ath.obj.getWorldQuaternion(_ow);
   const an=['Left','Right'].map(s=>ath.obj.worldToLocal(bones[s+'Foot'].getWorldPosition(new THREE.Vector3())).y),lo=Math.min(...an);let mn=9;
   ['Left','Right'].forEach((s,i)=>{const F=bones[s+'Foot'],flat=(1-clamp((an[i]-lo-.03)/.09,0,1))*ath._gw*(mv>.5?.6:1);F.getWorldQuaternion(_pq);
    if(flat>.01&&!ath.pose[s+'Foot']){_m1.copy(T0[s+'Foot']).invert().premultiply(_pq).premultiply(_m2.copy(_ow).invert());const d=_v1.set(0,0,1).applyQuaternion(_m1),yaw=Math.atan2(d.x,d.z);_m2.setFromAxisAngle(_up,yaw).multiply(T0[s+'Foot']).premultiply(_ow);
@@ -425,7 +427,9 @@ export async function athlete(kit={}){
    F.getWorldPosition(_v2);for(const o of SOLE){_v1.set(...o).applyQuaternion(_m2.copy(T0[s+'Foot']).invert()).applyQuaternion(_pq).add(_v2);mn=Math.min(mn,ath.obj.worldToLocal(_v1).y)}
    if(!mv)mn=Math.min(mn,ath.obj.worldToLocal(bones[s+'Leg'].getWorldPosition(_v1)).y-(ath.kneeR||.058))});
   // in a jump (a recorded one leaves the ground by itself) he is only ever lifted out of the floor, never pulled down to it
-  const need=ath.lift-mn;ath.gy=mv>.5?Math.max(0,need):need;model.position.y+=ath.gy*ath._gw;ath.obj.updateMatrixWorld(true)};
+  // and a foot or a knee under the ground comes out of it at once, whatever he is doing
+  const need=ath.lift-mn;ath.gy=need>0?need:mv>.5?0:need*ath._gw;model.position.y+=ath.gy;ath.obj.updateMatrixWorld(true)};
+ ath.sole=w=>{let y=9;obj.updateMatrixWorld(true);for(const s of ['Left','Right']){const F=bones[s+'Foot'];F.getWorldQuaternion(_pq);F.getWorldPosition(_v2);for(const o of SOLE){_v1.set(...o).applyQuaternion(_m2.copy(T0[s+'Foot']).invert()).applyQuaternion(_pq).add(_v2);y=Math.min(y,w?_v1.y:obj.worldToLocal(_v1).y)}}return y-ath.lift};
  if(kit.tall)obj.scale.setScalar(kit.tall);
  if(kit.gear)kit.gear.forEach(x=>wear(ath,x));
  obj.traverse(n=>{if(n.material)[].concat(n.material).forEach(m=>{m.userData.envMul??=4})});
