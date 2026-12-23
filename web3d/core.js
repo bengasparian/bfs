@@ -205,7 +205,7 @@ export async function stage(el,opt={}){const notes=NOTES=new Map();
  let path=[];const P=e=>{const r=renderer.domElement.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top,w:r.width,h:r.height,t:S.t}};
  const cv=renderer.domElement;cv.style.touchAction='none';
  cv.addEventListener('pointerdown',e=>{ac();try{cv.setPointerCapture(e.pointerId)}catch(x){}const p=P(e);path=[p];S.onDown&&S.onDown(p)});
- cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&S.onHover)S.onHover(P(e));if(!path.length)return;const p=P(e);path.push(p);if(path.length>200)path.shift();S.onMove&&S.onMove(p,path)});
+ cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&S.onHover)S.onHover(P(e));if(!path.length)return;const p=P(e);path.push(p);if(path.length>200)path.shift();if(S.skill&&e.pointerType!=='mouse'&&!path.fl){const a=path[0],dx=p.x-a.x,dy=a.y-p.y,l=Math.hypot(dx,dy);if(l>34){path.fl=1;if(p.t-a.t<.45){S.haptic(8);S.skill(dx/l,dy/l)}}}S.onMove&&S.onMove(p,path)});
  // where a point of the world is on the screen, and where the pointer is on a wall of the world facing us at depth z: both as the last
  // frame really drew it (the lens and the camera's step back included), so a marker sits exactly under the pointer
  const VP=new THREE.Matrix4(),IV=new THREE.Matrix4();let drawn=false;const vp=()=>{if(!drawn){camera.updateMatrixWorld();VP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);IV.copy(VP).invert()}};
@@ -218,6 +218,9 @@ export async function stage(el,opt={}){const notes=NOTES=new Map();
  // buttons and keys. S.act = {label, down(), up()} is the game's main action (space bar or Enter on a computer; on a touch screen a
  // round button under the right thumb, so the left thumb is free to aim or skate). S.act2 is a second one (Shift, or a second
  // button). S.axis() reads the arrow keys or WASD: x right, y up, both -1..1. hint: what the intro says about them
+ /* the skill stick, the same in every game: the right stick, I J K L, or a flick on the right of a touch screen. A game sets S.skill=(x,y)=>{},
+    called once for every flick (x right, y up, length 1); S.rs() is where the stick is held now. S.sprint(): Q, the right trigger, or the thumb
+    pushed past the ring of the touch stick. S.energy(0..1 or null) shows how much running is left in him */
  const HELD=new Set(),TOUCH=window.__bfs3dTouch??matchMedia('(pointer:coarse)').matches;S.touch=TOUCH;
  const keyAxis=()=>({x:(HELD.has('ArrowRight')||HELD.has('KeyD')?1:0)-(HELD.has('ArrowLeft')||HELD.has('KeyA')?1:0),y:(HELD.has('ArrowUp')||HELD.has('KeyW')?1:0)-(HELD.has('ArrowDown')||HELD.has('KeyS')?1:0)});
  // the thumb stick (touch screens only): S.stick() puts it up at the lower left; the whole lower left of the screen is its touch area,
@@ -225,19 +228,24 @@ export async function stage(el,opt={}){const notes=NOTES=new Map();
  // S.stick(false) hides it. S.axis() reads it like the arrow keys, but with everything in between
  const J={x:0,y:0,on:false,used:false,el:null};S.joy=J;
  S.stick=(show=true,small)=>{if(!TOUCH)return;if(!J.el){const z=document.createElement('div');z.className='a3jz';z.innerHTML='<div class="a3joy" aria-hidden="true"><b></b><i></i></div>';ui.insertBefore(z,ui.firstChild);J.el=z;const bs=z.firstChild,kn=bs.lastChild,R=52;let id=null,cx=0,cy=0;
-   const home=()=>{id=null;J.on=false;J.x=J.y=0;bs.classList.remove('on','full');bs.style.transform='';kn.style.transform=''};
+   const home=()=>{id=null;J.on=J.over=false;J.x=J.y=0;bs.classList.remove('on','full');bs.style.transform='';kn.style.transform=''};
    const mv=e=>{let dx=e.clientX-cx,dy=e.clientY-cy,l=Math.hypot(dx,dy);if(l>R*1.5){cx+=dx*(1-R*1.5/l);cy+=dy*(1-R*1.5/l);const b=bs._h;bs.style.transform=`translate(${cx-b[0]}px,${cy-b[1]}px)`;dx=e.clientX-cx;dy=e.clientY-cy;l=Math.hypot(dx,dy)}   // the base follows a thumb that runs off it
-    const k=l>R?R/l:1;kn.style.transform=`translate(${dx*k}px,${dy*k}px)`;const m=clamp((Math.min(l,R)/R-.16)/.72,0,1);J.x=l?dx/l*m:0;J.y=l?-dy/l*m:0;const f=m>=1;if(f&&!bs.classList.contains('full'))S.haptic(6);bs.classList.toggle('full',f)};
+    const k=l>R?R/l:1;kn.style.transform=`translate(${dx*k}px,${dy*k}px)`;const m=clamp((Math.min(l,R)/R-.16)/.72,0,1);J.x=l?dx/l*m:0;J.y=l?-dy/l*m:0;const f=m>=1;if(f&&!bs.classList.contains('full'))S.haptic(6);bs.classList.toggle('full',f);J.over=l>R*1.28;bs.classList.toggle('run',J.over)};
    z.addEventListener('pointerdown',e=>{if(id!=null)return;e.preventDefault();e.stopPropagation();ac();id=e.pointerId;try{z.setPointerCapture(id)}catch(x){}const r=bs.getBoundingClientRect();bs._h=[r.left+r.width/2,r.top+r.height/2];cx=e.clientX;cy=e.clientY;if(Math.hypot(cx-bs._h[0],cy-bs._h[1])<R){cx=bs._h[0];cy=bs._h[1]}bs.style.transform=`translate(${cx-bs._h[0]}px,${cy-bs._h[1]}px)`;J.on=J.used=true;bs.classList.add('on');mv(e)});
    z.addEventListener('pointermove',e=>{if(e.pointerId===id)mv(e)});const end=e=>{if(e.pointerId===id)home()};z.addEventListener('pointerup',end);z.addEventListener('pointercancel',end);z.addEventListener('contextmenu',e=>e.preventDefault());J.home=home}
   J.el.classList.toggle('show',!!show);J.el.classList.toggle('small',!!small);   // small: only the stick itself takes the touch, where the rest of the screen is for dragging and flicking
   if(!show)J.home()};
  S.axis=()=>J.on?{x:J.x,y:J.y}:PAD.axis()||keyAxis();
+ S.rs=()=>{const p=PAD.skill();if(p&&(p.x||p.y))return p;const x=(HELD.has('KeyL')?1:0)-(HELD.has('KeyJ')?1:0),y=(HELD.has('KeyI')?1:0)-(HELD.has('KeyK')?1:0),l=Math.hypot(x,y)||1;return {x:x/l,y:y/l}};
+ S.sprint=()=>HELD.has('KeyQ')||!!J.over;let rsOn=false,rsT=0,en=null;
+ S._skill=now=>{if(!S.skill)return;const r=S.rs(),l=Math.hypot(r.x,r.y);if(rsOn){if(l<.35)rsOn=false;return}if(l<.62){rsT=0;return}rsT=rsT||now;if(now-rsT<28&&!PAD.active())return;/* two keys pressed together are one slanting flick */rsOn=true;rsT=0;ac();S.skill(r.x/l,r.y/l)};
+ S.energy=v=>{if(v==null){if(en)en.hidden=true;return}if(!en){en=document.createElement('div');en.className='a3en';en.setAttribute('aria-hidden','true');en.innerHTML='<i></i>';ui.appendChild(en)}en.hidden=false;const w=Math.round(clamp(v,0,1)*100);if(en._w!==w){en._w=w;en.firstChild.style.transform=`scaleX(${w/100})`;en.classList.toggle('low',v<.25)}};
  const fire=(a,on)=>{const A=S[a];if(!A||A.off||ui.querySelector('.a3intro'))return;ac();if(on){A._on=true;A.down&&A.down()}else if(A._on){A._on=false;A.up&&A.up()}};
  const which=c=>S.keys&&S.keys[c]||(c==='Space'||c==='Enter'?'act':c==='ShiftLeft'||c==='ShiftRight'?'act2':null);   // S.keys={KeyJ:'jab'}: more actions of a game's own
  const kd=e=>{if(!S.alive||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test((e.target||{}).tagName||''))return;const go=ui.querySelector('.a3go');
   if(go){if(e.code==='Enter'||e.code==='Space'){e.preventDefault();if(!e.repeat)go.click()}return}
   if(/^(Arrow(Left|Right|Up|Down)|Key[WASD])$/.test(e.code)){e.preventDefault();HELD.add(e.code);S.onArrow&&!e.repeat&&S.onArrow(e.code)}
+  else if(e.code==='KeyQ'||S.skill&&/^Key[IJKL]$/.test(e.code)){HELD.add(e.code);e.preventDefault()}
   const a=which(e.code);if(a&&(S[a]||a==='act'&&S.onKey)){e.preventDefault();if(!e.repeat){if(S[a])fire(a,true);else S.onKey()}}};
  const ku=e=>{HELD.delete(e.code);const a=which(e.code);if(a&&S[a])fire(a,false)},kb=()=>{HELD.clear();fire('act',false);fire('act2',false);if(S.keys)for(const c in S.keys)fire(S.keys[c],false)};
  addEventListener('keydown',kd);addEventListener('keyup',ku);addEventListener('blur',kb);S._unkey=()=>{removeEventListener('keydown',kd);removeEventListener('keyup',ku);removeEventListener('blur',kb)};
@@ -258,7 +266,7 @@ export async function stage(el,opt={}){const notes=NOTES=new Map();
   // the first thing, once a game has put everything in place: every shader is built side by side, away from the game, and every picture sent
   // to the graphics chip, so nothing has to stop for it later. The game waits behind its curtain until that is done
   if(built<2){if(!built&&(S.onFrame||ui.querySelector('.a3intro'))){built=1;QY.put();ready().then(()=>{built=2;last=performance.now()})}if(built<2){requestAnimationFrame(loop);return}}
-  PAD.poll(now);if(S.paused&&!S.netted()){if(S._resized){S._resized=false;paint(0)}requestAnimationFrame(loop);return}
+  PAD.poll(now);if(!S.paused&&!ui.querySelector('.a3intro'))S._skill(now);if(S.paused&&!S.netted()){if(S._resized){S._resized=false;paint(0)}requestAnimationFrame(loop);return}
    if(later.length){const g=Math.min(raw,.25);for(const q of later)q.t-=g;const due=later.filter(q=>q.t<=0);for(const q of due){const i=later.indexOf(q);if(i>=0){later.splice(i,1);q.f()}}if(!S.alive)return}
    const t0=performance.now();if(shown)QY.tick(raw,busy);
   // what nobody can see is not drawn: lashes and teeth of men further off, eyes of men who are only specks, half the layers of their hair

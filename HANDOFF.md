@@ -4,6 +4,14 @@
 > types, movement and physics do not look real yet. That is the main job now, one basketball player first, with before and after pictures. It is all on the local branch `blender-upgrade`; nothing
 > was pushed, no workflow was run and nothing changed in Firebase. The owner looks at it first (WAITING_FOR_BEN.md says how) and says when to publish.
 > The fifth round is on that branch too and is not live either.
+>
+> **Paused on December 23 at the usage limit; do not restart until the owner says so.** The owner asked for far more advanced animations, controls and
+> player contact in every game. Done: all players and gear rebuilt, and basketball (three on three) has a skill stick (`S.skill`, `S.rs`, `S.sprint`,
+> `S.energy` in core.js), post-ups, charges, euro steps, combos, lunges, hands up, bumps and stamina (trio.js, hands.js, halfcourt.js).
+> Not checked in basketball: touch flicks and the BODY button, a real controller, charges and combos in the 3D game, speed. In trio_sim 82 v 82 at D .3 went from
+> 57% to 37% wins for side one (30 to 60 games, so it may be noise): run it with more games. Not started: football, hockey, soccer, boxing, baseball.
+> After that: hitches (boxing 217 ms, football 150 ms), phone speed again, every check in this file, before and after of all players, then wait for the owner.
+> Tools: `~/.bfs-tests/session-tools/hoopmoves.py`, `hoopmoves2.py` (new moves, photographed) and `allrun.py` (every game starts).
 
 The job: recheck the whole site, make it more accurate, improve formulas where testing supports it, remove code that isn't
 needed, make the articles better and more human, make the games' models, graphics and mechanics better, then run a full check

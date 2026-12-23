@@ -20,12 +20,12 @@ export function check(G){G.A=body(0,8.6);G.B=body(0,7.1);G.clock=CLOCK;G.t=0;G.s
 export const go=(p,ax,az,top,acc,dt)=>{const l=hyp(ax,az),k=l>1?1/l:1,wx=ax*k*top,wz=az*k*top,dx=wx-p.vx,dz=wz-p.vz,d=hyp(dx,dz),m=acc*dt;if(d<=m){p.vx=wx;p.vz=wz}else{p.vx+=dx/d*m;p.vz+=dz/d*m}};
 export const put=(p,dt)=>{p.x=cl(p.x+p.vx*dt,-7.7,7.7);p.z=cl(p.z+p.vz*dt,-.9,11.4)};
 // how well the shooter A is covered by B right now: 0 all alone .. 1 smothered
-export function cover(A,B,up){const dd=hyp(B.x-A.x,B.z-A.z),r=hyp(A.x,A.z)||1,f=dd<.01?1:((B.x-A.x)*-A.x+(B.z-A.z)*-A.z)/(dd*r);return cl((1.95-dd)/1.1,0,1)*cl((f+.35)/.8,0,1)*(up?1:.62)}
+export function cover(A,B,up){const dd=hyp(B.x-A.x,B.z-A.z),r=hyp(A.x,A.z)||1,f=dd<.01?1:((B.x-A.x)*-A.x+(B.z-A.z)*-A.z)/(dd*r);return cl((1.95-dd)/1.1,0,1)*cl((f+.35)/.8,0,1)*(up===true?1:up||.62)}      // (up: a hand in the air, a jump, or a number between)
 export const handUp=p=>p.air>.05&&p.air<.62;
 // in a team game (trio.js) every defender's hands count, not only the man in front
 const cv=(G,p,q,u)=>G.cov?G.cov(p,u):cover(p,q,u);
 // half the width of the green for a shot from here with this much cover
-export const green=(G,d,c,kind)=>kind==='layup'?.125*(G.cov?.8+.5*G.A.k.fin:1)*(1-.72*c)*(1+G.up('rel')*.05):cl(.088-d*.0044,.03,.08)*(1-.78*c)*(1+G.up('rel')*.055)*(1-G.lv*.25);
+export const green=(G,d,c,kind)=>(G.A.en==null?1:.84+.16*cl(G.A.en*3,0,1))*(kind==='layup'?.125*(G.cov?.8+.5*G.A.k.fin:1)*(1-.72*c)*(1+G.up('rel')*.05):cl(.088-d*.0044,.03,.08)*(1-.78*c)*(1+G.up('rel')*.055)*(1-G.lv*.25));
 export function crossOver(G,p,q,dir,who){if(p.busy>0||p.stun>0||G.cd>0&&who===0||G.shot)return false;p.kind='cross';p.dir=dir;p.busy=.26;p.vx=dir*(who?5.2+G.sk*1.5:6.1);p.vz=Math.min(p.vz,-.8);{const near=hyp(p.x-q.x,p.z-q.z)<1.5,run=p.vz<-2.4;p.st=run?'back':near&&(G.xn=(G.xn||0)+1)%2?'tween':'cross'}G.hand=dir;G.cd=.8;G.ev.push('cross');if(!who){G.xs=(G.xs||0)+1;if(G.xs===3)G.ev.push('sitting');if(G.xs>=5&&hyp(p.x-q.x,p.z-q.z)<1.7&&q.stun<=0&&q.air<0){G.xs=2;end(G,'strip');return true}}
  // he was leaning the other way: his feet go
  if((who||G.xs<3)&&q.vx*dir<-1.7&&hyp(p.x-q.x,p.z-q.z)<2.1&&q.stun<=0){q.stun=who?.32:.55;q.vx*=.4;G.ev.push('ankles')}return true}
@@ -73,12 +73,12 @@ export function guard(G,p,q,dt){
  // the same crossover over and over: he starts sitting on it (a step back or a fake makes him honest again)
  const sit=cl(((G.xs||0)-2)*.25,0,1),rt=cl(G.opp.rt-G.lv*.055,.125,.5)*(q.kind==='cross'?1-.75*sit:1);
  // stand still with the ball in front of him and he picks your pocket
- const nr=hyp(p.x-q.x,p.z-q.z)<1.35&&hyp(q.vx,q.vz)<1.1&&!G.shot&&q.kind!=='fake'&&p.stun<=0;G.idle=nr?(G.idle||0)+dt:0;if(G.idle>lp(2.6,1.15,cl(G.sk,0,1))){G.idle=0;end(G,'poke');return}
+ const nr=hyp(p.x-q.x,p.z-q.z)<1.35&&hyp(q.vx,q.vz)<1.1&&!G.shot&&q.kind!=='fake'&&!q.post&&p.stun<=0;G.idle=nr?(G.idle||0)+dt:0;if(G.idle>lp(2.6,1.15,cl(G.sk,0,1))){G.idle=0;end(G,'poke');return}
  let h=G.hist[0];for(const k of G.hist)if(k.t<=G.t-rt)h=k;const r=hyp(h.x,h.z)||1,top=G.opp.top+G.lv*.25;
  if(p.fk!=null&&p.fk>0){p.fk-=dt;if(p.fk<=0)jump(p)}
  if(h.shot&&G.shot&&p.air<0&&p.stun<=0){const s=G.shot;if(hyp(p.x-q.x,p.z-q.z)<2.5&&s.t>rt*.8+(s.jt||0)&&!s.cj){s.cj=1;jump(p)}}
  if(p.stun>0){p.vx*=1-dt*6;p.vz*=1-dt*6;return}if(p.air>=0){p.vx*=1-dt*2.5;p.vz*=1-dt*2.5;return}
- const gap=r>9?2.4:r>7.6?1.25:lp(1.2,.95,G.sk),px=h.x+h.vx*(.10+G.sk*.10),pz=h.z+h.vz*(.10+G.sk*.06),pr=hyp(px,pz)||1,g=Math.min(gap,pr*.6);const tx=px-px/pr*g,tz=pz-pz/pr*g,ex=tx-p.x,ez=tz-p.z,l=hyp(ex,ez);
+ const gap=q.post?.58:r>9?2.4:r>7.6?1.25:lp(1.2,.95,G.sk),px=h.x+h.vx*(.10+G.sk*.10),pz=h.z+h.vz*(.10+G.sk*.06),pr=hyp(px,pz)||1,g=Math.min(gap,pr*.6);const tx=px-px/pr*g,tz=pz-pz/pr*g,ex=tx-p.x,ez=tz-p.z,l=hyp(ex,ez);
  go(p,ex/(l||1)*Math.min(1,l*3),ez/(l||1)*Math.min(1,l*3),G.shot?top*.9:top,lp(11,18,G.sk)*(1+sit*.6),dt)}
 // he shoots by your rules: a release, a green that a hand in his face shrinks, and his own steadiness (better shooters miss it by less)
 export const wob=G=>G.opp.err||lp(.085,.034,cl(G.opp.shot+G.lv*.1,0,1)),gauss=G=>Math.sqrt(-2*Math.log(G.rnd()+1e-9))*Math.cos(6.283*G.rnd());

@@ -8,8 +8,8 @@
 //   rumble(ms, how)   how: 0..1
 const A=0,B=1,X=2,Y=3,LB=4,RB=5,LT=6,RT=7,VIEW=8,MENU=9,L3=10,R3=11,UP=12,DOWN=13,LEFT=14,RIGHT=15;
 // what each button is in each game: [the key it stands for, what it does, the buttons]. A button can stand for two keys that are never wanted together
-const HOOPS=[['Space','Shoot, jump',[A,RT]],['ShiftLeft','Crossover, steal',[X,LT]],['KeyE','Pass',[B,RB]]];
-export const GAMES={hoops:HOOPS,oneone:HOOPS.slice(0,2),
+const RUN=['KeyQ','Sprint',[RT]],HOOPS=[['Space','Shoot, jump',[A]],['ShiftLeft','Crossover, steal',[X]],['KeyE','Pass',[B,RB]],['KeyF','Back him down, brace',[LT]],RUN];
+export const GAMES={hoops:HOOPS,oneone:[['Space','Shoot, jump',[A,RT]],['ShiftLeft','Crossover, steal',[X,LT]]],
  hockey:[['Space','Shoot, check',[X,RT]],['ShiftLeft','Pass, change player',[A,LT]]],
  soccer:[['Space','Shoot, tackle',[B,RT]],['ShiftLeft','Pass, change player',[A,LT]],['KeyE','Skill move',[X,RB]]],
  football:[['Space','Snap, juke, dive',[A,RT]],['ShiftLeft','Change the play, switch',[LT,VIEW]],['Digit1','Receiver or play 1',[X]],['Digit2','Receiver or play 2',[Y]],['Digit3','Receiver or play 3',[B]],['Digit4','Receiver or play 4',[LB]],['Digit5','Receiver or play 5',[RB]]],
@@ -39,6 +39,8 @@ const letGoAll=()=>{for(const [,L] of held)L.forEach(c=>send('keyup',c));held.cl
 function live(v){if(on===v)return;on=v;document.documentElement.classList.toggle('padon',v);if(!v){letGoAll();sx=sy=0;document.querySelectorAll('.padf').forEach(e=>e.classList.remove('padf'))}relabel()}
 export const active=()=>on;
 export const axis=()=>on&&who&&!catching&&!inMenu?{x:sx,y:sy}:null;
+// the right stick, for the skill moves
+export const skill=()=>on&&who&&!catching&&!inMenu?{x:rx,y:ry}:null;
 export function rumble(ms=60,how=.5){if(!on||!SET.vib||!who)return;const p=navigator.getGamepads&&navigator.getGamepads()[who.index],a=p&&p.vibrationActuator;try{if(a&&a.playEffect){const r=a.playEffect(a.type||'dual-rumble',{duration:Math.min(600,ms),strongMagnitude:Math.min(1,how),weakMagnitude:Math.min(1,how*.8+.1)});r&&r.catch&&r.catch(()=>{})}else if(p&&p.hapticActuators&&p.hapticActuators[0])p.hapticActuators[0].pulse(Math.min(1,how),ms)}catch(e){}}
 export function poll(now=performance.now()){if(now-seen<4)return;seen=now;let L;try{L=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(p=>p&&p.connected!==false&&p.buttons.length>=8)}catch(e){return}pads=L;if(!L.length){if(who){who=null;lost()}return}
  // the one being used: whichever of them moved last (two can be plugged in; either plays)
@@ -86,11 +88,11 @@ function nav(M,hit,P,now,s){if(M.matches('.m3plays')&&hit.some(i=>keysFor('footb
  if(Math.abs(ry)>.1){const o=M===document.body?document.scrollingElement:[M,M.querySelector('.bfsovbox'),M.querySelector('.lkb'),M.querySelector('.a3ibox')].find(e=>e&&e.scrollHeight>e.clientHeight+4)||M;o.scrollTop-=ry*24}
  if(!hint||!hint.isConnected||now-said>400)relabel()}
 // ---------------------------------------------------------------- what the screen says
-const ACT={Space:'act',ShiftLeft:'act2',KeyE:'act3',KeyJ:'p1',KeyK:'p2',KeyL:'p3',KeyI:'p4'};
+const ACT={Space:'act',ShiftLeft:'act2',KeyE:'act3',KeyF:'act4',KeyJ:'p1',KeyK:'p2',KeyL:'p3',KeyI:'p4'};
 export function relabel(){const s=game(),U=s?s.ui:document.body;if(!on){if(hint){hint.remove();hint=null}document.querySelectorAll('[data-was]').forEach(e=>{e.innerHTML=e.dataset.was;delete e.dataset.was;e._g=null});return}
  const M=menu(s),g=s&&s.opt&&s.opt.game;let h;
  if(M)h=[[A,'Select'],...(M===document.body?[[LB,''],[RB,'Sport'],[LT,''],[RT,'Section']]:M.matches('.m3plays')?[[MENU,'Pause']]:[[B,s&&s.paused||!s?'Back':M.matches('.a3intro')?'Leave':'Pause']])].map(([i,t])=>glyph(i)+(t?`<span>${t}</span>`:'')).join('');
- else{const T=s._acts||{},done=new Set();h=mapOf(g).filter(([c])=>!c.startsWith('Digit')&&(!ACT[c]||s[ACT[c]]&&!s[ACT[c]].off)).map(([c,n,b])=>{const t=T[ACT[c]]&&!T[ACT[c]].off?T[ACT[c]].label:T[ACT[c]]?'':n.split(',')[0];if(!t||done.has(b[0]))return '';done.add(b[0]);return glyph(b[0])+`<span>${t[0]+t.slice(1).toLowerCase()}</span>`}).join('')+glyph(MENU)+'<span>Pause</span>'}
+ else{const T=s._acts||{},done=new Set();h=mapOf(g).filter(([c])=>!c.startsWith('Digit')&&(!ACT[c]||s[ACT[c]]&&!s[ACT[c]].off)).map(([c,n,b])=>{const t=T[ACT[c]]&&!T[ACT[c]].off?T[ACT[c]].label:T[ACT[c]]?'':n.split(',')[0];if(!t||done.has(b[0]))return '';done.add(b[0]);return glyph(b[0])+`<span>${t[0]+t.slice(1).toLowerCase()}</span>`}).join('')+(s.skill?'<i class="pg rs">RS</i><span>Moves</span>':'')+glyph(MENU)+'<span>Pause</span>'}
  if(!hint||hint.parentNode!==U){hint&&hint.remove();hint=document.createElement('div');hint.className='padh';hint.setAttribute('aria-hidden','true');U.appendChild(hint)}
  said=performance.now();if(hint._h!==h+kind){hint._h=h+kind;hint.innerHTML=h}
  // numbers on the screen that stand for a key (a receiver, a play, a pitch) show the button instead
@@ -98,7 +100,7 @@ export function relabel(){const s=game(),U=s?s.ui:document.body;if(!on){if(hint)
  if(s)for(const e of U.querySelectorAll('[data-code]')){const m=mapOf(g).find(([c])=>c===e.dataset.code);if(m){if(e.dataset.was==null)e.dataset.was=e.innerHTML;const n=glyph(m[2][0]);if(e._g!==n||!e.firstElementChild){e._g=n;e.innerHTML=n}}}}
 // ---------------------------------------------------------------- the controls screen (from pause)
 export const nevermind=()=>{catching=null};
-export function controls(box,g,back){catching=null;const L=mapOf(g);box.innerHTML=`<h3>Controller</h3><p class="m3n">Pick a line, then press the button you want for it. The left stick moves.</p><div class="padl">${L.map(([c,n,b],i)=>`<button type="button" class="padr" data-r="${i}"><span>${n}</span><em>${b.map(glyph).join('')}</em></button>`).join('')}</div>
+export function controls(box,g,back){catching=null;const L=mapOf(g);box.innerHTML=`<h3>Controller</h3><p class="m3n">Pick a line, then press the button you want for it. The left stick moves, the right stick does the skill moves.</p><div class="padl">${L.map(([c,n,b],i)=>`<button type="button" class="padr" data-r="${i}"><span>${n}</span><em>${b.map(glyph).join('')}</em></button>`).join('')}</div>
  <div class="padl two"><button type="button" class="padr" data-o="vib"><span>Vibration</span><em>${SET.vib?'On':'Off'}</em></button><button type="button" class="padr" data-o="dz"><span>Stick dead zone</span><em>${['Small','Medium','Large'][SET.dz]}</em></button></div><div class="a3pbt"><button type="button" class="m3b" data-o="reset">Put the buttons back</button><button type="button" class="a3go2" data-pad="back">Done</button></div>`;
  box.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.pad){catching=null;back();return}if(b.dataset.o==='vib'){SET.vib=!SET.vib;save();rumble(120,.7)}else if(b.dataset.o==='dz')SET.dz=(SET.dz+1)%3;else if(b.dataset.o==='reset')delete SET.map[g];
   if(b.dataset.r!=null){const [c]=L[+b.dataset.r],em=b.querySelector('em');em.textContent='Press a button';b.classList.add('wait');catching=i=>{if(i!==MENU&&i<UP){const m=SET.map[g]||(SET.map[g]={});

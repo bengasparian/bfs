@@ -10,16 +10,19 @@ export const SPOTS=[[-6.95,1.1],[-5.5,5.25],[0,7.8],[5.5,5.25],[6.95,1.1],[-2.9,
 const n01=x=>cl((x-48)/44,0,1.1);
 export const skill=a=>{const f=n01(a.fin),s=n01(a.sho),d=n01(a.def),v=n01(a.spd);return {sk:cl(.05+.45*f+.5*v,0,1.05),dk:cl(.05+.95*d,0,1.05),top:4.2+.9*v,rt:cl(.335-.16*d,.16,.35),shot:cl(.12+.80*s,.05,1),fin:f,sho:s,def:d,spd:v}};
 /* o: {a:[{n,no,a:{sho,fin,def,spd},h}×3] yours (the first is you), b:[×3] theirs, D: how hard, up: your upgrades, rnd, to, time} */
-export function match(o){const G={rnd:o.rnd||Math.random,up0:o.up||(()=>0),D:o.D||0,to:o.to||21,T:o.time||360,s:[0,0],turn:0,ev:[],t:0,over:false,ot:0,auto:o.auto||0,human:o.human||null,live:false,calls:0};
- G.P=[...o.a,...o.b].map((m,i)=>({...S.body(0,0),i,t:i<3?0:1,m,k:skill(m.a),tall:1+(m.h||0)*.025,as:(i+3)%6,bx:{pts:0,reb:0,ast:0,stl:0,blk:0,deep:0,dunks:0,fga:0,fgm:0},nd:n01(m.a.fin)<.28,spot:2,cut:0,scr:null,set:false,re:0,idle:0}));
- G.cov=(p,u)=>{let k=1;for(const q of G.P)if(q.t!==p.t)k*=1-S.cover(p,q,u??S.handUp(q))*(G.P[p.as]===q||q===G.B?1:.85);return 1-k};
+export function match(o){const G={rnd:o.rnd||Math.random,up0:o.up||(()=>0),D:o.D||0,to:o.to||21,T:o.time||360,s:[0,0],turn:0,ev:[],t:0,over:false,ot:0,auto:o.auto||0,human:o.human||null,live:false,calls:0,me:0};
+ G.P=[...o.a,...o.b].map((m,i)=>({...S.body(0,0),i,t:i<3?0:1,m,k:skill(m.a),tall:1+(m.h||0)*.025,as:(i+3)%6,bx:{pts:0,reb:0,ast:0,stl:0,blk:0,deep:0,dunks:0,fga:0,fgm:0},nd:n01(m.a.fin)<.28,en:1,str:.45+.35*n01(m.a.fin)+.25*n01(m.a.def)+(m.h||0)*.16,spot:2,cut:0,scr:null,set:false,re:0,idle:0}));
+ G.cov=(p,u)=>{let k=1;for(const q of G.P)if(q.t!==p.t)k*=1-S.cover(p,q,u??(S.handUp(q)||(q.hu>0?.84:false)))*(G.P[p.as]===q||q===G.B?1:.85);return 1-k};
  G.near=p=>{let b=G.B,v=-1;for(const q of G.P)if(q.t!==p.t){const c=S.cover(p,q,S.handUp(q))-(hyp(p.x-q.x,p.z-q.z)*.01);if(c>v){v=c;b=q}}return b};
  // hands between him and the rim, and whether a hand up really gets the ball: high enough, close enough, at the right moment
  G.front=p=>{let m=0;const r=hyp(p.x,p.z)||1;for(const q of G.P)if(q.t!==p.t&&((q.x-p.x)*-p.x+(q.z-p.z)*-p.z)/r>.25)m=Math.max(m,S.cover(p,q,true));return m};
  G.gets=(p,q,s,dd)=>{const j=s.kind==='jumper',w=(j?.015:.08)+(j?.07:.13)*q.k.def-(j?.03:.07)*p.k.fin+(q.tall-p.tall)*.8+(q.i===G.me&&!G.auto?.05:0);return q.stun<=0&&S.cover(p,q,true)>.8&&dd<(j?.80:.92)&&q.air>0&&Math.abs(q.air-.30)<w};
  G.on=why=>lost(G,why);G.up=k=>G.A&&G.A.i===0?G.up0(k):k==='rel'?((G.A?G.A.k.sho:.5)-.35)*4:0;checkBall(G,o.first??0);return G}
+/* running: a man who sprints is a seventh quicker and has about four seconds of it in him; it comes back in eight. Tired legs are slower and
+   take a little off his shot. want: he is trying to sprint now */
+const wind=(p,want,dt)=>{p.sp=want&&p.en>(p.sp?0:.12)&&hyp(p.vx,p.vz)>1.2;p.en=cl(p.en+(p.sp?-dt/4:dt/8),0,1)},pace=p=>(p.sp?1.14:1)*(.92+.08*cl(p.en*4,0,1));
 // whose numbers the shared code reads while it moves this man
-const as=(G,p,def,f)=>{const a=G.opp,b=G.sk,c=G.lv;const e=p.t?G.D-.55:-.10;G.opp={top:p.k.top+e*.35,rt:cl(p.k.rt-e*.16,.15,.5),shot:cl(p.k.shot+e*.55,.02,1)};G.lv=p.t?Math.max(0,G.D-.35):.1;G.sk=cl((def?p.k.dk:p.k.sk)+e*.42,0,1.1);if(G.human&&!p.t){G.opp.rt=G.human.rt;G.opp.err=G.human.err*(1.15-.3*p.k.sho);G.lv=0}const r=f();G.opp=a;G.sk=b;G.lv=c;return r};
+const as=(G,p,def,f)=>{const a=G.opp,b=G.sk,c=G.lv;const e=p.t?G.D-.55:-.10;G.opp={top:(p.k.top+e*.35)*pace(p),rt:cl(p.k.rt-e*.16,.15,.5),shot:cl(p.k.shot+e*.55,.02,1)};G.lv=p.t?Math.max(0,G.D-.35):.1;G.sk=cl((def?p.k.dk:p.k.sk)+e*.42,0,1.1);if(G.human&&!p.t){G.opp.rt=G.human.rt;G.opp.err=G.human.err*(1.15-.3*p.k.sho);G.lv=0}const r=f();G.opp=a;G.sk=b;G.lv=c;return r};
 const mates=(G,p)=>G.P.filter(q=>q.t===p.t&&q!==p),foes=(G,t)=>G.P.filter(q=>q.t!==t);
 // a dead ball: checked at the top
 export function checkBall(G,turn){G.turn=turn;G.mode='ball';const of=G.P.filter(p=>p.t===turn),df=foes(G,turn);const h=turn===0?of[0]:of.slice().sort((a,b)=>b.k.spd+b.k.sho*.6-a.k.spd-a.k.sho*.6)[0],w=of.filter(p=>p!==h).sort((a,b)=>a.k.sho-b.k.sho);
@@ -29,7 +32,7 @@ export function checkBall(G,turn){G.turn=turn;G.mode='ball';const of=G.P.filter(
 function pair(G){const of=G.P.filter(p=>p.t===G.turn),df=foes(G,G.turn);let b=null,v=1e9;for(const [i,j,k] of [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]]){const c=hyp(of[0].x-df[i].x,of[0].z-df[i].z)+hyp(of[1].x-df[j].x,of[1].z-df[j].z)+hyp(of[2].x-df[k].x,of[2].z-df[k].z);if(c<v){v=c;b=[i,j,k]}}b.forEach((d,o)=>{df[d].as=of[o].i;of[o].as=df[d].i})}
 const swap=(G,d,e)=>{const x=d.as;d.as=e.as;e.as=x;G.P[d.as].as=d.i;G.P[e.as].as=e.i;if(G.A)G.B=G.P[G.A.as]};
 // he has the ball in his hands
-function take(G,p,by){G.mode='ball';G.A=p;G.B=G.P[p.as];G.shot=null;G.ps=null;G.b=null;G.hand=p.x>0?-1:1;G.cd=0;G.rc=0;G.xs=0;G.sp=0;G.sb=-9;G.hist=[];G.fakes=G.fakes||0;G.idle=0;G.ai={t:.18+G.rnd()*.25,load:0,side:G.rnd()<.5?-1:1,n:0,mode:'probe',seen:0};G.think=.12;p.cut=0;p.scr=null;p.set=false;p.air=-1;p.busy=0;p.kind='';if(by)G.from={p:by,t:G.t};else G.from=null;G.sw=false}
+function take(G,p,by){G.mode='ball';G.A=p;G.B=G.P[p.as];G.shot=null;G.ps=null;G.b=null;G.hand=p.x>0?-1:1;G.cd=0;G.rc=0;G.xs=0;G.sp=0;G.sb=-9;G.hist=[];G.fakes=G.fakes||0;G.idle=0;G.eu=null;G.lm='';G.ch=0;p.post=false;G.ai={t:.18+G.rnd()*.25,load:0,side:G.rnd()<.5?-1:1,n:0,mode:'probe',seen:0};G.think=.12;p.cut=0;p.scr=null;p.set=false;p.air=-1;p.busy=0;p.kind='';if(by)G.from={p:by,t:G.t};else G.from=null;G.sw=false}
 // the other side has it now
 function flip(G,p){G.turn=p.t;pair(G);G.clear=hyp(p.x,p.z)<S.ARC+.1;G.clock=S.CLOCK;for(const q of G.P){q.cut=0;q.scr=null;q.set=false}take(G,p);G.ev.push(['ball',p.i,G.clear])}
 // street.js calls this when a possession is lost: a strip, a poke, a steal, or the clock
@@ -69,7 +72,7 @@ function chase(G,dt,inp){const b=G.b;G.lt+=dt;for(let k=0,h=dt/2;k<2;k++){b.vy-=
  for(const p of G.P){if(p.stun>0){p.vx*=1-dt*6;p.vz*=1-dt*6;continue}if(p.air>=0){p.vx*=1-dt*2;p.vz*=1-dt*2;continue}
   const you=p.i===G.me&&!G.auto&&inp&&hyp(inp.x,inp.y)>.25,near=G.P.filter(q=>q.t===p.t).sort((x,y)=>hyp(x.x-at.x,x.z-at.z)-hyp(y.x-at.x,y.z-at.z)).indexOf(p);
   if(G.own!=null&&p.t!==G.own){back(G,p,dt);continue}
-  if(you){S.go(p,inp.x,-inp.y,5,18,dt);continue}
+  if(you){S.go(p,inp.x,-inp.y,5*pace(p),18,dt);continue}
   if(G.own!=null&&near>0){spread(G,p,dt);continue}
   if(near===2&&G.own==null){const o=G.P[p.as];S.go(p,cl((o.x*.7-p.x)*2,-1,1),cl((o.z*.7-p.z)*2,-1,1),3.6,12,dt);continue}
   const want=.12,ex=at.x-p.x,ez=at.z-p.z+(at.z>.4?0:.2),l=hyp(ex,ez),m=cl((l-want)*3.2,0,1);p.rt_=(p.rt_||0);if(G.lt<p.k.rt*.8){p.vx*=1-dt*2;p.vz*=1-dt*2;continue}S.go(p,ex/(l||1)*m,ez/(l||1)*m,p.k.top,16,dt);
@@ -123,10 +126,16 @@ function brain(G,p,q,dt){const r=hyp(p.x,p.z)||1;if(G.shot||p.busy>0||p.stun>0){
   else if(!w.go){w.go=1;G.ai.mode='drive';G.ai.t=.5;G.ai.load=0}}
  G.think-=dt;if(G.think<=0&&G.ai.load<=0){G.think=lp(.34,.14,cl(p.k.sk+G.D*.2,0,1));const m=best(G,p,.08),me=as(G,p,false,()=>{const c=G.cov(p,true);return r<2.7?S.odds(G,'layup',r,c):r<8.3?S.odds(G,'jumper',r,c)*(S.far(p.x,p.z)?2:1):.15}),late=1-G.clock/S.CLOCK;const bar=Math.max(me+.12,lp(.98,.62,late)-(p.t?G.D*.05:0));
   if(m&&m.v>bar||m&&G.clock<3.2&&G.clock>.7&&m.v>me+.05){G.lastP=G.t;pass(G,m.q,m.lob);return}}
+
+ // a strong man with a smaller one on him close to the rim turns his back and leans; then it is a drop step, or a step away from him
+ {const dd=hyp(p.x-q.x,p.z-q.z),a=G.ai;if(a.po==null&&r<6.2&&r>2.6&&dd<1.5&&p.str>q.str+.04&&G.clock>3.5)a.po=G.rnd()<.35+.5*p.k.fin?G.t:0;
+  if(a.po&&!G.shot){const e=G.t-a.po;if(dd<1.75&&r>2.35&&e<2.4&&G.clock>1.6){p.post=true;const w=Math.sin(G.t*2.2+p.i)*.25;S.go(p,(-p.x/r+(-p.z/r)*w)*.36,(-p.z/r-(-p.x/r)*w)*.36,p.k.top,12,dt);return}p.post=false;a.po=0;if(dd<1.3){const s=G.rnd()<.5?-1:1;if(r<4.2)drop(G,p,q,s,1);else as(G,p,false,()=>S.stepBack(G,p));return}}}
  as(G,p,false,()=>S.attack(G,p,q,dt))}
 // ---------------------------------------------------------------- one step. inp: {x,y} the stick, y up toward the rim
 export function step(G,dt,inp){if(G.over)return;G.t+=dt;
  for(const p of G.P){p.stun=Math.max(0,p.stun-dt);p.busy=Math.max(0,p.busy-dt);if(!p.busy)p.kind='';if(p.air>=0){p.air+=dt;if(p.air>.78)p.air=-1}}G.cd=Math.max(0,G.cd-dt);G.rc=Math.max(0,G.rc-dt);
+ for(const p of G.P){const me=!G.auto&&p.i===G.me;wind(p,me?!!(inp&&inp.s):G.mode==='loose'?p.en>.3:p===G.A?G.clear||G.ai&&G.ai.mode==='drive':G.B===p&&G.A&&hyp(p.x,p.z)>hyp(G.A.x,G.A.z)+.1,dt);p.hu=Math.max(0,(p.hu||0)-dt);p.lc=Math.max(0,(p.lc||0)-dt);
+  if(me){const f=!!(inp&&inp.f),still=hyp(p.vx,p.vz)<.7;p.br=f&&p!==G.A&&p.air<0?(still?(p.br||0)+dt:0):0;p.box=f&&(G.mode==='loose'||!!(G.shot&&G.shot.done));p.post=f&&p===G.A&&!G.shot&&!G.clear&&!G.eu&&hyp(p.x,p.z)<7&&hyp(p.x-G.B.x,p.z-G.B.z)<(p.post?1.7:1.35)}else{p.br=0;p.box=p.t!==G.turn&&!!(G.shot&&G.shot.done);if(p!==G.A)p.post=false}}
  if(G.wait>0){G.wait-=dt;if(G.wait<=0)G.live=true}else if(G.mode!=='loose'||G.own==null)G.T=Math.max(0,G.T-dt);
  if(G.mode==='loose'){chase(G,dt,inp);if(G.mode==='dead')return;bodies(G,dt);return}
  const you=!G.auto,st=inp&&hyp(inp.x,inp.y)>.12;
@@ -137,11 +146,13 @@ export function step(G,dt,inp){if(G.over)return;G.t+=dt;
   if(G.clear&&!G.shot&&hyp(A.x,A.z)>S.ARC+.05){G.clear=false;G.scrd=0;G.ev.push(['cleared',A.i])}
   G.hist.push({t:G.t,x:A.x,z:A.z,vx:A.vx,vz:A.vz,shot:!!G.shot});while(G.hist.length>60)G.hist.shift();
   if(A.busy>0&&A.kind==='hesi'&&A.busy<.13){A.vx=A.dir*4.9;A.vz=-3.2}
+  // a euro step: hard to one side, then at the rim; the ball is in both hands now, so he shoots it or he passes it
+  if(G.eu&&!G.shot){const e=G.t-G.eu.t,r=hyp(A.x,A.z)||1;if(e<.20){A.vx=G.eu.lx*4.4-A.x/r*2;A.vz=G.eu.lz*4.4-A.z/r*2}else if(e<.44){A.vx=-A.x/r*3.4-G.eu.lx*1.1;A.vz=-A.z/r*3.4-G.eu.lz*1.1}else{A.vx*=1-Math.min(1,dt*10);A.vz*=1-Math.min(1,dt*10)}}
   if(G.shot){const s=G.shot;s.t+=dt;if(s.kind==='jumper'){A.vx*=1-Math.min(1,dt*9);A.vz*=1-Math.min(1,dt*9)}else{const d=hyp(A.x,A.z)||1,sp=d>.75?Math.max(2.4,hyp(A.vx,A.vz)):0;A.vx=lp(A.vx,-A.x/d*sp,Math.min(1,dt*8));A.vz=lp(A.vz,-A.z/d*sp,Math.min(1,dt*8))}}}
  for(const p of G.P){const mine=you&&p.i===G.me;
-  if(G.mode==='ball'&&p===A){if(!G.live&&!mine)continue;if(mine){if(A.stun>0){A.vx*=1-dt*7;A.vz*=1-dt*7}else if(!G.shot&&!A.busy&&G.live){S.go(A,inp.x,-inp.y,A.i?A.k.top+.25:5.05,16,dt)}}else brain(G,A,B,dt)}
+  if(G.mode==='ball'&&p===A){if(!G.live&&!mine)continue;if(mine){if(A.stun>0){A.vx*=1-dt*7;A.vz*=1-dt*7}else if(!G.shot&&!A.busy&&!G.eu&&G.live){const top=(A.i?A.k.top+.25:5.05)*pace(A)*(A.post?.36:inp.f&&G.clear?.8:1);S.go(A,inp.x,-inp.y,top,16,dt)}}else brain(G,A,B,dt)}
   else if(p.t===G.turn)offBall(G,p,dt);
-  else if(mine&&st){if(p.stun>0){p.vx*=1-dt*7;p.vz*=1-dt*7}else if(p.air<0)S.go(p,inp.x,-inp.y,p.i?p.k.top+.15:5.0+G.up0('range')*.05,19,dt)}
+  else if(mine&&st){if(p.stun>0){p.vx*=1-dt*7;p.vz*=1-dt*7}else if(p.air<0&&!(p.busy>0&&p.kind==='lunge'))S.go(p,inp.x,-inp.y,(p.i?p.k.top+.15:5.0+G.up0('range')*.05)*pace(p)*(inp.f?.42:1),19,dt)}
   else if(G.mode==='ball'&&p===B&&G.live){const d=G.idle;as(G,p,true,()=>S.guard(G,p,A,dt));if(G.mode!=='ball'||G.A!==A)return;if(mine)G.idle=0}
   else if(p.stun>0||p.air<0||1)offD(G,p,dt)}
  if(G.mode==='ball'&&G.A===A&&G.shot&&!G.shot.done){}
@@ -151,9 +162,18 @@ function fly(G,dt){const s=G.ps;s.t+=dt;if(s.t<0){s.x0=s.p.x;s.z0=s.p.z;return}c
  // a body in the way stops it
  if(y<1.72*1.08&&u>.06&&u<.94)for(const d of G.P){if(d===s.p||d===s.q)continue;if(hyp(d.x-x,d.z-z)<.27){const k=hyp(s.tx-s.x0,s.tz-s.z0)||1;loose(G,{x,y,z,vx:-(s.tx-s.x0)/k*2.2+(x-d.x)*3,vy:1,vz:-(s.tz-s.z0)/k*2.2+(z-d.z)*3},null,s.p.t);return}}
  if(u>=1){const q=s.q;if(hyp(q.x-s.tx,q.z-s.tz)<1.15&&q.stun<=0){const p=s.p;take(G,q,p);q.busy=.08;q.kind='catch';G.ev.push(['catch',q.i,p.i]);G.scrd=G.scrd||0}else loose(G,{x,y,z,vx:(s.tx-s.x0)/s.T*.6,vy:0,vz:(s.tz-s.z0)/s.T*.6},null,s.p.t)}}
+// how much of the room the first of two gives when one has the ball: a dribbler goes round a man, unless he has turned his back and is
+// leaning on him, and then it is strength against strength
+const push=(G,a,b)=>{const p=G.A===a?a:b,q=p===a?b:a,w=p.post?cl(.5+(q.str-p.str)*.9+(q.br>0?.12:0),.18,.82):.75-cl((p.str-q.str)*.25,-.1,.15);return p===a?w:1-w};
+// two men run into each other. v: how fast they close. A hard one is felt by the lighter man, and a man who was standing his ground in
+// front of a dribbler has drawn a charge. True when that ends the possession
+function meet(G,a,b,nx,nz,v){if(v<1.5||G.mode!=='ball')return false;const p=G.A===a?a:G.A===b?b:null;if(G.t-(a.hitT||-9)<.45||G.t-(b.hitT||-9)<.45)return false;a.hitT=b.hitT=G.t;G.ev.push(['bump',a.i,b.i,v]);
+ if(!p||p.air>=0)return false;const q=p===a?b:a,s=hyp(p.vx,p.vz)||1,front=((q.x-p.x)*p.vx+(q.z-p.z)*p.vz)/(hyp(q.x-p.x,q.z-p.z)*s||1);
+ if(q.br>.22&&hyp(q.vx,q.vz)<.7&&front>.72&&s>2.6&&!p.post&&hyp(q.x,q.z)>1.2){G.ev.push(['charge',q.i,p.i]);p.stun=.6;checkBall(G,q.t);return true}
+ const k=cl((p.str-q.str)*1.2+(s-3)*.12,-.3,.5);if(k>.12&&front>.5)q.stun=Math.max(q.stun,.10+k*.25);else if(front>.6){p.vx*=.62;p.vz*=.62}return false}
 // nobody runs through anybody: they push apart, and a man who hits a set screen loses a step
-function bodies(G,dt){for(const p of G.P)S.put(p,dt);const R=.62;for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){const a=G.P[i],b=G.P[j],dx=a.x-b.x,dz=a.z-b.z,d=hyp(dx,dz)||.01;if(d>=R)continue;const wa=a.set?0:a===G.A?.75:b===G.A?.25:.5,wb=b.set?0:1-(a.set?0:wa),wA=b.set?1:wa,k=(R-d)/d;a.x+=dx*k*wA;a.z+=dz*k*wA;b.x-=dx*k*wb;b.z-=dz*k*wb;
-  const nx=dx/d,nz=dz/d,va=a.vx*nx+a.vz*nz,vb=b.vx*nx+b.vz*nz;if(va<0&&!a.set){a.vx-=va*nx*.9;a.vz-=va*nz*.9}if(vb>0&&!b.set){b.vx-=vb*nx*.9;b.vz-=vb*nz*.9}
+function bodies(G,dt){for(const p of G.P)S.put(p,dt);const R=.62;for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){const a=G.P[i],b=G.P[j],dx=a.x-b.x,dz=a.z-b.z,d=hyp(dx,dz)||.01;if(d>=R)continue;const wa=a.set?0:G.A&&(a===G.A||b===G.A)&&a.t!==b.t?push(G,a,b):a.t!==b.t&&(a.box||b.box)?(a.box&&b.box?.5:a.box?.22:.78):.5,wb=b.set?0:1-(a.set?0:wa),wA=b.set?1:wa,k=(R-d)/d;a.x+=dx*k*wA;a.z+=dz*k*wA;b.x-=dx*k*wb;b.z-=dz*k*wb;
+  const nx=dx/d,nz=dz/d,va=a.vx*nx+a.vz*nz,vb=b.vx*nx+b.vz*nz;if(a.t!==b.t&&!a.set&&!b.set&&meet(G,a,b,nx,nz,vb-va))return;if(va<0&&!a.set){a.vx-=va*nx*.9;a.vz-=va*nz*.9}if(vb>0&&!b.set){b.vx-=vb*nx*.9;b.vz-=vb*nz*.9}
   if(a.t!==b.t){const s=a.set?a:b.set?b:null,h=s===a?b:a;if(s&&s.scr&&!s.scr.hit&&h===G.B&&h.air<0){s.scr.hit=G.t;h.stun=Math.max(h.stun,.42-.20*h.k.def);G.ev.push(['hit',s.i,h.i]);const e=G.P[s.as];
     // they switch, the way three-on-three teams do, when the other man is there to take it
     if(G.A&&hyp(e.x-G.A.x,e.z-G.A.z)<2.6)swap(G,h,e)}}}
@@ -161,6 +181,23 @@ function bodies(G,dt){for(const p of G.P)S.put(p,dt);const R=.62;for(let i=0;i<6
 // your buttons
 // your pump fake: how soon the man in front of you bites is up to him
 export const fakeMe=G=>as(G,G.B,true,()=>S.fake(G,G.A,G.B));
+/* the skill stick. With the ball, x and y as he sees the rim (y toward it): to the side a crossover, or a hesitation if the ball is already
+   there; at the rim a spin; away from it a step back; slanting back a side step; going to the rim close in, a euro step. Backing a man down:
+   to the side a drop step, away a turnaround, at the rim a shoulder fake. One move runs into the next as long as it is a different one and he
+   has legs left. On defence: a lunge to the side, hands up, or a planted chest (hold BODY) */
+export function flick(G,x,y){if(G.mode!=='ball'||!G.live)return '';const p=G.P[G.me];if(!p||p.stun>0||p.air>=0)return '';
+ if(p!==G.A){if(p.t===G.turn)return '';if(Math.abs(x)>.5){if(p.lc>0||p.en<.10||p.busy>0)return '';p.busy=.17;p.kind='lunge';p.dir=Math.sign(x);p.vx=Math.sign(x)*(6.1+p.k.spd*.5);p.vz=-y*2.4;p.lc=.62;p.en-=.10;G.ev.push(['lunge',p.i]);return 'lunge'}if(y>.5){p.hu=.95;return 'hands'}return ''}
+ if(G.clear||G.shot||G.eu)return '';const q=G.B,r=hyp(p.x,p.z)||1,s=Math.abs(x)>.38?Math.sign(x):0;
+ if(p.busy>.07)return '';const want=p.post?(s?'drop':y<0?'turn':'fake'):y<-.38&&s?'side':y<-.5?'back':s&&r<4.7&&r>1.3&&-(p.vx*p.x+p.vz*p.z)/r>1.7?'euro':s?(s===G.hand?'hesi':'cross'):'spin';
+ // one into the next: only if it is another one, and it takes something out of him
+ if(G.cd>0){if(want===G.lm||p.en<.14||G.t-(G.lt_||-9)<.24)return '';G.cd=0;p.en-=.09;G.ch=(G.ch||0)+1}else G.ch=0;
+ const ok=want==='drop'?drop(G,p,q,s,0):want==='turn'?S.stepBack(G,p):want==='fake'?fakeMe(G):want==='side'?sideStep(G,p,s):want==='back'?S.stepBack(G,p):want==='euro'?euro(G,p,s):want==='hesi'?S.hesi(G,p,q,0):want==='cross'?S.crossOver(G,p,q,s,0):S.spin(G,p,q,-G.hand,0);
+ if(!ok)return '';p.post=false;G.lm=want;G.lt_=G.t;if(G.ch>1)G.ev.push(['combo',p.i,G.ch]);return want}
+function euro(G,p,s){const r=hyp(p.x,p.z)||1,ux=-p.x/r,uz=-p.z/r,k=(Math.sign(-uz)||1)===s?1:-1;p.kind='euro';p.dir=s;p.busy=.30;G.eu={t:G.t,lx:-uz*k,lz:ux*k,s};G.hand=s;G.cd=.6;G.ev.push(['euro',p.i]);return true}
+function sideStep(G,p,s){if(p.busy>0||G.shot)return false;const r=hyp(p.x,p.z)||1;p.kind='back';p.busy=.28;p.vx=s*4.7+p.x/r*1.2;p.vz=p.z/r*1.4;G.cd=.9;G.sb=G.t;G.hand=s;G.ev.push('back');G.xs=Math.max(0,(G.xs||0)-1);return true}
+// out of the post: a long step round the man he was leaning on. He is beaten if he was leaning back
+function drop(G,p,q,s,who){const r=hyp(p.x,p.z)||1,ux=-p.x/r,uz=-p.z/r,near=hyp(p.x-q.x,p.z-q.z)<1.35;let lx=-uz,lz=ux;if(Math.sign(lx||1)!==s){lx=-lx;lz=-lz}p.kind='spin';p.dir=s;p.busy=.38;p.vx=ux*3.6+lx*3.0;p.vz=uz*3.6+lz*3.0;G.hand=s;G.cd=.9;p.post=false;G.ev.push('spin');
+ const lean=q.vx*p.x+q.vz*p.z;/* above 0 he is pushing out, away from the rim */if(near&&q.stun<=0&&q.air<0&&(G.dp=(G.dp||0)+1)%3){q.stun=(who?.18:.26)+(lean>.3?.12:0);G.ev.push('spun')}return true}
 export const jumpMe=G=>{const p=G.P[G.me];return p&&(G.mode==='loose'||p.t!==G.turn)&&S.jump(p)};
 export function switchMe(G){if(G.turn!==1&&G.mode!=='loose')return;const L=G.P.filter(p=>p.t===0&&p.i!==G.me).sort((a,b)=>hyp(a.x,a.z)-hyp(b.x,b.z));G.me=L[0].i;G.sw=G.mode!=='ball'||L[0]!==G.B;return true}
 export function reachMe(G){if(G.mode!=='ball'||G.turn!==1||G.shot)return false;const p=G.P[G.me],q=G.A,o=G.B;if(p!==o){if(p.stun>0||G.rc>0)return false;G.rc=.5;if(hyp(p.x-q.x,p.z-q.z)<1.2&&(q.kind==='cross'&&q.busy>.12||G.ai.load>0&&!G.ai.feint)){G.B=p;lost(G,'steal');return true}p.stun=.45;G.ev.push(['reach',p.i]);return false}const was=G.ev.length;const r=S.reach(G);if(!r)for(let i=was;i<G.ev.length;i++)if(G.ev[i]==='reach')G.ev[i]=['reach',p.i];return r}
