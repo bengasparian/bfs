@@ -12,7 +12,7 @@ const COMMON=`varying vec2 vUv;uniform sampler2D tDepth;uniform float near,far;u
  vec3 pAt(vec2 u){float z=zAt(u);return vec3((u*2.-1.)*tanv*z,z);}
  float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}`;
 export class Lens extends Pass{
- constructor(camera,low){super();this.camera=camera;this.low=low;this.needsSwap=true;this.focus=0;this.o={ao:.72,blur:1,fall:.9,grade:[1,1,1],con:1.07,sat:1.08,vig:.2};
+ constructor(camera,low){super();this.camera=camera;this.low=low;this.needsSwap=true;this.focus=0;this.on={ao:1,dof:1};this.o={ao:.72,blur:1,fall:.9,grade:[1,1,1],con:1.07,sat:1.08,vig:.2};
   this.half=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,depthBuffer:false});this.half2=this.half.clone();
   const u=x=>({tDepth:{value:null},near:{value:.1},far:{value:100},px:{value:new THREE.Vector2()},tanv:{value:new THREE.Vector2()},...x});
   this.mAO=new THREE.ShaderMaterial({uniforms:u({}),vertexShader:VS,depthTest:false,depthWrite:false,fragmentShader:COMMON+`
@@ -40,7 +40,7 @@ export class Lens extends Pass{
  setSize(w,h){this.w=w;this.h=h;this.half.setSize(Math.ceil(w/2),Math.ceil(h/2));this.half2.setSize(Math.ceil(w/2),Math.ceil(h/2))}
  render(r,write,read){const c=this.camera,O=this.o,ty=Math.tan(c.fov*Math.PI/360)/c.zoom,set=(m,k)=>{const U=m.uniforms;U.tDepth.value=read.depthTexture;U.near.value=c.near;U.far.value=c.far;U.px.value.set(k/this.w,k/this.h);U.tanv.value.set(ty*c.aspect,ty)};
   const draw=(m,t)=>{this.q.material=m;r.setRenderTarget(t);this.q.render(r)};
-  if(O.ao>0){set(this.mAO,2);draw(this.mAO,this.half);this.mB.uniforms.t.value=this.half.texture;this.mB.uniforms.d.value.set(2/this.w,0);draw(this.mB,this.half2);this.mB.uniforms.t.value=this.half2.texture;this.mB.uniforms.d.value.set(0,2/this.h);draw(this.mB,this.half)}
-  set(this.mF,1);const U=this.mF.uniforms;U.tDiffuse.value=read.texture;U.tAO.value=this.half.texture;U.ao.value=O.ao;U.foc.value=this.focus;U.fall.value=O.fall;U.maxR.value=O.blur*this.h*.0085;U.grade.value.set(...O.grade);U.con.value=O.con;U.sat.value=O.sat;U.vig.value=O.vig;U.time.value=performance.now()*.001%10;
+  if(O.ao>0&&this.on.ao){set(this.mAO,2);draw(this.mAO,this.half);this.mB.uniforms.t.value=this.half.texture;this.mB.uniforms.d.value.set(2/this.w,0);draw(this.mB,this.half2);this.mB.uniforms.t.value=this.half2.texture;this.mB.uniforms.d.value.set(0,2/this.h);draw(this.mB,this.half)}
+  set(this.mF,1);const U=this.mF.uniforms;U.tDiffuse.value=read.texture;U.tAO.value=this.half.texture;U.ao.value=this.on.ao?O.ao:0;U.foc.value=this.focus;U.fall.value=O.fall;U.maxR.value=this.on.dof?O.blur*this.h*.0085:0;U.grade.value.set(...O.grade);U.con.value=O.con;U.sat.value=O.sat;U.vig.value=O.vig;U.time.value=performance.now()*.001%10;
   draw(this.mF,this.renderToScreen?null:write)}
  dispose(){this.half.dispose();this.half2.dispose();[this.mAO,this.mB,this.mF].forEach(m=>m.dispose());this.q.dispose()}}

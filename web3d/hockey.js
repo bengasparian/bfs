@@ -1,6 +1,6 @@
 // BFS Hockey, three on three, the 3D side: the rules, the skating and both teams' brains are in rink.js. You skate with the stick; PASS and
 // SHOOT with the puck, SWITCH and CHECK without it. The camera follows the play from behind your end, the way televised hockey games do.
-import {clock} from './clock.js';
+import {clock as fixed} from './clock.js';
 import {THREE,stage,setPose,POSES,crowd,seatMat,floorMat,netTexture,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,clubMan,mine as mineOf} from './core.js';
 import {UPS} from './me.js';
 import {choose} from './modes.js';
@@ -115,7 +115,7 @@ export async function start(el,done,hud,cfg){
  // ---------------------------------------------------------------- the camera: high behind the play, sliding up and down the ice with it
  const cp=V(0,9,14),cl_=V(0,0,0);let first=1;const cam=dt=>{const b=G.puck,p=me(),ph=camera.aspect<.9,z=clamp(lerp(b.z,p.z,.35)+b.vz*.12,-GZ+1,GZ-3),x=lerp(b.x,p.x,.4)*.55;_a.set(x,ph?10.6:7.1,z+(ph?13.4:10.9));_b.set(x*1.05,.3,z-(ph?1.5:2.7));if(first){cp.copy(_a);cl_.copy(_b);first=0}else{cp.lerp(_a,1-Math.exp(-dt*3));cl_.lerp(_b,1-Math.exp(-dt*3.6))}camera.position.copy(cp);camera.lookAt(cl_);key.position.set(cl_.x+4,24,cl_.z+6);key.target.position.copy(cl_)};
  S.focus=()=>16;S.ballIs=[puck,.05];let fr=0;
- const CK=clock();S.onFrame=(dt,t)=>{fr++;ax=S.axis();const auto=window.__bfs3dAuto,inp=auto||ended?null:{x:ax.x,z:-ax.y};if(win_){me().wind=.4;if(!mine()){win_=null;chg.hide()}}
+ const CK=fixed();S.onFrame=(dt,t)=>{fr++;ax=S.axis();const auto=window.__bfs3dAuto,inp=auto||ended?null:{x:ax.x,z:-ax.y};if(win_){me().wind=.4;if(!mine()){win_=null;chg.hide()}}
   if(!ended||G.phase==='goal')CK.run(dt,h=>R.step(G,h,inp),()=>[...G.P,...G.g,G.puck]);const ev=G.ev.splice(0);for(const e of ev)said(e);CK.show();
   if(G.phase==='face'&&!G.drop)once('f',S.touch?'Tap when the puck drops, not before':'Space when the puck drops, not before');else if(mine())once('o',S.touch?'Thumb to skate. PASS to the way you point, hold SHOOT and let go in the green':'Arrows skate · Shift passes · hold Space to shoot, let go in the green');else if(G.phase==='live'&&G.puck.by&&G.puck.by.t)once('d',S.touch?'Skate into him and CHECK. SWITCH takes the nearest man':'Skate into him and press Space · Shift changes man');
   for(let k=0;k<6;k++)body(k,dt);keep(0,dt);keep(1,dt);pads();tick();cam(dt);fans.update(t,dt);

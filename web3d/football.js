@@ -1,7 +1,7 @@
 // BFS Football (3D): you are the quarterback. Pick a play, read the coverage, throw to a receiver as he comes open, then run with it.
 // Eleven against eleven on a full field; every rule, route and tackle is worked out in gridiron.js, and this file draws it and
 // takes the controls. The physics and the coverages were tuned by playing thousands of drives (tests/drive_sim.mjs).
-import {clock} from './clock.js';
+import {clock as fixed} from './clock.js';
 import {THREE,stage,player,recolor,setPose,kicking,crowd,seatMat,turfMat,nightSky,canvasTex,noise,SND,clamp,lerp,ease,myMan,mine,rival} from './core.js';
 import {UPS} from './me.js';
 import {elevenOf,last as sur} from './squad.js';
@@ -247,7 +247,7 @@ export async function start(el,done,hud,cfg){
  // ---------------------------------------------------------------- every frame
  const v3=new THREE.Vector3(),hand_=new THREE.Vector3();let fr=0,loose=null;
  S.focus=()=>phase==='fg'?0:46;
- const CK=clock(1/60,['x','y']);S.onFrame=(dt,t)=>{fr++;fans.update(t,dt);
+ const CK=fixed(1/60,['x','y']);S.onFrame=(dt,t)=>{fr++;fans.update(t,dt);
   if(mvA)mvA.t+=dt;
   if(phase==='pre'&&FULL&&side&&(meT-=dt)<=0&&P.wait){P.wait=0;snap()}
   if(phase==='live'){const st=steer(),DF=FULL&&side,n0=P.ev.length,how0=P.air&&P.air.how;CK.run(dt,h=>{if(P.res)return;let inp={x:st.x,y:st.y,juke:jk,dive:dv},di=null;if(DF){di={x:st.x,y:st.y,hit:jk};inp=G.bot(P,mem,h,{react:FO.react,noise:FO.noise,rnd});if(inp.throw){if(G.throwTo(P,...inp.throw))threw()}if(inp.away)G.throwAway(P)}else if(window.__bfs3dAuto){inp=G.bot(P,mem,h,{react:.4,noise:.6,rnd:Math.random});if(inp.throw&&!holdK){if(G.throwTo(P,...inp.throw))threw()}if(inp.away)G.throwAway(P)}

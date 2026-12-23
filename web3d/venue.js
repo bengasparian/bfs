@@ -10,9 +10,11 @@ let CT=null;const crowdTex=()=>{if(!CT){CT=new THREE.TextureLoader().load(new UR
 export function crowd(scene,rows,o={}){const pal=(o.pal||['#1d4ed8','#f8fafc','#dc2626','#facc15','#111827','#16a34a','#7c3aed','#f97316']).map(c=>new THREE.Color(c));
  // what people really wear to a game: about half are in a team shirt (never quite the same shade), the rest in coats, denim, greys and earth tones
  const STREET=['#2b2f36','#4a4e57','#8b8f96','#c9c6bf','#6b5b4a','#3b4a63','#5a6b7d','#44392f','#7a3b36','#4c5a45','#a89a86','#1c1f26'].map(c=>new THREE.Color(c)),tc=new THREE.Color(),hs={},tint=pal=>{const team=Math.random()<.52,c=(team?pal:STREET)[Math.floor(Math.random()*(team?pal:STREET).length)];tc.copy(c).getHSL(hs);tc.setHSL(hs.h+rnd(-.012,.012),hs.s*rnd(.55,.9),hs.l*rnd(.85,1.1))};
- const P=[],C=[],R=[];for(const r of rows)for(let i=0;i<r.n;i++){if(Math.random()<.05)continue;const p=r.at((i+.15+Math.random()*.5)/r.n),k=rnd(.6,1.05);tint(pal);P.push(p.x,p.y,p.z);C.push(tc.r*k,tc.g*k,tc.b*k);R.push(Math.random(),Math.random(),Math.random(),Math.random())}
+ const P=[],C=[],R=[],ALL=[];for(const r of rows)for(let i=0;i<r.n;i++)ALL.push([r,i]);for(let i=ALL.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[ALL[i],ALL[j]]=[ALL[j],ALL[i]]}
+ for(const [r,i] of ALL){if(Math.random()<.05)continue;const p=r.at((i+.15+Math.random()*.5)/r.n),k=rnd(.6,1.05);tint(pal);P.push(p.x,p.y,p.z);C.push(tc.r*k,tc.g*k,tc.b*k);R.push(Math.random(),Math.random(),Math.random(),Math.random())}
  const g=new THREE.InstancedBufferGeometry(),q=new THREE.PlaneGeometry(1.2,1.5);q.translate(0,.75,0);g.index=q.index;g.setAttribute('position',q.attributes.position);g.setAttribute('uv',q.attributes.uv);
- g.setAttribute('aP',new THREE.InstancedBufferAttribute(new Float32Array(P),3));g.setAttribute('aC',new THREE.InstancedBufferAttribute(new Float32Array(C),3));g.setAttribute('aR',new THREE.InstancedBufferAttribute(new Float32Array(R),4));g.instanceCount=P.length/3;
+ g.setAttribute('aP',new THREE.InstancedBufferAttribute(new Float32Array(P),3));g.setAttribute('aC',new THREE.InstancedBufferAttribute(new Float32Array(C),3));g.setAttribute('aR',new THREE.InstancedBufferAttribute(new Float32Array(R),4));g.instanceCount=P.length/3;   // (in no order, so that leaving some out thins the whole stand)
+ 
  const u=THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{uT:{value:0},uH:{value:0},uL:{value:new THREE.Color(o.light||'#ffffff').multiplyScalar((o.dim??.2)*2.6)},uMap:{value:null}}]);u.uMap.value=crowdTex();
  const m=new THREE.ShaderMaterial({uniforms:u,fog:true,vertexShader:`attribute vec3 aP,aC;attribute vec4 aR;uniform float uT,uH;varying vec2 vU,vM;varying vec3 vC;varying float vF,vK,vY;
 #include <fog_pars_vertex>
@@ -32,7 +34,7 @@ gl_FragColor=vec4(c,1.);
 #include <colorspace_fragment>
 #include <fog_fragment>
 }`});
- const mesh=new THREE.Mesh(g,m);mesh.frustumCulled=false;scene.add(mesh);let hype=0,show=0;
+ const mesh=new THREE.Mesh(g,m);mesh.userData.thin=g.instanceCount;mesh.frustumCulled=false;scene.add(mesh);let hype=0,show=0;
  return {mesh,cheer(x=1){hype=Math.max(hype,x)},update(t,dt){hype=Math.max(0,hype-dt*.24);show+=(hype-show)*Math.min(1,dt*5);u.uT.value=t;u.uH.value=Math.min(1,show)}}}
 // rows of folding seats, for the steps the crowd sits on
 export function seatMat(len,color='#16233f'){const c=document.createElement('canvas');c.width=128;c.height=128;const x=c.getContext('2d');x.fillStyle='#0a0d14';x.fillRect(0,0,128,128);

@@ -4,6 +4,7 @@
 // uniforms, helmets and faces worn on the skeleton; instanced crowds; levels and personal bests kept on the device.
 // Quality steps down by itself on a device that can't keep up, so phones stay smooth.
 import * as ME from './me.js';
+import {quality,choose} from './quality.js';
 import {bodyOf,selfContact,contacts,overlap,ballIn} from './contact.js';
 import {ragdoll,remember,step as fallStep,faults} from './ragdoll.js';
 import * as THREE from 'three';
@@ -70,9 +71,10 @@ export const wlOf=(c,lv)=>{const w=[0,0,0];for(const k in c.wl)if(!lv||+k===lv)(
 // ------------------------------------------------------------------ the stage
 export async function stage(el,opt={}){
  const wrap=document.createElement('div');wrap.className='a3wrap';el.innerHTML='';el.appendChild(wrap);
- const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
- renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.AgXToneMapping;renderer.toneMappingExposure=(opt.exposure||1)*1.12;   // the way film and broadcast cameras take light: strong colours fall off toward white instead of glowing like paint
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;wrap.appendChild(renderer.domElement);
+ const low=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent),pipe=choose(low,window.__bfs3dQ),FULL=pipe==='full';let pr=1;
+ const renderer=new THREE.WebGLRenderer({antialias:!FULL,powerPreference:'high-performance'});
+ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=FULL?THREE.AgXToneMapping:THREE.CustomToneMapping;/* (without the lens pass its contrast is part of the tone mapping) */renderer.toneMappingExposure=(opt.exposure||1)*1.12;   // the way film and broadcast cameras take light: strong colours fall off toward white instead of glowing like paint
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=FULL?THREE.PCFSoftShadowMap:THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;wrap.appendChild(renderer.domElement);
  const scene=new THREE.Scene();scene.background=new THREE.Color(opt.bg||'#05070f');
  // how much of the surroundings each surface reflects, set the moment it joins the scene (never later: that showed as the players
  // darkening in the middle of a game). Players keep more of it (envMul), so they stand out from the field; lamps (plain bright
@@ -83,13 +85,13 @@ export async function stage(el,opt={}){
  scene.add=(...o)=>{o.forEach(lit);return add0(...o)};
  if(opt.env)scene.environment=surroundings(renderer,opt.env,opt.ground||'#22301f');else{const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(renderer),.04).texture}
  const camera=new THREE.PerspectiveCamera(opt.fov||50,1,.05,600);const S0={fov:opt.fov||50,hfov:opt.hfov||0};  // hfov: the narrowest side-to-side view, so portrait phones still see the target
- const low=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
- const crt=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:low?2:4});crt.depthTexture=new THREE.DepthTexture(4,4,THREE.UnsignedIntType);const composer=new EffectComposer(renderer,crt);   // smooth edges: the picture is multisampled before the glow is added
- composer.addPass(new RenderPass(scene,camera));const lens=new Lens(camera,low);Object.assign(lens.o,opt.lens||{});lens.o.con+=.24;composer.addPass(lens);let foc=0;
- const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),opt.bloom??.3,.4,5.2);   // only real highlights bloom (lamps, glints, sun on chrome), never lit skin, white shorts or shoes
- composer.addPass(bloom);composer.addPass(new OutputPass());
+ let composer=null,lens={o:{...opt.lens}},bloom=null,foc=0;
+ if(FULL){const crt=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:low?2:4});crt.depthTexture=new THREE.DepthTexture(4,4,THREE.UnsignedIntType);composer=new EffectComposer(renderer,crt);   // smooth edges: the picture is multisampled before the glow is added
+ composer.addPass(new RenderPass(scene,camera));lens=new Lens(camera,low);Object.assign(lens.o,opt.lens||{});lens.o.con+=.24;composer.addPass(lens);
+ bloom=new UnrealBloomPass(new THREE.Vector2(256,256),opt.bloom??.3,.4,5.2);   // only real highlights bloom (lamps, glints, sun on chrome), never lit skin, white shorts or shoes
+ composer.addPass(bloom);composer.addPass(new OutputPass())}
  const ui=document.createElement('div');ui.className='a3ui';ui.innerHTML=`<div class="a3bug"><b></b><span></span></div><div class="a3call"><b></b><small></small></div><div class="a3tip"></div><button class="a3snd" type="button" aria-label="Sound">${MUTE?'🔇':'🔊'}</button>`;wrap.appendChild(ui);
- const fit=()=>{const w=wrap.clientWidth||el.clientWidth||360,h=wrap.clientHeight||el.clientHeight||640;renderer.setSize(w,h,false);composer.setSize(w,h);
+ const fit=()=>{const w=wrap.clientWidth||el.clientWidth||360,h=wrap.clientHeight||el.clientHeight||640;renderer.setSize(w,h,false);if(composer)composer.setSize(w,h);
   camera.aspect=w/h;camera.fov=baseFov();camera.updateProjectionMatrix()};
  const baseFov=()=>S0.hfov?Math.max(S0.fov,2*Math.atan(Math.tan(S0.hfov*Math.PI/360)/camera.aspect)*180/Math.PI):S0.fov;
  const ro=new ResizeObserver(fit);ro.observe(wrap);
@@ -178,7 +180,7 @@ export async function stage(el,opt={}){
    if(best){cam.position.copy(best.pos);cam.lookAt(best.look);cam.fov=best.fv;cam.updateProjectionMatrix();S._fov=best.fv}else{cam.fov=fov0;cam.updateProjectionMatrix();S._fov=null}S._look=best?best.look:null;return best},
   confetti(p,n=120,cols=['#ff4fd8','#22d3ee','#facc15','#ffffff']){for(let i=0;i<n&&conf.length<600;i++){const m=new THREE.Mesh(cgeo,new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide}));m.material.userData.lamp=1;m.position.copy(p);scene.add(m);
    conf.push({m,v:new THREE.Vector3(rand(-3,3),rand(2,7),rand(-3,3)),r:new THREE.Vector3(rand(-9,9),rand(-9,9),rand(-9,9)),l:rand(1.6,2.6)})}},
-  stop(){if(!S.alive)return;S.alive=false;if(window.__bfs3dCur===S)window.__bfs3dCur=null;ro.disconnect();S._unkey();try{lens.dispose();renderer.dispose();composer.dispose&&composer.dispose()}catch(e){}wrap.remove()},
+  stop(){if(!S.alive)return;S.alive=false;if(window.__bfs3dCur===S)window.__bfs3dCur=null;ro.disconnect();S._unkey();try{if(composer){lens.dispose();bloom.dispose();composer.dispose()}if(S._mir)S._mir.dispose&&S._mir.dispose();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose()});renderer.dispose();renderer.forceContextLoss()}catch(e){}wrap.remove()},
   intro(o){return new Promise(res=>{const C=career(o.id);S._first=!C.plays&&!window.__bfs3dAuto;if(window.__bfs3dAuto){res(o.level||1);return}
    const d=document.createElement('div');d.className='a3intro';const start=clamp(C.last||1,1,5);const line=k=>o.ramp?o.ramp[k-1]:'Every level is open. Each one is harder than the last.';
    // the same start screen as the games with ways to play (web3d/modes.js): levels and Play on one side, how to play on the other
@@ -240,16 +242,17 @@ export async function stage(el,opt={}){
  S.pad=(a,o)=>{const b=ui.querySelector('.a3pad.'+a);if(b){if(o.label)b.textContent=o.label;if(o.off!=null)b.classList.toggle('off',!!o.off)}};
  // effects
  const cgeo=new THREE.PlaneGeometry(.06,.1),conf=[],ticks=[],late=[];broadcast(S,late);let tsc=1,slowUntil=0,shk=0;
- // quality: 2 = full (bloom, soft shadows, sharp), 1 = no bloom pass, 0 = lower resolution and no shadows. It steps down by itself
- // when frames take too long, and the level is remembered for next time.
- let Q;try{Q=+(window.__bfs3dQ??localStorage.getItem('bfs3dq')??(low?1:2))}catch(e){Q=low?1:2}if(!(Q>=0&&Q<=2))Q=low?1:2;
- S.quality=q=>{Q=clamp(q,0,2);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,Q===2?(low?1.5:2):Q===1?(low?1.25:1.5):.8));bloom.enabled=Q===2;renderer.toneMapping=Q===2?THREE.AgXToneMapping:THREE.CustomToneMapping;   // (below full quality there is no lens pass, so the same contrast is part of the tone mapping)
-  const sh=Q>0;if(renderer.shadowMap.enabled!==sh){renderer.shadowMap.enabled=sh;scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true)})}fit();try{localStorage.setItem('bfs3dq',Q)}catch(e){}};
- S.quality(Q);if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;CREW.clear();S.clipping=()=>{const o=overlap([...CREW]);if(S.ballIs&&S.ballIs[0].visible)o.ball=ballIn([...CREW],S.ballIs[0].position,S.ballIs[1]);return o};S.hover=()=>[...CREW].filter(a=>a.obj.parent&&a.obj.visible&&!a.rag).map(a=>({y:a.sole(true),mv:a.mv?a.mv.name:'',at:a.obj.position.toArray(),a}));   // how far each man's lower sole is off the ground, for the tests
+ // what is drawn, step by step (quality.js); nothing here rebuilds a shader
+ let shN=1,frames=0;const QY=quality(S,{pipe,low,fix:window.__bfs3dQ,gl:renderer.getContext(),apply:q=>{pr=Math.max(.4,Math.min(window.devicePixelRatio||1,FULL?1.75:low?1.6:1.5)*q.res);renderer.setPixelRatio(pr);if(FULL){composer.setPixelRatio(pr);lens.on={ao:q.ao,dof:q.dof};bloom.enabled=!!q.bloom}
+  shN=q.sh;S._mirOn=FULL&&!!q.mir;scene.traverse(o=>{const k=o.userData.thin;if(k)o.geometry.instanceCount=Math.round(k*q.crowd)});fit()}});S.q=QY;
+  if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;CREW.clear();S.clipping=()=>{const o=overlap([...CREW]);if(S.ballIs&&S.ballIs[0].visible)o.ball=ballIn([...CREW],S.ballIs[0].position,S.ballIs[1]);return o};S.hover=()=>[...CREW].filter(a=>a.obj.parent&&a.obj.visible&&!a.rag).map(a=>({y:a.sole(true),mv:a.mv?a.mv.name:'',at:a.obj.position.toArray(),a}));   // how far each man's lower sole is off the ground, for the tests
  S.tick=()=>ticks.forEach(p=>p.tick());S.apart=dt=>{const C=[...CREW],R=C.filter(a=>a.rag&&a.obj.parent);if(R.length){fallStep(R.map(a=>a.rag),dt,C.filter(a=>!a.rag&&a.obj.visible&&a._near));for(const a of R)selfContact(a)}if(!window.__noContact){if(S.warm)warmUp(C,dt);contacts(C,dt);if(S.warm)for(const a of C)if(a._bs){a._of.subVectors(a.obj.position,a._bs).setY(0);if(a._of.lengthSq()>.36)a._of.setLength(.6);a._af.copy(a.obj.position)}}for(const a of R){a.afterContact();if(a.dyn)M.swing(a,dt)}};S.faults=()=>[...CREW].filter(a=>a.rag).map(a=>faults(a.rag));   // one 3D game at a time; the play page stops it through this
- let last=performance.now(),fr=0,ft=0,checks=0,frames=0;let shown=false,up_t=0;renderer.domElement.style.opacity=0;   // nothing shows until the camera has been put somewhere
+ let last=performance.now(),busy=0,built=0;let shown=false,up_t=0;renderer.domElement.style.opacity=0;   // nothing shows until the camera has been put somewhere
  const loop=now=>{if(!S.alive)return;const raw=(now-last)/1000;last=now;let dt=Math.min(.05,raw);
-  if(raw<.5){fr++;ft+=raw;if(fr>=45){const avg=ft/fr;fr=0;ft=0;if(avg>.024&&Q>0&&checks<4&&window.__bfs3dQ==null)S.quality(Q-1);checks++}}
+  // the first thing, once a game has put everything in place: every shader is built side by side, away from the game, and every picture sent
+  // to the graphics chip, so nothing has to stop for it later. The game waits behind its curtain until that is done
+  if(built<2){if(!built&&(S.onFrame||ui.querySelector('.a3intro'))){built=1;QY.put();ready().then(()=>{built=2;last=performance.now()})}if(built<2){requestAnimationFrame(loop);return}}
+  const t0=performance.now();if(shown)QY.tick(raw,busy);
   if(S.t>slowUntil)tsc=lerp(tsc,1,Math.min(1,dt*6));dt*=tsc;S.t+=dt;frames++;
   for(let k=window.__bfs3dFast||0;k>0&&S.alive;k--){S.t+=.025;ticks.forEach(p=>p.tick());S.onFrame&&S.onFrame(.025,S.t)}   // test hook: a whole game in a minute
   ticks.forEach(p=>p.tick());
@@ -272,8 +275,11 @@ export async function stage(el,opt={}){
    if(Math.abs(want-camera.fov)>.05){camera.fov=lerp(camera.fov,want,Math.min(1,dt*(want>camera.fov?8:2.5)));camera.updateProjectionMatrix()}}catch(e){}}
   let sv=null;if(shk>.001){sv=camera.position.clone();camera.position.add(new THREE.Vector3(rand(-1,1),rand(-1,1),rand(-1,1)).multiplyScalar(shk));shk*=Math.pow(.02,dt)}
   if(window.__bfs3dFast&&frames%20){requestAnimationFrame(loop);return}
-  if(S._mir){if(Q===2)S._mir.render();else S._mir.on.value=0}if(Q===2){const f=S.focus?S.focus()||0:0,F=f>0?f:400;foc=foc?lerp(foc,F,Math.min(1,dt*4)):F;lens.focus=foc>300?0:foc;composer.render()}else renderer.render(scene,camera);S._drawn();if(sv)camera.position.copy(sv);if(dolly0)camera.position.copy(dolly0);
-  requestAnimationFrame(loop)};
+  renderer.shadowMap.needsUpdate=frames%shN===0;if(S._mir){if(S._mirOn&&frames%2===0)S._mir.render();S._mir.on.value=S._mirOn?1:0}if(FULL){const f=S.focus?S.focus()||0:0,F=f>0?f:400;foc=foc?lerp(foc,F,Math.min(1,dt*4)):F;lens.focus=foc>300?0:foc;composer.render()}else renderer.render(scene,camera);S._drawn();if(sv)camera.position.copy(sv);if(dolly0)camera.position.copy(dolly0);
+  busy=(performance.now()-t0)/1000;requestAnimationFrame(loop)};
+ const ready=async()=>{try{camera.updateMatrixWorld();const spare=new THREE.Mesh(cgeo,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));spare.visible=false;add0(spare);/* (confetti) */const T=new Set();scene.traverse(o=>{for(const m of o.material?[].concat(o.material):[]){for(const k in m)if(m[k]&&m[k].isTexture)T.add(m[k]);const U=m.uniforms||m.userData.uni;for(const k in U||{})if(U[k]&&U[k].value&&U[k].value.isTexture)T.add(U[k].value)}});
+  await Promise.race([Promise.all([...T].map(t=>t.ready)),new Promise(r=>setTimeout(r,6000))]);const rt=renderer.getRenderTarget();if(FULL)renderer.setRenderTarget(composer.readBuffer);const go=renderer.compileAsync(scene,camera);renderer.setRenderTarget(rt);await Promise.race([go,new Promise(r=>setTimeout(r,25000))]);
+  for(const t of T)if(!t.isRenderTargetTexture&&t.image&&(t.image.data||t.image.width))renderer.initTexture(t)}catch(e){console.warn(e)}};
  fit();requestAnimationFrame(loop);return S}
 
 // ------------------------------------------------------------------ athletes

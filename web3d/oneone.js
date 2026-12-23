@@ -1,7 +1,7 @@
 // One on one, the 3D side: the rules and the computer's brain are in street.js. The camera sits behind the man with the ball. You
 // steer with the stick, MOVE is a crossover, a step back or a pump fake (whichever way you hold the stick), SHOOT is the shot meter:
 // the green is wide when you are open and shrinks as a hand comes up. On defence the same two buttons jump and reach for the steal.
-import {clock} from './clock.js';
+import {clock as fixed} from './clock.js';
 import {THREE,player,mine,rival,SND,clamp,lerp} from './core.js';
 import * as R from './street.js';
 import {rig} from './hands.js';
@@ -47,7 +47,7 @@ export async function play({S,scene,camera,GM,me,ball,fans,hud,step,physics}){S.
  // ---------------------------------------------------------------- bodies: legs from the recorded run, the rest posed by what he is doing
  const RG=rig({g:()=>g,ball,fly:()=>fly,shot:()=>g.shot,legs:p=>[P[1-p.s].a],style:(p,q)=>p.s?({set:['set','set2','set2','set','pull2'][k],pull:['pull','pull','pull2','pull','pull2'][k]})[q]||q:q==='pull'?'pull2':q}),{man,carry,up}=RG,_w=V(0,0,0),_l=V(0,0,0),_r=V(0,0,0);
  S.focus=()=>camP.length()+1.6;
- const CK=clock(1/120);const frame=(dt,t)=>{if(!g)return;const ax=S.axis();axis={x:clamp(ax.x,-1,1),y:clamp(ax.y,-1,1)};
+ const CK=fixed(1/120);const frame=(dt,t)=>{if(!g)return;const ax=S.axis();axis={x:clamp(ax.x,-1,1),y:clamp(ax.y,-1,1)};
   if(window.__bfs3dAuto&&phase==='live')bot(dt);
   if(phase==='live'){CK.run(dt,h=>{if(!g.res)R.step(g,h,axis)},()=>[g.A,g.B]);
    if(g.ev.length){for(const e of g.ev){if(e==='spun'){S.pop('SPIN MOVE',V(g.B.x,2.1,g.B.z),'gold');fans.cheer(.4)}else if(e==='ankles'){S.pop('ANKLES!',V(g.B.x,2.1,g.B.z),'gold');fans.cheer(.6);SND.cheer(.4)}else if(e==='sitting')S.pop('HE IS SITTING ON IT',V(g.B.x,2.2,g.B.z),'bad');else if(e==='cross')SND.tone(140,.05,.05);else if(e==='up'&&g.turn===1)up(P[1]);else if(e==='let')launch()}g.ev.length=0}

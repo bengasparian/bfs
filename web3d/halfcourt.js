@@ -1,6 +1,6 @@
 // Three on three, the 3D side: trio.js has the rules and the brains, hands.js the ball handler's body. You are the man with
 // the ball, or the man guarding it. SHOOT is the meter, MOVE the dribble moves, PASS goes where you point (hold it to call for a screen).
-import {clock} from './clock.js';
+import {clock as fixed} from './clock.js';
 import {THREE,player,recolor,setPose,SND,clamp,lerp,clubMan,POSES} from './core.js';
 import * as S1 from './street.js';
 import * as R from './trio.js';
@@ -85,7 +85,7 @@ export async function play({S,scene,camera,GM,me,ball,fans,hud,step,physics,men}
  // ---------------------------------------------------------------- the camera: high over half court, sliding with the ball, the whole floor in view
  const cam=dt=>{const b=ball.position,ph=camera.aspect<.9,wide=camera.aspect>1.5,x=clamp(b.x,-6,6),z=clamp(b.z,0,9);_a.set(x*(ph?.56:.40),(ph?8.2:wide?3.6:4.6)+z*.07,(ph?15.6:wide?10.4:12)+z*(ph?.36:.40));_b.set(x*(ph?.64:.50),ph?.6:1.2,lerp(.9,z,.40));const k=1-Math.exp(-dt*2.6);cp.lerp(_a,k);cl_.lerp(_b,k);camera.position.copy(cp);camera.lookAt(cl_)};
  S.focus=()=>14;S.crewA=A;
- const CK=clock(1/120);const frame=(dt,t)=>{if(!g)return;const ax=S.axis();axis={x:clamp(ax.x,-1,1),y:clamp(ax.y,-1,1)};if(window.__bfs3dAuto&&phase==='live')bot(dt);
+ const CK=fixed(1/120);const frame=(dt,t)=>{if(!g)return;const ax=S.axis();axis={x:clamp(ax.x,-1,1),y:clamp(ax.y,-1,1)};if(window.__bfs3dAuto&&phase==='live')bot(dt);
   if(hold>0){hold+=dt;if(hold>=.30&&off()){hold=0;R.callScreen(g,H(axis.x,axis.y)>.4?R.mateAt(g,axis.x,axis.y):null)||SND.tone(120,.03,.04)}}
   if(!g.over)CK.run(dt,h=>{if(g.over)return;R.step(g,h,axis);for(let q=0;q<60&&g.ev.length;q++)said_(g.ev.shift())},()=>[...g.P,g.b,g.ps]);CK.show();
   if(meterOn){if(!g.shot){meterOn=false;chg.hide()}else{zt-=dt;if(zt<=0){zt=.07;zones()}if(chg.value>=1.14)letGo()}}

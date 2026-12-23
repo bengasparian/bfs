@@ -60,7 +60,7 @@ export const CUTS=['short01','hair02','locs','fade','afro','crop','rows'];
 // strands across the head, curl, how short the sides are, kind: 0 strands, 1 a cloud of curls, 2 rows]
 const LAYERS={fade:[.0105,9,150,.35,.16,0],afro:[.034,14,120,1,.62,1],crop:[.019,11,115,.12,.30,0],rows:[.0062,7,150,.2,1,2]};
 const layered=(G,style,c)=>{const [len,n,dens,curl,side,kind]=LAYERS[style],g=G.cap(),P=g.attributes.position.count,geo=keep('l'+style,()=>{const o=new THREE.BufferGeometry(),rep=(a,s)=>{const x=new Float32Array(P*s*n);for(let i=0;i<n;i++)x.set(a.array,i*P*s);return new THREE.BufferAttribute(x,s)};o.setAttribute('position',rep(g.attributes.position,3));o.setAttribute('normal',rep(g.attributes.normal,3));o.setAttribute('uv',rep(g.attributes.uv,2));const d=new Float32Array(P*n),F=g.index.array,ix=new Uint32Array(F.length*n);for(let i=0;i<n;i++){d.fill(i/(n-1),i*P,i*P+P);for(let q=0;q<F.length;q++)ix[i*F.length+q]=F[q]+i*P}o.setAttribute('deep',new THREE.BufferAttribute(d,1));o.setIndex(new THREE.BufferAttribute(ix,1));return o});
- const m=hook(new THREE.MeshStandardMaterial({color:c,roughness:.75}),'bfs-layers',`
+ const m=hook(new THREE.MeshStandardMaterial({color:c,roughness:.75}),'bfs-layers'+kind,`
 float k=vDeep,h=(vMapUv.x-.2)/4.,up=B.y-1.655;vec3 q=B-vec3(0.,1.690,-.012),d=normalize(q);float sideL=mix(uL.w,1.,smoothstep(.020,.075,up)),edge=(vn(B*600.)-.5)*.0045,grow=smoothstep(-.002,uK<1.5?.018:.006,h+edge);if(h+edge<-.0015)discard;
 vec3 pw=B+vBN*k*uL.x;float alp=1.,L=grow*sideL,cl=vn(d*13.+3.);
 if(uK>.5&&uK<1.5){float puff=vn(pw*170.)*.55+vn(pw*420.)*.30+vn(pw*900.)*.15;alp=.5+(puff-mix(.10,.62,k*k)-(1.-L)*k*.9)*5.;}
@@ -68,8 +68,8 @@ else{vec2 g=vec2(atan(d.x,d.z+1.6)*1.7,d.z-.35*d.y)*uL.y*.5;float an=vn(d*8.)*6.
  if(uK>1.5){float rw=abs(fract(d.x*7.5+.5+.10*sin(d.z*3.))-.5)*2.,br=.5+.5*cos((d.z*1.2-d.y)*62.+rw*2.4);tall=L*(1.-smoothstep(.50,.82,rw))*(.72+.28*br);alp=.5+(tall-k*.98)*7.;if(k<.01)alp=.5+(tall-.10)*8.;}
  else alp=k<.01?1.:.5+min((tall-k)*7.,(.60-.34*k-length(fr))*3.);}
 float cov=clamp((alp-.5)/max(fwidth(alp),.0001)+.5,0.,1.);if(cov<=.02)discard;
-float dp=uK>1.5?.55+.45*k:k;col*=(.32+.85*dp)*(.78+.44*vn(pw*vec3(900.,500.,900.)));ao=.40+.60*dp;rgh=.78;`,{uL:{value:new THREE.Vector4(len,dens,curl,side)},uK:{value:kind}},
- {keepMap:true,cov:true,out:'gl_FragColor=vec4(outgoingLight,cov);',pars:'uniform vec4 uL;uniform float uK;varying vec2 vMapUv;varying float vDeep;',vpars:'uniform vec4 uL;varying vec2 vMapUv;varying float vDeep;attribute float deep;',vert:'vMapUv=uv;vDeep=deep;transformed+=normal*(deep*uL.x*mix(uL.w,1.,smoothstep(1.675,1.735,position.y))+.0006);'});
+float dp=uK>1.5?.55+.45*k:k;col*=(.32+.85*dp)*(.78+.44*vn(pw*vec3(900.,500.,900.)));ao=.40+.60*dp;rgh=.78;`,{uL:{value:new THREE.Vector4(len,dens,curl,side)}},
+ {keepMap:true,cov:true,out:'gl_FragColor=vec4(outgoingLight,cov);',pars:`const float uK=${kind}.;`+'uniform vec4 uL;varying vec2 vMapUv;varying float vDeep;',vpars:'uniform vec4 uL;varying vec2 vMapUv;varying float vDeep;attribute float deep;',vert:'vMapUv=uv;vDeep=deep;transformed+=normal*(deep*uL.x*mix(uL.w,1.,smoothstep(1.675,1.735,position.y))+.0006);'});
  m.alphaToCoverage=true;m.userData.envMul=1.5;const M_=new THREE.Mesh(geo,m);M_.castShadow=false;return M_};
 export async function hairMesh(style,c){const G=await loadHair();if(LAYERS[style])return layered(G,style,c);if(!G[style])return null;const m=hook(new THREE.MeshStandardMaterial({color:c,roughness:.62,side:THREE.DoubleSide}),'bfs-strand',`
 vec4 h4=texture2D(uSheet,vMapUv);float alp=h4.g;${SOFT}

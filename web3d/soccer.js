@@ -1,7 +1,7 @@
 // BFS Soccer, five a side, the 3D side: the rules, the running, the ball and both teams' brains are in pitch.js. You run with the stick:
 // SHOOT, PASS and SKILL with the ball, TACKLE, SWITCH and SLIDE without it. On a wide screen the camera is up in the main stand, the way
 // soccer is on television; on an upright phone it is behind your own goal.
-import {clock} from './clock.js';
+import {clock as fixed} from './clock.js';
 import {THREE,stage,setPose,crowd,seatMat,turfMat,nightSky,glare,soccerBall,netTexture,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,clubMan} from './core.js';
 import {UPS} from './me.js';
 import {choose} from './modes.js';
@@ -178,7 +178,7 @@ export async function start(el,done,hud,cfg){
  S.focus=()=>camera.position.distanceTo(cl_);
  // ---------------------------------------------------------------- every frame
  const q0=new THREE.Quaternion(),bp=V();let inHands=0;
- const CK=clock();S.onFrame=(dt,t)=>{ax=S.axis();const auto=window.__bfs3dAuto,i=push(),inp=auto||ended?null:{x:i.x,z:i.z};if(wind&&!mineNow()){wind=null;chg.hide()}if(held>0){held+=dt;if(held>=.28){if(mineNow()||G.g[0].hold>0){if(wind){wind=null;chg.hide()}give(1)}held=0}}
+ const CK=fixed();S.onFrame=(dt,t)=>{ax=S.axis();const auto=window.__bfs3dAuto,i=push(),inp=auto||ended?null:{x:i.x,z:i.z};if(wind&&!mineNow()){wind=null;chg.hide()}if(held>0){held+=dt;if(held>=.28){if(mineNow()||G.g[0].hold>0){if(wind){wind=null;chg.hide()}give(1)}held=0}}
   if(wind){const p=me();p.wind=Math.max(p.wind,.05);p.wa=Math.atan2(-p.x*.6,-PL-p.z)}
   if(!ended||G.phase==='goal')CK.run(dt,h=>R.step(G,h,inp),()=>[...G.P,...G.g,G.ball]);else for(const p of G.P){p.vx*=Math.exp(-dt*3);p.vz*=Math.exp(-dt*3)}
   const ev=G.ev.splice(0);for(const e of ev)said(e);
