@@ -1,0 +1,19 @@
+// Fewer, bigger drawings. A processor that has to ask the graphics chip for three hundred things a frame has no time left for the game.
+import * as THREE from 'three';
+import {mergeGeometries} from '../vendor/three/examples/jsm/utils/BufferGeometryUtils.js';
+// parts of the building that share a material and never move become one shape (stands, roofs, rows of lamps)
+export function weld(scene,...mats){for(const m of mats){const L=scene.children.filter(o=>o.isMesh&&!o.isInstancedMesh&&!o.isSkinnedMesh&&o.material===m&&!o.children.length);if(L.length<2)continue;
+  const G=L.map(o=>{o.updateMatrix();const g=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone());for(const k in g.attributes)if(!/^(position|normal|uv)$/.test(k))g.deleteAttribute(k);return g.applyMatrix4(o.matrix)}),one=new THREE.Mesh(mergeGeometries(G),m);
+  one.castShadow=L.some(o=>o.castShadow);one.receiveShadow=L.some(o=>o.receiveShadow);one.renderOrder=L[0].renderOrder;for(const o of L){scene.remove(o);o.geometry.dispose()}scene.add(one)}}
+// A man who is only a few dozen pixels tall is drawn as one body in the right colours instead of ten parts. His shirt with its number, his helmet
+// and his cap stay what they are, and so does every joint: nothing about how he moves or what he touches is different.
+const WITH=['skin','head','pants','sock','belt','shoe','strap','glove','cuff','sleeve','mask','blade'];
+function join(parts,names,key){const id=names.join();key._far??={};let g=key._far[id];if(g)return g;let n=0,t=0;for(const k of names){const q=parts[k].userData.g0||parts[k].geometry;n+=q.attributes.position.count;t+=q.index.count}
+ const P=new Float32Array(n*3),N=new Float32Array(n*3),J=new Uint8Array(n*4),W=new Float32Array(n*4),K=new Uint8Array(n),I=n>65535?new Uint32Array(t):new Uint16Array(t);let v=0,i=0;
+ names.forEach((k,part)=>{const q=parts[k].userData.g0||parts[k].geometry,a=q.attributes,c=a.position.count;for(let x=0;x<c;x++){const y=v+x;P[y*3]=a.position.getX(x);P[y*3+1]=a.position.getY(x);P[y*3+2]=a.position.getZ(x);N[y*3]=a.normal.getX(x);N[y*3+1]=a.normal.getY(x);N[y*3+2]=a.normal.getZ(x);for(let j=0;j<4;j++){J[y*4+j]=a.skinIndex.getComponent(x,j);W[y*4+j]=a.skinWeight.getComponent(x,j)}K[y]=part}for(let x=0;x<q.index.count;x++)I[i++]=q.index.getX(x)+v;v+=c});
+ g=new THREE.BufferGeometry();const A=(k,a,s,z)=>g.setAttribute(k,new THREE.BufferAttribute(a,s,z));A('position',P,3);A('normal',N,3);A('skinIndex',J,4);A('skinWeight',W,4);A('part',K,1);g.setIndex(new THREE.BufferAttribute(I,1));return key._far[id]=g}
+export function farBody(ath,key){const Q=ath.parts,ref=Q.shirt||Q.skin;if(!ref||!ref.isSkinnedMesh)return;const names=WITH.filter(k=>Q[k]&&Q[k].visible&&Q[k].isSkinnedMesh&&Q[k].skeleton===ref.skeleton&&Q[k].geometry.index&&Q[k].material.userData.far);if(names.length<4)return;
+ const C=WITH.map(()=>new THREE.Color('#888')),m=new THREE.MeshStandardMaterial({roughness:.72});
+ m.onBeforeCompile=s=>{s.uniforms.uFar={value:C};s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>\nattribute float part;uniform vec3 uFar[${WITH.length}];varying vec3 vFar;`).replace('#include <begin_vertex>','#include <begin_vertex>\nvFar=uFar[int(part+.5)];');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vFar;').replace('#include <color_fragment>','diffuseColor.rgb*=vFar;')};m.customProgramCacheKey=()=>'far';m.userData.envMul=1;
+ const o=new THREE.SkinnedMesh(join(Q,names,key),m);o.name='far';o.frustumCulled=false;o.receiveShadow=true;o.visible=false;ref.parent.add(o);o.bind(ref.skeleton,ref.bindMatrix);
+ const hide=['eye','lash','teeth','visor',...names].filter(k=>Q[k]);ath.tint=()=>names.forEach((k,i)=>C[i].set(Q[k].material.userData.far||'#888'));ath.tint();ath.small=false;ath.far=on=>{if(on===ath.small)return;ath.small=on;o.visible=on;if(on)ath._shown=hide.filter(k=>Q[k].visible);for(const k of ath._shown)Q[k].visible=!on}}

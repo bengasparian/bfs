@@ -14,7 +14,7 @@ function read(a){const J=a._J||(a._J={p:{},R:[V(),V(),V()],H:[V(),V(),V()]});for
  for(const [n,X] of [['Spine1',J.R],['Hips',J.H]]){a.bones[n].matrixWorld.decompose(_p,_q,_d);_q.multiply(_q2.copy(a.T0[n]).invert());X[0].set(1,0,0).applyQuaternion(_q);X[1].set(0,1,0).applyQuaternion(_q);X[2].set(0,0,1).applyQuaternion(_q)}
  J.top=(J.top||V()).lerpVectors(J.p.Spine1,J.p.Neck,.72);J.hc=(J.hc||V()).copy(J.p.Head).addScaledVector(_t.subVectors(J.p.Head,J.p.Neck).normalize(),a.body.hy*a.body.k);J.low=(J.low||V()).copy(J.p.Hips).addScaledVector(J.H[1],-.05);return J}
 // a point (with a thickness r) pushed out of a body's hips, chest or head. Gives back how far it had to go
-function outOf(a,p,r,o){const J=a._J,S=a.body,k=S.k;let dep=0;o.copy(p);
+function outOf(a,p,r,o){const J=a._J,S=a.body,k=S.k;let dep=0;o.copy(p);const m=J.p.Spine1,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,far=(1.05+r)*k;if(dx*dx+dy*dy+dz*dz>far*far)return 0;   // (nothing of his trunk or head is further from his spine than this)
  for(let i=0;i<2;i++){const A=i?J.p.Spine1:J.low,B=i?J.top:J.p.Spine1,X=i?J.R:J.H,q=i?S.c:S.h;_u.subVectors(B,A);const L=_u.length();_u.divideScalar(L);const t=_d.subVectors(o,A).dot(_u),tc=clamp(t,0,L);_c.copy(A).addScaledVector(_u,tc);_d.subVectors(o,_c);const x=_d.dot(X[0]),z=_d.dot(X[2]),y=t-tc,a_=q[0]*k+r,b_=(z>0?q[1]:q[2])*k+r,s=Math.sqrt((x/a_)**2+(z/b_)**2+(y/(r+.03))**2);
   if(s<1){if(s<.05){_o.copy(_c).addScaledVector(X[2],b_)}else _o.copy(_c).addScaledVector(X[0],x/s).addScaledVector(X[2],z/s).addScaledVector(_u,y/s);dep=Math.max(dep,_o.distanceTo(o));o.copy(_o)}}
  _d.subVectors(o,J.hc);const h=S.hd*k+r,l=_d.length();if(l<h){if(l<.01)_d.copy(J.R[2]);else _d.divideScalar(l);dep=Math.max(dep,h-l);o.copy(J.hc).addScaledVector(_d,h)}return dep}

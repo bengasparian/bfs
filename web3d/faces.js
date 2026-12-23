@@ -70,7 +70,7 @@ else{vec2 g=vec2(atan(d.x,d.z+1.6)*1.7,d.z-.35*d.y)*uL.y*.5;float an=vn(d*8.)*6.
 float cov=clamp((alp-.5)/max(fwidth(alp),.0001)+.5,0.,1.);if(cov<=.02)discard;
 float dp=uK>1.5?.55+.45*k:k;col*=(.32+.85*dp)*(.78+.44*vn(pw*vec3(900.,500.,900.)));ao=.40+.60*dp;rgh=.78;`,{uL:{value:new THREE.Vector4(len,dens,curl,side)}},
  {keepMap:true,cov:true,out:'gl_FragColor=vec4(outgoingLight,cov);',pars:`const float uK=${kind}.;`+'uniform vec4 uL;varying vec2 vMapUv;varying float vDeep;',vpars:'uniform vec4 uL;varying vec2 vMapUv;varying float vDeep;attribute float deep;',vert:'vMapUv=uv;vDeep=deep;transformed+=normal*(deep*uL.x*mix(uL.w,1.,smoothstep(1.675,1.735,position.y))+.0006);'});
- m.alphaToCoverage=true;m.userData.envMul=1.5;const M_=new THREE.Mesh(geo,m);M_.castShadow=false;return M_};
+ m.alphaToCoverage=true;m.userData.envMul=1.5;const M_=new THREE.Mesh(geo,m);M_.userData.layers=n;M_.castShadow=false;return M_};
 export async function hairMesh(style,c){const G=await loadHair();if(LAYERS[style])return layered(G,style,c);if(!G[style])return null;const m=hook(new THREE.MeshStandardMaterial({color:c,roughness:.62,side:THREE.DoubleSide}),'bfs-strand',`
 vec4 h4=texture2D(uSheet,vMapUv);float alp=h4.g;${SOFT}
 float dp=smoothstep(.0,.030,vDeep);col*=(.30+1.55*h4.r)*(.42+.58*dp);ao=.35+.65*dp;rgh=.66-.18*h4.r;gGloss=h4.r*(.25+.75*dp);{vec2 a0=dFdx(vMapUv),a1=dFdy(vMapUv);vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition);gStrand=normalize(q1*a0.x-q0*a1.x+1e-9);}`,{uSheet:{value:sheet('hair_'+style,2,1,[0,1,-1,-1],low?.5:1)}},

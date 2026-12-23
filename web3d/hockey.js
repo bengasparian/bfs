@@ -1,7 +1,7 @@
 // BFS Hockey, three on three, the 3D side: the rules, the skating and both teams' brains are in rink.js. You skate with the stick; PASS and
 // SHOOT with the puck, SWITCH and CHECK without it. The camera follows the play from behind your end, the way televised hockey games do.
 import {clock as fixed} from './clock.js';
-import {THREE,stage,setPose,POSES,crowd,seatMat,floorMat,netTexture,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,clubMan,mine as mineOf} from './core.js';
+import {THREE,stage,setPose,POSES,crowd,seatMat,floorMat,netTexture,weld,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,clubMan,mine as mineOf} from './core.js';
 import {UPS} from './me.js';
 import {choose} from './modes.js';
 import * as R from './rink.js';
@@ -36,7 +36,7 @@ export async function start(el,done,hud,cfg){
  const rows=[],tier=seatMat(44,'#1d2f5c'),tier2=seatMat(92,'#1d2f5c');for(let r=0;r<11;r++){const y=1.5+r*.8,dz=1.6+r*1.05;const b=new THREE.Mesh(new THREE.BoxGeometry(44,.8,1.05),tier);b.position.set(0,y-.4,-RL-dz);scene.add(b);rows.push({n:80,at:t=>V(lerp(-20,20,t),y,-RL-dz)});
   for(const sx of [-1,1]){const m=new THREE.Mesh(new THREE.BoxGeometry(76,.8,1.05),tier2);m.rotation.y=-sx*Math.PI/2;m.position.set(sx*(RW+dz),y-.4,2);scene.add(m);rows.push({n:118,face:-sx*Math.PI/2,at:t=>V(sx*(RW+dz),y,lerp(-34,34,t))})}}
  const fans=crowd(scene,rows,{dim:.2,pal:['#1e3a8a','#f8fafc','#dc2626','#1e3a8a','#facc15','#111827']});
- const lampM=new THREE.MeshBasicMaterial({color:'#f8fbff'});for(let i=-4;i<=4;i++)for(const z of [-26,-13,0,13]){const l=new THREE.Mesh(new THREE.BoxGeometry(1,.1,.6),lampM);l.position.set(i*3,18,z);scene.add(l)}
+ const lampM=new THREE.MeshBasicMaterial({color:'#f8fbff'});for(let i=-4;i<=4;i++)for(const z of [-26,-13,0,13]){const l=new THREE.Mesh(new THREE.BoxGeometry(1,.1,.6),lampM);l.position.set(i*3,18,z);scene.add(l)}weld(scene,tier,tier2,lampM);
  // two nets
  const postM=new THREE.MeshStandardMaterial({color:'#dc2626',roughness:.3,metalness:.4}),pc=l=>new THREE.CylinderGeometry(.03,.03,l,12),netT=netTexture(6,4,true),nm=new THREE.MeshStandardMaterial({map:netT,transparent:true,alphaTest:.18,side:THREE.DoubleSide}),NET=[-1,1].map(e=>{const G=new THREE.Group();for(const sx of [-1,1]){const p=new THREE.Mesh(pc(GH),postM);p.position.set(sx*GW/2,GH/2,0);G.add(p);const sd=new THREE.Mesh(new THREE.PlaneGeometry(1,GH),nm);sd.rotation.y=Math.PI/2;sd.position.set(sx*GW/2,GH/2,-.5);G.add(sd)}const bar=new THREE.Mesh(pc(GW),postM);bar.rotation.z=Math.PI/2;bar.position.y=GH;G.add(bar);
   const back=new THREE.Mesh(new THREE.PlaneGeometry(GW,GH,12,6),nm);back.position.set(0,GH/2,-1);back.rotation.x=-.22;G.add(back);const top=new THREE.Mesh(new THREE.PlaneGeometry(GW,1),nm);top.rotation.x=Math.PI/2;top.position.set(0,GH,-.5);G.add(top);G.traverse(o=>{if(o.isMesh)o.castShadow=true});G.position.z=e*GZ;G.rotation.y=e>0?Math.PI:0;scene.add(G);return {G,back,p0:Float32Array.from(back.geometry.attributes.position.array),a:0,x:0,y:0}});

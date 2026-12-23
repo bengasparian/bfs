@@ -2,7 +2,7 @@
 // Eleven against eleven on a full field; every rule, route and tackle is worked out in gridiron.js, and this file draws it and
 // takes the controls. The physics and the coverages were tuned by playing thousands of drives (tests/drive_sim.mjs).
 import {clock as fixed} from './clock.js';
-import {THREE,stage,player,recolor,setPose,kicking,crowd,seatMat,turfMat,nightSky,canvasTex,noise,SND,clamp,lerp,ease,myMan,mine,rival} from './core.js';
+import {THREE,stage,player,recolor,setPose,kicking,crowd,seatMat,turfMat,nightSky,weld,canvasTex,noise,SND,clamp,lerp,ease,myMan,mine,rival} from './core.js';
 import {UPS} from './me.js';
 import {elevenOf,last as sur} from './squad.js';
 import {choose} from './modes.js';
@@ -49,6 +49,7 @@ export async function start(el,done,hud,cfg){
   const gm=new THREE.MeshStandardMaterial({color:'#facc15',roughness:.35,metalness:.2,emissive:'#3f2d00',emissiveIntensity:.25}),zg=Z(50+e*60),cy=(r,l)=>new THREE.CylinderGeometry(r,r,l,12);
   const p0=new THREE.Mesh(cy(.09,3.05),gm);p0.position.set(0,1.52,zg+e*-.0);const cb=new THREE.Mesh(cy(.07,5.64),gm);cb.rotation.z=Math.PI/2;cb.position.set(0,3.05,zg);scene.add(p0,cb);for(const sx of [-1,1]){const u=new THREE.Mesh(cy(.055,9),gm);u.position.set(sx*2.82,7.55,zg);scene.add(u)}
   for(const sx of [-26.65,26.65])for(const yy of [e>0?0:100,e>0?-10:110]){const q=new THREE.Mesh(new THREE.BoxGeometry(.14,.42,.14),new THREE.MeshStandardMaterial({color:'#f97316',roughness:.6,emissive:'#7c2d12',emissiveIntensity:.35}));q.position.set(X(sx),.21,Z(yy));scene.add(q)}}
+ weld(scene,tier,tier2,lampM,roofM);
  // the ball, the lines on the field, the ring where a pass comes down
  const ballT=canvasTex(512,256,(c,w,h)=>{c.fillStyle='#6e3517';c.fillRect(0,0,w,h);noise(c,w,h,.22,12000,'40,15,5');c.fillStyle='#ece9e2';for(const y of [.17,.80])c.fillRect(0,h*y,w,h*.035);c.fillRect(w/2-2,h*.36,4,h*.28);for(let k=0;k<8;k++)c.fillRect(w/2-10,h*(.37+k*.036),20,4)});
  const bp=[];for(let k=0;k<=24;k++){const u=k/24*2-1;bp.push(new THREE.Vector2(Math.max(0,.0865*Math.pow(1-Math.pow(Math.abs(u),2.15),.86)),u*.142))}const bg=new THREE.LatheGeometry(bp,24);bg.rotateX(Math.PI/2);const ball=new THREE.Mesh(bg,new THREE.MeshStandardMaterial({map:ballT,roughness:.55}));ball.castShadow=true;ball.scale.setScalar(1.25);scene.add(ball);
