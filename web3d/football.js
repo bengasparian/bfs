@@ -65,7 +65,7 @@ export async function start(el,done,hud,cfg){
  const FULL=GM.k!=='online',rnd=GM.rnd,Nd=3;let D=GM.D;
  let pts=0,di=0,d=null,P=null,phase='call',sel=null,flip=false,holdK=null,deadT=0,mem={},recent=[],shownDef=null,fgS=null,lead=[0,0],camK=0;
  // who has the ball, the score, how many drives each side has had, and your numbers. The road team wears white
- let side=0,sc=[0,0],nd=[0,0],spot=30,di_=null,meT=0,hitT=0;const FST=FULL?(GM.game.home?1:0):0,ST={yds:0,td:0,int:0,sacks:0,ty:0},FO=FULL?G.foe(GM.D):null,EL=FULL?elevenOf(GM.L,GM.opp.i):null,last=()=>nd[side]>=4,need=()=>sc[1-side]-sc[side];
+ let side=0,sc=[0,0],nd=[0,0],spot=30,di_=null,meT=0,hitT=0;const FST=FULL&&GM.k==='season'&&GM.game.home?1:0,ST={yds:0,td:0,int:0,sacks:0,ty:0},FO=FULL?G.foe(GM.D):null,EL=FULL?elevenOf(GM.L,GM.opp.i):null,last=()=>nd[side]>=4,need=()=>sc[1-side]-sc[side];
  const RCV={},best_=()=>{const k=Object.keys(RCV).sort((a,b)=>RCV[b][1]-RCV[a][1])[0];return k&&RCV[k][1]>0?` ${nameOf(0,k)||`Number ${numOf(0,k)}`} caught ${RCV[k][0]} for ${RCV[k][1]}.`:''},NMS=[{},{}],NOS=[{},{}],OF_={QB:1,B:1,X:1,Z:1,H:1,Y:1,LT:1,LG:1,C:1,RG:1,RT:1},numOf=(t,k)=>{const m=NMS[t][k];return m?m.no:NOS[t][k]||NUM[k]},nameOf=(t,k)=>NMS[t][k]?NMS[t][k].n:null;
  // the men of both clubs at their own speed
  const tune=q=>{if(EL)for(const p of q.P){const v=EL[p.s==='O'?side:1-side].spd[p.k];if(v)p.spd*=v}return q};

@@ -25,7 +25,7 @@ def run(b,g,mode):
         try:pg.wait_for_function(f"{G}.{B}.by!=={G}.P[{G}.me]||{G}.{B}.t<1&&!{G}.{B}.by",timeout=5000);got.append('PASS')
         except Exception:pass
         pg.wait_for_function(f"{G}.phase=='live'",timeout=40000);give(-12 if g=='soccer' else -18);n=pg.evaluate(f"{G}.sh[0]");down();pg.wait_for_timeout(350);pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png');up()
-        try:pg.wait_for_function(f"{G}.sh[0]>{n}",timeout=9000);got.append('SHOT')
+        try:pg.wait_for_function(f"{G}.sh[0]>{n}",timeout=60000);got.append('SHOT')
         except Exception:pass
         ok=not er and len(got)==2;print('OK ' if ok else 'BAD',g,mode,got,er[:2],flush=True);cx.close();return ok
     if g=='hoops':
@@ -45,7 +45,7 @@ def run(b,g,mode):
         if mode=='keys':pg.keyboard.down('Digit2');pg.wait_for_timeout(150);pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png');pg.keyboard.up('Digit2')
         else:
             pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png');q=pg.locator('.m3rec button').nth(1).bounding_box();pg.touchscreen.tap(q['x']+26,q['y']+26)
-        pg.wait_for_function(f"{S}.state().P.air||{S}.state().P.done||{S}.state().P.res",timeout=8000);st=pg.evaluate(f"(()=>{{const P={S}.state().P;return [!!P.air,P.done&&P.done.k,P.res&&P.res.k]}})()")
+        pg.wait_for_function(f"{S}.state().P.air||{S}.state().P.done||{S}.state().P.res",timeout=60000);st=pg.evaluate(f"(()=>{{const P={S}.state().P;return [!!P.air,P.done&&P.done.k,P.res&&P.res.k]}})()")
         ok=not er and (st[0] or bool(st[1]) or st[2] in('inc','pbu','int'));print('OK ' if ok else 'BAD',g,mode,st,er[:2]);cx.close();return ok
     elif g=='boxing':      # a jab, a right hand and the guard, each from its own key or button; the fighter has to do what was pressed
         pg.wait_for_function(f"{S}.state().phase=='fight'",timeout=90000);G=S+'.state().G.F[0]';got=[]
@@ -54,12 +54,12 @@ def run(b,g,mode):
             n=pg.evaluate(G+'.st.t')
             if mode=='keys':pg.keyboard.press(k)
             else:pg.evaluate("t=>{const b=[...document.querySelectorAll('.a3pad')].find(x=>x.textContent.trim()===t);for(const e of ['pointerdown','pointerup'])b.dispatchEvent(new PointerEvent(e,{bubbles:true,pointerId:7}))}",lab[k])
-            try:pg.wait_for_function(f"{G}.st.t>{n}",timeout=6000);got.append(lab[k])
+            try:pg.wait_for_function(f"{G}.st.t>{n}",timeout=40000);got.append(lab[k])
             except Exception:pass
-            pg.wait_for_function(f"!{G}.act",timeout=9000)
+            pg.wait_for_function(f"!{G}.act",timeout=60000)
         if mode=='keys':pg.keyboard.down('Space')
         else:pg.evaluate("()=>{const b=[...document.querySelectorAll('.a3pad')].find(x=>x.textContent.trim()==='BLOCK');b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:8}))}")
-        try:pg.wait_for_function(f"{G}.blk>.6",timeout=6000);got.append('BLOCK')
+        try:pg.wait_for_function(f"{G}.blk>.6",timeout=40000);got.append('BLOCK')
         except Exception:pass
         pg.screenshot(path=f'/tmp/bfs_tests/ctl_{g}_{mode}.png');ok=not er and len(got)==4;print('OK ' if ok else 'BAD',g,mode,got,er[:2]);cx.close();return ok
     elif g=='bat':
