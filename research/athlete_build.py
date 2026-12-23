@@ -34,7 +34,7 @@ def target(p):
 V0,VT,G=obj(MD+'3dobjs/base.obj')
 # fan and fanf: a man and a woman in street clothes, drawn once into the crowd's picture (research/crowd_bake.py), never shipped
 # each sport's build: how muscular (0 average, 1 most), how heavy (-1 light, 0 average, 1 heavy), and the girth of limbs and trunk
-B={'base':(.45,0,1,1),'basketball':(.45,-.25,.97,.96),'soccer':(.35,-.25,.97,.95),'football':(.95,.35,1.06,1.05),'hockey':(.7,.15,1.03,1.02),'baseball':(.65,.1,1.02,1.01),'goalie':(.6,.1,1.02,1.02),'boxing':(.86,-.12,1.02,1.0),'fan':(.15,.35,1,1),'fanf':(.1,0,1,1)}[SPORT];FEM=SPORT=='fanf';SEX='female' if FEM else 'male';FAN=SPORT in('fan','fanf');GOALIE=SPORT=='goalie';SPORT='hockey' if GOALIE else SPORT
+B={'base':(.45,0,1,1),'basketball':(.80,-.30,.98,.93),'soccer':(.35,-.25,.97,.95),'football':(.84,-.02,1.0,1.0),'hockey':(.7,.15,1.03,1.02),'baseball':(.65,.1,1.02,1.01),'goalie':(.6,.1,1.02,1.02),'boxing':(.86,-.12,1.02,1.0),'fan':(.15,.35,1,1),'fanf':(.1,0,1,1)}[SPORT];FEM=SPORT=='fanf';SEX='female' if FEM else 'male';FAN=SPORT in('fan','fanf');GOALIE=SPORT=='goalie';SPORT='hockey' if GOALIE else SPORT
 mus,wt,limb,trunk=B
 def mix(pat):
     out=0
@@ -53,6 +53,14 @@ def tgt(p):
         if len(a)>=4 and a[0][0]!='#': d[int(a[0])]=[float(x) for x in a[1:4]]
     return d
 NH=len(FC.HEADS)
+# trained bodies: MakeHuman's own muscle shapes on top of the build above. For each sport: chest and back, stomach, shoulders, upper arm,
+# forearm, thigh, calf, seat (0 none, 1 all of it)
+TR={'basketball':(.40,.55,.55,.35,.45,.35,.55,.15),'soccer':(.25,.55,.25,.10,.15,.55,.65,.25),'football':(.45,.35,.40,.22,.35,.30,.45,.25),'hockey':(.35,.35,.40,.30,.40,.65,.45,.45),'baseball':(.35,.25,.45,.35,.50,.45,.45,.30),
+ 'goalie':(.25,.25,.30,.20,.30,.60,.40,.35),'boxing':(.50,.80,.60,.45,.50,.35,.50,.15),'base':(.25,.35,.30,.20,.30,.35,.45,.15)}.get(SPORT)
+if TR:
+    ch,st_,sh_,ua,fa,th_,ca,se=TR;ex=[('torso/torso-muscle-pectoral-incr',ch),('torso/torso-muscle-dorsi-incr',ch*.8),('torso/torso-vshape-incr',ch*.7),('stomach/stomach-tone-incr',st_),('buttocks/buttocks-volume-incr',se)]
+    for s in 'lr': ex+=[(f'armslegs/{s}-upperarm-shoulder-muscle-incr',sh_),(f'armslegs/{s}-upperarm-muscle-incr',ua),(f'armslegs/{s}-lowerarm-muscle-incr',fa),(f'armslegs/{s}-upperleg-muscle-incr',th_),(f'armslegs/{s}-lowerleg-muscle-incr',ca)]
+    src=src+sum(w*tgt(n) for n,w in ex)*S
 if not FAN: morph=[(sum(w*tgt(n) for n,w in FC.recipe(h))-mean)*S for h in FC.HEADS]+[sum(w*tgt(n) for n,w in m.items())*S for m in FC.MOODS.values()];ETH=list(FC.HEADS)+list(FC.MOODS)
 J={g[6:]:src[sorted({i for f in G[g] for i,_ in f})].mean(0) for g in G if g.startswith('joint-')}
 # ------------------------------------------------------------------ the skeleton: same bones and turns, joints moved to fit him
@@ -67,12 +75,18 @@ for k in sk['joints']:
     for c in js['nodes'][k].get('children',[]):
         if c in node_of: parent[node_of[c]]=node_of[k]
 old={n:p.copy() for n,p in P.items()}
+# how each sport's men are made, before their height: half the width of the shoulders, the arms' length, how much higher the hips and knees sit (long legs)
+FRAME={'basketball':(.216,1.07,.022,.012),'football':(.206,1.02,.012,.006)}.get(SPORT,(.200,1,0,0));SW,AL,HU,KU=FRAME
 P['Neck']=np.array([0,1.520,-.022]);P['Head']=np.array([0,1.612,.012]);P['HeadTop_End']=np.array([0,1.80,.02])
 for s,X in (('Left',1),('Right',-1)):
-    d=np.array([X*(.200 if SPORT!='football' else .208),1.437,-.022])-P[s+'Arm']
+    d=np.array([X*SW,1.437,-.022])-P[s+'Arm']
     for n in names:
         if re.match(s+'(Arm|ForeArm|Hand)',n): P[n]=P[n]+d
-    P[s+'UpLeg']=np.array([X*.104,.968,-.004]);P[s+'Leg']=np.array([X*.104,.529,.002]);P[s+'Foot']=np.array([X*.104,.086,-.020]);P[s+'ToeBase']=np.array([X*.108,.028,.092]);P[s+'Toe_End']=np.array([X*.110,.028,.185])
+    if AL!=1:      # longer upper arm and forearm, the hand as it was
+        e=(P[s+'ForeArm']-P[s+'Arm'])*(AL-1);g=(P[s+'Hand']-P[s+'ForeArm'])*(AL-1)
+        for n in names:
+            if re.match(s+'(ForeArm|Hand)',n): P[n]=P[n]+e+(g if 'Hand' in n else 0)
+    P[s+'UpLeg']=np.array([X*.104,.968+HU,-.004]);P[s+'Leg']=np.array([X*.104,.529+KU,.002]);P[s+'Foot']=np.array([X*.104,.086,-.020]);P[s+'ToeBase']=np.array([X*.108,.028,.092]);P[s+'Toe_End']=np.array([X*.110,.028,.185])
 # ------------------------------------------------------------------ fit: carry each part of him from MakeHuman's stance to the skeleton's
 def frame(d,ref):
     d=d/np.linalg.norm(d);r=ref-d*(ref@d);r/=np.linalg.norm(r);return np.stack([d,r,np.cross(d,r)],1)
@@ -191,7 +205,7 @@ class Mesh:
         for _ in range(k):
             n=q+amt*(L@q-q);q=n if hold is None else np.where(hold[:,None],q,n)
         s.p=q;return s
-    def rim(s,d=.010,w=.006):      # fold every open edge inward: cloth has thickness at its hem
+    def rim(s,d=.010,w=.006,even=12):      # fold every open edge inward: cloth has thickness at its hem
         e={}
         for a,b,c in s.F:
             for q in((a,b),(b,c),(c,a)): e[q]=1
@@ -200,9 +214,9 @@ class Mesh:
         nb={}
         for a,b in E: nb.setdefault(a,[]).append(b);nb.setdefault(b,[]).append(a)
         two=[x for x in v if len(nb[x])==2];q0=np.array([nb[x] for x in two])
-        for _ in range(12):      # the cut runs as one smooth line, not from triangle to triangle
+        for _ in range(even):      # the cut runs as one smooth line, not from triangle to triangle
             if len(two): s.p[two]=s.p[two]*.5+s.p[q0].mean(1)*.5
-        s.edge=s.p[v].copy();s.p=np.vstack([s.p,s.p[v]-N[v]*d]);s.W=np.vstack([s.W,s.W[v]]);s.F=np.vstack([s.F,[t for a,b in E for t in([b,a,ix[a]],[b,ix[a],ix[b]])]]);return s
+        s.edge=s.p[v].copy();q=s.p[v]-N[v]*d;lo_=(q[:,1]<CR)&(s.p[v][:,0]*q[:,0]<0);q[lo_,0]=np.sign(s.p[v][lo_,0])*.0012;s.p=np.vstack([s.p,q]);s.W=np.vstack([s.W,s.W[v]]);s.F=np.vstack([s.F,[t for a,b in E for t in([b,a,ix[a]],[b,ix[a],ix[b]])]]);return s
 B0=Mesh(pos,BF,W).used() if False else None
 ax=np.abs(pos[:,0]);y=pos[:,1]
 arm=W[:,[JI[n] for n in names if re.search('Arm|Hand',n)]].sum(1);legw=W[:,[JI[n] for n in names if re.search('UpLeg|Leg$|Foot|Toe',n)]].sum(1);headw=W[:,JI['Head']]
@@ -232,25 +246,39 @@ def drape(M,axis,top,hang,gap):     # fabric hangs: below `top`, no point is nea
     for k in range(ny-2,-1,-1): R[k]=np.maximum(R[k],R[k+1]*(1-(1-hang)*1.0/ny*4))
     for _ in range(4): R=(np.roll(R,1,1)+2*R+np.roll(R,-1,1))/4
     R2=R[yi,ti];k=np.clip((top-M.p[:,1])/.10,0,1);want=np.maximum(r,r*(1-k)+R2*k)+gap;M.p[:,[0,2]]=c+d/np.maximum(r,1e-6)[:,None]*want[:,None];return M
-parts={};cover=np.zeros(nv,bool)
+parts={};PADS=[];cover=np.zeros(nv,bool)
 def folds(M,amp,seed):
     N=normals(M.p,M.F);n=noise3(M.p*[1,.45,1],seed,17)*.6+noise3(M.p*[1.2,.6,1.2],seed+1,34)*.4;ridge=1-np.abs(n)*2;M.p+=N*(amp(M.p)*ridge)[:,None];return M
 def belt(y0,y1):      # a belt round the top of the trousers
-    M=parts['pants'];q=Mesh(M.p.copy(),M.F,M.W.copy());q.p+=normals(q.p,q.F)*.0035;q=q.cut(q.p[:,1]-y0,[0,1,0]);q=q.cut(y1-q.p[:,1],[0,-1,0]);parts['belt']=q.rim(.004)
+    M=parts['pants'];q=Mesh(M.p.copy(),M.F,M.W.copy());q.p+=normals(q.p,q.F)*(.0025 if SPORT=='basketball' else .0042);q=q.cut(q.p[:,1]-y0,[0,1,0]);q=q.cut(y1-q.p[:,1],[0,-1,0]);parts['belt']=q.rim(.004)
 def shirt(hem,sleeve,loose,neck,vdepth,sl=.012,tank=False,hang=.97,tuck=False,pads=False,amp=.0035):
     M=region((headw<.5)&(y>hem-.10)&(legw<.97)&(ax<sleeve+.10)&~((arm>.5)&(y<1.2)))
     N=normals(M.p,M.F)
-    if pads:      # shoulder pads: an arch over each shoulder and a plate on the chest and back
-        a=np.abs(M.p[:,0]);up=np.clip((M.p[:,1]-1.30)/.12,0,1);cap=np.exp(-((a-.185)/.085)**2)*np.clip((M.p[:,1]-1.36)/.05,0,1)
-        plate=np.exp(-((a-.08)/.10)**2)*np.exp(-((M.p[:,1]-1.36)/.09)**2);M.p+=N*(.052*cap+.036*plate*np.clip(np.abs(N[:,2])*1.5,0,1))[:,None]+np.array([0,1,0])*(.022*cap)[:,None]
-        M.smooth(6)
+    if pads:      # shoulder pads: a firm shell over each shoulder that slopes from the collar to a rounded edge just past the arm, and flat plates on the chest and back
+        FB=SPORT=='football';a=np.abs(M.p[:,0]);sg=np.sign(M.p[:,0]);x0,x1=.070,(.272 if FB else .258);u=np.clip((a-x0)/(x1-x0),0,1)
+        top_=(1.528 if FB else 1.518)-(.050 if FB else .056)*u**1.5;dep=(.128 if FB else .116)-(.022 if FB else .022)*u;cy=1.405;q=M.p-[0,cy,-.026];an=np.arctan2(q[:,1],q[:,2])      # round the shoulder: 0 in front, 90 degrees on top, 180 behind
+        want=np.stack([M.p[:,0],cy+(top_-cy)*np.sign(np.sin(an))*np.abs(np.sin(an))**.80,-.026+dep*np.sign(np.cos(an))*np.abs(np.cos(an))**.80],1)
+        r0=np.hypot(q[:,1],q[:,2]);r1=np.hypot(want[:,1]-cy,want[:,2]+.026);k=np.clip((a-.055)/.045,0,1)*np.clip((x1+.012-a)/.022,0,1)*np.clip((q[:,1]+.055)/.06,0,1)
+        M.p+=(want-M.p)*(k*(r1>r0-.004))[:,None]
+        # the plates: one flat surface from the collarbones to under the ribs, where the number goes
+        for zs in (1,-1):
+            m=(M.p[:,2]*zs>.0)&(a<.19)&(M.p[:,1]>1.14)&(M.p[:,1]<1.45);f=np.clip((.185-a)/.05,0,1)*np.clip((M.p[:,1]-1.14)/.09,0,1)*np.clip((1.46-M.p[:,1])/.05,0,1);pl=(.118 if zs>0 else .128)+(.010 if FB else .004)-1.1*np.maximum(a-.06,0)**1.6-.10*np.maximum(1.30-M.p[:,1],0)
+            M.p[m,2]+=(zs*np.maximum(pl,M.p[:,2]*zs)-M.p[:,2])[m]*f[m]
+        M.smooth(5)
+        # the pads are carried by the chest and the collarbone; the arm moves under them and only lifts them a little
+        a=np.abs(M.p[:,0]);k=np.clip((M.p[:,1]-1.375)/.05,0,1)*np.clip((a-.10)/.05,0,1)*np.clip(((.300 if FB else .325)-a)/.075,0,1)*.72;T_=np.zeros_like(M.W);T_[:,JI['Spine2']]=.55
+        T_[M.p[:,0]>=0,JI['LeftShoulder']]=.45;T_[M.p[:,0]<0,JI['RightShoulder']]=.45;M.W=M.W*(1-k)[:,None]+T_*k[:,None];L_w=lap(len(M.p),M.F)
+        for _ in range(6): M.W=.5*M.W+.5*(L_w@M.W)
+        PADS.append((M.p.copy(),M.F.copy(),M.W.copy()))
+        a=np.abs(M.p[:,0]);cz=np.array([1.420,-.026]);q=M.p[:,1:]-cz;r=np.hypot(*q.T);e=np.clip((x1+.085-a)/.10,0,1);e=e*e*(3-2*e);an=np.arctan2(q[:,0],q[:,1]);u1=np.stack([(1.478 if FB else 1.462)-cz[0]+0*a,(.106 if FB else .094)+0*a],1);rp=1/np.sqrt((np.sin(an)/u1[:,0])**2+(np.cos(an)/u1[:,1])**2)
+        k=np.clip((a-(x1-.03))/.02,0,1)*np.clip((q[:,0]+.045)/.05,0,1);g=np.maximum(r,r+(rp-r)*e);M.p[:,1:]=cz+q*(1+(g/np.maximum(r,1e-6)-1)*k)[:,None];M.smooth(6)      #      # what the jersey lies on when it is draped
     out=np.clip((np.abs(M.p[:,0])-.17)/.05,0,1)*np.clip((M.p[:,1]-1.25)/.05,0,1)
     N=normals(M.p,M.F);M.p+=N*(loose*(1-out)+sl*out)[:,None]
     inn=np.abs(M.p[:,0])<.21
     keep=M.p.copy();drape(M,lambda yy:np.stack([0*yy,.0*yy],1),1.30,hang,0);tor=(np.clip((.215-np.abs(keep[:,0]))/.03,0,1)*np.clip((1.33-keep[:,1])/.05,0,1))[:,None];M.p=keep*(1-tor)+M.p*tor
-    torso=lambda p:np.clip((.20-np.abs(p[:,0]))/.03,0,1)*np.clip((1.43-p[:,1])/.06,0,1);hull(M,lambda p:.92*torso(p));M.smooth(3);M=M.split()
+    torso=lambda p:np.clip((.20-np.abs(p[:,0]))/.03,0,1)*np.clip((1.43-p[:,1])/.06,0,1);hull(M,lambda p:.92*torso(p));M.smooth(3);M.smooth(26,.6,hold=~((np.abs(np.abs(M.p[:,0])-.10)<.045)&(np.abs(M.p[:,1]-1.305)<.045)&(M.p[:,2]>0)));M=M.split()
     if tuck:      # tucked in: under the belt the cloth lies against him, just above it it blouses over
-        k=np.clip((1.085-M.p[:,1])/.045,0,1);b=np.exp(-((M.p[:,1]-1.105)/.03)**2);d=M.p[:,[0,2]];rr=np.linalg.norm(d,axis=1);t=cKDTree(pos[(y>.9)&(y<1.2)&(arm<.3)]);q=pos[(y>.9)&(y<1.2)&(arm<.3)][t.query(M.p)[1]];rb=np.linalg.norm(q[:,[0,2]],axis=1)+.004
+        k=np.clip((1.098-M.p[:,1])/.028,0,1);b=np.exp(-((M.p[:,1]-1.105)/.03)**2);d=M.p[:,[0,2]];rr=np.linalg.norm(d,axis=1);t=cKDTree(pos[(y>.9)&(y<1.2)&(arm<.3)]);q=pos[(y>.9)&(y<1.2)&(arm<.3)][t.query(M.p)[1]];rb=np.linalg.norm(q[:,[0,2]],axis=1)+.004
         M.p[:,[0,2]]=d*((rr*(1-k)+rb*k)/rr*(1+.035*b))[:,None]
     folds(M,lambda p:amp*(.5+1.1*np.clip((1.30-p[:,1])/.25,0,1)+.8*np.clip((np.abs(p[:,0])-.20)/.05,0,1)),3);M.smooth(1,.4)
     if not tuck and 'pants' in parts: hull(M,lambda p:np.clip((1.10-p[:,1])/.03,0,1),.007,parts['pants'].p)
@@ -258,12 +286,13 @@ def shirt(hem,sleeve,loose,neck,vdepth,sl=.012,tank=False,hang=.97,tuck=False,pa
     if not tank:
         for X in (1,-1): M=M.cut(sleeve-X*M.p[:,0],[-X,0,0])
     if tank:      # the armholes of a basketball jersey
-        a=np.abs(M.p[:,0]);h=np.clip((1.47-M.p[:,1])/.20,0,1);edge=.150+.055*h*h*np.where(M.p[:,1]>1.24,1,2.5);M=M.cut(edge-a)
-    z=M.p[:,2];front=np.clip((z+.02)/.05,0,1);x=np.abs(M.p[:,0]);line=5*np.clip(x-.105,0,1)+neck-vdepth*front*np.clip(1-x/.075,0,1)**(1.2 if vdepth>.05 else .8)+.25*np.clip(x-.055,0,1);M=M.cut(line-M.p[:,1],[0,-1,0])
-    parts['shirt']=M.rim(.008)
+        k=np.clip((M.p[:,1]-1.36)/.06,0,1);M.p+=normals(M.p,M.F)*(.0045*k)[:,None];M.smooth(6,.5)
+        a=np.abs(M.p[:,0]);h=np.clip((1.47-M.p[:,1])/.20,0,1);edge=.128+.078*h*h*np.where(M.p[:,1]>1.24,1,2.5);M=M.cut(edge-a)
+    z=M.p[:,2];front=np.clip((z+.02)/.05,0,1);x=np.abs(M.p[:,0]);line=5*np.clip(x-.105,0,1)+neck-vdepth*front*np.clip(1-x/(.092 if pads else .075),0,1)**(1.0 if pads else 1.2 if vdepth>.05 else .8)+.25*np.clip(x-.055,0,1);M=M.cut(line-M.p[:,1],[0,-1,0])
+    parts['shirt']=M.rim(.008,even=60 if pads else 30)
     c=(headw<.5)&(y>hem+.03)&(y<neck-vdepth-.02)&(ax<(.13 if tank else sleeve-.03))&(legw<.97)&~((arm>.5)&(y<1.2))
-    if not tank: c|=(y>1.30)&(y<1.5)&(ax>.09)&(ax<sleeve-.03)&(headw<.05)
-    if pads: c&=~((y>1.395)&(ax<.165))      # over pads the collar stands wide: his own neck and shoulders show inside it
+    if not tank: c|=(y>1.30)&(y<1.56)&(ax>(.165 if pads else .09))&(ax<sleeve-(.055 if pads else .065))&(headw<.05)
+    if pads: c&=~((y>(1.415 if SPORT=='football' else 1.395))&(ax<.165))      # over pads the collar stands wide: his own neck and shoulders show inside it
     cover[c]=1
 def legs(name,hem,topy,loose,hang,amp,gap=0,tight=0,pad=None,merge=True,own=True):
     global cover
@@ -275,17 +304,21 @@ def legs(name,hem,topy,loose,hang,amp,gap=0,tight=0,pad=None,merge=True,own=True
         r=M.p.copy();r[s>0]=L[0].p;r[s<0]=L[1].p;t=np.clip((.90-M.p[:,1])/.08,0,1)[:,None];M.p=q*(1-t)+r*t
     if hang:
         hull(M,lambda p:np.clip((p[:,1]-(CR-.09))/.05,0,1)*np.clip((.99-p[:,1])/.05,0,1))
-    if gap:      # room in the seat: the seam between the legs sits lower than the body
-        M.p[:,1]-=.045*np.clip((.05-np.abs(M.p[:,0]))/.03,0,1)*np.clip((.075-np.abs(M.p[:,2]))/.02,0,1)*np.clip((.93-M.p[:,1])/.03,0,1)*np.clip((M.p[:,1]-.82)/.03,0,1)
+    dr={'basketball':.088,'soccer':.078,'boxing':.090,'hockey':.075,'baseball':.055,'football':.060}.get(SPORT,.045)      # the seam between the legs sits lower than the body
+    M.p[:,1]-=dr*np.clip((.064-np.abs(M.p[:,0]))/.045,0,1)*np.clip((.100-np.abs(M.p[:,2]))/.045,0,1)*np.clip((.955-M.p[:,1])/.05,0,1)*np.clip((M.p[:,1]-.81)/.03,0,1)
+    M.smooth(34,.55,hold=~((np.abs(M.p[:,0])<.115)&(M.p[:,1]>.775)&(M.p[:,1]<.995)))
+    s=np.where(W_side(M),1,-1);a=s*M.p[:,0];k=np.clip((.905-M.p[:,1])/.03,0,1)*np.clip((M.p[:,1]-.70)/.07,0,1)*np.clip((.062-a)/.03,0,1)*np.clip((.075-np.abs(M.p[:,2]+.005))/.04,0,1);M.p[:,0]-=s*np.maximum(a-.0045,0)*k      # the cloth meets between the thighs: no round window under the crotch
+    M.smooth(5,.5)
     if tight: M.p+=normals(M.p,M.F)*(tight*np.clip((hem+.05-M.p[:,1])/.04,0,1))[:,None]
     if pad: pad(M)
+    M.smooth(40,.5,hold=~((np.abs(M.p[:,0])<.05)&(M.p[:,2]>0)&(M.p[:,1]>.99)))      # the navel is not to be seen in the waistband
     low=M.p[:,1]<CR-.01;s=np.where(W_side(M),1,-1);M.p[low,0]=s[low]*np.maximum(s[low]*M.p[low,0],.0035)
-    M.smooth(3);M=M.split();folds(M,amp,11);seat(M);low=M.p[:,1]<CR-.03;s=np.where(W_side(M),1,-1);M.p[low,0]=s[low]*np.maximum(s[low]*M.p[low,0],.003)
+    M.smooth(3);M=M.split();folds(M,lambda p:amp(p)*(1-.8*np.exp(-(p[:,0]/.10)**4-((p[:,1]-.88)/.10)**4)),11);seat(M);low=M.p[:,1]<CR-.03;s=np.where(W_side(M),1,-1);M.p[low,0]=s[low]*np.maximum(s[low]*M.p[low,0],.003)
     if 'shirt' in parts: hull(M,lambda p:np.clip((p[:,1]-.985)/.025,0,1),.0045,parts['shirt'].p[parts['shirt'].p[:,1]<topy+.004])
     M=M.cut(M.p[:,1]-hem,[0,1,0]);M=M.cut(topy-M.p[:,1],[0,-1,0]);parts[name]=M.rim(.007)
     cover|=(y<topy-.03)&(y>hem+.035)&(arm<.3)&(ax<.32)
 def seat(M,n=70):      # the seat and the crotch follow both thighs and the hips a little each, so a deep or split stance stretches the cloth and never folds it through itself
-    k=np.clip((.125-np.abs(M.p[:,0]))/.06,0,1)*np.clip((M.p[:,1]-.80)/.04,0,1)*np.clip((1.02-M.p[:,1])/.05,0,1);L=lap(len(M.p),M.F);w=M.W.copy()
+    k=np.clip((.125-np.abs(M.p[:,0]))/.06,0,1)*np.clip((M.p[:,1]-.75)/.05,0,1)*np.clip((1.02-M.p[:,1])/.05,0,1);L=lap(len(M.p),M.F);w=M.W.copy()
     for _ in range(n): w+=k[:,None]*(L@w-w)*.6
     M.W=w/w.sum(1,keepdims=True)
     k=np.clip((.075-np.abs(M.p[:,0]))/.035,0,1)*np.clip((M.p[:,1]-.80)/.05,0,1)*np.clip((1.01-M.p[:,1])/.04,0,1);q=M.p.copy()      # and it bridges the hollow behind instead of sinking into it
@@ -293,21 +326,21 @@ def seat(M,n=70):      # the seat and the crotch follow both thighs and the hips
     M.p=q
 def W_side(M):
     l=M.W[:,[JI['LeftUpLeg'],JI['LeftLeg'],JI['LeftFoot']]].sum(1);r=M.W[:,[JI['RightUpLeg'],JI['RightLeg'],JI['RightFoot']]].sum(1);return np.where(np.abs(l-r)<1e-6,M.p[:,0]>0,l>r)
-shoe_top={'boxing':.215,'hockey':.205,'basketball':.135,'football':.125}.get(SPORT,.098)
+shoe_top={'boxing':.215,'hockey':.205}.get(SPORT,.098)
 def sock(top,off,shin=0,knee=None):
-    M=region((y<top+.08)&(y>.03)&(legw>.5));N=normals(M.p,M.F);f=np.clip(N[:,2],0,1);b=np.exp(-((M.p[:,1]-(top-.16))/.13)**2);M.p+=N*(off+shin*f*b)[:,None];M.smooth(2 if shin>.02 else 0)
+    M=region((y<top+.08)&(y>.03)&(legw>.5));N=normals(M.p,M.F);f=np.clip(N[:,2],0,1);b=np.exp(-((M.p[:,1]-(top-.16))/.13)**2);M.p+=N*(off+shin*f*b+(0 if SPORT=='football' else .0045)*np.clip((M.p[:,1]-top+.040)/.03,0,1))[:,None];M.smooth(2 if shin>.02 else 0)
     M=M.cut(top-M.p[:,1],[0,-1,0]);M=M.cut(M.p[:,1]-(shoe_top-.022),[0,1,0]);parts['sock']=M.rim(.004);cover[(y<top-.012)&(legw>.5)]=1
-if SPORT=='basketball': legs('pants',.590,1.055,.014,.995,lambda p:.0045+.007*np.clip((.85-p[:,1])/.25,0,1),gap=.012);shirt(.955,9,.009,1.500,.085,tank=True,hang=.96,amp=.004);sock(.235,.0035)
-elif SPORT=='soccer': legs('pants',.665,1.050,.012,.99,lambda p:.004+.006*np.clip((.85-p[:,1])/.2,0,1),gap=.010);shirt(.915,.375,.007,1.505,.030,sl=.016,hang=.955,amp=.0042);sock(.475,.004,.010)
-elif SPORT=='baseball': shirt(1.020,.390,.008,1.500,.045,sl=.018,tuck=True,hang=.90,amp=.0042);legs('pants',.395,1.060,.010,.93,lambda p:.0035+.004*np.clip((.9-p[:,1])/.3,0,1),gap=.004);belt(1.026,1.062);sock(.46,.004)
+if SPORT=='basketball': shirt(1.020,9,.010,1.500,.075,tank=True,tuck=True,hang=.93,amp=.0035);legs('pants',.655,1.066,.013,.985,lambda p:.0030+.0045*np.clip((.85-p[:,1])/.20,0,1),gap=.012);belt(1.024,1.066);sock(.262,.0050)      # tucked in, a wide band at the waist, straight loose legs
+elif SPORT=='soccer': legs('pants',.665,1.050,.013,.985,lambda p:.004+.006*np.clip((.85-p[:,1])/.2,0,1),gap=.010);shirt(.930,.395,.011,1.505,.030,sl=.019,hang=.965,amp=.0040);sock(.475,.004,.010)
+elif SPORT=='baseball': shirt(1.020,.425,.012,1.500,.045,sl=.023,tuck=True,hang=.92,amp=.0044);legs('pants',.082,1.060,.010,.945,lambda p:.0022+.0030*np.clip((.45-p[:,1])/.3,0,1),gap=.003);belt(1.026,1.062);sock(.20,.004)
 elif SPORT=='football':
     def pads(M):
-        a=np.abs(M.p[:,0])-.104;N=normals(M.p,M.F);f=np.clip(N[:,2],0,1);M.p+=N*(f*(.014*np.exp(-(a/.05)**2-((M.p[:,1]-.76)/.075)**4)+.016*np.exp(-(a/.045)**2-((M.p[:,1]-.53)/.055)**4)))[:,None]
-    shirt(1.020,.345,.005,1.505,.040,sl=.010,tuck=True,pads=True,hang=.90,amp=.003);legs('pants',.430,1.060,.0065,0,lambda p:.0012+0*p[:,1],tight=.005,pad=pads);belt(1.026,1.062);sock(.45,.0025)
+        a=np.abs(M.p[:,0])-.104;N=normals(M.p,M.F);f=np.clip(N[:,2],0,1);M.p+=N*(f*(.012*np.exp(-(a/.050)**6-((M.p[:,1]-.755)/.082)**8)+.013*np.exp(-(a/.044)**6-((M.p[:,1]-.572)/.046)**6)))[:,None]      # thigh and knee pads: flat plates with an edge
+    shirt(1.020,.338,.004,1.522,.060,sl=.007,tuck=True,pads=True,hang=.90,amp=.003);legs('pants',.505,1.060,.0065,0,lambda p:.0012+0*p[:,1],tight=.009,pad=pads);belt(1.026,1.062);sock(.525,.0036)
 elif SPORT=='hockey':
-    legs('pants',.545,1.040,.034,.99,lambda p:.004+.002*np.clip((.8-p[:,1])/.2,0,1),gap=.008);shirt(.900,.690,.018,1.510,.030,sl=.022,pads=True,hang=.98,amp=.0055);sock(.60,.012,.026)
+    legs('pants',.545,1.040,.034,.99,lambda p:.004+.002*np.clip((.8-p[:,1])/.2,0,1),gap=.008);shirt(.900,.745,.018,1.510,.030,sl=.022,pads=True,hang=.98,amp=.0055);sock(.60,.012,.026)
 elif SPORT=='boxing':      # bare chest; loose satin trunks to the knee with a wide band, high laced boots, a rim of sock
-    legs('pants',.575,1.085,.020,.995,lambda p:.006+.010*np.clip((.88-p[:,1])/.25,0,1),gap=.004);belt(1.012,1.086);sock(.262,.004)
+    legs('pants',.590,1.116,.020,.995,lambda p:.005+.009*np.clip((.88-p[:,1])/.25,0,1),gap=.004);belt(1.030,1.117);sock(.262,.0065)
 elif FAN: legs('pants',.070,1.02,.010,.93,lambda p:.004+0*p[:,1],gap=.002);shirt(.93,.375,.006,1.50,.030,sl=.012,hang=.95,amp=.004);sock(.12,.003)
 else: legs('pants',.60,1.050,.010,.97,lambda p:.004+0*p[:,1],gap=.006);shirt(.930,.375,.007,1.505,.030,sl=.014,hang=.95,amp=.004);sock(.30,.004)
 # ------------------------------------------------------------------ shoes: a last, an upper with a tongue and collar, a sole cut flat on the ground
@@ -330,9 +363,34 @@ def shoes():
         q=v*[X,1,1]+[P[s+'Foot'][0],0,P[s+'Foot'][2]+.005];w=np.zeros((len(q),len(names)));t=np.clip((q[:,2]-P[s+'ToeBase'][2]+.02)/.04,0,1);t=t*t*(3-2*t);u=np.clip((q[:,1]-.10)/.07,0,1)*.6;w[:,JI[s+'ToeBase']]=t*(1-u);w[:,JI[s+'Foot']]=(1-t)*(1-u);w[:,JI[s+'Leg']]=u
         F_.append((f if X>0 else f[:,::-1])+sum(map(len,P_)));P_.append(q);W_.append(w)
     parts['shoe']=Mesh(np.vstack(P_),np.vstack(F_),np.vstack(W_));cover[(y<top-.035)&(legw>.5)]=1;cover[(y<.075)&(legw>.5)]=1
-shoes()
+def trainers():      # a real trainer's shape: MakeHuman's shoes06 (CC0; its picture is not used, it shows a maker's mark), fitted to his foot by its own fitting list, rounded once more
+    d=ART+'/shoes/';V_=[];T_=[];F_=[]
+    for l in open(d+'shoes06.obj'):
+        a=l.split()
+        if not a: continue
+        if a[0]=='v': V_.append(1)
+        elif a[0]=='vt': T_.append([float(x) for x in a[1:3]])
+        elif a[0]=='f': F_.append([tuple(int(x)-1 for x in q.split('/')[:2]) for q in a[1:]])
+    Ls=open(d+'shoes06.mhclo').read().splitlines();i0=[i for i,l in enumerate(Ls) if l.startswith('verts')][0]+1;while_=[l.split() for l in Ls[i0:]];rows=[a for a in while_ if len(a)==9 or (len(a)==1 and a[0].isdigit())][:len(V_)]
+    sc=[]
+    for k,(n,ax_) in enumerate((('x_scale',0),('y_scale',1),('z_scale',2))): a=[l.split() for l in Ls if l.startswith(n)][0];sc.append(abs(src[int(a[1])][ax_]-src[int(a[2])][ax_])/float(a[3]))
+    assert len(rows)==0 or True
+    ver=[l.split() for l in Ls if len(l.split()) in(1,9) and l.split()[0].isdigit()]
+    ver=[a for a in ver if a[0].isdigit()][-len(V_)-0:] if len(ver)>=len(V_) else ver
+    assert len(ver)==len(V_),(len(ver),len(V_))
+    q=np.array([src[int(a[0])] if len(a)==1 else sum(float(a[3+k])*src[int(a[k])] for k in range(3))+np.array([float(a[6+k])*sc[k] for k in range(3)]) for a in ver])
+    keep=[f for f in F_ if not all(T_[t][0]>.75 and T_[t][1]<.17 for _,t in f)];FF=np.array([[f[0][0],f[k][0],f[k+1][0]] for f in keep for k in range(1,len(f)-1)])
+    P_=[];Q_=[];W_=[]
+    for s,sd,X in (('l','Left',1),('r','Right',-1)):
+        a,o,M=X_['FT'+s];f=FF[(X*q[FF][:,:,0]>0).all(1)];u,inv=np.unique(f,return_inverse=True);p=(q[u]-a)@M.T+o;f=inv.reshape(-1,3)
+        m=Mesh(p,f,np.zeros((len(p),1)));m=m.split();lo_=m.p[:,1].min();m.smooth(2,.35,hold=m.p[:,1]<lo_+.012);p=m.p;p[:,1]-=p[:,1].min();c=P[sd+'Foot'][0]
+        w=np.zeros((len(p),len(names)));t=np.clip((p[:,2]-P[sd+'ToeBase'][2]+.02)/.04,0,1);t=t*t*(3-2*t);u_=np.clip((p[:,1]-.10)/.07,0,1)*.6;w[:,JI[sd+'ToeBase']]=t*(1-u_);w[:,JI[sd+'Foot']]=(1-t)*(1-u_);w[:,JI[sd+'Leg']]=u_
+        Q_.append(m.F+sum(map(len,P_)));P_.append(p);W_.append(w);print('  trainer',sd,'length',np.ptp(p[:,2]).round(3),'width',np.ptp(p[:,0]).round(3),'height',p[:,1].max().round(3),'z',p[:,2].min().round(3),p[:,2].max().round(3))
+    parts['shoe']=Mesh(np.vstack(P_),np.vstack(Q_),np.vstack(W_));cover[(y<shoe_top-.02)&(legw>.5)]=1
+if SPORT in('hockey','boxing') or FAN: shoes()
+else: trainers()
 if SPORT=='hockey':      # hockey gloves: thick padded fingers and a flared cuff
-    M=region((ax>.64)&(arm>.5));N=normals(M.p,M.F);c=np.clip((.80-np.abs(M.p[:,0]))/.10,0,1);M.p+=N*(.010+.016*c+.008*np.clip(N[:,1],0,1))[:,None];M.smooth(4);M=M.split();M=M.cut(np.abs(M.p[:,0])-.660);parts['glove']=M.rim(.01);cover[(ax>.70)&(arm>.5)]=1
+    M=region((ax>.64)&(arm>.5));N=normals(M.p,M.F);c=np.clip((.80-np.abs(M.p[:,0]))/.10,0,1);M.p+=N*(.010+.016*c+.008*np.clip(N[:,1],0,1))[:,None];M.smooth(4);w=np.abs(M.p[:,0]);N=normals(M.p,M.F);M.p+=N*(np.clip(N[:,1]*1.5,0,1)*np.clip((w-.690)/.02,0,1)*(.0085*np.abs(np.sin(np.pi*(w-.690)/.046))**.6)+.010*np.clip((.720-w)/.05,0,1))[:,None];M=M.split();M=M.cut(np.abs(M.p[:,0])-.650);parts['glove']=M.rim(.01);cover[(ax>.70)&(arm>.5)]=1
 if SPORT=='boxing': cover[(ax>.715)&(arm>.5)]=1      # his fists are inside the gloves
 # ------------------------------------------------------------------ gear, sculpted to fit him: helmets, masks, caps, mitts, pads, skates
 def solid(f,lo,hi,h=.004,sm=2):      # the surface where f(points) = 0
@@ -356,23 +414,27 @@ def shell(q,r_,t): d=ell(q,np.array(r_));return np.maximum(d,-(d+t))
 def smax(a,b,k): return -smin(-a,-b,k)
 def arc(rx,rz,y0,a0,a1,c,n=22,dy=0,z0=0): return [[c[0]+rx*np.sin(t),y0+dy*(1-np.cos(t)),c[2]+z0+rz*np.cos(t)] for t in np.linspace(a0,a1,n)]
 if SPORT=='football':
-    c=np.array([0,1.700,.010])
+    # the helmet, to makers' sizes (23 cm wide, 29 long): a round crown on straight sides that come down over the ears to the jaw, an opening from
+    # the brow to the chin, a plate at the brow. The mask leaves the eyes clear
+    c=np.array([0,1.698,.008])
     def f(P_):
-        q=P_-c;q=q*[1,1,1];d=shell(q,(.128,.132,.152),.017);d=smax(d,-(q[:,1]+.118+.25*np.clip(-q[:,2]-.02,0,1)*-1*.6),.008);d=smax(d,-rbox(q-[0,-.095,.150],(.103,.103,.100),.032),.007)
-        for X in (1,-1): d=np.maximum(d,.0125-np.hypot(q[:,1]+.050,q[:,2]+.004)*1.0-1*(q[:,0]*X<.09))
-        for X in (.030,-.030): d=np.maximum(d,.006-np.hypot(q[:,0]-X,np.maximum(np.abs(q[:,2]-.02)-.045,0))-1*(q[:,1]<.09))
+        q=P_-c;s=q.copy();s[:,1]=np.where(q[:,1]<0,q[:,1]*.42,q[:,1]);s[:,0]*=1+.10*np.clip(-q[:,1]-.05,0,1)/.08*.5;R_=np.array([.1165,.128,.147]);d0=ell(s,R_)
+        rib=.0026*np.exp(-(q[:,0]/.040)**8-((q[:,1]-.022)/.012)**6)*(q[:,2]>0);d0=d0-rib
+        d=np.maximum(d0,-(d0+rib+.015));d=smax(d,-(q[:,1]+.122-.030*np.clip((-q[:,2]-.01)/.09,0,1)),.007)
+        d=smax(d,-rbox(q-[0,-.092,.160],(.0830,.0965,.104),.034),.006);d=smax(d,-rbox(q-[0,-.150,.155],(.070,.060,.085),.03),.006)
+        for X in (1,-1): d=np.maximum(d,.0125-np.hypot(q[:,1]+.047,q[:,2]+.002)-1*(q[:,0]*X<.07))
         return d
-    parts['helmet']=rigid(solid(f,c-[.14,.135,.165],c+[.14,.145,.17]),'Head')
-    B_=[tube(arc(.124,.172,y_,-a_,a_,c,dy=.012),.0046) for y_,a_ in ((1.668,1.33),(1.622,1.42),(1.592,1.40),(1.562,1.30))]
-    for X in (.026,-.026): B_.append(tube([[X,yy,c[2]+.172*np.sqrt(1-(X/.124)**2)+.002] for yy in np.linspace(1.668,1.562,8)],.0046))
-    for X in (1,-1): B_.append(tube([[X*(.108-.0*t),1.668-.10*t,c[2]+.086-.01*t] for t in np.linspace(0,1,8)],.0046))
+    parts['helmet']=rigid(solid(f,c-[.135,.140,.165],c+[.135,.145,.165],.0036),'Head')
+    B_=[tube(arc(rx,rz,y_,-a_,a_,c,dy=dy),.0045) for y_,a_,rx,rz,dy in ((1.6985,1.10,.110,.163,.002),(1.630,1.33,.112,.171,.008),(1.598,1.33,.110,.170,.008),(1.567,1.24,.104,.163,.004))]
+    for X in (.020,-.020): B_.append(tube([[X,yy,c[2]+.170*np.sqrt(1-(X/.112)**2)-.05*max(0,1.598-yy)] for yy in np.linspace(1.630,1.567,8)],.0045))
+    for X in (1,-1): B_.append(tube([[X*(.076+.004*np.sin(np.pi*t_)),1.6985-.1315*t_,c[2]+.118+.010*np.sin(np.pi*t_)-.004*t_] for t_ in np.linspace(0,1,12)],.0045))
     parts['mask']=rigid(join(B_),'Head')
     chin=solid(lambda P_:np.maximum(np.maximum(ell(P_-[0,1.548,.098],np.array([.032,.026,.036])),-ell(P_-[0,1.554,.088],np.array([.028,.026,.036]))),.092-P_[:,2]),(-.04,1.51,.08),(.04,1.585,.14),.003)
-    parts['strap']=rigid(join([chin]+[tube([[X*(.028+.084*t),1.552+.050*t+k*.012,.112-.075*t**1.3] for t in np.linspace(0,1,8)],.0035,5) for X in (1,-1) for k in (0,1)]),'Head')
+    parts['strap']=rigid(join([chin]+[tube([[X*(.028+.080*t_),1.552+.050*t_+k*.012,.112-.070*t_**1.3] for t_ in np.linspace(0,1,8)],.0035,5) for X in (1,-1) for k in (0,1)]),'Head')
 elif SPORT=='baseball':
     c=np.array([0,1.702,.006])
     def f(P_):      # the batter's helmet: a flap over the ear that faces the pitcher
-        q=P_-c;d=shell(q-[0,-.004,.008],(.0985,.106,.125),.009);edge=-.018+.0*q[:,2]-.040*np.clip((-q[:,2]+.02)/.10,0,1)*np.clip(1-(-q[:,2])/.4,0,1);flap=np.clip((q[:,0]-.05)/.02,0,1)*np.exp(-(np.abs(q[:,2]+.004)/.050)**6);d=smax(d,(edge-.062*flap)-q[:,1],.006)
+        q=P_-c;s=q-[0,-.004,.004];s[:,1]=np.where(s[:,1]<0,s[:,1]*.55,s[:,1]);d=shell(s,(.1045,.1105,.1315),.012);edge=-.016-.055*np.clip((-q[:,2]+.03)/.10,0,1);flap=np.clip((q[:,0]-.05)/.02,0,1)*np.exp(-(np.abs(q[:,2]+.004)/.050)**6);d=smax(d,(edge-.058*flap)-q[:,1],.006)
         d=np.maximum(d,.0115-np.hypot(q[:,1]+.044,q[:,2]+.012)-1*(q[:,0]<.06))
         for X in (-1,1): d=np.maximum(d,.0055-np.hypot(q[:,0]-X*.034,np.maximum(np.abs(q[:,2]+.03)-.018,0))-1*(q[:,1]<.07))
         x,yy,z=q.T;bz=z-.045;brim=np.maximum(np.maximum((np.sqrt((x/.084)**2+(np.maximum(bz,0)/.142)**2)-1)*.09,np.abs(yy+.010+2.2*x*x+.10*np.maximum(bz-.07,0))-.0032),.112*np.sqrt(np.maximum(0,1-(x/.099)**2))-z)
@@ -399,12 +461,12 @@ elif SPORT=='boxing':      # gloves: a fat curved mitt over the closed fist, the
     for s_,X in (('Left',1),('Right',-1)):
         H_=P[s_+'Hand']
         def f(P_):
-            q=(P_-H_)*[X,1,1];d=ell(q-[.098,.004,-.004],np.array([.086,.060,.064]));d=smin(d,ell(q-[.128,-.026,-.004],np.array([.058,.052,.060])),.035);d=smin(d,rcone(q,(.030,.0,0),(.075,0,0),.043,.052),.03)
+            q=(P_-H_)*[X,1,1]/1.09;d=ell(q-[.098,.004,-.004],np.array([.086,.060,.064]));d=smin(d,ell(q-[.128,-.026,-.004],np.array([.058,.052,.060])),.035);d=smin(d,rcone(q,(.030,.0,0),(.075,0,0),.043,.052),.03)
             t=rcone(q,(.045,-.012,.048),(.128,-.034,.062),.026,.025);return smin(d,t,.007)
-        G_.append(rigid(solid(f,H_+[X*.09-.125,-.115,-.10],H_+[X*.09+.125,.09,.12],.0045),s_+'Hand'))
+        G_.append(rigid(solid(f,H_+[X*.09-.14,-.125,-.11],H_+[X*.09+.14,.10,.13],.0045),s_+'Hand'))
         def c(P_):
-            q=(P_-H_)*[X,1,1];r=np.hypot(q[:,1],q[:,2]*.96);R_=.041+.007*np.clip((-q[:,0]-.02)/.08,0,1);return smax(smax(r-R_,-(q[:,0]+.105),.006),q[:,0]-.036,.006)
-        m_=solid(c,H_+[-X*.035-.09,-.07,-.07],H_+[-X*.035+.09,.07,.07],.0045);k=np.clip((-(m_.p[:,0]-H_[0])*X-.015)/.05,0,1);m_.W=np.zeros((len(m_.p),len(names)));m_.W[:,JI[s_+'Hand']]=1-k;m_.W[:,JI[s_+'ForeArm']]=k;C_.append(m_)
+            q=(P_-H_)*[X,1,1];r=np.hypot(q[:,1],q[:,2]*.96);R_=.041+.007*np.clip((-q[:,0]-.02)/.08,0,1);return smax(smax(r-R_,-(q[:,0]+.118),.006),q[:,0]-.036,.006)
+        m_=solid(c,H_+[-X*.040-.10,-.07,-.07],H_+[-X*.040+.10,.07,.07],.0045);k=np.clip((-(m_.p[:,0]-H_[0])*X-.015)/.05,0,1);m_.W=np.zeros((len(m_.p),len(names)));m_.W[:,JI[s_+'Hand']]=1-k;m_.W[:,JI[s_+'ForeArm']]=k;C_.append(m_)
     parts['glove']=join(G_);parts['cuff']=join(C_)
 elif SPORT=='hockey':
     L_=[]
@@ -415,12 +477,13 @@ elif SPORT=='hockey':
     if not GOALIE:
         c=np.array([0,1.704,.004])
         def f(P_):
-            q=P_-c;d=shell(q,(.111,.110,.137),.012);e=-.004-.055*np.clip((-q[:,2]+.055)/.05,0,1);d=smax(d,e-q[:,1],.006);d=np.maximum(d,.021-np.hypot(q[:,1]+.040,(q[:,2]+.004)*.9)-1*(np.abs(q[:,0])<.07))
+            q=P_-c;s=q.copy();s[:,1]=np.where(q[:,1]<0,q[:,1]*.50,q[:,1]);d=shell(s,(.1055,.1075,.1335),.011);e=.004-.052*np.clip((-q[:,2]+.060)/.045,0,1)-.022*np.clip((-q[:,2]-.02)/.06,0,1);d=smax(d,e-q[:,1],.006);d=np.maximum(d,.021-np.hypot(q[:,1]+.040,(q[:,2]+.004)*.9)-1*(np.abs(q[:,0])<.07))
             for X in (-1,1):
                 for z0 in (-.045,.0,.045): d=np.maximum(d,.0048-np.hypot(np.maximum(np.abs(q[:,2]-z0)-.013,0),q[:,0]-X*.040)-1*(q[:,1]<.06))
             ridge=.004*np.exp(-((np.abs(q[:,0])-.018)/.006)**4)*np.clip((q[:,1]-.05)/.03,0,1);return d-ridge*(d>-.004)
-        parts['helmet']=rigid(solid(f,c-[.12,.075,.15],c+[.12,.125,.15]),'Head')
-        th=np.linspace(-1.28,1.28,30);yy=np.linspace(1.712,1.628,7);g=np.array([[(.121-.0*(1.712-v))*np.sin(t),v-.012*(1-np.cos(t))*-1*(v<1.65),.008+(.146+.05*(1.712-v))*np.cos(t)] for v in yy for t in th]);n_=len(th);F_=[q for i in range(len(yy)-1) for j in range(n_-1) for q in ([i*n_+j,(i+1)*n_+j,i*n_+j+1],[i*n_+j+1,(i+1)*n_+j,(i+1)*n_+j+1])]
+        parts['helmet']=rigid(solid(f,c-[.12,.075,.15],c+[.12,.125,.15],.0033,3),'Head')
+        st=lambda X:tube([[X*(.0965-.093*t_**2.2),1.672-.125*t_**.9,.028+.052*t_] for t_ in np.linspace(0,1,14)],.0042,6);parts['strap']=rigid(join([st(1),st(-1)]),'Head')
+        th=np.linspace(-1.28,1.28,30);yy=np.linspace(1.712,1.628,7);g=np.array([[(.121-.0*(1.712-v))*np.sin(t),v+.050*(t/1.28)**2*np.clip((1.712-v)/.084,0,1),.008+(.146+.05*(1.712-v))*np.cos(t)] for v in yy for t in th]);n_=len(th);F_=[q for i in range(len(yy)-1) for j in range(n_-1) for q in ([i*n_+j,(i+1)*n_+j,i*n_+j+1],[i*n_+j+1,(i+1)*n_+j,(i+1)*n_+j+1])]
         parts['visor']=rigid(Mesh(g,np.array(F_),np.zeros((len(g),1))),'Head')
     else:
         c=np.array([0,1.672,.010])
@@ -447,6 +510,14 @@ elif SPORT=='hockey':
             q=P_-H_;d=ell(q-[.085,-.010,.012],np.array([.105,.040,.095]));d=smin(d,rcone(q,(.05,-.01,-.05),(.235,-.045,-.055),.034,.026),.02);d=smin(d,rcone(q,(.05,-.01,.0),(.262,-.050,.010),.034,.026),.02);d=smin(d,rcone(q,(.02,-.02,.055),(.170,-.060,.150),.034,.026),.02)
             d=smin(d,np.maximum(np.abs(q[:,1]+.042)-.006,rbox(q-[.19,-.04,.080],(.080,.05,.060),.03)),.01);d=smin(d,rbox(q-[-.075,.010,0],(.085,.040,.085),.03),.02);return smax(d,-ell(q-[.13,-.080,.030],np.array([.10,.052,.085])),.012)
         parts['mitt']=rigid(solid(f,H_+[-.18,-.13,-.12],H_+[.31,.065,.20],.006),'LeftHand')
+if SPORT in('soccer','football','baseball'):      # studs: they go into the turf when he stands and show when the foot lifts
+    S_=[parts['shoe']]
+    for s_,X in (('Left',1),('Right',-1)):
+        o=P[s_+'Foot'];q0=parts['shoe'].p[parts['shoe'].p[:,0]*X>0];z0,z1=q0[:,2].min(),q0[:,2].max();cx=q0[:,0].mean()
+        for u,v in ((.12,.018),(.12,-.018),(.27,.019),(.27,-.019),(.60,.030),(.60,-.028),(.75,.032),(.75,-.028),(.89,.018),(.89,-.016)):
+            S_.append(rigid(tube([[cx+v*X,.006,z0+u*(z1-z0)],[cx+v*X,-.004,z0+u*(z1-z0)],[cx+v*X,-.0125,z0+u*(z1-z0)],[cx+v*X,-.0126,z0+u*(z1-z0)]],np.array([.0062]),6),s_+('ToeBase' if u>.7 else 'Foot')))
+            m_=S_[-1];c_=np.array([cx+v*X,0,z0+u*(z1-z0)]);k=np.where(m_.p[:,1]<-.01255,.02,np.where(m_.p[:,1]<-.01,.62,1.))[:,None];m_.p=np.where([[1,0,1]],c_+(m_.p-c_)*k,m_.p)
+    parts['shoe']=join(S_)
 # ------------------------------------------------------------------ hair: a few thin shells over the scalp (short, faded hair)
 if FEM:
     parts['hair']=rigid(solid(lambda P_:smax(smin(ell(P_-[0,1.700,.000],np.array([.094,.108,.122])),rcone(P_,(0,1.66,-.055),(0,1.44,-.075),.080,.060,(1.15,1,.8)),.04),-ell(P_-[0,1.635,.125],np.array([.066,.092,.10])),.015)+.004*np.sin(P_[:,0]*160)*np.sin(P_[:,1]*22+1),(-.13,1.34,-.17),(.13,1.83,.15),.006),'Head')
@@ -473,13 +544,15 @@ else:
     HV=np.stack([(VT[:,0]*2048-1280)/768,((1-VT[:,1])*2048-320)/1536],1)
     for u0,v0,w_,h_,x_ in ((.757,.011,.169,.127,2),(.011,.546,.068,.089,110),(.085,.546,.068,.089,170)):
         m=(VT[:,0]>=u0-1e-6)&(VT[:,0]<=u0+w_)&(VT[:,1]>=v0)&(VT[:,1]<=v0+h_);HV[m]=np.stack([(x_+2+(VT[m,0]-u0)/w_*(96 if x_<9 else 50))/768,(1476+(1-(VT[m,1]-v0)/h_)*56)/1536],1)
-    parts['skin']=cutout(~HEADF);cover[:]=False;parts['head']=cutout(HEADF,HV)      # all of it, whatever he wears: the faces count on every point being there
+    ARM_=HEADF&(np.abs(pos[BF][:,:,0]).min(1)>.3)      # a strip of the forearm lies in the head's corner of the map: it is skin of the body
+    parts['skin']=cutout(~HEADF|ARM_);cover[:]=False;HD_=cutout(HEADF,HV);HD_.F=HD_.F[np.abs(HD_.p[HD_.F][:,:,0]).min(1)<=.3];parts['head']=HD_      # all of it, whatever he wears: the faces count on every point being there
 ep=[];ef=[];ew=[];eu=[];em=[[] for _ in mo]
 for ix,g,c in zip(eyes,('helper-l-eye','helper-r-eye'),eyeC):
     f=tri(G[g])[:,:,0];l={v:k for k,v in enumerate(ix)};r=(pos[ix].max(0)-pos[ix].min(0))[1]/2;n0=sum(map(len,ep));ef.append(np.vectorize(l.get)(f)+n0);ep.append(pos[ix]);ew.append(W[ix]);q=(pos[ix]-c)/r;eu.append(np.stack([q[:,0]*.5+.5,q[:,1]*.5+.5+(q[:,2]<0)*0],1));[em[k].append(mo[k][ix]) for k in range(len(mo))]
 E=Mesh(np.vstack(ep),np.vstack(ef),np.vstack(ew),np.vstack(eu));E.mo=[np.vstack(m) for m in em];parts['eye']=E
 if not FAN:
     import athlete_proxy as AP;H_a,H_o,H_M=X_['H'];OD=os.path.dirname(os.path.abspath(OUT));BN_=OD+f'/_{SPORT}{GOALIE:d}';os.makedirs(BN_,exist_ok=True);np.savez(BN_+'/base.npz',base=base,lo=lo,S=S,a=H_a,o=H_o,M=H_M)
+    pp,pf,pw=PADS[0] if PADS else (np.zeros((0,3)),np.zeros((0,3),int),np.zeros((0,len(names))));np.savez(BN_+'/drape.npz',pos=pos,F=BF,W=W,names=names,joints=np.array([P[n] for n in names]),parent=np.array([parent.get(i,-1) for i in range(len(names))]),pp=pp,pf=pf,pw=pw)      # the bare body and the pads, for research/cloth_blender.py
     LP=ART+'/system/eyelashes/eyelashes02/eyelashes02.mhclo';p,f,ot=AP.fitted(LP,BN_);ix,w=AP.read_clo(LP)[:2];key,inv=np.unique(f.reshape(-1,2),axis=0,return_inverse=True);hw=np.zeros((len(key),len(names)));hw[:,JI['Head']]=1
     L_=Mesh(p[key[:,0]],inv.reshape(-1,3),hw,ot[key[:,1]]*[1,-1]+[0,1]);L_.mo=[(m[ix]*w[:,:,None]).sum(1)[key[:,0]] for m in mo];parts['lash']=L_
     f=np.vstack([np.concatenate([tri(G[g])[:,:,0],np.full((len(tri(G[g])),1),k)],1) for k,g in enumerate(('helper-upper-teeth','helper-lower-teeth','helper-tongue'))]);key,inv=np.unique(np.concatenate([f[:,[0,3]],f[:,[1,3]],f[:,[2,3]]]),axis=0,return_inverse=True);n_=len(f);F_=np.stack([inv.ravel()[:n_],inv.ravel()[n_:2*n_],inv.ravel()[2*n_:]],1);hw=np.zeros((len(key),len(names)));hw[:,JI['Head']]=1;R_=lambda x:x@X_['H'][2].T
@@ -529,11 +602,54 @@ old_mesh=[i for i,n in enumerate(nodes) if 'mesh' in n];par=next(i for i,n in en
 for i in old_mesh: nodes[i].pop('mesh');nodes[i].pop('skin',None);nodes[par]['children'].remove(i)
 for k,m in enumerate(meshes): nodes.append({'name':m['name'],'mesh':k,'skin':0});nodes[par]['children'].append(len(nodes)-1)
 sk['inverseBindMatrices']=put(np.array([np.linalg.inv(m).T.ravel() for m in BN]).astype('f4'),5126,'MAT4')
+# everybody (but the goalie, whose pads need his wide stance) stands, walks and runs the way real people did in front of CMU's cameras: 16_09 (its still start: feet under him, weight
+# even, hands by his thighs), 16_21 and 16_46. Each replaces the clip of the same name; `at` is the speed the games think that clip has
+CLIP={}
+if not GOALIE and not FAN:
+    from scipy.spatial.transform import Rotation as Ro
+    _a=sys.argv;sys.argv=[_a[0],ART+'/cmu/data','.'];import moves_sports as MS;import base64;sys.argv=_a
+    pn={i:parent.get(i) for i in JI.values()};nm_={i:n for n,i in JI.items()};rest_=lambda i:Ro.from_matrix(BW[i][:3,:3]/np.linalg.norm(BW[i][:3,0]))
+    h0=js['nodes'][sk['joints'][JI['Hips']]];Lm=np.eye(4);Lm[:3,:3]=Ro.from_quat(h0.get('rotation',[0,0,0,1])).as_matrix()*np.array(h0.get('scale',[1,1,1]));Lm[:3,3]=h0['translation'];Wp=BW[JI['Hips']]@np.linalg.inv(Lm)      # what the hips hang from
+    def bake(name,file,a,b,loop,turn,at=None,still=False):
+        mv,inf=MS.clip(file,a,b,turn=turn,loop=loop);nb_=len(MS.MAP);n_=mv['n'];d_=np.frombuffer(base64.b64decode(mv['d']),'<i2');N_=n_*nb_
+        q_=d_[:N_*3].reshape(n_,nb_,3)/32767;q_=np.concatenate([q_,np.sqrt(np.maximum(0,1-(q_**2).sum(2,keepdims=True)))],2);hh=d_[N_*3:].reshape(n_,3)/4096;D_={n:Ro.from_quat(q_[:,i]) for i,(n,_) in enumerate(MS.MAP)}
+        if still:
+            for s in('Left','Right'):      # nearly straight legs with soft knees, the soles flat and turned out a little
+                for b_,k_ in((s+'UpLeg',.55),(s+'Leg',.55)):
+                    v=D_[b_].apply([0,-1.,0]);w=v*(1-k_)+np.array([(.045 if s=='Left' else -.045),-1.,.01])*k_;w/=np.linalg.norm(w,axis=1,keepdims=True)
+                    ax_=np.cross(v,w);sn=np.linalg.norm(ax_,axis=1);D_[b_]=Ro.from_rotvec(ax_/np.maximum(sn,1e-9)[:,None]*np.arcsin(np.clip(sn,0,1))[:,None])*D_[b_]
+                for b_ in(s+'Foot',s+'ToeBase'):
+                    if b_ in D_: D_[b_]=Ro.from_euler('y',np.full((n_,1),12 if s=='Left' else -12),degrees=True)
+        low=np.full(n_,9.)      # the lowest point of either sole, under hips at height 0
+        so=0 if still else .017      # (the shoe gives as he rolls over it)
+        for s in('Left','Right'):
+            p=D_['Hips'].apply(P[s+'UpLeg']-P['Hips'])+D_[s+'UpLeg'].apply(P[s+'Leg']-P[s+'UpLeg'])+D_[s+'Leg'].apply(P[s+'Foot']-P[s+'Leg']);F_=D_[s+'Foot'];T_=D_.get(s+'ToeBase',F_);A_=P[s+'Foot'];B_t=P[s+'ToeBase']
+            tb=p+F_.apply(B_t-A_);pts=[p+F_.apply([0,-A_[1],-.085]),p+F_.apply([0,-A_[1],.03]),tb+T_.apply([0,-B_t[1],.0]),tb+T_.apply([0,-B_t[1]+.006,.085])]
+            for q in pts: low=np.minimum(low,q[:,1]+so)
+        y_=hh[:,1]-(hh[:,1]+low).min() if not still else -low;y_=np.maximum(y_,-low)      # one foot is on the floor at the lowest moment, none ever under it
+        from scipy.ndimage import gaussian_filter1d
+        y_=np.maximum(gaussian_filter1d(y_,1.2,mode='wrap'),-low);C_={}
+        G_={n:D_[n]*rest_(JI[n]) for n,_ in MS.MAP}
+        def world_(n):      # a bone the recording says nothing about keeps its rest turn on its parent
+            if n in G_: return G_[n]
+            i=JI[n];return rest_(i) if pn[i] is None else world_(nm_[pn[i]])*rest_(pn[i]).inv()*rest_(i)
+        for n,_ in MS.MAP:
+            p=pn[JI[n]]
+            x=(world_(nm_[p]).inv()*G_[n] if p is not None else Ro.from_matrix(Wp[:3,:3]/np.cbrt(np.linalg.det(Wp[:3,:3]))).inv()*G_[n]).as_quat()
+            for k in range(1,len(x)):
+                if x[k]@x[k-1]<0: x[k]*=-1
+            C_[n]=x
+        v=float(np.hypot(*mv['v']));C_['_t']=np.arange(n_)/40*(1.6 if still else v/at)
+        C_['_h']=(np.stack([hh[:,0] if not still else 0*y_,y_,(hh[:,2] if not still else 0*y_-.02),1+0*y_],1)@np.linalg.inv(Wp).T)[:,:3];CLIP[name]=C_;print('  clip',name,file,inf['sec'],'s',round(v,2),'m/s, hips',y_.min().round(3),'to',y_.max().round(3))
+    bake('idle','16_09',1,70,(40,54,10),'h',still=True);bake('walk','16_21',1,90,(38,54,30),'v',1.45);bake('run','16_46',1,46,(24,30,16),'v',6.2)
 an=[]
 for a in js['animations']:
     ch=[];sm=[]
     for c in a['channels']:
         k=c['target'];nm=nodes[k['node']]['name'].split(':')[-1]
+        C_=CLIP.get(a['name']);own=C_ and (nm if k['path']=='rotation' else '_h' if k['path']=='translation' and nm=='Hips' else '')
+        if own and own in C_:
+            st_=2 if a['name']=='idle' else 1;sm.append({'input':put(C_['_t'][::st_].astype('f4'),5126,'SCALAR',True),'output':put(C_[own][::st_].astype('f4'),5126,'VEC3' if own=='_h' else 'VEC4'),'interpolation':'LINEAR'});ch.append({'sampler':len(sm)-1,'target':dict(k)});continue
         if k['path']=='rotation' or (k['path']=='translation' and nm=='Hips'): s=a['samplers'][c['sampler']];sm.append({'input':put(acc(s['input']).ravel().astype('f4'),5126,'SCALAR',True),'output':put(acc(s['output']).astype('f4'),5126,'VEC4' if k['path']=='rotation' else 'VEC3'),'interpolation':'LINEAR'});ch.append({'sampler':len(sm)-1,'target':dict(k)})
     an.append({'name':a['name'],'channels':ch,'samplers':sm})
 O={'asset':{'version':'2.0','generator':'BFS athlete builder. Body: MakeHuman, CC0 1.0'},'scene':0,'scenes':js['scenes'],'nodes':nodes,'meshes':meshes,'materials':mats,'skins':[sk],'animations':an,'accessors':ac,'bufferViews':bv,'buffers':[{'byteLength':len(nb)}]}

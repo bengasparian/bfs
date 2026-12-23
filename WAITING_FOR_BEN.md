@@ -29,7 +29,7 @@ If you did, skip this.
 
 After publishing, open the site on your phone. To try it before that, run step 1 above, connect the phone to the same Wi-Fi, find this
 computer's address (Windows Settings > Network & internet > your Wi-Fi > IPv4 address) and open `http://THAT-ADDRESS:8790/local.html`
-on the phone. Windows may ask whether to let Python through the firewall. That is your choice: only say yes on your home network.
+on the phone. You already let Python through the firewall for private networks, so it should open right away at home.
 
 - [ ] Home page: do the words and scores show up before the 3D? Does scrolling stay smooth?
 - [ ] Football, hoops, hockey, soccer, baseball, boxing: play two minutes of each. Does any of them stutter?
@@ -50,3 +50,17 @@ Tell me the phone's model and which game stuttered, and I can look at that one.
 - [ ] Does it shake on a hit or a goal?
 - [ ] Unplug it in the middle of a game. The game should pause.
 - [ ] Pause > Controller: change one button, play, then set it back.
+
+## 5. Choices I made for you
+**Why:** these are matters of taste. Everything works as it is; tell me any you want changed.
+
+- [ ] The top story is a dark, floodlit panel with the sport's ball, puck, glove or trophy. It replaced the chart that used to sit there (the chart is still in the story).
+- [ ] UFC gets the trophy, because BFS has no belt.
+- [ ] Page titles stand on a small lit stage. On the Scores pages it is slim, so games stay near the top.
+- [ ] My Player shows your own player in 3D.
+- [ ] Outdoor games pick day, dusk or night by chance.
+- [ ] The corner button in games is now Pause. Sound is inside it.
+- [ ] Switching to another window pauses a game against the computer.
+- [ ] The "Read the story" button is white with dark text.
+- [ ] The wall behind home plate says BFS BASEBALL.
+- [ ] Controller buttons: see Pause > Controller. You can change any of them.

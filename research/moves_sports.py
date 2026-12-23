@@ -81,7 +81,7 @@ SPORTS=dict(
   dribstand=dict(f='06_12',a=195,b=240,turn='h',loop=(27,30,6),ball='Right'),
   driblow=dict(f='06_13',a=706,b=740,turn='h',loop=(17,20,8),ball='Right'),
   slide=dict(f='78_29',a=20,b=57,turn='c',loop=(16,24,14)),
-  sprint=dict(f='78_12',a=2,b=34,turn='v',loop=(24,27,4)),
+  sprint=dict(f='16_46',a=1,b=46,turn='v',loop=(24,30,16)),      # elbows at a right angle, a real push off, both feet off the floor between steps
   cross=dict(f='06_13',a=676,b=708,key=690,turn='h'),
   tween=dict(f='06_13',a=1112,b=1142,key=1126,turn='h'),
   back=dict(f='06_13',a=806,b=838,key=823,turn='h'),

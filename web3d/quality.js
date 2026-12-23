@@ -3,9 +3,9 @@
 // because that would rebuild every shader and freeze the picture. While a game is on, only things that cost nothing to change are changed:
 // how many pixels, the extra passes, how often shadows are redrawn, how many people sit in the stands. None of it touches the rules or the
 // physics (those run on clock.js).
-const FULL=[ // from the best down
- {res:1,ao:1,dof:1,bloom:1,mir:1,sh:1,crowd:1},{res:1,ao:1,dof:1,bloom:1,mir:0,sh:1,crowd:1},{res:1,ao:1,dof:0,bloom:1,mir:0,sh:1,crowd:1},{res:.86,ao:1,dof:0,bloom:1,mir:0,sh:1,crowd:.9},
- {res:.86,ao:0,dof:0,bloom:1,mir:0,sh:2,crowd:.8},{res:.75,ao:0,dof:0,bloom:0,mir:0,sh:2,crowd:.8},{res:.64,ao:0,dof:0,bloom:0,mir:0,sh:2,crowd:.75},{res:.54,ao:0,dof:0,bloom:0,mir:0,sh:3,crowd:.7}];
+const FULL=[ // from the best down: the extras go first, the sharpness of the men last
+ {res:1,ao:1,dof:1,bloom:1,mir:1,sh:1,crowd:1},{res:1,ao:1,dof:1,bloom:1,mir:0,sh:1,crowd:1},{res:1,ao:1,dof:0,bloom:1,mir:0,sh:1,crowd:1},{res:1,ao:1,dof:0,bloom:0,mir:0,sh:2,crowd:.9},
+ {res:1,ao:0,dof:0,bloom:0,mir:0,sh:2,crowd:.8},{res:.9,ao:0,dof:0,bloom:0,mir:0,sh:2,crowd:.75},{res:.8,ao:0,dof:0,bloom:0,mir:0,sh:3,crowd:.7},{res:.66,ao:0,dof:0,bloom:0,mir:0,sh:3,crowd:.6}];
 const DIRECT=[{res:1,sh:1,crowd:1},{res:.85,sh:1,crowd:.9},{res:.72,sh:2,crowd:.75},{res:.6,sh:2,crowd:.75},{res:.5,sh:3,crowd:.7},{res:.42,sh:3,crowd:.65}];
 const KEY='bfs3dl',read=()=>{try{const v=JSON.parse(localStorage.getItem(KEY));return v&&typeof v==='object'?v:{}}catch(e){return {}}};
 // what the graphics chip is called says roughly what it can do: a first guess, put right within seconds by measuring
@@ -20,7 +20,7 @@ export function quality(S,{pipe,low,fix,gl,apply}){const L=pipe==='full'?FULL:DI
  const Qy={get lv(){return lv},get steps(){return L.length},get cpu(){return cpu},put,set(i){lv=Math.max(0,Math.min(L.length-1,i));put()},
   // before the curtain goes up: draws a few frames and waits for the graphics chip to finish them, which gives its real speed (the screen's own
  // 60 a second hides it), then goes to the best step it can hold with a third to spare for the busy moments
- tune(draw,done,want=.0105){if(fix!=null)return;const seen={},cost=i=>{if(seen[i]!=null)return seen[i];lv=i;put();draw();done();const t=performance.now();for(let k=0;k<3;k++)draw();done();return seen[i]=(performance.now()-t)/3000};
+ tune(draw,done,want=.0125){if(fix!=null)return;const seen={},cost=i=>{if(seen[i]!=null)return seen[i];lv=i;put();draw();done();const t=performance.now();for(let k=0;k<3;k++)draw();done();return seen[i]=(performance.now()-t)/3000};
   let i=lv,c=cost(i);if(c>want){while(c>want&&i<L.length-1){const j=Math.min(L.length-1,i+(c>want*1.9?2:1)),d=cost(j);if(d>c*.93)break;/* (fewer pixels did not help: the processor is what is slow) */i=j;c=d}}else while(i>0&&cost(i-1)<=want)i--;if(i!==lv){lv=i;put()}cap=i-1;capT=wait;save()},
  // once a frame: raw is how long the last one took, busy how much of it the processor worked (seconds)
   tick(raw,busy){if(fix!=null||raw>.4)return;age+=raw;if(skip>0){skip-=raw;return}n++;sum+=raw;js+=busy;if(sum<.7||n<6)return;const a=sum/n,j=js/n;n=sum=js=0;

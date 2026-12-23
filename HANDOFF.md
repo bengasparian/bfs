@@ -1,6 +1,7 @@
 # Handoff: the site-wide recheck and the second to sixth rounds (December 23, 2026)
 
-> **Where it stands: the sixth round is finished on the owner's computer and NOT published.** It is all on the local branch `blender-upgrade`; nothing
+> **Where it stands: the sixth round is still being worked on and is NOT published.** The owner looked at it on December 23: better, but hair, gear, body
+> types, movement and physics do not look real yet. That is the main job now, one basketball player first, with before and after pictures. It is all on the local branch `blender-upgrade`; nothing
 > was pushed, no workflow was run and nothing changed in Firebase. The owner looks at it first (WAITING_FOR_BEN.md says how) and says when to publish.
 > The fifth round is on that branch too and is not live either.
 
@@ -80,7 +81,19 @@ and fix every error it finds.
     close to a defender broke off halfway; men who had been knocked down slid back to where they fell; things that were due in a second happened in a paused game.
 
 ## Speed, measured
-@@SPEED@@
+Frames a second on average, and in the slowest 1% of frames. Before the realism rework of the players; measure again after it. The phone is simulated on the
+laptop (processor slowed four times), not a real one.
+
+| Game | Laptop (real, Intel) | Phone (simulated) | Phone before this round |
+|---|---|---|---|
+| Basketball | 60 / 60 | 60 / 42 | 59 / 26 |
+| Football | 60 / 34 | 54 / 21 | 27 / 9 |
+| Baseball | 59 / 21 | 59 / 19 | 57 / 14 |
+| Hockey | 60 / 60 | 60 / 42 | 47 / 14 |
+| Soccer | 60 / 60 | 59 / 28 | 56 / 15 |
+| Boxing | 60 / 60 | 60 / 36 | 58 / 19 |
+
+Still to do: the short hitches (100 to 150 ms) in football and baseball, why basketball drops its sharpness on the laptop, and ten minutes of play in a row.
 
 ## Left to do
 Open from the sixth round:

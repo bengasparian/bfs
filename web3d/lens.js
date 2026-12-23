@@ -33,7 +33,9 @@ export class Lens{
   const M=low?8:20;this.mF=mat(`varying vec2 vUv;uniform sampler2D t,tz,ta,tg,td;uniform vec2 px;uniform float near,far,ao,foc,fall,maxR,con,sat,vig,time,glow;uniform vec3 grade;${IGN}
    #include <common>
    float coc(float z){return maxR*clamp((z-foc)/(foc*fall),0.,1.);}
-   void main(){float z=near*far/(far-texture2D(td,vUv).x*(far-near)),c0=foc>0.&&maxR>0.?coc(z):0.;vec3 col=min(texture2D(t,vUv).rgb,vec3(7.));   // (one stray glint must not light up half the picture)
+   void main(){float z=near*far/(far-texture2D(td,vUv).x*(far-near)),c0=foc>0.&&maxR>0.?coc(z):0.;vec3 col=min(texture2D(t,vUv).rgb,vec3(7.));
+    if(c0<=.6){vec3 W=vec3(.299,.587,.114);float m=sqrt(dot(col,W)),a=sqrt(min(dot(texture2D(t,vUv+px*vec2(-.5,-.5)).rgb,W),7.)),b=sqrt(min(dot(texture2D(t,vUv+px*vec2(.5,-.5)).rgb,W),7.)),d=sqrt(min(dot(texture2D(t,vUv+px*vec2(-.5,.5)).rgb,W),7.)),e=sqrt(min(dot(texture2D(t,vUv+px*vec2(.5,.5)).rgb,W),7.)),lo=min(m,min(min(a,b),min(d,e))),hi=max(m,max(max(a,b),max(d,e)));
+     if(hi-lo>max(.035,hi*.11)){vec2 g=vec2(-((a+b)-(d+e)),(a+d)-(b+e));float r=max((a+b+d+e)*.03,.008);g=clamp(g/(min(abs(g.x),abs(g.y))+r),-6.,6.)*px;vec3 A=.5*(min(texture2D(t,vUv+g*-.1667).rgb,vec3(7.))+min(texture2D(t,vUv+g*.1667).rgb,vec3(7.))),D=A*.5+.25*(min(texture2D(t,vUv+g*-.5).rgb,vec3(7.))+min(texture2D(t,vUv+g*.5).rgb,vec3(7.)));float q=sqrt(dot(D,W));col=q<lo||q>hi?A:D;}}   // (one stray glint must not light up half the picture)
     if(c0>.6){vec3 s=col;float w=1.,a=ign(gl_FragCoord.xy)*6.2832;for(int i=0;i<${M};i++){float k=(float(i)+.5)/${M}.,an=a+float(i)*2.39996;vec2 u=vUv+vec2(cos(an),sin(an))*sqrt(k)*c0*px;
       float c1=coc(textureLod(tz,u,0.).x),g=smoothstep(0.,1.,c1-sqrt(k)*c0+1.);vec3 q=min(textureLod(t,u,0.).rgb,vec3(9.));float b=1.+dot(q,vec3(.08));s+=q*g*b;w+=g*b;}col=s/w;}
     if(ao>0.){float o=mix(1.,texture2D(ta,vUv).x,ao*(1.-smoothstep(25.,60.,z)));col*=mix(vec3(o),vec3(1.),clamp(dot(col,vec3(.33))-1.2,0.,1.));}
