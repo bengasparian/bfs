@@ -40,7 +40,7 @@ and fix every error it finds.
   are about 4.5 seconds between pitches. Award races, player ratings (hitters are adjusted for their ballpark) and the rating charts
   (college football's sat 47 points too high) corrected; `tests/audit.py` recomputes the shown numbers from the games. Articles know
   a finished trade from trade talk.
-- **Fourth round.** Player rankings are plain league places (1, 2, 3), and the NFL order was rebuilt and checked against what teams paid
+- **Fourth round** (published December 23, 2026). Player rankings are plain league places (1, 2, 3), and the NFL order was rebuilt and checked against what teams paid
   players next (`research/players_nfl_pay.py`). Every other formula was tested again. Games: recorded dribbles, dunks, jump shots,
   runs, throws, catches, pitches and swings; players of different speeds; tackles and falls from physics; nobody passes through
   anybody (`web3d/contact.js`, measured with `S.clipping()`); seasons for basketball, football, hockey and soccer (a real five-a-side match); a boxing game with a
