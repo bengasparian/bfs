@@ -1,6 +1,7 @@
 // BFS Boxing: the 3D side. ring.js has the rules, the punches and the computer's brain; this file puts two men, a referee and a crowd round
 // them. Punches are recorded ones (assets3d/moves_boxing.json); the feet stay where they are set down, the glove is taken to the spot the rules
 // say it hits, heads and chests are moved by the momentum of the punch, and a man who is knocked out falls by physics (ragdoll.js).
+import {clock} from './clock.js';
 import {THREE,stage,player,setPose,crowd,seatMat,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,mine,rival} from './core.js';
 import {UPS} from './me.js';
 import {addFight} from './book.js';
@@ -181,11 +182,11 @@ export async function start(el,done,hud,cfg){
   for(const s of SIDE){const o=(cp.x*s.n.x+cp.z*s.n.z)>RP-.35?0:1;s.a=lerp(s.a,o,1-Math.exp(-dt*7));s.ropes.forEach(r=>{r.m.visible=s.a>.10;r.m.material.opacity=s.a;r.m.castShadow=s.a>.5;r.m.material.depthWrite=s.a>.6})}};
  S.focus=()=>cp.distanceTo(ct);
  const ropeStep=dt=>{for(const s of SIDE){let push=0,u=s.u;for(const f of G.F){const k=f.x*s.n.x+f.z*s.n.z;if(k>R.HALF-.12){push=Math.max(push,k-R.HALF+.20);u=f.x*s.t.x+f.z*s.t.z}}s.u=lerp(s.u,u,1-Math.exp(-dt*14));s.v+=((push-s.d)*260-s.v*11)*dt;s.d+=s.v*dt;if(Math.abs(s.d)<.001&&!s.on)continue;s.on=Math.abs(s.d)>.001;s.ropes.forEach((r,i)=>{const P=r.m.geometry.attributes.position,k=[.7,1,1,.75][i];for(let j=0;j<P.count;j++){const x=r.p0[j*3],e=Math.max(0,1-Math.abs(x-s.u*Math.sign(V(1,0,0).applyEuler(r.m.rotation).dot(s.t)))/(RP+.1));P.setZ(j,r.p0[j*3+2]+s.sg*s.d*k*e*e*(3-2*e)*(1-Math.abs(x/RP)**4))}P.needsUpdate=true})}};
- S.onFrame=(dt,t)=>{ax=S.axis();const auto=window.__bfs3dAuto,f=G.F[0];if(!auto)R.guard(f,blockOn);evade();const mvx=blockOn?.35:1,inp=auto?null:{x:(camR.x*ax.x+camF.x*ax.y)*mvx,z:(camR.z*ax.x+camF.z*ax.y)*mvx};
-  for(let l=dt;l>1e-5;l-=1/60)R.step(G,Math.min(l,1/60),inp);const ev=G.ev.splice(0);wire(ev,t);for(const e of ev)said(e);
+ const CK=clock();S.onFrame=(dt,t)=>{ax=S.axis();const auto=window.__bfs3dAuto,f=G.F[0];if(!auto)R.guard(f,blockOn);evade();const mvx=blockOn?.35:1,inp=auto?null:{x:(camR.x*ax.x+camF.x*ax.y)*mvx,z:(camR.z*ax.x+camF.z*ax.y)*mvx};
+  CK.run(dt,h=>R.step(G,h,inp),()=>G.F);const ev=G.ev.splice(0);wire(ev,t);for(const e of ev)said(e);CK.show();
   if(live()){const d=H(G.F[0].x-G.F[1].x,G.F[0].z-G.F[1].z);if(d>1.35)once('m',S.touch?'Thumb moves you. Step in until your jab reaches':'Arrows move you. Step in until your jab reaches, then J');else if(G.F[1].st.l>1)once('b',S.touch?'Hold BLOCK, and push a way to slip':'Hold Space to block. Space and an arrow slips the punch');else if(f.sta<.3)once('s','Out of breath. Step back and let it come back');else if(G.F[0].st.l>4)once('d',S.touch?'Hold BODY and punch to go downstairs':'Hold Shift and punch to go downstairs')}
   body(0,dt);body(1,dt);official(dt);ropeStep(dt);tick();cam(dt);fans.update(t,dt);
-  spray.forEach(s=>{if(s.l>0){s.l-=dt;s.v.y-=9.8*dt;s.v.multiplyScalar(1-1.4*dt);s.m.position.addScaledVector(s.v,dt);s.m.material.opacity=Math.min(.8,s.l*2);if(s.l<=0||s.m.position.y<.005){s.l=0;s.m.visible=false}}})};
+  spray.forEach(s=>{if(s.l>0){s.l-=dt;s.v.y-=9.8*dt;s.v.multiplyScalar(1-1.4*dt);s.m.position.addScaledVector(s.v,dt);s.m.material.opacity=Math.min(.8,s.l*2);if(s.l<=0||s.m.position.y<.005){s.l=0;s.m.visible=false}}});CK.hide()};
  // the gloves go home after everybody is posed; then nobody goes through anybody
  const apart=S.apart;S.apart=dt=>{for(const a of [A[0],A[1]])if(!a.rag)readNow(a);glove(0,dt);glove(1,dt);for(const a of [A[0],A[1]])if(!a.rag&&(a.mv||a.dn))selfContact(a);A[0].hold=G.F[0].act&&!G.F[0].act.hit?(G.F[0].act.p.h):null;A[1].hold=G.F[1].act&&!G.F[1].act.hit?(G.F[1].act.p.h):null;apart(dt)};
  S.state=()=>({phase:ended?'done':G.phase,G});S.men=A;
