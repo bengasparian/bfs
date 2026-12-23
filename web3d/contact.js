@@ -27,6 +27,9 @@ function swing(a,bone,from,to){const b=a.bones[bone],P=a._J.p[bone];_f.subVector
 const ease_=x=>x*x*(3-2*x),k1=V(),k2=V(),k3=V(),k4=V();
 // two-bone arm: the wrist to a point in the world, w of the way there, the elbow out the way it should point
 export function ik(a,sd,to,pole=null,w=1){const J=a._J.p,A=J[sd+'Arm'],E=J[sd+'ForeArm'],W=J[sd+'Hand'],la=A.distanceTo(E),lb=E.distanceTo(W);k1.lerpVectors(W,to,w).sub(A);const d=clamp(k1.length(),Math.abs(la-lb)+.02,la+lb-.004);k1.normalize();const R=a._J.R,o=sd==='Left'?1:-1;k2.copy(R[0]).multiplyScalar(o*(pole?pole[0]:.6)).addScaledVector(R[1],pole?pole[1]:-1).addScaledVector(R[2],pole?pole[2]:-.1);k2.addScaledVector(k1,-k2.dot(k1)).normalize();const ca=(la*la+d*d-lb*lb)/(2*la*d),sa=Math.sqrt(Math.max(0,1-ca*ca));k3.copy(A).addScaledVector(k1,la*ca).addScaledVector(k2,la*sa);k4.copy(A).addScaledVector(k1,d);if(w<1)k3.lerp(E,(1-w)*.5);swing(a,sd+'Arm',E,k3);swing(a,sd+'ForeArm',W,k4)}
+// a hand taken to a point in the world, from where the body is this moment (a hand on a stick, a glove on a chin)
+export function handTo(a,sd,to,pole=null,w=1){a.obj.updateMatrixWorld(true);read(a);ik(a,sd,to,pole,w);const J=a._J.p;h1.subVectors(J[sd+'HandMiddle1'],J[sd+'Hand']).multiplyScalar(-.85).add(to);ik(a,sd,h1,pole,w)}
+const h1=V();
 const e1=V(),e2=V(),e3=V(),e4=V();
 // one arm, kept out of one body (his own or somebody else's): the elbow first, then the forearm and the hand
 function armOut(a,sd,o,own){const J=a._J.p,S=a.body,k=S.k,A=J[sd+'Arm'],E=J[sd+'ForeArm'],W=J[sd+'Hand'],H=J[sd+'HandMiddle1'];let mx=0;

@@ -348,6 +348,10 @@ export async function athlete(kit={}){
   fallDown(o={}){if(ath.rag)return ath.rag;ath.pose={};ath.cur={};ath.tw=0;ath._gw=0;return ragdoll(ath,o)},
   up(){ath.rag=null;ath._was=ath._is=null;ath._from=null},
   rise(fade=.35){if(!ath.rag)return;ath.snap(fade);ath.rag=null;ath._was=ath._is=null},
+  // up off the floor, recorded: over his hands if he went down on his front, sitting up first if he is on his back. The recording is laid
+  // exactly where he lies. o.rate: how quickly, o.cut: seconds of lying there to leave out. Gives back how long it takes; then settle()
+  getUp(o={}){if(!ath.rag)return 0;obj.updateMatrixWorld(true);const H=bones.Hips,hp=H.getWorldPosition(new THREE.Vector3()),nk=bones.Neck.getWorldPosition(new THREE.Vector3()).sub(hp),fr=_v3.set(0,0,1).applyQuaternion(_m1.copy(T0.Spine1).invert()).applyQuaternion(bones.Spine1.getWorldQuaternion(_m2)),n=fr.y>0?'upb':'upf',m=getMove(n);ath.snap(o.fade??.4);const F=ath._from;ath.rag=null;ath._was=ath._is=null;ath._mo=null;model.rotation.x=model.rotation.z=0;if(!m)return 0;
+   const cut=o.cut??.5,at=cut-m.key/m.fps,rate=o.rate||1;obj.position.set(0,0,0);obj.rotation.set(0,0,0);obj.updateMatrixWorld(true);const h=ath.at(n,at,'Hips'),k=ath.at(n,at,'Neck').sub(h),yaw=Math.atan2(nk.x,nk.z)-Math.atan2(k.x,k.z);obj.rotation.y=yaw;h.applyAxisAngle(_up,yaw);obj.position.set(hp.x-h.x,0,hp.z-h.z);ath.move(n,{at,rate,hold:true,cut:true});ath._from=F;return ((m.n-1)/m.fps-cut)/rate},
   update(dt){if(ath.rag)return;ath.lean(dt);mixer.update(dt);
    // poses blend in and out smoothly (about a tenth of a second), so every move reads as motion, not a snap
    const k=1-Math.exp(-dt*(ath.rate||16));ath.drop+=(ath.tdrop-ath.drop)*k;model.position.y=ath.lift-ath.drop;
@@ -511,7 +515,7 @@ export function kit(sport,col,trim,num='',name='',b={}){const dyn=M.dress(b);con
 // how each sport builds a man: muscle, weight round the middle, neck and shoulders, limbs; a little different for everybody
 const SHAPE={basketball:[.55,0,.35,.05],soccer:[.42,0,.25,0],keeper:[.45,0,.3,.1],football:[.80,.10,.95,.35],hockey:[.6,.12,.6,.2],goalie:[.5,.12,.5,.2],baseball:[.62,.14,.6,.25],pitcher:[.5,.12,.5,.2]};
 export function shape(sport,o={}){const s=SHAPE[sport]||[.5,0,.5,0],j=k=>(Math.random()-.5)*k;return {muscle:clamp(s[0]+j(.4),0,1.2),weight:clamp(s[1]+j(.16),0,1.2),neck:clamp(s[2]+j(.3),0,1.3),limb:clamp(s[3]+j(.2),0,1),...o}}
-const MOVES={baseball:['baseball'],pitcher:['baseball'],basketball:['basketball'],football:['football'],football_far:['football'],soccer:['soccer'],keeper:['soccer']};
+const MOVES={baseball:['baseball'],pitcher:['baseball'],basketball:['basketball'],football:['football'],football_far:['football'],soccer:['soccer'],keeper:['soccer'],hockey:['floor'],boxing:['boxing','floor']};
 // a left-handed fielder wears it on his right: the same mitt, reflected, and hung on the other hand
 export function swapMitt(a,left){const p=a.parts.mitt;if(!p||!p.isSkinnedMesh)return;p.userData.g??=p.geometry;if(left&&!p.userData.gm){const g=p.userData.g.clone(),bn=p.skeleton.bones.map(b=>b.name),sw=bn.map(n=>{const k=n.replace(/Left|Right/,x=>x==='Left'?'Right':'Left'),i=bn.indexOf(k);return i<0?bn.indexOf(n):i});const ps=g.attributes.position,nr=g.attributes.normal,si=g.attributes.skinIndex;for(let i=0;i<ps.count;i++){ps.setX(i,-ps.getX(i));if(nr)nr.setX(i,-nr.getX(i));for(let k=0;k<4;k++)si.setComponent(i,k,sw[si.getComponent(i,k)])}
   if(g.index){const x=g.index.array.slice();for(let i=0;i<x.length;i+=3){const t=x[i];x[i]=x[i+1];x[i+1]=t}g.setIndex(new THREE.BufferAttribute(x,1))}p.userData.gm=g}

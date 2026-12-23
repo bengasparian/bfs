@@ -16,9 +16,9 @@ def load(f):
     return C[f]
 # turn: 't' the way he travels from the start to the key frame, 'h0' the way his hips face at the start, 'v' the way his hips travel, 'c' the way his chest faces, 'h' the way his hips face (each averaged over the clip for a loop, at the
 # key frame for a move), 'f:<bone>' the way that bone is moving at the key frame, or 'to:<bone>' from his hips to that bone at the key frame; the number after it is added on (degrees)
-def clip(f,a,b,key=None,turn='c',add=0,loop=None,smooth=.6,ball=None,tk=None,**kw):
+def clip(f,a,b,key=None,turn='c',add=0,loop=None,smooth=.6,ball=None,tk=None,ref=0,**kw):
     J,Q,P=load(f);ix={j['n']:k for k,j in enumerate(J) if j['n'] and not j['n'].endswith('_end')}
-    k=LEG/(P[0,ix['LeftUpLeg'],1]-P[0,ix['LeftToeBase'],1]);P=P*k;Y0=P[0,ix['LeftToeBase'],1]-.028;H=P[:,ix['Hips']]
+    k=LEG/(P[0,ix['LeftUpLeg'],1]-P[0,ix['LeftToeBase'],1]);P=P*k;Y0=P[ref,ix['LeftToeBase'],1]-.028;H=P[:,ix['Hips']]
     D={dst:Q[ix[src]]*Q[ix[src]][0].inv() for dst,src in MAP}
     for dst in REST:
         i=ix[dict(MAP)[dst]];c=[j for j in range(len(J)) if J[j]['p']==i][0];d0=Q[i][0].apply(J[c]['o']);cc,_=R.align_vectors([d0/np.linalg.norm(d0)],[REST[dst]]);D[dst]=D[dst]*cc
@@ -131,7 +131,22 @@ SPORTS=dict(
   fallb=dict(f='90_18',a=18,b=80,key=45,turn='h0'),
   throw1=dict(f='79_91',a=48,b=112,key=84,turn='to:RightHand',tk=90),
   throw2=dict(f='34_02',a=284,b=338,key=317,turn='to:RightHand',tk=322),
-  throw3=dict(f='33_01',a=168,b=205,key=187,turn='to:RightHand',tk=190)))
+  throw3=dict(f='33_01',a=168,b=205,key=187,turn='to:RightHand',tk=190)),
+ boxing=dict(       # orthodox: left hand and left foot lead. Each is turned so that the punch goes straight ahead
+  jab=dict(f='15_13',a=2801,b=2832,key=2813,turn='to:LeftHand',tk=2814),
+  cross=dict(f='13_17',a=64,b=99,key=80,turn='to:RightHand',tk=81),
+  cross2=dict(f='13_17',a=862,b=893,key=875,turn='to:RightHand',tk=875),
+  bodyr=dict(f='14_03',a=1152,b=1182,key=1167,turn='to:RightHand',tk=1167),
+  hook=dict(f='14_01',a=962,b=989,key=974,turn='to:LeftHand',tk=974),
+  hook2=dict(f='15_13',a=2716,b=2748,key=2733,turn='to:LeftHand',tk=2734),
+  upper=dict(f='17_10',a=709,b=742,key=724,turn='to:RightHand',tk=724),
+  upper2=dict(f='14_03',a=817,b=850,key=831,turn='to:RightHand',tk=832),
+  bodyl=dict(f='15_13',a=2179,b=2210,key=2194,turn='to:LeftHand',tk=2195),
+  hookr=dict(f='79_08',a=95,b=122,key=107,turn='to:RightHand',tk=107),
+  duck=dict(f='17_10',a=228,b=258,key=244,turn='c',add=-30)),
+ floor=dict(        # getting up: from his front, from his back
+  upf=dict(f='140_01',a=56,b=205,key=150,ref=205,turn='h'),
+  upb=dict(f='140_08',a=61,b=222,key=190,ref=222,turn='h')))
 if __name__=='__main__':
     for sp,L in SPORTS.items():
         if ONLY and sp not in ONLY: continue
