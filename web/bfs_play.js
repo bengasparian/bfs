@@ -20,7 +20,7 @@ const G={
  gr:{n:'Daily Grid',sp:'all',c:"Fill the 3×3 with players who fit both clues.",w:'New every day',k:'know',max:200,d:'Pick a league: a new 3x3 grid every day of teams, awards, league leads, colleges and draft spots. Rarer right answers score more.'},
  pick:{n:"Pick'em",sp:'all',c:"Pick today's winners and keep your record.",k:'predict',srv:1,d:"Pick today's winners. Your picks are checked when the games finish, and your record is kept."},
 };
-const KINDS=[['arcade','Arcade','One game against the computer, a season with your own club, or somebody real.'],['know','Know your stuff','Built from BFS\'s real, current numbers.'],['predict','Predict','Picks on real games, checked when they finish.']];
+const KINDS=[['arcade','Sports games','One game against the computer, a season with your own club, or somebody real.'],['know','Know your stuff','Built from BFS\'s real, current numbers.'],['predict','Predict','Picks on real games, checked when they finish.']];
 const SPI=s=>`<svg viewBox="0 0 24 24" aria-hidden="true">${B.ICON[s]||B.ICON.all}</svg>`;
 
 // ------------------------------------------------------------------ profile looks. There used to be a shop; what members got there is still

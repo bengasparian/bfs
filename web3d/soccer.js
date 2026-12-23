@@ -116,18 +116,19 @@ export async function start(el,done,hud,cfg){
  const FL=new Map(),flip=P=>{if(FL.has(P))return FL.get(P);const Q={};for(const n in P){const m=n[0]==='h'||n[0]==='e'||n[0]==='g'&&n.length===2?n.slice(0,-1)+(n.endsWith('R')?'L':'R'):n.startsWith('Left')?'Right'+n.slice(4):n.startsWith('Right')?'Left'+n.slice(5):n,v=P[n];Q[m]=Array.isArray(v)?[-v[0],v[1],v[2]]:v}FL.set(P,Q);return Q};
  // ---------------------------------------------------------------- the keepers: set, across the goal in short steps, full stretch, up again
  const SET={Spine:[0,1,.34],Head:[0,1,.06],hR:[-.42,1.0,.38],hL:[.42,1.0,.38],eR:[-1,-.5,-.4],eL:[1,-.5,-.4],upR:[-.25,.2,-1],upL:[.25,.2,-1],gR:.12,gL:.12,RightUpLeg:[-.28,-1,.48],RightLeg:[-.05,-1,-.44],LeftUpLeg:[.28,-1,.48],LeftLeg:[.05,-1,-.44]},HOLD={Spine:[0,1,.10],hR:[-.10,1.10,.29],hL:[.10,1.10,.29],eR:[-1,-.5,-.1],eL:[1,-.5,-.1],upR:[-.8,.1,-.5],upL:[.8,.1,-.5],gR:.15,gL:.15,RightUpLeg:[-.14,-1,.12],RightLeg:[0,-1,-.16],LeftUpLeg:[.14,-1,.12],LeftLeg:[0,-1,-.16]};
+ const LIE=['Left','Right'].flatMap(s=>[[s+'Foot',.07],[s+'ToeBase',.03],[s+'Leg',.055],[s+'UpLeg',.085],[s+'Arm',.06],[s+'ForeArm',.045],[s+'Hand',.03]]).concat([['Head',.09]]);
  GK.forEach((a,t)=>{a.k=8+t;a.rate=13;a.yaw=G.g[t].f;a.bal=0;setPose(a,SET,1,true)});
  const keep=(t,dt)=>{const a=GK[t],g=G.g[t],O=a.obj,B=G.ball,c=Math.cos(g.f),s=Math.sin(g.f),v=H(g.vx,g.vz),far=g.dv>.16;a.look=ball.position;a.balance=false;
   if(far&&!a.dive)a.dive={t:0,x0:g.x,z0:g.z,sd:g.ds*(Math.cos(a.yaw)>0?1:-1),f:a.yaw,y:g.dy,w:g.ds};const d=a.dive;
   if(d){// full stretch: he pushes off the near foot, goes out flat with both hands to the ball, lands on his side, slides, gets up
    d.t+=dt;const ph=g.down>0||G.phase!=='live'&&g.dv<.1?1:0;if(ph&&d.l==null)d.l=0;if(d.l!=null)d.l+=dt;const reach=Math.max(g.dv,d.m||0);d.m=reach;const u=ease(clamp(reach/.75,0,1)),fall=d.l!=null?ease(clamp(d.l/.26,0,1)):0,up=d.l!=null?ease(clamp((d.l-.62)/.62,0,1)):0;
-   const y=clamp(g.dy,.2,2),a0=lerp(1.40,.80,clamp((y-.3)/1.6,0,1)),an=lerp(lerp(a0*u,1.50,fall),0,up),side=d.sd,out=reach*.95,hy=lerp(lerp(.90,Math.max(.26,y-Math.cos(a0)*1.0),u),.21,fall*fall),gx=d.x0+(g.x-d.x0);
+   const y=clamp(g.dy,.2,2),a0=lerp(1.40,.80,clamp((y-.3)/1.6,0,1)),an=lerp(lerp(a0*u,1.56,fall),0,up),side=d.sd,out=reach*.95,hy=lerp(lerp(.90,Math.max(.26,y-Math.cos(a0)*1.0),u),.21,fall*fall),gx=d.x0+(g.x-d.x0);
    a.ground=up>.55;a.rate=20;stop(a,.06);a.play('idle',.06);const px=gx+d.w*out*(1-up*.35),k=.97;if(up<=.55){O.position.set(px-d.w*Math.sin(an)*k,lerp(hy-Math.cos(an)*k,0,up),d.z0+Math.cos(d.f)*.12*u)}else{O.position.set(px-d.w*Math.sin(an)*k,0,d.z0)}O.rotation.set(0,d.f,0);O.rotateZ(-side*an);a.sc=1;
    const near_=side>0?['Left','L']:['Right','R'],top=side>0?['Right','R']:['Left','L'],P={Spine:[side*.05,1,.08+.5*up],hR:[-.11,lerp(lerp(1.35,2.0,u),1.05,up),.30-.10*u+.1*up],hL:[.11,lerp(lerp(1.35,2.0,u),1.05,up),.30-.10*u+.1*up],eR:[-1,-.2,.2],eL:[1,-.2,.2],upR:[-.3,.1,-1],upL:[.3,.1,-1],gR:.12,gL:.12};
-   P[near_[0]+'UpLeg']=[side*.10,-1,.10+.25*(1-u)+.9*Math.sin(up*Math.PI)];P[near_[0]+'Leg']=[0,-1,-.12-.3*(1-u)-1.3*Math.sin(up*Math.PI)];P[top[0]+'UpLeg']=[-side*.12,-.8,.30+.4*u*(1-fall)+.9*Math.sin(up*Math.PI)];P[top[0]+'Leg']=[0,-1,-.5*u-.15-1.1*Math.sin(up*Math.PI)];
+   P['e'+near_[1]]=[side*lerp(1,.2,fall*(1-up)),lerp(-.2,-.5,fall*(1-up)),lerp(.2,1,fall*(1-up))];P[near_[0]+'UpLeg']=[side*(.10-.12*fall*(1-up)),-1,.10+.25*(1-u)+.9*Math.sin(up*Math.PI)];P[near_[0]+'Leg']=[0,-1,-.12-.3*(1-u)-1.3*Math.sin(up*Math.PI)];P[top[0]+'UpLeg']=[-side*.12,-.8,.30+.4*u*(1-fall)+.9*Math.sin(up*Math.PI)];P[top[0]+'Leg']=[0,-1,-.5*u-.15-1.1*Math.sin(up*Math.PI)];
    if(g.hold>0&&fall>.3){P.hR=[-.10,lerp(1.5,1.1,up),.30];P.hL=[.10,lerp(1.5,1.1,up),.30]}setPose(a,P,1);a.tw=1;a.update(dt);
-   // no boot under the grass, however low he goes
-   if(up<=.55){a.obj.updateMatrixWorld(true);let lo=0;for(const n of ['LeftFoot','RightFoot','LeftToeBase','RightToeBase'])if(a.bones[n])lo=Math.min(lo,a.bones[n].getWorldPosition(_a).y-(n.endsWith('Base')?.035:.085));if(lo<0){O.position.y-=lo;a.obj.updateMatrixWorld(true)}}
+   // nothing under the grass, however low he goes; and once he is down, whatever part of him is lowest lies on it
+   if(up<=.55){a.obj.updateMatrixWorld(true);let lo=9;for(const [n,q] of LIE)if(a.bones[n])lo=Math.min(lo,a.bones[n].getWorldPosition(_a).y-q);if(lo<0||fall>0){O.position.y-=lo<0?lo:lo*fall;a.obj.updateMatrixWorld(true)}}
    if(up>=1||d.t>.5&&g.dv<=0&&d.l==null){a.dive=null;a.ground=true;const q=O.position;a.ox=q.x-g.x;a.oz=q.z-g.z;setPose(a,g.hold>0?HOLD:SET,1)}return}
   a.ox=(a.ox||0)*Math.exp(-dt*4);a.oz=(a.oz||0)*Math.exp(-dt*4);a.ground=true;a.yaw+=clamp(wrap(g.f-a.yaw),-9*dt,9*dt);const lt=g.vx*Math.cos(a.yaw)-g.vz*Math.sin(a.yaw),fw=g.vx*Math.sin(a.yaw)+g.vz*Math.cos(a.yaw);let P=SET,y=0;a.rate=14;
   if(g.go>0){// rolled out along the ground, or thrown over the top
@@ -137,7 +138,9 @@ export async function start(el,done,hud,cfg){
   else if(steady(a,'go',v>.45?1:0,dt,.12)&&Math.abs(lt)>Math.abs(fw)){a.gait(lt>0?'shuffle_m':'shuffle',Math.max(v,1.1),{max:1.7,skip:'arms',fade:.12});P={...SET}}
   else{stop(a,.12);if(v>.6)a.stride(v,fw<0);else a.play('idle');const b=Math.sin(S.t*6.5+t*2),q=clamp(1-H(B.x-g.x,B.z-g.z)/22,0,1);P={...SET,RightUpLeg:[-.28,-1,.46-b*.05*q],LeftUpLeg:[.28,-1,.46+b*.05*q]};
    const h=g.see;if(h&&h.t>g.rt*.7&&Math.abs(h.x-g.x)<.72){const w=ease(clamp((h.t-g.rt*.7)/.16,0,1)),lx=(h.x-g.x)*Math.cos(a.yaw),hy=clamp(h.y,.14,2.25);P={...SET,Spine:[lx*.4,1,.34+clamp((1-hy)/.9,0,1)*.7*w],hR:[lerp(-.42,lx-.11,w),lerp(1,hy,w),.42],hL:[lerp(.42,lx+.11,w),lerp(1,hy,w),.42]};if(hy>1.95)y=.24*Math.sin(w*Math.PI*.6);if(hy<.8){const z=w*(1-hy);P.RightUpLeg=[-.32,-1,.5+z];P.LeftUpLeg=[.32,-1,.5+z];P.RightLeg=[-.05,-1,-.44-z*.9];P.LeftLeg=[.05,-1,-.44-z*.9]}a.rate=22}}
-  setPose(a,P||{},P?1:0);O.position.set(g.x+a.ox,y,g.z+a.oz);O.rotation.set(0,a.yaw,0);a.update(dt)};
+  setPose(a,P||{},P?1:0);O.position.set(g.x+a.ox,y,g.z+a.oz);O.rotation.set(0,a.yaw,0);a.update(dt);
+  // the long step of a throw, or a deep crouch, bends both knees: he sinks onto the lower foot rather than hanging above the grass
+  const low=P&&y===0;O.updateMatrixWorld(true);let sk=9;for(const [n,q] of LIE)if(/Foot|Toe/.test(n)&&a.bones[n])sk=Math.min(sk,a.bones[n].getWorldPosition(_a).y-q);sk=clamp(sk,0,.3);a.sink=low?sk:Math.min(sk,Math.max(P?0:sk-.1,(a.sink||0)*Math.exp(-dt*14)));if(a.sink>.004){O.position.y-=a.sink;O.updateMatrixWorld(true)}};
  // ---------------------------------------------------------------- what happened, called, seen and heard
  const told={},once=(k,t)=>{if(told[k])return;told[k]=1;S.tip(t);clearTimeout(once.t);once.t=setTimeout(()=>S.alive&&S.tip(''),5200)},at=k=>_c.set(G.P[k].x,2.1,G.P[k].z);
  const NAME={side:'KICK-IN',corner:'CORNER',free:'FREE KICK',pen:'PENALTY!'};

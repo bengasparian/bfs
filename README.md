@@ -158,19 +158,21 @@ running again for the site to keep updating; rerun it after a season ends if you
 
 ## The games
 The 3D games are plain ES modules in `web3d/`, loaded only when a game opens: `core.js` (the stage, players, animation, sound),
-`venue.js` and `ballpark.js` (places), `modes.js` (careers, upgrades, the daily, weather; kept on the visitor's device), one file
+`venue.js` and `ballpark.js` (places), `modes.js` (levels, results, seasons, upgrades; kept on the visitor's device), one file
 per game, `gridiron.js` (the rules and physics of BFS Football, with no graphics, so `tests/drive_sim.mjs` can play thousands of
 drives) and `ballgame.js` (the same for BFS Baseball, `tests/ball_sim.mjs`). Clubs in BFS Baseball live in `web/bfs_ball.js`
 (you bat in the lineup; every season ends with a draft into your farm system).
-The same split holds elsewhere: `street.js` (One on One rules), `rink.js` and `hockey.js` (three-on-three hockey), `ring.js` and
-`boxing.js` (Title Fight), `season.js` (schedule, table and playoffs for the basketball, football and hockey seasons).
+The same split holds elsewhere: `street.js` (One on One rules), `rink.js` and `hockey.js` (three-on-three hockey), `pitch.js` and
+`soccer.js` (five-a-side soccer), `ring.js` and `boxing.js` (boxing) with `contender.js` (the boxing career), `season.js` (schedule,
+table and playoffs for the basketball, football, hockey and soccer seasons).
 
 **Your player and your club.** My Player (Play tab, `web/bfs_play.js`) is one player for each sport: name, number, colors, face, build
 and gear (`me.js`, made in the 3D locker room, `locker.js`), upgrades bought with training points from playing, and a record of every
 season (`book.js`). Nothing is for sale. In a season he plays for a club with a real roster: `club.js` holds every club's players, wages, the
 draft, free agents, trades, how players grow and slip, and the awards; `office.js` is its front office; `squad.js` turns a roster into the
 men on the floor. Basketball seasons are real three on three (`trio.js` the rules, `halfcourt.js` the picture, `hands.js` the body and
-the ball), hockey three on three, football eleven a side. `tests/club_sim.mjs` runs hundreds of years of it. All of it is kept on the
+the ball), hockey three on three, soccer five a side, football eleven a side. Boxing has a career in place of a season: pick
+each fight, climb the fifteen ranked contenders, win the title and defend it. `tests/club_sim.mjs` runs hundreds of years of it. All of it is kept on the
 visitor's device and, signed in, with the account (the newer save wins).
 
 Physics: `contact.js` gives every player a solid body, so limbs stay out of his own trunk and out of other people, and hands land on
@@ -178,11 +180,17 @@ what they push; `ragdoll.js` makes tackles and falls out of masses, joints and g
 and bounce. Punches in `ring.js` start from the speeds and forces measured on Olympic boxers (Walilko, Viano and Bir, British Journal
 of Sports Medicine, 2005). Recorded movements for each sport are in `assets3d/moves_*.json`, cut from the CMU recordings by
 `research/moves_sports.py`; uniforms and bodies come from `research/athlete_build.py`.
-Only Classic counts for the shared leaderboards, so upgrades never decide them.
 
-What each game looks to: BFS Football to Madden (pick a play, read the defense, throw from the stick), Around the World and One on One
-to 2K (hold to rise, let go in the green, crossover and defend), baseball to The Show (put the bat where the ball will be), the
-penalties to EA FC, the shootout and hockey seasons to NHL, and Title Fight to Fight Night. Teams, names and art are BFS's own. The five difficulty levels change how fast and how
+**What there is to play.** Every sport is one game against the computer, at five levels, and a season with your own club (boxing: a career);
+basketball has a one on one too, and every sport can be played online. Beside them are Flappy Dunk, the quiz games and Pick'em.
+There are no points to earn. A sports game ends in a result and adds to a win-loss record at its level; a win brings a training point,
+and training points only make your own player better in seasons and careers. Upgrades never count in single games or online, where both sides
+are level. The quiz games and Flappy Dunk keep a best score, and the Records page shows the best by any member. Pick'em checks
+your picks when the games finish and keeps your record.
+
+What each game looks to: BFS Football to Madden (pick a play, read the defense, throw from the stick), basketball
+to 2K (hold to rise, let go in the green, crossover and defend), baseball to The Show (put the bat where the ball will be), soccer
+to EA FC, hockey to NHL, and boxing to Fight Night. Teams, names and art are BFS's own. The five difficulty levels change how fast and how
 smart the other side is and how much help the screen gives; every level is open from the start. On phones a thumb stick and buttons
 appear, and the games can be played sideways. `python tests/covers.py` retakes the pictures on the game cards.
 
@@ -190,7 +198,9 @@ appear, and the games can be played sideways. `python tests/covers.py` retakes t
 `web/bfs_online.js` plays the games against other people: a friend, a six-letter code, or Quick Match with anybody. It needs no server of
 its own: a match is a document in Firestore (`matches`), both players get the same seed so they face the same shots or questions, and
 `firestore.rules` says who may write what. There is no chat, only ready-made reactions. Results count toward a separate online
-ranking. Boxing is too quick for a database, so there the two devices are joined directly (`web3d/link.js`, a WebRTC data channel). That
+ranking. In basketball and hockey both
+play the same club and the better result wins; in football each sets the defense the other has to beat; baseball (two innings) and
+soccer (a penalty shootout) are played live against each other. Boxing is too quick for a database, so there the two devices are joined directly (`web3d/link.js`, a WebRTC data channel). That
 shows each player's device the other's internet address, so both are asked first, every time; the addresses pass through the match
 record encrypted and are wiped once the line is open. If either says no, or no line can be made, both fight the same computer opponent
 and the better fight wins. Each device decides whether its own fighter was hit. The rules are tested in Google's own emulator (`tests/rules.py`), and two browsers play each other in `tests/online.py`.
@@ -654,9 +664,9 @@ server code, no card on file.
 - **Sign-up prompt:** after 5 minutes of use without an account, BFS asks the visitor to create one (or sign in); the
   prompt cannot be closed without an account. Search engines, ad crawlers and automated browsers never see it, so
   search listings and ads keep working.
-- Deleting an account removes its profile, username, posts and leaderboard scores too. Tested end to end against a
+- Deleting an account removes its profile, username, posts, best scores and online record too. Tested end to end against a
   stand-in for Firebase (36 checks: sign-up, usernames, pictures, the filter, posting, reports, approvals, the
-  leaderboard, the sign-up prompt and deleting an account).
+  records, the sign-up prompt and deleting an account).
 
 The Firebase web config is not a secret (it is meant to be in web pages); the Firestore rules are what protect the
 data. The free plan allows 50,000 reads and 20,000 writes a day, far more than a personal site needs. People can delete

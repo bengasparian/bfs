@@ -13,7 +13,7 @@ with sync_playwright() as p:
     txt=pg.inner_text("body");ok(len(txt)>500,"home renders")
     pg.screenshot(path="/tmp/bfs_tests/home.png")
     pg.goto(U+"#s/play/games");pg.wait_for_timeout(2500)
-    for g in ["pk","so","ft","hr","fg","fd"]:
+    for g in ["pk","so","ft","dr","bx","fd"]:
         pg.evaluate("document.querySelector('#pgame .bfsx')&&document.querySelector('#pgame .bfsx').click()");pg.wait_for_timeout(400)
         pg.goto(U+"#s/play/games");pg.wait_for_timeout(1500);pg.click(f"[data-play='{g}']")
         try: pg.wait_for_selector(".a3intro",timeout=60000);ok(True,f"{g}: 3D start screen")
@@ -21,9 +21,9 @@ with sync_playwright() as p:
         en=[not pg.locator('.a3lv button').nth(i).is_disabled() for i in range(5)];ok(en==[True]*5,f"{g}: all five levels open")
         pg.screenshot(path=f"/tmp/bfs_tests/site_{g}_intro.png")
         pg.click(".a3go");pg.evaluate("window.__bfs3dAuto=1")
-        if g=="fd": pg.add_script_tag(path="tests/flapbot.js");pg.evaluate("flapbot()")
-        if g in ("pk",):
-            t0=time.time()
+        if g=="fd":
+            t0=time.time();pg.wait_for_function('window.__bfs3dCur&&__bfs3dCur.t>.5',timeout=60000)
+            for _ in range(3): pg.evaluate('__bfs3dCur.act.down()');pg.wait_for_timeout(350)
             while time.time()-t0<300 and not pg.locator(".pgend").count(): pg.wait_for_timeout(1500)
             ok(pg.locator(".pgend").count()>0,f"{g}: plays to the end screen");
             if pg.locator(".pgend").count(): print('   ',pg.inner_text(".pgend")[:160].replace("\n"," | "))
@@ -32,7 +32,7 @@ with sync_playwright() as p:
         pg.evaluate("window.__bfs3dAuto=0")
     # closing a game mid-intro stops its 3D stage
     pg.evaluate("document.querySelector('#pgame .bfsx')&&document.querySelector('#pgame .bfsx').click()");pg.wait_for_timeout(400)
-    pg.goto(U+"#s/play/games");pg.wait_for_timeout(1200);pg.click("[data-play='hr']");pg.wait_for_selector(".a3intro",timeout=60000);pg.click("#pgame .bfsx");pg.wait_for_timeout(600)
+    pg.goto(U+"#s/play/games");pg.wait_for_timeout(1200);pg.click("[data-play='so']");pg.wait_for_selector(".a3intro",timeout=60000);pg.click("#pgame .bfsx");pg.wait_for_timeout(600)
     ok(pg.evaluate("!window.__bfs3dCur"),"closing a game stops its 3D scene")
     # trivia: history questions mixed in, no repeats on the next round
     pg.evaluate("document.querySelector('#pgame .bfsx')&&document.querySelector('#pgame .bfsx').click()");pg.wait_for_timeout(400)

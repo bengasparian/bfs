@@ -12,7 +12,7 @@ export async function start(el,done,hud){
  S.ui.parentNode.insertBefore(cv,S.ui);const c=cv.getContext('2d');
  let W=0,H=0,DPR=1,U=1;const fit=()=>{const r=cv.getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);U=H/VIEW};
  fit();new ResizeObserver(fit).observe(cv);
- const LV=await S.intro({id:'fd',sport:'Arcade',title:'Flappy Dunk',keys:[['Space ↑','flap']],how:['Tap to bounce the ball up, then drop it through each hoop from above.','Clip the rim and it bounces off. Fly past a hoop without scoring, or fall off the bottom, and the run is over.','A clean swish is worth double (triple once you are on fire); three in a row and you are on fire. Faster, narrower and moving hoops at higher levels.']}),D=lvD(LV);
+ const LV=await S.intro({id:'fd',sport:'Basketball',title:'Flappy Dunk',keys:[['Space ↑','flap']],how:['Tap to bounce the ball up, then drop it through each hoop from above.','Clip the rim and it bounces off. Fly past a hoop without scoring, or fall off the bottom, and the run is over.','A clean swish is worth double (triple once you are on fire); three in a row and you are on fire. Faster, narrower and moving hoops at higher levels.']}),D=lvD(LV);
  const RIM=.82-D*.2,SPD0=4.1+D*1.1,GAP=6.4-D*.4;          // rim half-width, scroll speed, distance between hoops (units)
  let x=0,y=5,vy=0,score=0,swishes=0,streak=0,phase='ready',dead=false,spd=SPD0,deadT=0,rot=0,flapT=9;
  const hoops=[],parts=[],pops=[];let nextX=7,lastY=5;

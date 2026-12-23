@@ -43,17 +43,33 @@ and fix every error it finds.
 - **Fourth round.** Player rankings are plain league places (1, 2, 3), and the NFL order was rebuilt and checked against what teams paid
   players next (`research/players_nfl_pay.py`). Every other formula was tested again. Games: recorded dribbles, dunks, jump shots,
   runs, throws, catches, pitches and swings; players of different speeds; tackles and falls from physics; nobody passes through
-  anybody (`web3d/contact.js`, measured with `S.clipping()`); seasons for basketball, football and hockey; Title Fight, a boxing game with a
-  career, a gauntlet and live fights online; colour and light that behave like a camera's (AgX tone mapping, duller turf). The Shop is
+  anybody (`web3d/contact.js`, measured with `S.clipping()`); seasons for basketball, football, hockey and soccer (a real five-a-side match); a boxing game with a
+  career up the rankings and live fights online; every sport online, baseball included; colour and light that behave like a camera's (AgX tone mapping, duller turf). The Shop is
   gone: My Player is one player a sport to dress, train and follow through the years. Seasons have full rosters, wages, a draft, free agents, trades,
   awards and history, basketball seasons are three on three, and the baseball club has you in the lineup, a draft and a farm system.
+  The owner had the small arcade modes and the whole points system taken out: a game is a game against the computer, a season (or the
+  boxing career), or somebody online, with a win-loss record; training points only improve your own player. Best scores exist only for the quiz games and
+  Flappy Dunk (the Records page), and Pick'em keeps your record of right and wrong picks.
 
 ## Left to do
 Nothing open. Found and fixed in the December 22 full check: rain-shortened MLB games were left out and a suspended one counted twice (records were right, ratings
 were not), and the weekly rankings story now turns into one final story when a season ends (`season_over` in `sports/stories_soccer.py`). Offense and defense
 are measured apart from BFS Power and don't add up to it; a version that did was tested and not adopted (`research/off_def_split.py`). The owner published `firestore.rules` on December 22, 2026 (online play answers on the live database); the fourth round changed it again
-(boxing online and its leaderboard, nothing can be bought), so it has to be published once more. After any change
+(boxing and baseball online, no points and nothing to buy, best scores only for five games), so it has to be published once more. After any change
 to that file the owner has to publish it again: Firebase console > Firestore Database > Rules > paste > Publish.
+
+## Next: Blender, in a session on the owner's computer
+The owner wants the graphics, animations, mechanics and interface of the whole site taken further with Blender connected, which needs a session that runs
+on their computer, not in the cloud. What to know before starting:
+- **Models** are in `assets3d/*.glb` (bodies, uniforms, gear, heads). `research/athlete_build.py` makes the bodies and uniforms from MakeHuman; a Blender
+  export can replace a file as long as the skeleton's bone names, the mesh names and the scale (metres, feet at y = 0) stay the same. Keep files
+  small: a phone downloads them.
+- **Movement** is in `assets3d/moves_*.json`, cut from the CMU recordings by `research/moves_sports.py`. New clips made or cleaned in Blender have to be
+  written in that format, one set of bone rotations per frame.
+- **The stage** is `web3d/core.js` (renderer, light, tone mapping, players); places are `venue.js` and `ballpark.js`; bodies stay apart through
+  `contact.js`, falls are `ragdoll.js`, balls are `flight.js`. The rules of each game have no graphics in them, so new art can't break them.
+- **Look at the result** with `tests/game.html?g=<game>`, `tests/seq.py` (contact sheets), `tests/kit.py` and `tests/look.py`; then run the checks below.
+- Only use art that is free to use and give credit on the Sources page. No real teams, logos or likenesses.
 
 ## Checks
 ```
@@ -62,15 +78,15 @@ python3 -m http.server 8790 &            # from the repo root; the tests below u
 mkdir -p /tmp/bfs_tests                  # where screenshots go (tests need Python Playwright with Chromium)
 python3 tests/crawl.py                   # every page at two sizes: script errors, NaN, overflow, empty pages
 python3 tests/mobile.py; python3 tests/site.py
-python3 tests/seq.py derby 12 250        # a contact sheet of a game playing itself (hoops, penalty, fieldgoal, shootout, flappy)
+python3 tests/seq.py baseball 12 250        # a contact sheet of a game playing itself (hoops, soccer, football, hockey, flappy)
 python3 tests/sw.py; python3 tests/wipe.py; python3 tests/lboard.py
 python3 tests/controls.py                # the games' buttons, keys and sideways layout
-python3 tests/modes.py                   # every career, mode and daily to its result screen (slow; name games to split it up)
+python3 tests/modes.py                   # every game, season and career to its result screen (slow; name games to split it up)
 python3 tests/scroll.py                  # swipes and wheels through every page, overlay and panel
 python3 tests/tools.py                   # playoff odds, comparison, filters, injury report, downloads (ESPN stood in for)
 node tests/ball_sim.mjs; node tests/drive_sim.mjs 420; node tests/street_sim.mjs   # the baseball, football and One on One rules, played out by the thousand
 python3 tests/myplayer.py; python3 tests/ballclub.py; python3 tests/office.py; python3 tests/trio.py game   # your player, the clubs, three on three
-for t in ring rink season club trio fall defence; do node tests/${t}_sim.mjs; done    # boxing, hockey, seasons, falls, football defence
+for t in ring rink pitch career season club trio fall defence; do node tests/${t}_sim.mjs; done    # boxing, hockey, soccer, the boxing career, seasons, falls, football defence
 python3 tests/audit.py                   # the site's records, margins, tables and pick record recomputed from the games
 python3 tests/stick.py; python3 tests/bat_aim.py   # the thumb stick, and the bat going where you point
 python3 tests/rules.py; python3 tests/online.py    # the database rules and two members playing each other, in Google's emulator
@@ -90,7 +106,7 @@ changes. ESPN's sites may be blocked where the tests run; they work in the workf
   settings and accounts are the owner's to change.
 - Articles are about real events, in plain human wording, with no forced slang. Every chart keeps its "How to read this chart"
   dropdown.
-- Games kept: BFS Football, BFS Baseball, Around the World, Penalty Shootout, Home Run Derby, Field Goal, Shootout, Flappy Dunk, Title Fight, the trivia and
-  knowledge games, and Pick'em. Players and limbs never pass through each other, and movement follows real physics. All skill, no luck, every difficulty unlocked.
+- Games kept: football, basketball (with the one on one), baseball, hockey, soccer and boxing, each as one game against the computer, a season (a
+  career in boxing) and online; Flappy Dunk; the trivia and knowledge games; and Pick'em. No points, no shop, no arcade modes. Players and limbs never pass through each other, and movement follows real physics. All skill, no luck, every difficulty unlocked.
 - Daily Grid rarity stays BFS's own estimate.
 - Ask the owner before a change when it isn't clear what they want.
