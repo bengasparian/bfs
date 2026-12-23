@@ -44,12 +44,15 @@ and fix every error it finds.
   players next (`research/players_nfl_pay.py`). Every other formula was tested again. Games: recorded dribbles, dunks, jump shots,
   runs, throws, catches, pitches and swings; players of different speeds; tackles and falls from physics; nobody passes through
   anybody (`web3d/contact.js`, measured with `S.clipping()`); seasons for basketball, football and hockey; Title Fight, a boxing game with a
-  career, a gauntlet and live fights online; colour and light that behave like a camera's (AgX tone mapping, duller turf).
+  career, a gauntlet and live fights online; colour and light that behave like a camera's (AgX tone mapping, duller turf). The Shop is
+  gone: My Player is one player a sport to dress, train and follow through the years. Seasons have full rosters, wages, a draft, free agents, trades,
+  awards and history, basketball seasons are three on three, and the baseball club has you in the lineup, a draft and a farm system.
 
 ## Left to do
 Nothing open. Found and fixed in the December 22 full check: rain-shortened MLB games were left out and a suspended one counted twice (records were right, ratings
 were not), and the weekly rankings story now turns into one final story when a season ends (`season_over` in `sports/stories_soccer.py`). Offense and defense
-are measured apart from BFS Power and don't add up to it; a version that did was tested and not adopted (`research/off_def_split.py`). The owner published `firestore.rules` on December 22, 2026 (online play answers on the live database). After any change
+are measured apart from BFS Power and don't add up to it; a version that did was tested and not adopted (`research/off_def_split.py`). The owner published `firestore.rules` on December 22, 2026 (online play answers on the live database); the fourth round changed it again
+(boxing online and its leaderboard, nothing can be bought), so it has to be published once more. After any change
 to that file the owner has to publish it again: Firebase console > Firestore Database > Rules > paste > Publish.
 
 ## Checks
@@ -66,7 +69,8 @@ python3 tests/modes.py                   # every career, mode and daily to its r
 python3 tests/scroll.py                  # swipes and wheels through every page, overlay and panel
 python3 tests/tools.py                   # playoff odds, comparison, filters, injury report, downloads (ESPN stood in for)
 node tests/ball_sim.mjs; node tests/drive_sim.mjs 420; node tests/street_sim.mjs   # the baseball, football and One on One rules, played out by the thousand
-for t in ring rink season fall defence; do node tests/${t}_sim.mjs; done    # boxing, hockey, seasons, falls, football defence
+python3 tests/myplayer.py; python3 tests/ballclub.py; python3 tests/office.py; python3 tests/trio.py game   # your player, the clubs, three on three
+for t in ring rink season club trio fall defence; do node tests/${t}_sim.mjs; done    # boxing, hockey, seasons, falls, football defence
 python3 tests/audit.py                   # the site's records, margins, tables and pick record recomputed from the games
 python3 tests/stick.py; python3 tests/bat_aim.py   # the thumb stick, and the bat going where you point
 python3 tests/rules.py; python3 tests/online.py    # the database rules and two members playing each other, in Google's emulator

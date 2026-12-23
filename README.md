@@ -160,9 +160,18 @@ running again for the site to keep updating; rerun it after a season ends if you
 The 3D games are plain ES modules in `web3d/`, loaded only when a game opens: `core.js` (the stage, players, animation, sound),
 `venue.js` and `ballpark.js` (places), `modes.js` (careers, upgrades, the daily, weather; kept on the visitor's device), one file
 per game, `gridiron.js` (the rules and physics of BFS Football, with no graphics, so `tests/drive_sim.mjs` can play thousands of
-drives) and `ballgame.js` (the same for BFS Baseball, `tests/ball_sim.mjs`). Clubs in BFS Baseball live in `web/bfs_ball.js`.
+drives) and `ballgame.js` (the same for BFS Baseball, `tests/ball_sim.mjs`). Clubs in BFS Baseball live in `web/bfs_ball.js`
+(you bat in the lineup; every season ends with a draft into your farm system).
 The same split holds elsewhere: `street.js` (One on One rules), `rink.js` and `hockey.js` (three-on-three hockey), `ring.js` and
 `boxing.js` (Title Fight), `season.js` (schedule, table and playoffs for the basketball, football and hockey seasons).
+
+**Your player and your club.** My Player (Play tab, `web/bfs_play.js`) is one player for each sport: name, number, colors, face, build
+and gear (`me.js`, made in the 3D locker room, `locker.js`), upgrades bought with training points from playing, and a record of every
+season (`book.js`). Nothing is for sale. In a season he plays for a club with a real roster: `club.js` holds every club's players, wages, the
+draft, free agents, trades, how players grow and slip, and the awards; `office.js` is its front office; `squad.js` turns a roster into the
+men on the floor. Basketball seasons are real three on three (`trio.js` the rules, `halfcourt.js` the picture, `hands.js` the body and
+the ball), hockey three on three, football eleven a side. `tests/club_sim.mjs` runs hundreds of years of it. All of it is kept on the
+visitor's device and, signed in, with the account (the newer save wins).
 
 Physics: `contact.js` gives every player a solid body, so limbs stay out of his own trunk and out of other people, and hands land on
 what they push; `ragdoll.js` makes tackles and falls out of masses, joints and gravity; `flight.js` flies the ball and the puck with drag, spin
