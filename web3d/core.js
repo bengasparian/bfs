@@ -239,7 +239,7 @@ export async function stage(el,opt={}){
  // effects
  const cgeo=new THREE.PlaneGeometry(.06,.1),conf=[],ticks=[],late=[];broadcast(S,late);let tsc=1,slowUntil=0,shk=0;
  // what is drawn, step by step (quality.js); nothing here rebuilds a shader
- let shN=1,frames=0;const QY=quality(S,{pipe,low,fix:window.__bfs3dQ,gl:renderer.getContext(),apply:q=>{pr=Math.max(.4,Math.min(window.devicePixelRatio||1,FULL?1.75:low?1.6:1.5)*q.res);renderer.setPixelRatio(pr);if(lens)lens.on={ao:q.ao,dof:q.dof,bloom:q.bloom};
+ let shN=1,frames=0;const QY=quality(S,{pipe,low,fix:window.__bfs3dQ,gl:renderer.getContext(),apply:q=>{pr=Math.max(.4,Math.min(window.devicePixelRatio||1,FULL?1.75:low?1.6:1.5)*q.res);renderer.setPixelRatio(pr);HALF=q.cpu>0&&!!S.warm;if(lens)lens.on={ao:q.ao,dof:q.dof,bloom:q.bloom};
   shN=q.sh;S._mirOn=FULL&&!!q.mir;scene.traverse(o=>{const k=o.userData.thin;if(k)o.geometry.instanceCount=Math.round(k*q.crowd)});fit()}});S.q=QY;
   if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;CREW.clear();S.clipping=()=>{const o=overlap([...CREW]);if(S.ballIs&&S.ballIs[0].visible)o.ball=ballIn([...CREW],S.ballIs[0].position,S.ballIs[1]);return o};S.hover=()=>[...CREW].filter(a=>a.obj.parent&&a.obj.visible&&!a.rag).map(a=>({y:a.sole(true),mv:a.mv?a.mv.name:'',at:a.obj.position.toArray(),a}));   // how far each man's lower sole is off the ground, for the tests
  S.tick=()=>ticks.forEach(p=>p.tick());S.apart=dt=>{const C=[...CREW],R=C.filter(a=>a.rag&&a.obj.parent);if(R.length){fallStep(R.map(a=>a.rag),dt,C.filter(a=>!a.rag&&a.obj.visible&&a._near));for(const a of R)selfContact(a)}if(!window.__noContact){if(S.warm)warmUp(C,dt);contacts(C,dt);if(S.warm)for(const a of C)if(a._bs){a._of.subVectors(a.obj.position,a._bs).setY(0);if(a._of.lengthSq()>.36)a._of.setLength(.6);a._af.copy(a.obj.position)}}for(const a of R){a.afterContact();if(a.dyn)M.swing(a,dt)}};S.faults=()=>[...CREW].filter(a=>a.rag).map(a=>faults(a.rag));   // one 3D game at a time; the play page stops it through this
@@ -329,7 +329,7 @@ export async function athlete(kit={}){
  const FING=[];for(const sd of ['Left','Right'])for(const f of ['Thumb','Index','Middle','Ring','Pinky'])for(const k of [1,2,3]){const n=sd+'Hand'+f+k,b=bones[n];if(!b)continue;const L=sd==='Left';
   const ax=f==='Thumb'?new THREE.Vector3(.75,L?.35:-.35,L?-.4:.4).normalize():new THREE.Vector3(0,0,L?-1:1);FING.push({b,sd:L?'L':'R',base:L0[n],ax:ax.applyQuaternion(T0[n].clone().invert()),a:f==='Thumb'?[.25,.5,.5][k-1]:[1.25,1.6,1.1][k-1]*(f==='Index'?.93:f==='Pinky'?1.08:1)})}
  const mixer=new THREE.AnimationMixer(model);const acts={};for(const c of g.animations)acts[c.name]=mixer.clipAction(c);let cur=null;
- const ath={_n:0,obj,model,bones,dyn:kit.dyn,live:kit.live,mixer,parts,T0,pose:{},cur:{},w:0,tw:0,drop:0,tdrop:0,gear:[],lift:kit.lift||0,grip:{L:.22,R:.22},_grip:{L:.22,R:.22},
+ const ath={_n:0,_odd:!!(odd++&1),obj,model,bones,dyn:kit.dyn,live:kit.live,mixer,parts,T0,pose:{},cur:{},w:0,tw:0,drop:0,tdrop:0,gear:[],lift:kit.lift||0,grip:{L:.22,R:.22},_grip:{L:.22,R:.22},
   // play a recorded move. o.at: where in it to start (seconds before its key moment: the release, the contact, the strike), o.rate:
   // speed, o.hold: stay on the last frame, o.root: how much of his travel to keep (0..1), o.fade: seconds to blend in
   move(name,o={}){const m=getMove(name);if(!m){ath.mv=null;return false}if(ath.mv&&ath.mv.w>.5&&!o.cut&&!o.snap)ath.snap(o.fade??.15);if(o.snap)o.cut=true;ath.mv={m,name,skip:o.skip==='arms'?ARMS:o.skip||null,t:(o.at??-m.key/m.fps)+m.key/m.fps,rate:o.rate??1,w:ath.mv?ath.mv.w:0,fade:o.fade??.15,hold:o.hold,root:o.root??1,end:(o.end??1e9)+m.key/m.fps,out:false};if(o.cut||ath._from)ath.mv.w=1;return true},
@@ -372,7 +372,9 @@ export async function athlete(kit={}){
   // exactly where he lies. o.rate: how quickly, o.cut: seconds of lying there to leave out. Gives back how long it takes; then settle()
   getUp(o={}){if(!ath.rag)return 0;obj.updateMatrixWorld(true);const H=bones.Hips,hp=H.getWorldPosition(new THREE.Vector3()),nk=bones.Neck.getWorldPosition(new THREE.Vector3()).sub(hp),fr=_v3.set(0,0,1).applyQuaternion(_m1.copy(T0.Spine1).invert()).applyQuaternion(bones.Spine1.getWorldQuaternion(_m2)),n=fr.y>0?'upb':'upf',m=getMove(n);ath.snap(o.fade??.4);const F=ath._from;ath.rag=null;ath._was=ath._is=null;ath._mo=null;model.rotation.x=model.rotation.z=0;if(!m)return 0;
    const cut=o.cut??.5,at=cut-m.key/m.fps,rate=o.rate||1;obj.position.set(0,0,0);obj.rotation.set(0,0,0);obj.updateMatrixWorld(true);const h=ath.at(n,at,'Hips'),k=ath.at(n,at,'Neck').sub(h),yaw=Math.atan2(nk.x,nk.z)-Math.atan2(k.x,k.z);obj.rotation.y=yaw;h.applyAxisAngle(_up,yaw);obj.position.set(hp.x-h.x,0,hp.z-h.z);ath.move(n,{at,rate,hold:true,cut:true});ath._from=F;return ((m.n-1)/m.fps-cut)/rate},
-  update(dt){posing(true);try{ath._step(dt)}finally{posing(false)}},
+  // (when the processor is what is slow, a man who is only a speck moves his limbs on every second frame, in games that put everybody down
+  // afresh each frame: his place on the field is still right on every one)
+  update(dt){if(HALF&&ath.small&&!ath.rag&&ath._n>=3){ath._owed=(ath._owed||0)+dt;if(ath._odd=!ath._odd)return;dt=ath._owed}ath._owed=0;posing(true);try{ath._step(dt)}finally{posing(false)}},
   _step(dt){if(ath.alive&&obj.visible&&!ath.small){ath.alive(dt);ath.warm(dt)}if(ath.rag)return;ath.lean(dt);mixer.update(dt);
    // poses blend in and out smoothly (about a tenth of a second), so every move reads as motion, not a snap
    // (his first three frames go straight there: he is never drawn easing out of the arms-wide stance the model is built in)
@@ -567,7 +569,7 @@ export const clubMan=(s,m,c1,c2,ab='',base={},build)=>player(s,c1,c2,m.no,ab,bui
 // stay on their own sides. Only for games that put their men down afresh every frame (S.warm); a man who has been moved somewhere else starts anew
 const warmUp=(C,dt)=>{const k=Math.exp(-dt*5);for(const a of C){const p=a.obj.position;if(a.rag||a.down||!a.obj.visible){a._bs=null;continue}if(!a._bs){a._bs=p.clone();a._of=new THREE.Vector3();a._af=p.clone();continue}
  const b=p.distanceToSquared(a._bs),f=p.distanceToSquared(a._af);a._bs.copy(p);if(b>.12||f<b)continue;p.addScaledVector(a._of,k)}};
-const CREW=new Set();
+const CREW=new Set();let HALF=false,odd=0;
 // the same man in another shirt: football's two sides change ends without loading anybody again
 export function recolor(a,sport,col,trim,num='',name=''){a.kits??={};const k=a.kits[col+trim+num+name]??=kit(sport,col,trim,num,name,a.build_||{}).mats;for(const p of ['shirt','pants','sock','belt','helmet','glove'])if(a.parts[p]&&k[p]&&!(p==='glove'&&!/hockey|goalie|keeper/.test(sport)))a.parts[p].material=k[p];a.tint&&a.tint()}
 export function player(sport,col,trim,num='',name='',build,body){const b=shape(sport,body),k=kit(sport,col,trim,num,name,b);return athlete({...k,moves:MOVES[sport],build:build||BUILD[sport]||'base',tall:b.tall}).then(a=>{a.build_=b;bodyOf(a,sport,b);a.afterContact=()=>{if(a.gear.length)syncGear(a)};CREW.add(a);return a})}

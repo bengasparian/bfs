@@ -82,6 +82,10 @@ body.bfs2.hdrup .top{top:-56px}body.hdrup .top .in{opacity:0;pointer-events:none
 .panel:hover{border-color:var(--line);box-shadow:var(--e1)}
 a.sg,a.nlead,a.nsec,.plcard,a.schip,a.tmrow,.feat2{position:relative;transition:transform .28s var(--ease),border-color .2s,box-shadow .28s}
 @media(hover:hover){a.sg:hover,a.nlead:hover,a.nsec:hover,.plcard:hover,a.schip:hover,a.tmrow:hover,.feat2:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--tc,var(--sp)) 45%,var(--line2));box-shadow:var(--e2)}
+
+ /* cards lean toward the pointer and catch the light (web/bfs_ui.js sets the angles) */
+ .tilt.tilt{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-3px);transition:transform .12s ease-out,border-color .2s,box-shadow .28s}
+ .lit.tilt::before{background:radial-gradient(320px circle at var(--lx) var(--ly),color-mix(in srgb,#fff 13%,transparent),color-mix(in srgb,var(--tc,var(--sp)) 14%,transparent) 38%,transparent 72%);z-index:2}
  /* a soft light under the pointer (web/bfs_ui.js moves it) */
  .lit{--lx:50%;--ly:0%}.lit::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(260px circle at var(--lx) var(--ly),color-mix(in srgb,var(--tc,var(--sp)) 16%,transparent),transparent 70%)}.lit:hover::before{opacity:1}}
 details.panel>summary,.bexp>summary{list-style:none;display:flex;align-items:center;gap:10px;font-weight:600}
@@ -127,10 +131,20 @@ input[type=checkbox]{accent-color:var(--acc)}
 .bpow tbody tr:nth-child(-n+3) td:first-child,.prt tbody tr:nth-child(-n+3) td:first-child{color:var(--sp)}
 
 /* ------------------------------------------------------------------ news */
-.nlead{border-left:1px solid var(--line);padding:22px;overflow:hidden;background:radial-gradient(520px 260px at 0 0,color-mix(in srgb,var(--tc,var(--sp)) 22%,transparent),transparent 72%),linear-gradient(180deg,var(--hi),transparent 60%),var(--panel)}
-.nlead.solo{grid-template-columns:minmax(0,1fr)}.nlead.solo .nlt{max-width:74ch}
-.nlead::after{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,var(--tc,var(--sp)),transparent)}
-.nlead h2{font:800 clamp(1.7rem,2.8vw,2.45rem)/1.04 var(--cond)!important;letter-spacing:-.005em!important;text-wrap:balance}
+/* the lead story is a broadcast picture, dark in both themes: the ground behind it out of focus, two shafts of floodlight in the team's color, and the sport's own object in front */
+.nlead{isolation:isolate;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:0;border:0;padding:30px 0 28px 30px;min-height:392px;overflow:hidden;color:#f4f7ff;--ink:#f4f7ff;--mute:#b9c5df;border-radius:22px;background:#060a16;
+ box-shadow:0 1px 0 rgba(255,255,255,.14) inset,0 0 0 1px color-mix(in srgb,var(--tc,var(--sp)) 26%,rgba(255,255,255,.08)) inset,0 30px 60px -30px color-mix(in srgb,var(--tc,var(--sp)) 45%,#000),var(--e1)}
+.nlead .nlt{position:relative;z-index:2}
+.nlead>.hob::before{content:"";position:absolute;z-index:-1;inset:-60px -30px -60px -170%;background:linear-gradient(90deg,#060a16 22%,rgba(6,10,22,.72) 48%,rgba(6,10,22,.18) 74%,rgba(6,10,22,.5)),linear-gradient(0deg,#060a16,transparent 34%),var(--hall) 62% 40%/cover no-repeat}
+.nlead>.hob::after{content:"";position:absolute;z-index:-1;inset:-60px -30px -60px -40%;mix-blend-mode:screen;opacity:.85;background:conic-gradient(from 196deg at 88% -6%,transparent 0,color-mix(in srgb,var(--tc,var(--sp)) 62%,transparent) 9deg,transparent 22deg),conic-gradient(from 152deg at 30% -8%,transparent 0,color-mix(in srgb,var(--tc,var(--sp)) 40%,transparent) 8deg,transparent 19deg),radial-gradient(46% 40% at 60% 60%,color-mix(in srgb,var(--tc,var(--sp)) 42%,transparent),transparent 72%)}
+.hob{position:relative;z-index:1;align-self:stretch;min-width:0;display:grid;place-items:center;pointer-events:none}
+.hob img,.hob canvas{grid-area:1/1;transition:opacity .45s}.hob img{width:104%;max-width:none;height:auto;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 34px 30px rgba(0,0,0,.6))}
+.hob canvas{width:104%;height:auto!important;aspect-ratio:1;opacity:0}.hob.live canvas{opacity:1}.hob.live img{opacity:0}
+.nlead .hob{margin:-22px -26px -22px 10px}.nlead .nlp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.nsecs:not(:has(>:nth-child(2))){grid-template-columns:1fr}
+.nlead .nk2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.nlead .nk2 img{width:30px;height:30px;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}.nlead .nk2 b{color:#fff}
+.nlead .nlp{color:#d9e2f6}.nlead .nread{color:#fff;margin-top:6px;padding:10px 16px;border-radius:12px;background:color-mix(in srgb,var(--tc,var(--sp)) 55%,rgba(255,255,255,.10));box-shadow:0 1px 0 rgba(255,255,255,.25) inset}
+.nlead::after{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,var(--tc,var(--sp)),transparent);z-index:3}
+.nlead h2{color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.55);font:800 clamp(1.8rem,3.3vw,2.95rem)/1.0 var(--cond)!important;letter-spacing:-.005em!important;text-wrap:balance}
 .nsec{border-top:1px solid var(--line);overflow:hidden;background:radial-gradient(300px 150px at 100% 0,color-mix(in srgb,var(--tc,var(--sp)) 18%,transparent),transparent 72%),var(--panel)}
 .nsec::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,var(--tc,var(--sp)),transparent 80%)}
 .nk2{font:700 .8rem var(--cond);letter-spacing:.03em;text-transform:none}.nk2 b{color:var(--sp)}
@@ -142,15 +156,21 @@ input[type=checkbox]{accent-color:var(--acc)}
 .bart blockquote.bq{border-left:4px solid var(--tc,var(--sp));border-radius:0 14px 14px 0;font-size:1.12rem}
 .bprog{position:sticky;top:0;left:0;height:3px;margin:0 0 -3px;z-index:4;border-radius:3px;background:linear-gradient(90deg,var(--sp),var(--sp2));transform-origin:0 50%;transform:scaleX(0)}
 
+/* a dark badge on a dark panel keeps a thin light edge */
+:root[data-theme="dark"] :is(.bmini,.ntop,.btm,.sgr,.nvis) img{filter:drop-shadow(0 0 .7px rgba(255,255,255,.75))}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) :is(.bmini,.ntop,.btm,.sgr,.nvis) img{filter:drop-shadow(0 0 .7px rgba(255,255,255,.75))}}
+
 /* ------------------------------------------------------------------ scores */
 .sg{padding:13px 14px}.sgs{font-size:1.55rem;font-variant-numeric:tabular-nums}.sgr .tl{width:30px;height:30px}
 .sgside{text-transform:none;letter-spacing:.01em;font-size:.92rem}
 .sg.bxlive,.schip.live{border-color:color-mix(in srgb,#f43f5e 55%,var(--line));box-shadow:0 0 0 1px color-mix(in srgb,#f43f5e 22%,transparent),var(--e1)}
 .bxdot{animation:livep 1.5s ease-in-out infinite}@keyframes livep{0%,100%{box-shadow:0 0 0 0 rgba(244,63,94,.65)}60%{box-shadow:0 0 0 7px rgba(244,63,94,0)}}
 .schip{border-radius:14px;padding:10px 12px;width:158px}.scs,.nstrm{text-transform:none;letter-spacing:.01em;font-size:.8rem}
+@media(max-width:760px){.nlead{grid-template-columns:1fr;min-height:0;padding:20px 18px 18px;border-radius:18px}.nlead .hob{position:absolute;right:-44px;top:-34px;width:210px;height:210px;margin:0}.nlead .hob img{width:100%}.nlead>.hob::before{inset:34px 44px auto -320px;height:300px;background:linear-gradient(90deg,rgba(6,10,22,.75),rgba(6,10,22,.15)),var(--hall) 60% 30%/cover no-repeat;-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}.nlead>.hob::after{inset:34px 44px auto -120px;height:330px;-webkit-mask-image:linear-gradient(#000 40%,transparent);mask-image:linear-gradient(#000 40%,transparent)}
+ .nlead .nk2{padding-right:120px}.nlead h2{margin-top:64px!important;font-size:1.85rem!important}}
 @media(max-width:760px){.sglist{border-radius:var(--r)}.sg{background:none;box-shadow:none!important;border-radius:0}.sg.bxlive{border-color:var(--line)}}
-/* a score that just changed */
-.bump{animation:bump .9s var(--ease)}@keyframes bump{0%{transform:scale(1)}25%{transform:scale(1.35);color:var(--sp)}100%{transform:scale(1)}}
+/* a score that just changed (web/bfs_ui.js turns the number over) */
+.bump{animation:bump 1.6s var(--ease)}@keyframes bump{0%,60%{color:var(--sp);text-shadow:0 0 18px color-mix(in srgb,var(--sp) 70%,transparent)}}
 
 /* ------------------------------------------------------------------ BFS Play */
 .plgrid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}

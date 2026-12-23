@@ -23,7 +23,7 @@ const s1=V(),s2=V(),s3=V(),near1=V(),near2=V();
 export function nearest(p1,q1,p2,q2){s1.subVectors(q1,p1);s2.subVectors(q2,p2);s3.subVectors(p1,p2);const a=s1.dot(s1),e=s2.dot(s2),f=s2.dot(s3),c=s1.dot(s3),b=s1.dot(s2),dn=a*e-b*b;let s=dn>1e-9?clamp((b*f-c*e)/dn,0,1):0,t=(b*s+f)/e;if(t<0){t=0;s=clamp(-c/a,0,1)}else if(t>1){t=1;s=clamp((b-c)/a,0,1)}near1.copy(p1).addScaledVector(s1,s);near2.copy(p2).addScaledVector(s2,t);return near1.distanceTo(near2)}
 // turn a bone about its joint so that what is at from goes toward to
 function swing(a,bone,from,to){const b=a.bones[bone],P=a._J.p[bone];_f.subVectors(from,P);_t.subVectors(to,P);if(_f.lengthSq()<1e-5||_t.lengthSq()<1e-5)return;_q3.setFromUnitVectors(_f.normalize(),_t.normalize());b.getWorldQuaternion(_q);_q.premultiply(_q3);b.parent.getWorldQuaternion(_q2);b.quaternion.copy(_q2.invert().multiply(_q));b.updateMatrixWorld(true);
- const sd=bone.startsWith('Left')?'Left':'Right';for(const n of /Leg/.test(bone)?['UpLeg','Leg','Foot','ToeBase']:['Arm','ForeArm','Hand','HandMiddle1'])a._J.p[sd+n].setFromMatrixPosition(a.bones[sd+n].matrixWorld);a._hit=true}
+ const sd=bone.startsWith('Left')?'Left':'Right';for(const n of /Leg/.test(bone)?['UpLeg','Leg','Foot','ToeBase']:['Arm','ForeArm','Hand','HandMiddle1'])a._J.p[sd+n].setFromMatrixPosition(a.bones[sd+n].matrixWorld);a._hit=true;a._v=(a._v||0)+1}
 const ease_=x=>x*x*(3-2*x),k1=V(),k2=V(),k3=V(),k4=V();
 // two-bone arm: the wrist to a point in the world, w of the way there, the elbow out the way it should point
 export function ik(a,sd,to,pole=null,w=1){const J=a._J.p,A=J[sd+'Arm'],E=J[sd+'ForeArm'],W=J[sd+'Hand'],la=A.distanceTo(E),lb=E.distanceTo(W);k1.lerpVectors(W,to,w).sub(A);const d=clamp(k1.length(),Math.abs(la-lb)+.02,la+lb-.004);k1.normalize();const R=a._J.R,o=sd==='Left'?1:-1;k2.copy(R[0]).multiplyScalar(o*(pole?pole[0]:.6)).addScaledVector(R[1],pole?pole[1]:-1).addScaledVector(R[2],pole?pole[2]:-.1);k2.addScaledVector(k1,-k2.dot(k1)).normalize();const ca=(la*la+d*d-lb*lb)/(2*la*d),sa=Math.sqrt(Math.max(0,1-ca*ca));k3.copy(A).addScaledVector(k1,la*ca).addScaledVector(k2,la*sa);k4.copy(A).addScaledVector(k1,d);if(w<1)k3.lerp(E,(1-w)*.5);swing(a,sd+'Arm',E,k3);swing(a,sd+'ForeArm',W,k4)}
@@ -69,7 +69,7 @@ const LT=(a)=>a.down?1:0;
    a.hold: 'L','R','LR', a hand that has the ball (others give way to it); a.grab: the man he has hold of (his arms may touch him) */
 export function contacts(list,dt=1/60){const L=list.filter(a=>a.body&&!a.noContact&&a.obj.visible&&a.obj.parent);if(L.length<2){return 0}
  let close=0;const P=[];for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];const x=a.obj.position.x-b.obj.position.x,z=a.obj.position.z-b.obj.position.z;if(x*x+z*z<(a.down||b.down||a.rag||b.rag?5.3:3.2))P.push([a,b])}
- for(const a of L)a._near=false;for(const [a,b] of P)a._near=b._near=true;for(const a of L)if(a._near){a.obj.updateMatrixWorld(true);read(a);a._hit=false;a._up=0}else if(a.hoist){a.hoist=0}
+ for(const a of L){a._near=false;a._v=0}for(const [a,b] of P)a._near=b._near=true;for(const a of L)if(a._near){a.obj.updateMatrixWorld(true);read(a);a._hit=false;a._up=0}else if(a.hoist){a.hoist=0}
  if(!P.length)return 0;let mx=0;
  // chests and hips, twice over so that a pile sorts itself out
  for(let q=0;q<3;q++)for(const [a,b] of P){const A=a._J,B=b._J;for(const [a0,a1,Xa,qa] of [[A.low,A.p.Spine1,A.H,a.body.h],[A.p.Spine1,A.top,A.R,a.body.c]])for(const [b0,b1,Xb,qb] of [[B.low,B.p.Spine1,B.H,b.body.h],[B.p.Spine1,B.top,B.R,b.body.c]]){
@@ -89,14 +89,14 @@ export function contacts(list,dt=1/60){const L=list.filter(a=>a.body&&!a.noConta
    // x is toward HIS left as the man who reaches sees it
    c1.set(dir.z,0,-dir.x).multiplyScalar(-T.x).add(b).addScaledVector(X[1],T.y);c1.addScaledVector(dir,T.back?-.05:.05);outOf(T.on,c1,.034,c2);ik(a,sd,c2,T.pole,ease_(a._rw))}}else if(a._rw)a._rw=0;
  // then arms and legs
- for(let q=0;q<7;q++){let any=0;for(const [a,b] of P)for(const [x,y] of [[a,b],[b,a]]){
+ for(let q=0;q<7;q++){let any=0;for(const p2 of P){const [a,b]=p2;if(p2[2]===a._v&&p2[3]===b._v)continue;/* nothing about these two has changed since they were last found clear */p2[2]=a._v;p2[3]=b._v;for(const [x,y] of [[a,b],[b,a]]){
   for(const sd of ['Left','Right']){if(!(x.hold&&x.hold.includes(sd[0])))any=Math.max(any,armOut(x,sd,y,false));any=Math.max(any,legOut(x,sd,y))}
   if(x===a)for(const m of ['Left','Right'])for(const n of ['Left','Right']){const p=a._J.p,r=b._J.p,ha=a.hold&&a.hold.includes(m[0])?0:b.hold&&b.hold.includes(n[0])?1:.5;
    part(a,m+'ForeArm',p[m+'ForeArm'],p[m+'Hand'],b,n+'ForeArm',r[n+'ForeArm'],r[n+'Hand'],a.body.fa+b.body.fa,ha);
    if(a.body.gl||b.body.gl){const ga=a.body.gl||.045,gb=b.body.gl||.045;part(a,m+'ForeArm',p[m+'Hand'],p[m+'HandMiddle1'],b,n+'ForeArm',r[n+'Hand'],r[n+'HandMiddle1'],ga+gb-.006,ha);part(a,m+'ForeArm',p[m+'Hand'],p[m+'HandMiddle1'],b,n+'ForeArm',r[n+'ForeArm'],r[n+'Hand'],ga+b.body.fa,ha);part(b,n+'ForeArm',r[n+'Hand'],r[n+'HandMiddle1'],a,m+'ForeArm',p[m+'ForeArm'],p[m+'Hand'],gb+a.body.fa,1-ha)}
    part(a,m+'UpLeg',c0(p[m+'UpLeg'],p[m+'Leg'],'Left'),p[m+'Leg'],b,n+'UpLeg',c0(r[n+'UpLeg'],r[n+'Leg'],'Right'),r[n+'Leg'],(a.body.th+b.body.th)*.85,.5);
    part(a,m+'Leg',p[m+'Leg'],p[m+'Foot'],b,n+'Leg',r[n+'Leg'],r[n+'Foot'],a.body.sh+b.body.sh,.5);
-   part(a,m+'ForeArm',p[m+'ForeArm'],p[m+'Hand'],b,n+'UpLeg',c0(r[n+'UpLeg'],r[n+'Leg'],'Right'),r[n+'Leg'],a.body.fa+b.body.th*.9,1);part(b,n+'ForeArm',r[n+'ForeArm'],r[n+'Hand'],a,m+'UpLeg',c0(p[m+'UpLeg'],p[m+'Leg'],'Left'),p[m+'Leg'],b.body.fa+a.body.th*.9,1)}}
+   part(a,m+'ForeArm',p[m+'ForeArm'],p[m+'Hand'],b,n+'UpLeg',c0(r[n+'UpLeg'],r[n+'Leg'],'Right'),r[n+'Leg'],a.body.fa+b.body.th*.9,1);part(b,n+'ForeArm',r[n+'ForeArm'],r[n+'Hand'],a,m+'UpLeg',c0(p[m+'UpLeg'],p[m+'Leg'],'Left'),p[m+'Leg'],b.body.fa+a.body.th*.9,1)}}}
   for(const a of L)if(a._near&&a._hit)for(const sd of ['Left','Right'])armOut(a,sd,a,true);mx=Math.max(mx,any);if(any<.006)break}
  // an arm that is still caught between two bodies: the men give each other that much more room
  for(let q=0;q<2;q++){let any=0;for(const [a,b] of P){if(a.down||b.down||a.rag||b.rag)continue;const g=Math.min(.08,Math.max(armIn(a,b),armIn(b,a)));if(g<.008)continue;any=1;dir.subVectors(a._J.p.Spine1,b._J.p.Spine1).setY(0);if(dir.lengthSq()<1e-6)dir.set(1,0,0);dir.normalize();const wa=a.fix?0:b.fix?1:.5;move(a,dir,g*wa);move(b,dir,-g*(1-wa));a._mv=b._mv=false;a.obj.updateMatrixWorld(true);b.obj.updateMatrixWorld(true);a._hit=b._hit=true}if(!any)break}

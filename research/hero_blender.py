@@ -1,5 +1,5 @@
-# The objects at the top of the site's pages, made from nothing in Blender: a basketball, a football, a baseball, a soccer ball, a puck with a
-# stick, a boxing glove, a football helmet and a trophy. Each one is modelled in fine detail, photographed under stadium lights (a still that
+# The objects at the top of the site's pages, made from nothing in Blender: a basketball, a football, a baseball, a soccer ball, a puck, a
+# boxing glove, a football helmet and a trophy. Each one is modelled in fine detail, photographed under stadium lights (a still that
 # shows at once, and is all a phone, a slow line or somebody who wants no motion ever gets), and baked down to a small model that can turn.
 #   blender --background --factory-startup --python-exit-code 1 --python research/hero_blender.py -- <out folder> <name> [still|model|both]
 # The helmet and the glove start from the players' own models (assets3d/pro_football.glb, pro_boxing.glb).
@@ -68,9 +68,9 @@ def lathe(prof, n, m, name='lathe'):
     return obj(name, V, F, m)
 
 
-def smooth_curve(P, n):   # a rounded line through a list of points
+def smooth_curve(P, n, k=None):   # a rounded line through a list of points
     P = np.array(P, float); t = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; q = np.linspace(0, t[-1], n); o = np.stack([np.interp(q, t, P[:, i]) for i in range(P.shape[1])], 1)
-    for _ in range(int(n / len(P) * 1.2)): o[1:-1] = o[1:-1] * .5 + (o[:-2] + o[2:]) * .25
+    for _ in range(int(n / len(P) * 1.2) if k is None else k): o[1:-1] = o[1:-1] * .5 + (o[:-2] + o[2:]) * .25
     return [tuple(x) for x in o]
 
 
@@ -134,30 +134,20 @@ def puck():
     bpy.ops.object.text_add(location=(0, 0, .3005)); t = bpy.context.object; t.data.body = 'BFS'; t.data.align_x = t.data.align_y = 'CENTER'; t.data.size = .62; t.data.extrude = .004; f = 'C:/Windows/Fonts/ariblk.ttf'
     if os.path.exists(f): t.data.font = bpy.data.fonts.load(f)
     bpy.ops.object.convert(target='MESH'); t.data.materials.append(pr); L.append(t)
-    # the stick: a taped, curved blade standing behind it, and the shaft going up out of the picture
-    tape = mat('tape', (.035, .035, .040), .78, bump=[('noise', 90, .004)]); carbon = mat('carbon', (.020, .021, .026), .22, coat=.8); n, k = 90, 26; V, F = [], []; bx = np.linspace(0, 1, n)
-    for sd in (0, 1):
-        for i, u in enumerate(bx):
-            top = .46 - .10 * u ** 3 - .26 * ss(.86, 1.0, u); bot = -.30 + .22 * ss(.80, 1, u) ** 2
-            for j in range(k): v = j / (k - 1); th = .058 * (1 - abs(2 * v - 1) ** 6) ** .5 * (1 - .4 * u) * (1 + .10 * (abs((u * 21) % 1 - .5) < .43)); V.append((-1.75 + 2.75 * u, 1.38 - .42 * u ** 2 + (th if sd else -th), bot + (top - bot) * v))
-    I = lambda s, i, j: s * n * k + i * k + j
-    for s in (0, 1):
-        for i in range(n - 1):
-            for j in range(k - 1): q = (I(s, i, j), I(s, i + 1, j), I(s, i + 1, j + 1), I(s, i, j + 1)); F.append(q if s == 0 else q[::-1])
-    L.append(obj('blade', V, F, tape)); L.append(tube(smooth_curve([(-1.55, 1.38, .05), (-1.80, 1.38, .30), (-2.25, 1.42, 1.1), (-3.6, 1.6, 3.6)], 60), .10, carbon, 4)); L[-1].data.shade_flat(); return L
+    return L
 
 
 def trophy():
     gold = mat('gold', (.86, .52, .13), .17, 1, bump=[('noise', 3, .006)]); dark = mat('base', (.012, .012, .018), .22, coat=1); pl = mat('plate', (.86, .52, .13), .30, 1)
     cup = [(0, -.42), (.10, -.42), (.13, -.36), (.105, -.28), (.10, -.18), (.16, -.10), (.36, .02), (.56, .22), (.66, .50), (.70, .82), (.745, 1.10), (.79, 1.16), (.80, 1.20), (.765, 1.21), (.72, 1.16), (.675, .84), (.63, .52), (.53, .26), (.33, .07), (0, 0)]
-    L = [lathe(smooth_curve(cup, 260), 200, gold, 'cup'), lathe(smooth_curve([(0, -.40), (.14, -.40), (.18, -.46), (.30, -.52), (.40, -.60), (.42, -.66), (0, -.66)], 120), 160, gold, 'foot')]
+    L = [lathe(smooth_curve(cup, 260, 40), 200, gold, 'cup'), lathe(smooth_curve([(0, -.40), (.14, -.40), (.18, -.46), (.30, -.52), (.40, -.60), (.42, -.66), (0, -.66)], 120), 160, gold, 'foot')]
     for i, (r0, z0, z1) in enumerate([(.56, -.66, -.78), (.52, -.78, -1.10), (.62, -1.10, -1.24)]): L.append(lathe([(0, z0), (r0 - .02, z0), (r0, z0 - .02), (r0, z1 + .02), (r0 - .02, z1), (0, z1)], 160, dark, 'plinth')); L[-1].data.shade_flat() if False else None
-    for s in (1, -1): L.append(tube(smooth_curve([(s * .72, 0, 1.02), (s * .92, 0, 1.12), (s * 1.10, 0, .98), (s * 1.08, 0, .70), (s * .86, 0, .44), (s * .70, 0, .30), (s * .55, 0, .24)], 90), .044 + .016 * np.sin(np.linspace(0, math.pi, 90)), gold, 20))
+    for s in (1, -1): L.append(tube(smooth_curve([(s * .72, 0, 1.02), (s * .92, 0, 1.12), (s * 1.10, 0, .98), (s * 1.08, 0, .70), (s * .86, 0, .44), (s * .70, 0, .30), (s * .55, 0, .24)], 90, 160), .044 + .016 * np.sin(np.linspace(0, math.pi, 90)), gold, 20))
     for i in range(16):   # leaves round the bottom of the bowl
         a = i / 16 * 2 * math.pi; r = [(.155, -.098), (.36, .012), (.545, .19), (.615, .33)]; q = smooth_curve([(x * 1.012 * math.cos(a), x * 1.012 * math.sin(a), z) for x, z in r], 24); L.append(tube(q, .030 * np.sin(np.linspace(.35, math.pi, 24)) + .002, gold, 10))
     bpy.ops.object.text_add(location=(0, -.735, .70), rotation=(math.radians(86), 0, 0)); t = bpy.context.object; t.data.body = 'BFS'; t.data.align_x = t.data.align_y = 'CENTER'; t.data.size = .42; t.data.extrude = .03; t.data.bevel_depth = .006; f = 'C:/Windows/Fonts/ariblk.ttf'
     if os.path.exists(f): t.data.font = bpy.data.fonts.load(f)
-    bpy.ops.object.convert(target='MESH'); p = pts(t); p2 = np.array([(t.matrix_world @ Vector(v))[:] for v in p]); r = .690 + (-(p2[:, 1]) - .735); a = p2[:, 0] / .70; put(t, np.stack([np.sin(a) * r, -np.cos(a) * r, p2[:, 2]], 1)); t.matrix_world = Matrix(); t.data.materials.append(pl); L.append(t); return L
+    bpy.ops.object.convert(target='MESH'); p = pts(t); p2 = np.array([(t.matrix_world @ Vector(v))[:] for v in p]); r = .722 + (-(p2[:, 1]) - .735) + (p2[:, 2] - .70) * .13; a = p2[:, 0] / .70; put(t, np.stack([np.sin(a) * r, -np.cos(a) * r, p2[:, 2]], 1)); t.matrix_world = Matrix(); t.data.materials.append(pl); L.append(t); return L
 
 
 def worn(glb, names, mats, side=None):   # a piece of a player's own uniform, taken off him, smoothed and made life-like
@@ -187,7 +177,7 @@ def helmet():
 
 
 def glove():
-    lea = mat('glove', (.46, .012, .018), .30, bump=[('noise', 60, .010), ('noise', 12, .030)], coat=.6); L = worn(HERE + '/assets3d/pro_boxing.glb', ('glove', 'cuff'), {'glove': lea, 'cuff': mat('cuff', (.72, .70, .67), .5, bump=[('noise', 40, .014)], coat=.2)}, side=1); return L
+    lea = mat('glove', (.50, .010, .016), .27, bump=[('noise', 90, .0022), ('noise', 7, .010)], coat=.7); L = worn(HERE + '/assets3d/pro_boxing.glb', ('glove', 'cuff'), {'glove': lea, 'cuff': mat('cuff', (.72, .70, .67), .5, bump=[('noise', 60, .003)], coat=.2)}, side=1); return L
 
 
 # nearest distance from points to a closed line of points, without scipy (Blender's Python has none)
@@ -197,7 +187,7 @@ def nearest_line(p, c, cut=60000):
     t = KDTree(len(c)); [t.insert(tuple(v), i) for i, v in enumerate(c)]; t.balance(); return np.array([t.find(tuple(v))[2] for v in p])
 sf.nearest_line = nearest_line; sys.modules['scipy_free'] = sf
 
-POSE = {'basketball': (18, -14, 24), 'soccer': (12, 8, 18), 'baseball': (20, -20, 38), 'football': (-26, -26, 28), 'puck': (0, 0, -24), 'trophy': (0, 0, -10), 'helmet': (0, 0, 34), 'glove': (0, -62, 28)}
+POSE = {'basketball': (18, -14, 24), 'soccer': (12, 8, 18), 'baseball': (20, -20, 38), 'football': (52, -24, 16), 'puck': (16, -10, -20), 'trophy': (0, 0, -10), 'helmet': (0, 0, 34), 'glove': (0, -26, 32)}
 L = globals()[NAME](); root = bpy.data.objects.new('root', None); S.collection.objects.link(root)
 for o in L: o.parent = root
 print(NAME, sum(len(o.data.vertices) for o in L), 'points', flush=True)
@@ -226,9 +216,11 @@ if WHAT != 'model':
     for sx in (1, -1):
         for i in range(4):
             for j in range(2): light('AREA', (sx * (3.4 + i * .55), -1.6 + i * .5, 4.6 + j * .6), 60, .34, (1, .96, .90))
-    light('AREA', (-2.5, -6, 3.2), 170, 3.2, (1, .97, .93)); light('AREA', (4.4, 2.6, .6), 420, 1.2, (1, .16, .66), sy=4); light('AREA', (-4.4, 2.8, .4), 330, 1.2, (.08, .72, 1), sy=4); light('AREA', (0, 5, 4), 160, 2, (.8, .9, 1))
+    light('AREA', (-2.8, -6, 3.4), 430, 3.2, (1, .97, .93)); light('AREA', (3.4, -5.5, -.6), 90, 3, (.86, .92, 1)); light('AREA', (4.4, 2.6, .6), 420, 1.2, (1, .16, .66), sy=4); light('AREA', (-4.4, 2.8, .4), 330, 1.2, (.08, .72, 1), sy=4); light('AREA', (0, 5, 4), 160, 2, (.8, .9, 1))
+    if NAME == 'trophy':   # metal shows what is round it: tall soft boxes on both sides
+        light('AREA', (-4.2, -4, 1.4), 330, .9, (1, .95, .86), sy=5); light('AREA', (3.9, -4.6, 1.4), 200, .6, (1, .95, .86), sy=5); light('AREA', (0, -7, 5), 260, 4, (1, .97, .92))
     S.world.use_nodes = True; bg = S.world.node_tree.nodes.get('Background') or S.world.node_tree.nodes.new('ShaderNodeBackground'); bg.inputs[0].default_value = (.020, .026, .052, 1); bg.inputs[1].default_value = 1
-    cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); S.collection.objects.link(cam); S.camera = cam; cam.data.lens = 85; cam.location = (0, -8.6, 1.15 if NAME == 'puck' else .55); at = Vector((0, 0, .15 if NAME in ('trophy', 'puck') else 0)); cam.location.z = 3.0 if NAME == 'puck' else cam.location.z
+    cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); S.collection.objects.link(cam); S.camera = cam; cam.data.lens = {'football': 101, 'trophy': 92, 'glove': 112}.get(NAME, 128); cam.location = (0, -8.6, 1.15 if NAME == 'puck' else .55); at = Vector((0, 0, {'trophy': .02, 'puck': .05}.get(NAME, 0))); cam.location.z = 3.0 if NAME == 'puck' else cam.location.z
     cam.rotation_euler = (at - cam.location).to_track_quat('-Z', 'Y').to_euler(); cam.data.dof.use_dof = True; cam.data.dof.focus_distance = (at - cam.location).length - .8; cam.data.dof.aperture_fstop = 1.6
     S.render.resolution_x = 1120; S.render.resolution_y = 1120; S.render.film_transparent = True; S.cycles.samples = 200; S.cycles.use_denoising = True; S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - Punchy'; S.view_settings.exposure = .35
     S.render.image_settings.file_format = 'PNG'; S.render.image_settings.color_mode = 'RGBA'; S.render.filepath = os.path.join(OUT, NAME + '.png'); bpy.ops.render.render(write_still=True); root.rotation_euler = (0, 0, 0)
@@ -259,6 +251,10 @@ if WHAT != 'still':
             low.data.uv_layers.new(name='u'); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.006); bpy.ops.object.mode_set(mode='OBJECT')
         low.name = NAME; low.data.materials.clear(); M = bpy.data.materials.new('baked'); M.use_nodes = True; low.data.materials.append(M); N = M.node_tree.nodes; K = M.node_tree.links; b = next(n for n in N if n.type == 'BSDF_PRINCIPLED'); W = 1024; im = {}
         for k, sp in (('col', 'sRGB'), ('nor', 'Non-Color'), ('rgh', 'Non-Color')): im[k] = N.new('ShaderNodeTexImage'); im[k].image = bpy.data.images.new(NAME + '_' + k, W, W if NAME in ('puck', 'helmet', 'glove') else W // 2); im[k].image.colorspace_settings.name = sp
+        if len(L) > 12:   # (hundreds of stitches bake as one thing, not one after the other)
+            for o in bpy.context.selected_objects: o.select_set(False)
+            for o in L[1:]: o.select_set(True)
+            bpy.context.view_layer.objects.active = L[1]; bpy.ops.object.join(); L = [L[0], bpy.context.object]
         S.render.bake.use_selected_to_active = True; S.render.bake.cage_extrusion = .10; S.render.bake.max_ray_distance = .22; S.render.bake.margin = 8; S.render.bake.use_pass_direct = S.render.bake.use_pass_indirect = False
         met = {}   # (a metal has no plain colour of its own to bake)
         for m in bpy.data.materials:
