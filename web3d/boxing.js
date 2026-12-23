@@ -3,6 +3,7 @@
 // say it hits, heads and chests are moved by the momentum of the punch, and a man who is knocked out falls by physics (ragdoll.js).
 import {THREE,stage,player,setPose,crowd,seatMat,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,mine,rival} from './core.js';
 import {UPS} from './me.js';
+import {addFight} from './book.js';
 import {choose,goalBar} from './modes.js';
 import * as R from './ring.js';
 import {handTo,footTo,readNow,selfContact} from './contact.js';
@@ -173,7 +174,7 @@ export async function start(el,done,hud,cfg){
   else if(k==='over')finish()};
  // online the result is the same number on both devices: 100 and up for the winner
  const netScore=()=>{const o=G.over,a=G.F[0].st.d,b=G.F[1].st.d;if(!o||o.w===-2)return clamp(Math.round(50+45*(a-b)/Math.max(1,a+b)),0,99);return o.w===0?100+Math.min(60,points()*.6|0):o.w<0?100:Math.min(99,points())};
- const finish=()=>{if(ended&&!GA)return;ndl.hide();const o=G.over,w=o.w===0,ko=/KO/.test(o.how);SND.bell&&SND.bell(3);if(w){SND.cheer(1.6);fans.cheer(1.5)}
+ const finish=()=>{if(ended&&!GA)return;ndl.hide();const o=G.over,w=o.w===0,ko=/KO/.test(o.how);SND.bell&&SND.bell(3);if(w){SND.cheer(1.6);fans.cheer(1.5)}if(o.w!==-2&&!window.__bfs3dAuto)addFight(w?'w':o.w<0?'d':'l',ko);
   if(GA){if(w){wins++;carry=G.F[0];S.call(o.how.toUpperCase(),'gold',`${wins} beaten`);setTimeout(next,3200);return}}
   ended=true;S.stick(false);S.ui.classList.add('bxend');S.call(o.w===-2?'THE LINE WENT DEAD':o.w<0?'A DRAW':w&&o.why&&!ko?'THEY LEFT':w?(ko?o.how==='KO'?'KNOCKOUT':'STOPPED':'YOU WIN'):ko?(o.how==='KO'?'COUNTED OUT':'STOPPED'):`${foe.n.toUpperCase()} WINS`,w?'gold':'bad',ko?`Round ${o.rn}, ${clock(o.t)}`:o.cards?`${o.how} ${o.cards.map(c=>c.join('-')).join(', ')}`:o.why);
   const a=G.F[0].st,b=G.F[1].st,line=GA?`${wins} beaten in a row. ${foe.n} stopped the run.`:`${o.w===-2?'Cut short against':o.w<0?'Drew with':w?'Beat':'Lost to'} ${foe.n}${o.w===-2?', scored on what landed':ko?` by ${o.how} in round ${o.rn}`:o.cards?`, ${o.how.toLowerCase()} (${o.cards.map(c=>c.join('-')).join(', ')})`:', who left the ring'}. You landed ${a.l} of ${a.t}, he landed ${b.l} of ${b.t}. Hardest punch: ${a.s} mph.`;
