@@ -10,6 +10,15 @@
    "spec": 1,
    "h": "Mason Rudolph Could Miss the Rest of the Season"
   },
+  "00-0034844": {
+   "n": 4,
+   "d": "2026-12-23T21:17:50+00:00",
+   "s": "Pro Football Talk",
+   "hi": null,
+   "k": "ir",
+   "spec": 0,
+   "h": "Saquon Barkley headed to IR; Jalen Carter questionable for Thursday"
+  },
   "00-0038041": {
    "n": 99,
    "d": "2026-12-23T17:54:33+00:00",
@@ -65,7 +74,14 @@
    "h": ""
   }
  },
- "gs": {},
+ "gs": {
+  "00-0034844": {
+   "s": "Out",
+   "d": "2026-12-23T21:17:50+00:00",
+   "src": "Pro Football Talk",
+   "wk": 16
+  }
+ },
  "qs": {
   "ARI": {
    "pid": "00-0041561",
