@@ -11,8 +11,10 @@ export const OPP=[
  {n:'Marlo',d:'Quick hands and a quick first step.',num:3,sk:.5,top:4.8,rt:.255,shot:.58},
  {n:'Juno',d:'Reads the first move. Give a second one.',num:21,sk:.7,top:4.95,rt:.215,shot:.7},
  {n:'The Champ',d:'No weakness. Make him lean.',num:1,sk:.95,top:5.15,rt:.18,shot:.9}];
+// a club's man in the season: r is how good the club is (0 to 1); q leans him to defence (below 0) or to scoring
+export const clubMan=(r,q=0)=>({sk:cl(.08+.84*r,0,1),top:4.2+.92*r,rt:cl(.335-.15*r+q*.02,.17,.36),shot:cl(.2+.66*r+q*.12,.1,.95)});
 const body=(x,z)=>({x,z,vx:0,vz:0,stun:0,air:-1,jx:0,jz:0,busy:0,kind:'',dir:0});
-export function match(o={}){const G={opp:o.opp||OPP[0],up:o.up||(()=>0),rnd:o.rnd||Math.random,to:o.to||7,s:[0,0],turn:0,over:false,ev:[]};G.lv=o.D||0;G.sk=cl(G.opp.sk+G.lv*.22,0,1.1);check(G);return G}
+export function match(o={}){const G={opp:o.opp||OPP[0],up:o.up||(()=>0),rnd:o.rnd||Math.random,to:o.to||7,by:o.by||1,cap:o.cap||99,s:[0,0],turn:0,over:false,ev:[]};G.lv=o.D||0;G.sk=cl(G.opp.sk+G.lv*.22,0,1.1);check(G);return G}
 // a new possession: checked at the top, defender in front
 export function check(G){G.A=body(0,8.6);G.B=body(0,7.1);G.clock=CLOCK;G.t=0;G.shot=null;G.hist=[];G.hand=1;G.cd=0;G.rc=0;G.live=false;G.res=null;G.ai={t:.5+G.rnd()*.3,load:0,side:G.rnd()<.5?-1:1,n:0,mode:'probe',seen:0};G.fakes=G.fakes||0;G.sp=0}
 const go=(p,ax,az,top,acc,dt)=>{const l=hyp(ax,az),k=l>1?1/l:1,wx=ax*k*top,wz=az*k*top,dx=wx-p.vx,dz=wz-p.vz,d=hyp(dx,dz),m=acc*dt;if(d<=m){p.vx=wx;p.vz=wz}else{p.vx+=dx/d*m;p.vz+=dz/d*m}};
@@ -43,7 +45,7 @@ export function release(G,v){const s=G.shot;if(!s||s.done)return null;const p=G.
  const blk=c>.7&&dd<.95&&handUp(q)&&q.air<.45;s.block=blk;s.made=!blk&&(s.kind==='dunk'||Math.abs(e)<=w);G.ev.push('let');
  return {tier:blk?'bad':s.kind==='dunk'?'perfect':Math.abs(e)<=w*.4?'perfect':Math.abs(e)<=w?'good':Math.abs(e)<=w+.06?'ok':'bad',e,c,w}}
 export function settle(G){const s=G.shot;if(!s)return;if(s.made)G.s[G.turn]+=s.two?2:1;end(G,s.made?'made':s.block?'block':'miss')}
-const end=(G,why)=>{G.res=why;G.ev.push(why);if(Math.max(...G.s)>=G.to)G.over=true;G.fakes=Math.max(0,(G.fakes||0)-1)};
+const end=(G,why)=>{G.res=why;G.ev.push(why);{const m=Math.max(...G.s);if(m>=G.to&&(m-Math.min(...G.s)>=G.by||m>=G.cap))G.over=true}G.fakes=Math.max(0,(G.fakes||0)-1)};
 export function next(G){G.turn^=1;check(G)}
 export function jump(p){if(p.air>=0||p.stun>0)return false;p.air=0;return true}
 export function reach(G){const p=G.B,q=G.A;if(p.stun>0||p.air>=0||G.rc>0||G.shot||G.turn!==1)return false;G.rc=.5;const near=hyp(p.x-q.x,p.z-q.z)<1.45,open=G.ai.load>0&&!G.ai.feint||q.kind==='cross'&&q.busy>.12;if(near&&open){G.stolen=(G.stolen||0)+1;end(G,'steal');return true}p.stun=.5;G.ev.push('reach');return false}

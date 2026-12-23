@@ -518,4 +518,6 @@ export function swapMitt(a,left){const p=a.parts.mitt;if(!p||!p.isSkinnedMesh)re
  p.geometry=left?p.userData.gm:p.userData.g;for(const n in a.bones)if(/^(Left|Right)Hand(Thumb|Index|Middle|Ring|Pinky)1$/.test(n))a.bones[n].scale.setScalar(n.startsWith(left?'Right':'Left')?.01:1)}
 // everybody on the stage: core keeps them apart after each frame has been posed
 const CREW=new Set();
-export function player(sport,col,trim,num='',name='',build,body){const b=shape(sport,body),k=kit(sport,col,trim,num,name,b);return athlete({...k,moves:MOVES[sport],build:build||BUILD[sport]||'base',tall:b.tall}).then(a=>{bodyOf(a,sport,b);a.afterContact=()=>{if(a.gear.length)syncGear(a)};CREW.add(a);return a})}
+// the same man in another shirt: football's two sides change ends without loading anybody again
+export function recolor(a,sport,col,trim,num='',name=''){a.kits??={};const k=a.kits[col+trim+num+name]??=kit(sport,col,trim,num,name,a.build_||{}).mats;for(const p of ['shirt','pants','sock','belt','helmet','glove'])if(a.parts[p]&&k[p]&&!(p==='glove'&&!/hockey|goalie|keeper/.test(sport)))a.parts[p].material=k[p]}
+export function player(sport,col,trim,num='',name='',build,body){const b=shape(sport,body),k=kit(sport,col,trim,num,name,b);return athlete({...k,moves:MOVES[sport],build:build||BUILD[sport]||'base',tall:b.tall}).then(a=>{a.build_=b;bodyOf(a,sport,b);a.afterContact=()=>{if(a.gear.length)syncGear(a)};CREW.add(a);return a})}

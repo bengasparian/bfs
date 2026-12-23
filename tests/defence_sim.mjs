@@ -1,0 +1,10 @@
+// The other side of a football season: how much their offence scores when you only call the coverage and let your man play himself, and when
+// you run him yourself (a simple bot chases the ball and dives). node tests/defence_sim.mjs [drives]
+import * as G from '../web3d/gridiron.js';
+const N=+process.argv[2]||140,rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296},hyp=Math.hypot;let bad=0,last=-1;
+for(const D of process.env.D?[+process.env.D]:[0,.25,.5,.75,1]){const O=G.foe(D),out=[];for(const user of [0,1]){let pts=0,plays=0,td=0,hits=0,lun=0;for(let i=0;i<N;i++){const r=rng(i*977+D*1e4+user*7),d=G.drive({yl:30});while(!d.over&&d.n<40){if(d.down===4){const f=G.fourth(d);if(f==='fg'){if(r()<G.fgRate(G.FG(d.yl)))pts+=3;break}if(f==='punt')break}
+   const P=G.newPlay({yl:d.yl,bx:d.bx,play:G.callOffence(r,d),flip:r()<.5,def:G.callDefence(r,{D:O.D,down:d.down,dist:d.dist,yl:d.yl}),D:O.D,rnd:r});P.me='M';G.snap(P);const m={};
+   for(let k=0;k<60*14&&!P.res;k++){const q=G.bot(P,m,1/60,{react:O.react,noise:O.noise,rnd:r});if(q.throw)G.throwTo(P,q.throw[0],q.throw[1]);if(q.away)G.throwAway(P);let di={x:0,y:0};if(user){const a=P[P.me],c=P.carrier,t=P.air?{x:P.air.x,y:P.air.y,vx:0,vy:0}:c&&(c!==P.QB||P.scr)?c:null;if(k%8===0&&t){const n=P.P.filter(p=>p.s==='D'&&!p.stun&&!(p.by&&P.t<p.free)).sort((p,q)=>hyp(p.x-t.x,p.y-t.y)-hyp(q.x-t.x,q.y-t.y))[0];if(n)P.me=n.k}if(t&&P.t>.35){const z=hyp(t.x-a.x,t.y-a.y);di={x:t.x+t.vx*.3-a.x,y:t.y+t.vy*.3-a.y,hit:!P.air&&z<1.9&&z>1};if(di.hit)lun++}}
+    G.step(P,1/60,q,di)}if(!P.res){bad++;console.log('never ended');break}if(user&&P.res.by===P.me)hits++;plays++;G.after(d,P)}if(d.over==='td'){pts+=7;td++}}out.push(pts/N,td/N,plays/N,hits/N)}
+ console.log(`level ${D*4+1}: they score ${out[0].toFixed(2)} a drive on their own (TD ${(out[1]*100).toFixed(0)}%, ${out[2].toFixed(1)} plays), ${out[4].toFixed(2)} when you chase the ball yourself (${out[7].toFixed(1)} tackles a drive)`);if(out[0]<last-.6||out[4]>out[0]+.2){bad++;console.log('BAD  easier than the level before')}last=out[0]}
+process.exit(bad?1:0);

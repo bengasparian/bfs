@@ -100,14 +100,16 @@ function end(P,k,x={}){if(P.res)return;P.phase='dead';P.res={k,y:P.carrier?P.car
 const down_=(P,by,o={})=>{const c=P.carrier,s=c===P.QB&&c.y<P.yl&&!P.play.run;const y=clamp(c.y+(o.dive?0:s?0:.55),-5,110);if(y>=100)return end(P,'td');if(y<=0)return end(P,'safety',{by});end(P,s?'sack':'tackle',{y,by:by&&by.k})};
 /* inp: {x,y} the way the ball carrier (or the quarterback) is steered, -1..1, null for none; juke, dive: true on the step it is pressed */
 export const moveOf=i=>{const x=Math.abs(i.x||0),y=i.y||0;return x>.42&&x>y*.75?'juke':y>.25?'stiff':'spin'};
-export function step(P,dt,inp={}){if(P.phase==='pre'||P.phase==='dead')return;P.t+=dt;const t=P.t,pl=P.play,B=P.ball,q=P.QB;
+// di: a defender you control yourself (P.me says which one): {x,y} where he runs, hit = he throws himself at the man, or fights off a block
+export function step(P,dt,inp={},di=null){if(P.phase==='pre'||P.phase==='dead')return;P.t+=dt;const t=P.t,pl=P.play,B=P.ball,q=P.QB;
  // ---- the ball carrier
  if(pl.run&&!P.handed&&t>=pl.run){P.handed=1;P.carrier=P.B;B.by='B';P.ev.push('handoff');P.runT=t}
  const c=P.carrier;P.jt=Math.max(0,(P.jt||0)-dt);P.jcd=Math.max(0,(P.jcd||0)-dt);
  if(c&&inp.juke&&P.jcd<=0&&(c!==q||q.y>P.yl-9)){const s=Math.sign(inp.x||(P.lastS=-(P.lastS||-1)));
   // which move: a cut to the side you are pushing, a stiff arm when you run straight at him (it doesn't work on a lineman or from
   // behind), a spin when you pull back or let go (slower, but it leaves him further behind)
-  let k=P.mv=inp.mv||moveOf(inp);P.mvs=s;if(k==='stiff'&&P.P.some(d=>d.s==='D'&&d.pos!=='DL'&&d.y>c.y+.8&&dist(d,c)<3.2&&Math.abs(d.x-c.x)<1))k='hurdle';   // a man low and straight in front of him: over the topP.jcd=2.1-P.up.legs*.2+(k==='stiff'||k==='hurdle'?.3:0);P.jt=(k==='juke'?.34:k==='stiff'||k==='hurdle'?.44:.40)+P.up.legs*.02;
+  let k=P.mv=inp.mv||moveOf(inp);P.mvs=s;if(k==='stiff'&&P.P.some(d=>d.s==='D'&&d.pos!=='DL'&&d.y>c.y+.8&&dist(d,c)<3.2&&Math.abs(d.x-c.x)<1))k='hurdle';   // a man low and straight in front of him: over the top
+  P.jcd=2.1-P.up.legs*.2+(k==='stiff'||k==='hurdle'?.3:0);P.jt=(k==='juke'?.34:k==='stiff'||k==='hurdle'?.44:.40)+P.up.legs*.02;
   if(k==='juke')c.vx+=s*6.2;else if(k==='spin'){c.vx=c.vx*.72+s*2.4;c.vy*=.72}P.ev.push(k)}
  if(c&&inp.dive&&(c!==q||c.y>P.yl)&&!P.dv&&(!pl.run||P.handed)){P.dv=.32;P.ev.push('dive')}
  const user=!!(inp.x||inp.y);
@@ -134,6 +136,10 @@ export function step(P,dt,inp={}){if(P.phase==='pre'||P.phase==='dead')return;P.
  // ---- the defence
  const cr=P.carrier&&(P.carrier!==q||P.scr)?P.carrier:null;
  for(const d of P.P){if(d.s!=='D')continue;if(d.stun>0){d.stun-=dt;d.vx*=1-3*dt;d.vy*=1-3*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;continue}
+  if(di&&P.me===d.k){d.lc=Math.max(0,(d.lc||0)-dt);
+   if(d.lng>0){d.lng-=dt;d.x+=d.vx*dt;d.y+=d.vy*dt;if(d.lng<=0){d.lng=0;d.stun=.85;d.vx*=.3;d.vy*=.3}continue}
+   const bl=d.by&&t<d.free&&!(P.air&&d.pos!=='DL');if(di.hit&&d.lc<=0){if(bl){d.free-=.32;d.lc=.28;P.ev.push('shed')}else{const u=P.carrier||q,z=dist(u,d)||1,on=z<3.2,ux=on?(u.x+u.vx*.18-d.x)/z:d.fx,uy=on?(u.y+u.vy*.18-d.y)/z:d.fy,l=hyp(ux,uy)||1,v=Math.max(7.2,hyp(d.vx,d.vy)*1.05);d.lng=.30;d.lc=1.2;d.vx=ux/l*v;d.vy=uy/l*v;P.ev.push('lunge');continue}}
+   if(!bl&&hyp(di.x,di.y)>.15){if(d.by){d.by.blk=null;d.by=null}const s=hyp(di.x,di.y);go(d,d.x+di.x/s*6,d.y+di.y/s*6,d.spd*1.02*Math.min(1,s),dt,21);d.x=clamp(d.x,-SIDE,SIDE);d.y=clamp(d.y,-9,109);continue}}
   if(d.by&&(t<d.free)&&!(P.air&&d.pos!=='DL'))continue;if(d.by){d.by.blk=null;d.by=null}
   const read=pl.run?(P.handed?.0:9)+P.react*1.1+(d.job==='zone'&&d.deep?.35:0)+(pl.k==='draw'&&d.job!=='rush'?.25:0):P.react;
   if(cr&&t>(P.runT||P.catchT||P.scrT||(P.scrT=t))+read-(pl.run?0:0)&&(!pl.run||P.handed)){pursue(d,cr,P,dt);continue}
@@ -155,7 +161,7 @@ export function step(P,dt,inp={}){if(P.phase==='pre'||P.phase==='dead')return;P.
  // ---- tackles
  if(P.carrier&&!P.dv){const cc=P.carrier;if(!(cc===q&&pl.run))for(const d of P.P){if(d.s!=='D'||d.stun>0||held(d,t)){d.on=0;continue}const z=dist(d,cc),pk=cc===q&&!P.scr;
    d.on=!pk&&z<1.75?(d.on||0)+dt:Math.max(0,(d.on||0)-dt*2);                       // on his heels long enough, he dives and gets an ankle
-   if(z<(pk?.85:1)||d.on>P.leg_){d.on=0;
+   if(z<(d.lng>0?1.45:pk?.85:1)||d.on>P.leg_){d.on=0;
    if(P.jt>0&&!d.beat&&!(P.mv==='stiff'&&(d.pos==='DL'||d.y<cc.y-.35))){d.stun=lerp(.85,.5,Math.min(1,P.D))*(P.mv==='spin'?1.25:P.mv==='stiff'?.85:1);d.beat=1;P.broke=(P.broke||0)+1;P.ev.push('broke');cc.vx*=.93;cc.vy*=.93;continue}
    return down_(P,d)}}}
  // ---- the ball
@@ -188,6 +194,13 @@ function pursue(d,c,P,dt){const rx=c.x-d.x,ry=c.y-d.y,z=hyp(rx,ry),v2=d.spd*d.sp
 export const FG=yl=>Math.round(100-yl+17);
 export function drive(o={}){return {yl:o.yl??25,down:1,dist:Math.min(10,100-(o.yl??25)),bx:o.bx??0,clock:o.clock??null,n:0,over:null,pts:0}}
 // take the result of a play into the drive. Gives back a short line for the banner
+// where the other side takes over: after a score, a punt, a missed kick, an interception or a stop on fourth down
+export function handover(d,P){const k=d.over;if(k==='td'||k==='fg')return 30;if(k==='punt'){const y=100-(d.yl+44);return y<=0?20:Math.max(y,4)}if(k==='miss')return Math.max(20,100-(d.yl-7));if(k==='int'){const y=100-(P&&P.res&&P.res.y!=null?P.res.y:d.yl);return y<=1?20:clamp(Math.round(y),1,99)}if(k==='safety')return 40;return clamp(100-d.yl,1,99)}
+// how often a kicker makes it, by distance (the majors' own rates: nearly all inside 35 yards, about six in ten from 55)
+export const fgRate=y=>clamp(1/(1+Math.exp((y-60.5)/8.2)),0,.985);
+// what the computer's coach does on fourth down
+export const fourth=(d,need=0,last=false)=>{const y=FG(d.yl);if(last&&need>0&&(need>3||y>58))return 'go';if(y<=54&&!(d.dist<=1&&d.yl<97&&d.yl>60&&d.n%2))return 'fg';if(d.dist<=2&&d.yl>48)return 'go';return 'punt'};
+export function callOffence(rnd,d,{need=0,last=false}={}){const w={quick:3,mid:3,deep:1.6,run:3.4};if(d.down>=3&&d.dist>=6){w.run=.5;w.mid=5;w.deep=2.2}else if(d.dist<=2){w.run=5;w.deep=.7}else if(d.down===2&&d.dist>=9)w.run=2;if(d.yl>88)w.deep=0;if(last&&need>0){w.run*=.35;w.deep*=1.5}let t=0;for(const k in w)t+=w[k];let u=rnd()*t,ty='mid';for(const k in w){u-=w[k];if(u<=0){ty=k;break}}const c=PLAYS.filter(p=>p.t===ty);return c[Math.floor(rnd()*c.length)].k}
 export function after(d,P){const r=P.res,was=d.yl,k=r.k,g=[ 'inc','pbu','away'].includes(k)?0:Math.round(r.y-was);d.n++;d.gain=g;
  if(d.clock!=null){d.clock-=P.t;const stop=['inc','pbu','away','oob','td','int'].includes(k);d.stop=stop;if(!stop)d.clock-=Math.min(d.hurry??13,Math.max(0,d.clock))}
  if(k==='td'){d.over='td';d.pts=7;return}if(k==='int'){d.over='int';return}if(k==='safety'){d.over='safety';d.pts=-2;return}
@@ -207,3 +220,5 @@ export function bot(P,mem,dt,o={}){const inp={x:0,y:0},q=P.QB,rt=o.react??.3;if(
  else if(P.carrier&&P.carrier!==q){const c=P.carrier;let bx=0,bv=-1e9;for(const a of [-1.1,-.6,-.25,0,.25,.6,1.1]){const ux=Math.sin(a),uy=Math.cos(a);let v=uy*3;for(const d of P.P){if(d.s!=='D'||d.stun>0||d.by&&P.t<d.free-.15)continue;const z=hyp(c.x+ux*2.6-d.x-d.vx*.25,c.y+uy*2.6-d.y-d.vy*.25);v-=4.5/Math.max(.4,z*z*.35)}if(Math.abs(c.x+ux*4)>SIDE-.8)v-=6;if(v>bv){bv=v;bx=a}}
   mem.a=lerp(mem.a||0,bx,Math.min(1,dt/(rt*.7)));inp.x=Math.sin(mem.a);inp.y=Math.cos(mem.a);let n=9;for(const d of P.P)if(d.s==='D'&&!(d.by&&P.t<d.free)&&!(d.stun>0))n=Math.min(n,dist(d,c));if(n<1.6&&P.jcd<=0&&(!o.rnd||o.rnd()<.03)){inp.juke=true;inp.mv='juke'}}
  return inp}
+// their offence against your defence, by level: your men are quicker to the ball at the low levels, and their quarterback sees it later
+export const foe=D=>({D:lerp(1,.55,Math.min(1.1,D)),react:lerp(.56,.42,Math.min(1,D)),noise:lerp(1.15,.8,Math.min(1,D))});
