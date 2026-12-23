@@ -10,6 +10,15 @@
    "spec": 1,
    "h": "Mason Rudolph Could Miss the Rest of the Season"
   },
+  "00-0038041": {
+   "n": 99,
+   "d": "2026-12-23T17:54:33+00:00",
+   "s": "RotoBaller",
+   "hi": null,
+   "k": "season",
+   "spec": 0,
+   "h": "Jake Ferguson to Miss Rest of Season After Knee Surgery"
+  },
   "00-0038996": {
    "n": 4,
    "d": "2026-12-16T22:06:27+00:00",
@@ -75,8 +84,8 @@
   },
   "PIT": {
    "pid": "00-0040203",
-   "d": "2026-12-21T20:30:34+00:00",
-   "src": "Pro Football Talk",
+   "d": "2026-12-23T18:15:25+00:00",
+   "src": "RotoBaller",
    "wk": 16
   }
  }
