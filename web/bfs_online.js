@@ -87,8 +87,8 @@ const av=(p,s=58)=>uAv(Object.assign({},p),s);
 const face=(n,r,p,x='')=>`<div class="onface"><span class="onav">${p?av(p,64):'<i class="onq">?</i>'}</span><b>${E(n)}</b><small>${r!=null?`Rating ${r}`:'&nbsp;'}</small>${x}</div>`;
 const card=(h,cls='')=>{const s=$('pgstage');if(s)s.innerHTML=`<div class="oncard ${cls}">${h}</div>`};
 
-// a side's score as the game itself keeps it: against the computer that is the score of the match, and in a fight nobody shows the cards
-const tx=(g,a)=>!a||a.s<0?'Left':g==='bx'?'':/^\d{1,3}-\d{1,3}$/.test(a.k||'')&&/^(ft|so|dr)$/.test(g)?a.k:String(a.s||0);
+// a side's score as the game itself keeps it (football's three drives are kept as 100 for three touchdowns): against the computer that is the score of the match, and in a fight nobody shows the cards
+const tx=(g,a)=>!a||a.s<0?'Left':g==='bx'?'':g==='dr'?String(Math.round((a.s||0)*21/100)):/^\d{1,3}-\d{1,3}$/.test(a.k||'')&&/^(ft|so)$/.test(g)?a.k:String(a.s||0);
 // the bar over the game: both names, both scores, the reactions
 function bar(c){const el=$('onbar');if(!el||!c.net)return;const N=c.net,f=N.foe;el.hidden=!f;if(!f)return;const a=N.my.s,b=f.s,mx=Math.max(1,a,b);
  const h=`<div class="onp me"><b>${E(N.my.n)}</b><i style="--v:${a/mx}"></i><em>${E(tx(N.M.game,N.my))}</em></div><button type="button" class="onemo" aria-label="Send a reaction">☺</button><div class="onp"><em>${E(tx(N.M.game,f))}</em><i style="--v:${Math.max(0,b)/mx}"></i><b>${E(f.n)}${f.d&&f.s>=0?' ✓':''}</b></div>`;
