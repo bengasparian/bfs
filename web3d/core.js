@@ -16,6 +16,7 @@ import {UnrealBloomPass} from '../vendor/three/examples/jsm/postprocessing/Unrea
 import {OutputPass} from '../vendor/three/examples/jsm/postprocessing/OutputPass.js';
 import {Lens} from './lens.js';
 import * as M from './cloth.js';
+import * as FACE from './faces.js';
 import {broadcast} from './hud.js';
 import {crowd,seatMat,turfMat,blades,floorMat,mirror,surroundings,glare,nightSky,soccerBall,netTexture} from './venue.js';
 {const k='tonemapping_pars_fragment',c=THREE.ShaderChunk[k],q=/vec3 CustomToneMapping\(\s*vec3 color\s*\)\s*\{[^}]*\}/;if(!q.test(c))console.warn('BFS arcade: tone mapping text changed');
@@ -308,9 +309,9 @@ const ARMS=new Set(['LeftShoulder','LeftArm','LeftForeArm','LeftHand','RightShou
 const _m1=new THREE.Quaternion(),_m2=new THREE.Quaternion(),_m3=new THREE.Quaternion(),_v1=new THREE.Vector3(),_v2=new THREE.Vector3(),_v3=new THREE.Vector3();
 export async function athlete(kit={}){
  const [g,moves]=await Promise.all([loadGLB(kit.build),loadMoves(),...(kit.moves||[]).map(k=>loadMoves('moves_'+k))]);const model=SkeletonUtils.clone(g.scene);const obj=new THREE.Group();obj.add(model);
- const parts={};model.traverse(n=>{if(!n.isMesh)return;const nm=n.name.replace(/_\d+$/,'');parts[nm]=n;n.castShadow=nm!=='eye'&&nm!=='visor';n.receiveShadow=nm!=='visor';n.frustumCulled=false;
-  const m=kit.mats&&kit.mats[nm];if(m){n.material=m;n.visible=true}else n.visible=false;
-  if(n.morphTargetInfluences&&kit.face)kit.face.forEach((w,i)=>n.morphTargetInfluences[i]=w)});
+ const parts={};model.traverse(n=>{if(!n.isMesh)return;const nm=n.name.replace(/_\d+$/,'');parts[nm]=n;n.castShadow=nm!=='eye'&&nm!=='visor'&&nm!=='lash'&&nm!=='teeth';n.receiveShadow=nm!=='visor';n.frustumCulled=false;
+  const m=kit.mats&&kit.mats[nm];if(m){n.material=m;n.visible=true}else n.visible=false});
+ if(kit.man)await FACE.putFace(parts,...kit.man.is);
  const bones={};model.traverse(n=>{if(n.isBone)bones[n.name.replace(/^mixamorig:?/,'')]=n});
  // the T-pose: every bone's turn and place in his own frame, before anything moves him
  model.updateMatrixWorld(true);const T0={},P0={},L0={};for(const n in bones){T0[n]=bones[n].getWorldQuaternion(new THREE.Quaternion());P0[n]=bones[n].getWorldPosition(new THREE.Vector3());L0[n]=bones[n].quaternion.clone()}
@@ -352,7 +353,7 @@ export async function athlete(kit={}){
    model.rotation.x=M.x;model.rotation.z=M.z},
   // eyes on the ball: his head and neck turn to ath.look (a point in the world) as far as a neck goes
   gaze(dt){const L=ath.look,G=ath._gz||(ath._gz={y:0,p:0});const H=bones.Head,N=bones.Neck;if(!H||!N)return;let y=0,p=0;if(L){H.getWorldPosition(_v1);_v1.subVectors(L,_v1);const d=Math.hypot(_v1.x,_v1.z);if(d>.3){y=Math.atan2(_v1.x,_v1.z)-obj.rotation.y;y=Math.atan2(Math.sin(y),Math.cos(y));y=Math.abs(y)>2.3?0:clamp(y,-1.15,1.15);p=clamp(Math.atan2(_v1.y,d),-.6,.7)}}
-   const k=1-Math.exp(-dt*9);G.y+=(y-G.y)*k;G.p+=(p-G.p)*k;if(Math.abs(G.y)+Math.abs(G.p)<.01)return;obj.getWorldQuaternion(_ow);const rt=_v2.set(1,0,0).applyQuaternion(_ow);
+   const k=1-Math.exp(-dt*9);G.ty=y;G.y+=(y-G.y)*k;G.p+=(p-G.p)*k;if(Math.abs(G.y)+Math.abs(G.p)<.01)return;obj.getWorldQuaternion(_ow);const rt=_v2.set(1,0,0).applyQuaternion(_ow);
    for(const [B,f] of [[N,.4],[H,.6]]){B.getWorldQuaternion(_pq);_q.setFromAxisAngle(_up,G.y*f);_q2.setFromAxisAngle(_v3.copy(rt),-G.p*f);_pq.premultiply(_q2).premultiply(_q);B.parent.getWorldQuaternion(_q2);B.quaternion.copy(_q2.invert().multiply(_pq));B.updateMatrixWorld(true)}},
   // physics takes him: knocked down, tackled, knocked out (web3d/ragdoll.js). rise() gives him back to the recordings
   fallDown(o={}){if(ath.rag)return ath.rag;ath.pose={};ath.cur={};ath.tw=0;ath._gw=0;return ragdoll(ath,o)},
@@ -362,7 +363,7 @@ export async function athlete(kit={}){
   // exactly where he lies. o.rate: how quickly, o.cut: seconds of lying there to leave out. Gives back how long it takes; then settle()
   getUp(o={}){if(!ath.rag)return 0;obj.updateMatrixWorld(true);const H=bones.Hips,hp=H.getWorldPosition(new THREE.Vector3()),nk=bones.Neck.getWorldPosition(new THREE.Vector3()).sub(hp),fr=_v3.set(0,0,1).applyQuaternion(_m1.copy(T0.Spine1).invert()).applyQuaternion(bones.Spine1.getWorldQuaternion(_m2)),n=fr.y>0?'upb':'upf',m=getMove(n);ath.snap(o.fade??.4);const F=ath._from;ath.rag=null;ath._was=ath._is=null;ath._mo=null;model.rotation.x=model.rotation.z=0;if(!m)return 0;
    const cut=o.cut??.5,at=cut-m.key/m.fps,rate=o.rate||1;obj.position.set(0,0,0);obj.rotation.set(0,0,0);obj.updateMatrixWorld(true);const h=ath.at(n,at,'Hips'),k=ath.at(n,at,'Neck').sub(h),yaw=Math.atan2(nk.x,nk.z)-Math.atan2(k.x,k.z);obj.rotation.y=yaw;h.applyAxisAngle(_up,yaw);obj.position.set(hp.x-h.x,0,hp.z-h.z);ath.move(n,{at,rate,hold:true,cut:true});ath._from=F;return ((m.n-1)/m.fps-cut)/rate},
-  update(dt){if(ath.rag)return;ath.lean(dt);mixer.update(dt);
+  update(dt){if(ath.alive&&obj.visible){ath.alive(dt);ath.warm(dt)}if(ath.rag)return;ath.lean(dt);mixer.update(dt);
    // poses blend in and out smoothly (about a tenth of a second), so every move reads as motion, not a snap
    const k=1-Math.exp(-dt*(ath.rate||16));ath.drop+=(ath.tdrop-ath.drop)*k;model.position.y=ath.lift-ath.drop;
    ath.twH=(ath.twH||0)+(((ath.pose.twH||0)*ath.tw)-(ath.twH||0))*k;ath.twC=(ath.twC||0)+(((ath.pose.twC||0)*ath.tw)-(ath.twC||0))*k;
@@ -432,6 +433,10 @@ export async function athlete(kit={}){
  ath.sole=w=>{let y=9;obj.updateMatrixWorld(true);for(const s of ['Left','Right']){const F=bones[s+'Foot'];F.getWorldQuaternion(_pq);F.getWorldPosition(_v2);for(const o of SOLE){_v1.set(...o).applyQuaternion(_m2.copy(T0[s+'Foot']).invert()).applyQuaternion(_pq).add(_v2);y=Math.min(y,w?_v1.y:obj.worldToLocal(_v1).y)}}return y-ath.lift};
  if(kit.tall)obj.scale.setScalar(kit.tall);
  if(kit.gear)kit.gear.forEach(x=>wear(ath,x));
+ if(kit.man){ath.alive=FACE.alive(ath,kit.gaze);ath.wet=kit.wet;
+  // he sweats as he works: a hard minute shows, a rest dries him a little
+  ath.warm=dt=>{const v=ath._mo?ath._mo.v.length():0;ath.wet.value=clamp(ath.wet.value+dt*(v>3?.012*v/6:v>1?.002:-.0025),0,.95)};
+  if(kit.man.cards){const h=await FACE.hairMesh(kit.man.cards,kit.man.hc);if(h){const H=bones.Head,B=new THREE.Matrix4().compose(P0.Head,T0.Head,new THREE.Vector3(1,1,1)).invert(),p=new THREE.Vector3(),q=new THREE.Quaternion(),s=new THREE.Vector3();B.decompose(p,q,s);wear(ath,{bone:'Head',mesh:h,pos:[p.x,p.y,p.z],rot:new THREE.Euler().setFromQuaternion(q).toArray().slice(0,3)});ath.hair=h}}}
  obj.traverse(n=>{if(n.material)[].concat(n.material).forEach(m=>{m.userData.envMul??=4})});
  if(kit.mitt)for(const n in bones)if(/^LeftHand(Thumb|Index|Middle|Ring|Pinky)1$/.test(n))bones[n].scale.setScalar(.01);   // his fingers are inside the mitt
  return ath}
@@ -485,7 +490,7 @@ export function kicking(ath,name='kick'){const A=new THREE.Vector3(),C={},Z=new 
   go(n,r=1.2){if(n)N=n;R=r;const c=stand();ath.snap(.3);ath.obj.position.copy(A);ath.move(N,{at:-c.lead,rate:0,hold:true,snap:true});setPose(ath,{},0);on=true},
   at(t){if(!on||!ath.mv)return;const m=ath.mv.m,x=t<0?t*R:t;ath.mv.t=Math.max(0,m.key/m.fps+x);if(t>Math.min(1.05,(m.n-1-m.key)/m.fps-.05)&&!st){st=true;on=false;ath.settle(.45);ath.rate=8;setPose(ath,'stand',1,true)}},
   get done(){return st}}}
-export function setPose(ath,p,w=1,snap=false){const P=typeof p==='string'?POSES[p]:p,O=ath.pose;ath.pose=P?{...P}:{};
+export function setPose(ath,p,w=1,snap=false){if(ath.feel&&ath._mood!==p){if(p==='celebrate')ath.feel('joy',4);else if(p==='despair')ath.feel('down',4)}ath._mood=p;const P=typeof p==='string'?POSES[p]:p,O=ath.pose;ath.pose=P?{...P}:{};
  // arms placed by the hands (hR, hL) keep last frame's answer until the solver runs again, so a pose can be set anew every frame
  if(P&&O)for(const [h,s] of [['hR','Right'],['hL','Left']])if(P[h]&&O[h])for(const b of ['Arm','ForeArm'])if(!P[s+b]&&O[s+b])ath.pose[s+b]=O[s+b];
  /* a copy: IK writes into it */ath.tw=P&&Object.keys(P).length?clamp(w,0,1):0;ath.w=ath.tw;ath.tdrop=(P&&P.drop||0)*clamp(w,0,1);
@@ -501,20 +506,23 @@ export function wear(ath,{bone,mesh,pos=[0,0,0],rot=[0,0,0]}){mesh.matrixAutoUpd
 // the back of the shirt (name and number) on the left half of one picture, the chest number on the right half
 const lum=c=>{const x=new THREE.Color(c);return x.r*.3+x.g*.6+x.b*.1};
 function numTex(num,name,fill,edge,front){return canvasTex(1024,512,(c,w,h)=>{c.clearRect(0,0,w,h);c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';const F='"Barlow Condensed",Impact,sans-serif';
- const put=(t,x,y,px,lw,sx=1)=>{c.save();c.translate(x,y);c.scale(sx,1);c.font=`800 ${px}px ${F}`;c.lineWidth=lw;c.strokeStyle=edge;c.fillStyle=fill;c.strokeText(t,0,0);c.fillText(t,0,0);c.restore()};
+ const put=(t,x,y,px,lw,sx=1)=>{c.save();c.translate(x,y);c.scale(sx,1);c.font=`800 ${px}px ${F}`;c.lineWidth=lw;c.strokeStyle=edge;c.fillStyle=fill;if('letterSpacing' in c)c.letterSpacing=(px*.035+lw*.5)+'px';c.strokeText(t,0,0);c.fillText(t,0,0);c.restore()};
  if(name)put(name,256,64,86,6,1.12);put(num,256,name?300:270,330,16,1.06);if(front)put(num,768,front.y||150,front.px||200,11,1.06);if(front&&front.word)put(front.word,768,front.wy,front.wpx,8,1.1)})}
 // what each sport wears: main colour, trim, and the parts of the body that show
 export const TONES=[{t:'#5b3a28',f:[1,0,0],h:'#0d0a08',e:'#24140b'},{t:'#7b5038',f:[.8,0,.2],h:'#0f0b09',e:'#2a180d'},{t:'#9a6a4a',f:[.5,.1,.4],h:'#120d0a',e:'#331e10'},{t:'#b98660',f:[.15,.35,.5],h:'#17100b',e:'#3a2413'},{t:'#cf9f7c',f:[0,.1,.9],h:'#24170e',e:'#4a3420'},{t:'#dcb092',f:[0,0,1],h:'#3a2616',e:'#3f5a63'},{t:'#d3a47e',f:[0,.9,.1],h:'#0f0c0b',e:'#2b190e'}];
 export const SKIN=TONES.map(x=>x.t);
 export function kit(sport,col,trim,num='',name='',b={}){const live={},Y=b.me||{};const dyn=M.dress(b);const who=TONES[b.tone??Math.floor(Math.random()*TONES.length)],W='#eef0f2',K='#14161a',st=M.STYLE[sport]||0,P=M.PART,dark=lum(col)<.45,edge=lum(trim)>.4&&dark?trim:(dark?W:K),fill=dark?W:K;
  // somebody you made (b.me), or a man of a club (b.seed), looks the same every time; anybody else is new each game
- const j=Y.face!=null?dice(Y.face*7919+31):b.seed!=null?dice(b.seed):Math.random,face=[0,1,2].map(i=>who.f[i]*.8+(j()-.5)*.45);const beard=Y.beard??(j()<.35?.6+j()*.35:.12+j()*.28),hc=Y.hc||who.h;
+ const j=Y.face!=null?dice(Y.face*7919+31):b.seed!=null?dice(b.seed):Math.random;
+ // which of the fourteen men he is, with a little of another one, so that even two of the same are not twins
+ const tn=TONES.indexOf(who),fit=FACE.MEN.filter(m=>m.tone.includes(tn)),man=Y.face!=null?FACE.MEN[Y.face%14]:fit[Math.floor(j()*fit.length)%fit.length],kin=Y.face!=null?man:fit[Math.floor(j()*fit.length)%fit.length],mixd=Y.face!=null?0:j()*.38,bare=/basketball|soccer|keeper|boxing/.test(sport),beard=Y.beard??man.beard[0]+j()*(man.beard[1]-man.beard[0]),hc=Y.hc||who.h;
+ let cut=Y.hair!=null?['bald','buzz','fade','short01','afro','locs','crop','hair02','rows'][Y.hair]:man.hair[Math.floor(j()*man.hair.length)%man.hair.length];if(!bare&&cut!=='bald')cut='buzz';if(sport==='boxing'&&(cut==='afro'||cut==='locs'))cut='rows';
+ const wet={value:sport==='boxing'?.12:.05},hurt={value:new THREE.Vector4()},gaze={value:new THREE.Vector2()};
  const third={basketball:W,soccer:trim,keeper:W,football:W,baseball:W,pitcher:W,hockey:lum(trim)>.4?K:W,goalie:lum(trim)>.4?K:W}[sport]||W;
  const NP={basketball:{back:1.085,front:1.075,f:{y:250,px:230,word:name||'',wy:100,wpx:92}},soccer:{back:1.12,front:1.13,f:{y:260,px:120}},keeper:{back:1.12,front:1.13,f:{y:260,px:120}},football:{back:1.115,front:1.10,f:{y:250,px:300}},baseball:{back:1.13,front:1.12,f:{y:0}},pitcher:{back:1.13,front:1.12,f:{y:0}},hockey:{back:1.08,front:1.1,f:null},goalie:{back:1.08,front:1.1,f:null}}[sport]||{back:1.1,front:1.1,f:null};
  const nt=num===''?null:{tex:numTex(String(num),name,fill,edge,NP.f&&NP.f.y?NP.f:null),back:NP.back,front:NP.front};
  const cloth=(p,a,b=trim,c=third,n)=>M.clothMat(P[p],st,a,b,c,n);
- const m={skin:M.skinMat(who.t,{hair:hc,beard,scalp:Y.hair===0?0:.9,glove:sport==='baseball'?Y.grip||(dark?col:K):null,band:sport==='basketball'?(Y.band!=null?Y.band||null:j()<.6?W:null):null,bare:sport==='boxing',live}),eye:M.eyeMat(who.e),shirt:cloth('shirt',col,trim,third,nt)};
- if(Y.hair!=null?Y.hair>1:j()<.85)m.hair=M.hairMat(hc,(Y.hair!=null?Y.hair===3:who.f[0]>.4)?{strand:44,clump:34}:{strand:70,clump:12});
+ const m={skin:M.skinMat(who.t,{maps:FACE.bodyMaps(tn<3),wet,hurt,glove:sport==='baseball'?Y.grip||(dark?col:K):null,band:sport==='basketball'?(Y.band!=null?Y.band||null:j()<.6?W:null):null,bare:sport==='boxing',live}),head:FACE.headMat(who.t,man,{hair:hc,beard,cut:cut==='bald'?.12:cut==='buzz'?1:.9,wet,hurt}),eye:FACE.eyeMat(who.e,{gaze}),lash:FACE.lashMat(),teeth:FACE.teethMat(),shirt:cloth('shirt',col,trim,third,nt)};
  if(sport==='basketball')Object.assign(m,{pants:cloth('pants',col),sock:cloth('sock',W,col),shoe:M.shoeMat(Y.shoe||W,col,W)});
  else if(sport==='soccer')Object.assign(m,{pants:cloth('pants',lum(trim)>.4?trim:W,col),sock:cloth('sock',col),shoe:M.shoeMat(Y.shoe||(j()<.5?'#e8eef0':'#d6f04a'),K,K)});
  else if(sport==='keeper')Object.assign(m,{pants:cloth('pants',K,col),sock:cloth('sock',col,K),sleeve:cloth('sleeve',col,K),glove:cloth('glove',W,col),shoe:M.shoeMat('#23262b',W,K)});
@@ -524,8 +532,7 @@ export function kit(sport,col,trim,num='',name='',b={}){const live={},Y=b.me||{}
  else if(sport==='hockey')Object.assign(m,{pants:cloth('pants',K,trim),sock:cloth('sock',col),glove:cloth('glove',col,W),shoe:M.shoeMat(K,'#3a3d42','#1a1b1d',true),blade:M.steelMat(),helmet:M.shellMat(col,trim,W,1),visor:M.visorMat()});
  else if(sport==='goalie')Object.assign(m,{pants:cloth('pants',K,trim),sock:cloth('sock',W,col),glove:cloth('glove',col,W),shoe:M.shoeMat(K,'#3a3d42','#1a1b1d',true),blade:M.steelMat(),helmet:M.shellMat(W,col,trim,2),mask:M.steelMat('#cfd4da'),pad:M.padMat('#e9ebec',col),blocker:M.padMat('#e9ebec',col),mitt:M.leatherMat('#2a2320',col)});
  else Object.assign(m,{pants:cloth('pants',K),sock:cloth('sock',W),shoe:M.shoeMat(W,col,W)});
- // nobody has the same face: jaw, cheeks, nose, brow, length and lips each run a little either way
- const r=k=>(j()+j()-1)*k*(Y.face!=null?1.25:1);M.dress(null);return {mats:m,dyn,live,face:[...face,r(.9),.15+r(.9)-(b.weight||0)*.6,r(.8)+who.f[0]*.25,.15+r(.6),r(.8),r(.7)],mitt:sport==='pitcher'||sport==='goalie',lift:/hockey|goalie/.test(sport)?.047:0}}
+ M.dress(null);return {mats:m,dyn,live,wet,gaze,man:{is:[FACE.MEN.indexOf(man),FACE.MEN.indexOf(kin),mixd],cards:FACE.CUTS.includes(cut)?cut:null,hc},mitt:sport==='pitcher'||sport==='goalie',lift:/hockey|goalie/.test(sport)?.047:0}}
 // how each sport builds a man: muscle, weight round the middle, neck and shoulders, limbs; a little different for everybody
 const SHAPE={basketball:[.55,0,.35,.05],soccer:[.42,0,.25,0],keeper:[.45,0,.3,.1],football:[.80,.10,.95,.35],hockey:[.6,.12,.6,.2],goalie:[.5,.12,.5,.2],baseball:[.62,.14,.6,.25],pitcher:[.5,.12,.5,.2],boxing:[.85,0,.55,.12]};
 export function shape(sport,o={}){const s=SHAPE[sport]||[.5,0,.5,0],j=k=>(Math.random()-.5)*k;return {muscle:clamp(s[0]+j(.4),0,1.2),weight:clamp(s[1]+j(.16),0,1.2),neck:clamp(s[2]+j(.3),0,1.3),limb:clamp(s[3]+j(.2),0,1),...o}}

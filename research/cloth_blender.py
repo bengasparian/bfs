@@ -51,7 +51,7 @@ def press(M,name,cut):
     P,F,N0,W,C=M.part(name);P=slim(P) if SPORT in('hockey','goalie') and name=='shirt' else P;A,G,ia=weld(P,F)
     # the turned-in hem is left out of the simulation and rides along with the cloth it belongs to
     f=G[~np.isin(G,border(G)).any(1)];u,i=np.unique(f,return_inverse=True);p=A[u];f=i.reshape(-1,3);Q,N=drop(name,p,f,cut);E=adj(f)
-    d=np.einsum('ij,ij->i',Q-p,N);d=lap(d,E,1);d=(d-lap(d,E,40))*cut['gain'];d=np.where(d>0,cut['out']*np.tanh(d/cut['out']),cut['inn']*np.tanh(d/cut['inn']))
+    d=np.einsum('ij,ij->i',Q-p,N);d=lap(d,E,4);d=(d-lap(d,E,40))*cut['gain'];d=np.where(d>0,cut['out']*np.tanh(d/cut['out']),cut['inn']*np.tanh(d/cut['inn']))
     ax=np.abs(p[:,0]);fade=np.clip((.985-p[:,1])/.08,0,1) if name=='pants' else np.where(ax>.24,1,1-.8*np.clip((p[:,1]-1.20)/.07,0,1));d*=fade      # flat under the belt, and across the chest where the number is
     t=KDTree(len(p));[t.insert(Vector(x),j) for j,x in enumerate(p)];t.balance();near=np.array([t.find(Vector(x))[1] for x in A]);D=N[near]*d[near][:,None];B=A+D
     # the light follows the folds: turn each old normal by as much as the smooth cloth under it turned

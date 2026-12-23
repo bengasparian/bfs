@@ -8,12 +8,12 @@ import {ALL_EXTENSIONS,EXTMeshoptCompression,KHRMeshQuantization} from '@gltf-tr
 import {prune,dedup,weld,simplifyPrimitive,resample,quantize} from '@gltf-transform/functions';
 import {MeshoptEncoder,MeshoptDecoder,MeshoptSimplifier} from 'meshoptimizer';
 await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready,MeshoptSimplifier.ready]);
-const BUDGET={skin:11000,shirt:6500,pants:4500,sock:1300,shoe:3200,glove:3000,sleeve:1500,hair:4200,eye:280,belt:400,helmet:4200,cap:2600,mitt:3000,mask:2600,strap:500,blade:800,visor:400,pad:3200,blocker:700};
-const [,,src,dst,share='1']=process.argv;
+const BUDGET={skin:99999,head:99999,lash:9999,teeth:9999,shirt:11500,pants:4500,sock:1300,shoe:5200,glove:3000,sleeve:1500,eye:280,belt:400,helmet:4200,cap:2600,mitt:3000,mask:2600,strap:500,blade:800,visor:400,pad:3200,blocker:700};
+const [,,src,dst,share='1']=process.argv;if(share<1)Object.assign(BUDGET,{skin:8000,head:9000});
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder});
 const d=await io.read(src);const tris=p=>p.getIndices().getCount()/3,all=()=>d.getRoot().listMeshes().flatMap(m=>m.listPrimitives()).reduce((a,p)=>a+tris(p),0),before=all();
 await d.transform(dedup(),weld());
-for(const m of d.getRoot().listMeshes())for(const p of m.listPrimitives()){const r=(BUDGET[m.getName()]||2000)*share/tris(p);if(r<1)simplifyPrimitive(p,{simplifier:MeshoptSimplifier,ratio:r,error:.02})}
+for(const m of d.getRoot().listMeshes())for(const p of m.listPrimitives()){const r=(BUDGET[m.getName()]||2000)*share/tris(p);if(r<1)simplifyPrimitive(p,{simplifier:MeshoptSimplifier,ratio:r,error:.02,lockBorder:/skin|shirt|pants/.test(m.getName())})}
 await d.transform(resample({tolerance:2e-4}),prune({keepAttributes:true}),quantize({pattern:/^(NORMAL|JOINTS|WEIGHTS|TEXCOORD)/,quantizeNormal:8,quantizeWeight:8,quantizeTexcoord:12}));
 const round=a=>{const x=a.getArray();for(let i=0;i<x.length;i++)x[i]=Math.round(x[i]*8192)/8192;a.setArray(x)};
 for(const m of d.getRoot().listMeshes())for(const p of m.listPrimitives()){round(p.getAttribute('POSITION'));p.listTargets().forEach(t=>round(t.getAttribute('POSITION')))}

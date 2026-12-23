@@ -3,6 +3,7 @@
 // Online (cfg.on.ball) two people share one game: the pitcher's device sends each pitch, the hitter's device answers with what the bat did, and
 // both work out the play from those numbers by the same rules, so they always agree.
 // start(el, done, hud, cfg): cfg = {away, home, user: 0|1, inn, level, play:'both'|'bat'|'pitch', g: a saved game, save(g)}
+import {putFace} from './faces.js';
 import {THREE,stage,lvD,player,kit,setPose,SND,clamp,lerp,rand,LEVELS} from './core.js';
 import * as ME from './me.js';
 import {pci as pciMark} from './hud.js';
@@ -40,8 +41,8 @@ export async function start(el,done,hud,cfg){
  const lit=m=>{for(const k in m){const x=m[k];x.userData.envMul=4;if('envMapIntensity' in x)x.envMapIntensity=1;x.userData.envSet=1}return m};
  // p: whose uniform it is. You look the way you made yourself; everybody else has the same face and skin every game
  const seedOf=s=>{let h=7;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return h%9973+1},bodyFor=(p,t)=>!p||!p.n?{}:p.me?ME.look('baseball',ME.read('baseball'),T[t].c1,T[t].c2):{tone:seedOf(p.n)%7,seed:seedOf(p.n+(p.no||'')),tall:1+(seedOf(p.n+'h')%60-22)/1000};
- const suit=(t,slot,type,no,name='',p)=>{if(!K[t][slot]){const b=bodyFor(p,t),k=kit(type,T[t].c1,T[t].c2,no,name,b),m=lit(k.mats);if(p)Object.defineProperty(m,'who_',{value:{face:k.face,tall:b.tall}});K[t][slot]=m}return K[t][slot]};
- const dress=(a,m)=>{for(const n in a.parts){const p=a.parts[n],x=m[n];if(x){p.material=x;p.visible=true}else p.visible=false;if(m.who_&&p.morphTargetInfluences)m.who_.face.forEach((w,i)=>p.morphTargetInfluences[i]=w)}if(m.who_&&m.who_.tall)a.obj.scale.setScalar(m.who_.tall)};
+ const suit=(t,slot,type,no,name='',p)=>{if(!K[t][slot]){const b=bodyFor(p,t),k=kit(type,T[t].c1,T[t].c2,no,name,b),m=lit(k.mats);if(p)Object.defineProperty(m,'who_',{value:{is:k.man.is,tall:b.tall}});K[t][slot]=m}return K[t][slot]};
+ const dress=(a,m)=>{for(const n in a.parts){const p=a.parts[n],x=m[n];if(x){p.material=x;p.visible=true}else p.visible=false}if(m.who_)putFace(a.parts,...m.who_.is);if(m.who_&&m.who_.tall)a.obj.scale.setScalar(m.who_.tall)};
  const FP=['P','C','1B','2B','3B','SS','LF','CF','RF'];const who=(t,pos)=>pos==='P'?T[t].pit[g.arm[t]]:T[t].hit.find(h=>h.pos===pos)||{};
  const mk=async(type,build,t,no,name)=>{const a=await player(type,T[t].c1,T[t].c2,no,name,build);scene.add(a.obj);return a};
  const f0=1-g.half;const [pitcher,batter,...rest]=await Promise.all([mk('pitcher','baseball',f0,who(f0,'P').no,who(f0,'P').n),mk('baseball','baseball',g.half,7,''),...FP.slice(1).map(p=>mk('pitcher','baseball_far',f0,who(f0,p).no,'')),...[1,2,3].map(k=>mk('baseball','baseball_far',g.half,20+k,'')),mk('pitcher','baseball_far',0,'')]);

@@ -1,7 +1,7 @@
 # every game in its two ways to play (a single game, and the season or career), phone and computer in turn: the built-in player goes through to
 # the result screen, which has to be kept; the menu has to fit, an upgrade can be bought, and the two clubs (or the next opponent) can be picked
 #   python tests/modes.py [game ... or game/mode, like ft/season]      the site has to be served on port 8790, with local.html built
-import sys,json,time
+import sys,json,time,re
 from playwright.sync_api import sync_playwright
 WAYS={'ft':['classic','one','season'],'dr':['classic','season'],'so':['classic','season'],'pk':['classic','season'],'bx':['classic','career'],'bb':['classic']}
 ONLY={a.split('/')[0]:a.split('/')[1:] for a in sys.argv[1:]};GAMES=list(ONLY) or list(WAYS);WAYS.update({g:v for g,v in ONLY.items() if v});bad=0
@@ -9,7 +9,7 @@ def say(ok,*a):
     global bad;bad+=not ok;print('OK ' if ok else 'BAD',*a,flush=True)
 def page(b,dev):
     cx=b.new_context(**({'viewport':{'width':1000,'height':600}} if dev=='desk' else {'viewport':{'width':390,'height':760},'has_touch':True,'is_mobile':True}),service_workers='block');pg=cx.new_page();er=[]
-    pg.on('pageerror',lambda e:er.append(str(e)[:200]));pg.on('console',lambda m:er.append(m.text[:200]) if m.type=='error' and 'net::' not in m.text and 'Failed to load' not in m.text else None);pg.route('**/*espn*',lambda r:r.abort());return cx,pg,er
+    pg.on('pageerror',lambda e:er.append(str(e)[:200]));pg.on('console',lambda m:er.append(m.text[:200]) if m.type=='error' and 'net::' not in m.text and 'Failed to load' not in m.text else None);pg.route(re.compile(r'https?://[^/]*espn\.'),lambda r:r.abort());return cx,pg,er
 def go(pg,g):
     pg.goto('http://127.0.0.1:8790/local.html');pg.wait_for_function('window.BFSPLAY&&window.BFSARC');pg.wait_for_timeout(300);pg.evaluate(f"BFSPLAY.openGame('{g}')")
 with sync_playwright() as p:

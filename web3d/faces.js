@@ -1,0 +1,100 @@
+// The players' heads and skin: fourteen different men, each with his own bones, skin photograph, brows, beard and hair, who blink, look about
+// and show what they feel. The pictures are in assets3d/skin (made by research/skin_maps.py), the shapes in assets3d/faces.bin
+// (research/faces.py). One head is one shape: it is pressed into a copy of the model once, when the player is made, so it costs nothing after.
+import * as THREE from 'three';
+import {MeshoptDecoder} from '../vendor/three/examples/jsm/libs/meshopt_decoder.module.js';
+import {hook} from './cloth.js';
+const low=typeof navigator!=='undefined'&&/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent),at=f=>new URL('../assets3d/'+f,import.meta.url).href,C=c=>new THREE.Color(c),once={},keep=(k,f)=>once[k]||(once[k]=f());
+// which skin photograph, how dark the brows are and which of their three shapes, and what hair he may wear; tone: the skin tones (TONES in core.js) he suits
+export const MEN=[
+ {h:'h01',skin:'dk1',brow:0,tone:[0,1],hair:['fade','short01','rows','locs'],beard:[.2,.9]},{h:'h02',skin:'dk2',brow:1,tone:[0,1,2],hair:['buzz','fade','bald'],beard:[.7,1]},
+ {h:'h03',skin:'dk1',brow:0,tone:[0,1],hair:['locs','rows','fade'],beard:[0,.4]},{h:'h04',skin:'dk1',brow:2,tone:[0,1],hair:['afro','fade','rows'],beard:[.3,.9]},
+ {h:'h05',skin:'dk2',brow:0,tone:[2,3],hair:['short01','fade','afro'],beard:[.1,.7]},{h:'h06',skin:'lt2',brow:2,tone:[3,4],hair:['crop','buzz','hair02'],beard:[.6,1]},
+ {h:'h07',skin:'lt1',brow:0,tone:[4,5],hair:['crop','short01','hair02'],beard:[0,.3]},{h:'h08',skin:'lt2',brow:2,tone:[4,5],hair:['buzz','crop','bald'],beard:[.7,1]},
+ {h:'h09',skin:'lt1',brow:1,tone:[4,5],hair:['hair02','crop','short01'],beard:[.3,.9]},{h:'h10',skin:'fr',brow:1,tone:[5],hair:['crop','hair02','buzz'],beard:[.1,.8]},
+ {h:'h11',skin:'as',brow:1,tone:[6],hair:['crop','hair02','buzz'],beard:[0,.2]},{h:'h12',skin:'as',brow:1,tone:[6,3],hair:['buzz','crop','fade'],beard:[.1,.5]},
+ {h:'h13',skin:'lt1',brow:2,tone:[3,6],hair:['hair02','crop','fade'],beard:[.3,1]},{h:'h14',skin:'dk2',brow:1,tone:[1,2],hair:['bald','buzz'],beard:[.4,1]}];
+// ------------------------------------------------------------------ pictures
+const tex=(t,srgb)=>{t.flipY=false;t.anisotropy=8;if(srgb)t.colorSpace=THREE.SRGBColorSpace;return t};
+const colour=n=>keep('c'+n,()=>tex(new THREE.TextureLoader().load(at(`skin/${n}.webp`))));
+// a sheet of grey pictures, put back together as the four numbers of one: pick says which tile goes into which
+function sheet(name,cols,rows,pick,scale=1){return keep('s'+name+pick,()=>{const t=new THREE.DataTexture(new Uint8Array([128,128,255,0]),1,1);t.needsUpdate=true;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
+ t.ready=keep('i'+name,()=>fetch(at(`skin/${name}.webp`)).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()}).then(b=>createImageBitmap(b,{colorSpaceConversion:'none'}))).then(im=>{const w=Math.round(im.width/cols*scale),h=Math.round(im.height/rows*scale),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true}),o=new Uint8Array(w*h*4);
+  pick.forEach((k,ch)=>{if(k<0){for(let i=ch;i<o.length;i+=4)o[i]=255;return}x.drawImage(im,k%cols*im.width/cols,Math.floor(k/cols)*im.height/rows,im.width/cols,im.height/rows,0,0,w,h);const d=x.getImageData(0,0,w,h).data;for(let i=0;i<o.length;i+=4)o[i+ch]=d[i]});
+  t.dispose();t.image={data:o,width:w,height:h};t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.anisotropy=8;t.needsUpdate=true}).catch(()=>{});return t})}
+const Q=low?.5:1,headD=()=>sheet('head_detail',2,2,[0,1,2,3],Q),bodyD=()=>sheet('body_detail',2,1,[0,1,-1,-1],Q),grow=b=>sheet('head_masks',3,2,[0,1,2,3+b],1);
+export const bodyMaps=dark=>({uCol:{value:colour(dark?'body_dk':'body_lt')},uDet:{value:bodyD()}});
+// what the shaders of the head and the body share: surface directions from the baked picture, and skin that lets light through
+export const SKINPARS=`uniform sampler2D uCol,uDet;uniform float uWet;varying vec2 vMapUv;vec2 nxy=vec2(0.);float gThin=0.;vec3 skinCol(vec2 u,vec3 tone){vec3 t=texture2D(uCol,u).rgb;return tone*t*t*2.25;}
+mat3 skinFrame(vec3 e,vec3 N,vec2 u){vec3 q0=dFdx(e),q1=dFdy(e);vec2 s0=dFdx(u),s1=dFdy(u);vec3 a=cross(q1,N),b=cross(N,q0),T=a*s0.x+b*s1.x,B=a*s0.y+b*s1.y;float d=max(dot(T,T),dot(B,B));float k=d==0.?0.:inversesqrt(d);return mat3(T*k,B*k,N);}`;
+export const SKINBUMP='if(dot(nxy,nxy)>0.){vec2 nq=nxy*(1.-smoothstep(.0022,.0075,length(fwidth(B))));normal=normalize(skinFrame(-vViewPosition,normal,vec2(vMapUv.x,-vMapUv.y))*vec3(nq*1.25,sqrt(max(.05,1.-dot(nq,nq)))));}';
+export const THROUGH=`float th=gThin*pow(clamp(dot(-directLight.direction,geometryViewDir)*.55+.45,0.,1.),2.)*(1.-clamp(dot(geometryNormal,directLight.direction)*2.,0.,1.));reflectedLight.directDiffuse+=directLight.color*vec3(1.,.24,.10)*th*.16*BRDF_Lambert(material.diffuseColor+vec3(.10,.02,.01));`;
+export const SWEAT=`{float w1=vn(B*21.+uSeed),ws=uWet*smoothstep(.22,.72,w1+.4*uWet);rgh=mix(rgh,.20,ws*.75);float bd=f2*ws*smoothstep(.60,.70,vn(B*340.+uSeed));hgt+=bd*.00030;rgh=mix(rgh,.08,bd*.6);col*=1.-.10*ws;}`;
+export function headMat(tone,man,o={}){const u={uCol:{value:colour('head_'+man.skin)},uDet:{value:headD()},uGrow:{value:grow(man.brow)},uHair:{value:C(o.hair||'#15100c')},uBeard:{value:o.beard??.4},uCut:{value:o.cut??1},uSeed:{value:o.seed??Math.random()*50},uWet:o.wet||{value:0},uHurt:o.hurt||{value:new THREE.Vector4()}};
+ return hook(new THREE.MeshStandardMaterial({color:tone,roughness:.5}),'bfs-head',`
+vec3 tone=col;vec4 dt=texture2D(uDet,vMapUv),k=texture2D(uGrow,vMapUv);float inside=step(.9585,vMapUv.y),fr=length(fwidth(B)),f2=1.-smoothstep(.0010,.0030,fr),n2=vn(B*140.+uSeed);col=skinCol(vMapUv,tone);nxy=(dt.xy-.5)*2.*(1.-inside);gThin=smoothstep(.10,.75,1.-dt.w)*(1.-inside);
+ao*=mix(1.,dt.z,.85)*(1.-.45*k.g*uCut);col*=mix(1.,.72+.28*dt.z,.7);float T=exp(-pow(length(vec2(ax,B.y-1.700))/.050,2.)),N=exp(-pow(length(vec2(ax,B.y-1.628))/.020,2.));rgh=.52-.13*T-.15*N+(n2-.5)*.10*f2;hgt=f2*(vn(B*900.)-.5)*.00005;
+col=mix(col,tone*vec3(.80,.40,.36)+vec3(.035,.004,.006),k.r*.45);rgh=mix(rgh,.34,k.r*.8);                                    // lips
+float grain=vn(B*vec3(2300.,1500.,2300.)+uSeed),st=mix(.55,smoothstep(.25,.80,grain),f2);col=mix(col,mix(col*.42,uHair,.45),clamp(k.b*uBeard*(.45+.70*st),0.,.95));hgt+=k.b*uBeard*st*.00012;   // stubble to a short beard
+col=mix(col,mix(tone*.20,uHair*1.1,.80),clamp(k.g*uCut*(.80+.30*st),0.,.97));rgh=mix(rgh,.82,max(k.g*uCut,k.b*uBeard)*.7);hgt+=k.g*uCut*st*.00016;                                      // hair cut close to the head
+col=mix(col,mix(tone*.30,uHair,.7),clamp(k.a,0.,.82));hgt+=k.a*.00025;rgh=mix(rgh,.7,k.a);                                              // eyebrows
+if(inside>.5){col=vMapUv.x<.13?vec3(.20,.035,.035)*(.35+.65*ao):col*.35;rgh=.32;}
+${SWEAT}
+if(uHurt.x+uHurt.y+uHurt.z>0.){vec3 eq=vec3(ax,B.yz)-vec3(.034,1.648,.086);float e=exp(-dot(eq,eq)/.00060)*(B.x>0.?uHurt.x:uHurt.y);col=mix(col,tone*vec3(.50,.24,.32),clamp(e,0.,1.)*.75);vec3 nq_=B-vec3(0.,1.625,.115);float nk=exp(-dot(nq_,nq_)/.0010)*uHurt.z;col=mix(col,tone*vec3(1.05,.42,.38),clamp(nk,0.,1.)*.6);}
+`,u,{wrap:THROUGH,nm:SKINBUMP,pars:SKINPARS+'uniform sampler2D uGrow;uniform vec3 uHair;uniform float uBeard,uCut,uSeed;uniform vec4 uHurt;',vpars:'varying vec2 vMapUv;',vert:'vMapUv=uv;',light:'reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(1.20,.92,.84),1.-ao);'})}
+// the eye: a clear, wet dome over a sunken iris; the white is never white, and the lids shade it. uGaze: where he looks
+export function eyeMat(iris,o={}){return hook(new THREE.MeshPhysicalMaterial({color:'#d9cfc6',roughness:.28,clearcoat:1,clearcoatRoughness:.02}),'bfs-eye2',`
+vec2 e=(vMapUv-.5)*2.-uGaze;float r=length(e),a=atan(e.y,e.x);vec3 vv=normalize(vViewPosition);float ir=.46;vec2 in_=e+(vv.xy-normalize(vNormal).xy)*.10*(1.-smoothstep(.30,ir,r));float ri=length(in_),ai=atan(in_.y,in_.x);
+float vein=smoothstep(.60,.80,vn(vec3(e*9.+3.,2.)))*smoothstep(.55,1.,r);col=mix(col,vec3(.62,.27,.23),clamp(smoothstep(.55,1.05,abs(e.x))*.50+vein*.18,0.,.6));
+float w=fwidth(r)+.03;vec3 I=uIris*(.35+1.15*vn(vec3(cos(ai)*7.,sin(ai)*7.,ri*3.)))*(.6+.9*smoothstep(.18,.42,ri));I*=1.-.78*smoothstep(ir-.12,ir,r);I=mix(I,uIris*1.7+.02,.35*exp(-pow((ri-.24)/.05,2.)));
+col=mix(col,I,1.-smoothstep(ir-w,ir+w,r));col=mix(col,vec3(.004),1.-smoothstep(.185-w,.185+w,ri));col*=mix(1.,.30,smoothstep(-.05,.55,(vMapUv.y-.5)*2.))*mix(1.,.62,smoothstep(.25,.75,-(vMapUv.y-.5)*2.))*mix(1.,.55,smoothstep(.62,1.05,abs((vMapUv.x-.5)*2.)));ao=.8;`,{uIris:{value:C(iris)},uGaze:o.gaze||{value:new THREE.Vector2()}},{pars:'uniform vec3 uIris;uniform vec2 uGaze;varying vec2 vMapUv;',vpars:'varying vec2 vMapUv;',vert:'vMapUv=uv;'})}
+const SOFT='float cov=clamp((alp-.42)/max(fwidth(alp),.0001)+.5,0.,1.);if(cov<=.01)discard;';
+export function lashMat(){const m=hook(new THREE.MeshStandardMaterial({color:'#0a0706',roughness:.8,side:THREE.DoubleSide}),'bfs-lash','float alp=texture2D(uA,vMapUv).r;'+SOFT,{uA:{value:colour('lash')}},{pars:'uniform sampler2D uA;varying vec2 vMapUv;',vpars:'varying vec2 vMapUv;',vert:'vMapUv=uv;',cov:true,out:'gl_FragColor=vec4(outgoingLight,cov);'});m.alphaToCoverage=true;return m}
+export const teethMat=()=>hook(new THREE.MeshPhysicalMaterial({color:'#d8cdb8',roughness:.25,clearcoat:.6}),'bfs-teeth','if(vMapUv.x>.6){col=vec3(.42,.13,.12);rgh=.4;}col*=.25+.75*smoothstep(.070,.092,B.z);',{},{pars:'varying vec2 vMapUv;',vpars:'varying vec2 vMapUv;',vert:'vMapUv=uv;'});
+// ------------------------------------------------------------------ hair: cards of real strands, or none. Each card knows how deep in the hair it lies
+const loadHair=()=>keep('hair',()=>Promise.all([fetch(at('hair.bin')).then(r=>r.arrayBuffer()),MeshoptDecoder.ready]).then(([b])=>{const v=new DataView(b),n=v.getUint32(0,true),h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n))),o=4+n,G={};for(const s of h)G[s.name]=()=>keep('g'+s.name,()=>{const u=new Uint8Array(s.n*16);MeshoptDecoder.decodeVertexBuffer(u,s.n,16,new Uint8Array(b,o+s.v[0],s.v[1]));const V=new Int16Array(u.buffer),F=new Uint32Array(s.f);MeshoptDecoder.decodeIndexBuffer(new Uint8Array(F.buffer),s.f,4,new Uint8Array(b,o+s.i[0],s.i[1]));
+ const p=new Float32Array(s.n*3),N=new Float32Array(s.n*3),t=new Float32Array(s.n*2),d=new Float32Array(s.n);for(let i=0;i<s.n;i++){const k=i*8;for(let c=0;c<3;c++)p[i*3+c]=V[k+c]/16000;d[i]=V[k+3]/20000;t[i*2]=V[k+4]/32767;t[i*2+1]=V[k+5]/32767;let x=V[k+6]/32767,y=V[k+7]/32767;const z=1-Math.abs(x)-Math.abs(y);if(z<0){const q=x;x=(1-Math.abs(y))*(x>=0?1:-1);y=(1-Math.abs(q))*(y>=0?1:-1)}const l=Math.hypot(x,y,z)||1;N[i*3]=x/l;N[i*3+1]=y/l;N[i*3+2]=z/l}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));g.setAttribute('uv',new THREE.BufferAttribute(t,2));g.setAttribute('deep',new THREE.BufferAttribute(d,1));g.setIndex(new THREE.BufferAttribute(F,1));return g});return G}));
+export const CUTS=['short01','hair02','locs','fade','afro','crop','rows'];
+// layered hair: the scalp again and again, each time a little further out, every strand kept only as far as it is long. [length in metres, layers,
+// strands across the head, curl, how short the sides are, kind: 0 strands, 1 a cloud of curls, 2 rows]
+const LAYERS={fade:[.0105,9,150,.35,.16,0],afro:[.034,14,120,1,.62,1],crop:[.019,11,115,.12,.30,0],rows:[.0062,7,150,.2,1,2]};
+const layered=(G,style,c)=>{const [len,n,dens,curl,side,kind]=LAYERS[style],g=G.cap(),P=g.attributes.position.count,geo=keep('l'+style,()=>{const o=new THREE.BufferGeometry(),rep=(a,s)=>{const x=new Float32Array(P*s*n);for(let i=0;i<n;i++)x.set(a.array,i*P*s);return new THREE.BufferAttribute(x,s)};o.setAttribute('position',rep(g.attributes.position,3));o.setAttribute('normal',rep(g.attributes.normal,3));o.setAttribute('uv',rep(g.attributes.uv,2));const d=new Float32Array(P*n),F=g.index.array,ix=new Uint32Array(F.length*n);for(let i=0;i<n;i++){d.fill(i/(n-1),i*P,i*P+P);for(let q=0;q<F.length;q++)ix[i*F.length+q]=F[q]+i*P}o.setAttribute('deep',new THREE.BufferAttribute(d,1));o.setIndex(new THREE.BufferAttribute(ix,1));return o});
+ const m=hook(new THREE.MeshStandardMaterial({color:c,roughness:.75}),'bfs-layers',`
+float k=vDeep,h=(vMapUv.x-.2)/4.,up=B.y-1.655;vec3 q=B-vec3(0.,1.690,-.012),d=normalize(q);float sideL=mix(uL.w,1.,smoothstep(.020,.075,up)),edge=(vn(B*600.)-.5)*.0045,grow=smoothstep(-.002,uK<1.5?.018:.006,h+edge);if(h+edge<-.0015)discard;
+vec3 pw=B+vBN*k*uL.x;float alp=1.,L=grow*sideL,cl=vn(d*13.+3.);
+if(uK>.5&&uK<1.5){float puff=vn(pw*170.)*.55+vn(pw*420.)*.30+vn(pw*900.)*.15;alp=.5+(puff-mix(.10,.62,k*k)-(1.-L)*k*.9)*5.;}
+else{vec2 g=vec2(atan(d.x,d.z+1.6)*1.7,d.z-.35*d.y)*uL.y*.5;float an=vn(d*8.)*6.28+k*uL.z*9.;g+=vec2(cos(an),sin(an))*k*uL.z*1.6;vec2 id=floor(g),fr=fract(g)-.5;float r0=fract(sin(dot(id,vec2(127.1,311.7)))*43758.5),tall=L*(.62+.38*r0)*(.80+.35*cl);
+ if(uK>1.5){float rw=abs(fract(d.x*7.5+.5+.10*sin(d.z*3.))-.5)*2.,br=.5+.5*cos((d.z*1.2-d.y)*62.+rw*2.4);tall=L*(1.-smoothstep(.50,.82,rw))*(.72+.28*br);alp=.5+(tall-k*.98)*7.;if(k<.01)alp=.5+(tall-.10)*8.;}
+ else alp=k<.01?1.:.5+min((tall-k)*7.,(.60-.34*k-length(fr))*3.);}
+float cov=clamp((alp-.5)/max(fwidth(alp),.0001)+.5,0.,1.);if(cov<=.02)discard;
+float dp=uK>1.5?.55+.45*k:k;col*=(.32+.85*dp)*(.78+.44*vn(pw*vec3(900.,500.,900.)));ao=.40+.60*dp;rgh=.78;`,{uL:{value:new THREE.Vector4(len,dens,curl,side)},uK:{value:kind}},
+ {keepMap:true,cov:true,out:'gl_FragColor=vec4(outgoingLight,cov);',pars:'uniform vec4 uL;uniform float uK;varying vec2 vMapUv;varying float vDeep;',vpars:'uniform vec4 uL;varying vec2 vMapUv;varying float vDeep;attribute float deep;',vert:'vMapUv=uv;vDeep=deep;transformed+=normal*(deep*uL.x*mix(uL.w,1.,smoothstep(1.675,1.735,position.y))+.0006);'});
+ m.alphaToCoverage=true;m.userData.envMul=1.5;const M_=new THREE.Mesh(geo,m);M_.castShadow=false;return M_};
+export async function hairMesh(style,c){const G=await loadHair();if(LAYERS[style])return layered(G,style,c);if(!G[style])return null;const m=hook(new THREE.MeshStandardMaterial({color:c,roughness:.62,side:THREE.DoubleSide}),'bfs-strand',`
+vec4 h4=texture2D(uSheet,vMapUv);float alp=h4.g;${SOFT}
+float dp=smoothstep(.0,.030,vDeep);col*=(.30+1.55*h4.r)*(.42+.58*dp);ao=.35+.65*dp;rgh=.66-.18*h4.r;gGloss=h4.r*(.25+.75*dp);{vec2 a0=dFdx(vMapUv),a1=dFdy(vMapUv);vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition);gStrand=normalize(q1*a0.x-q0*a1.x+1e-9);}`,{uSheet:{value:sheet('hair_'+style,2,1,[0,1,-1,-1],low?.5:1)}},
+ {keepMap:true,cov:true,out:'gl_FragColor=vec4(outgoingLight,cov);',pars:'uniform sampler2D uSheet;varying vec2 vMapUv;varying float vDeep;float gGloss=0.;vec3 gStrand=vec3(0.,1.,0.);',vpars:'varying vec2 vMapUv;varying float vDeep;attribute float deep;',vert:'vMapUv=uv;vDeep=deep;',
+  lit:'{vec3 hh=normalize(directLight.direction+geometryViewDir);float th=dot(gStrand,hh),s1=pow(sqrt(max(0.,1.-th*th)),70.),s2=pow(sqrt(max(0.,1.-(th+.12)*(th+.12))),22.);reflectedLight.directSpecular+=directLight.color*gGloss*clamp(dot(geometryNormal,directLight.direction)*.7+.3,0.,1.)*(vec3(.055)*s1+material.diffuseColor*.55*s2);}'});
+ m.alphaToCoverage=true;m.userData.envMul=1.5;return new THREE.Mesh(G[style](),m)}
+// ------------------------------------------------------------------ shapes
+const load=()=>keep('faces',()=>Promise.all([fetch(at('faces.bin')).then(r=>r.arrayBuffer()),MeshoptDecoder.ready]).then(([b])=>{const v=new DataView(b),n=v.getUint32(0,true),h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)));let o=4+n;o+=(4-o%4)%4;for(const p of h.parts){const c=p.n*(h.names.length+h.moods.length),u=new Uint8Array(c*8);MeshoptDecoder.decodeVertexBuffer(u,c,8,new Uint8Array(b,o+p.at,p.len));p.d=new Int16Array(u.buffer)}return h}));
+export const facesReady=load;
+const gc=(a,q,c)=>c?c>1?a.getZ(q):a.getY(q):a.getX(q);
+// presses head number i (with a little of head j) into his own copy of the model, and gives him his expressions
+export async function putFace(parts,i,j,mix,moods=true){const H=await load();for(const p of H.parts){const m=parts[p.name];if(!m)continue;const src=m.userData.g0||(m.userData.g0=m.geometry),got=src.userData.men||(src.userData.men={}),who=[i,j,mix.toFixed(2),+moods].join();if(got[who]){m.geometry=got[who];if(moods){m.updateMorphTargets();m.morphTargetInfluences.fill(0)}continue}const g=got[who]=src.clone(),P=g.attributes.position,id=src.attributes.uv1||src.attributes.uv2,n=P.count;g.userData={};if(!id)continue;const K=new Uint32Array(n);for(let q=0;q<n;q++)K[q]=Math.round(id.getX(q)*256)+Math.round(id.getY(q)*256)*256;
+  const pos=new Float32Array(n*3),del=(s,q,c)=>p.d[(s*p.n+K[q])*4+c]/20000;for(let q=0;q<n;q++)for(let c=0;c<3;c++)pos[q*3+c]=gc(P,q,c)+del(i,q,c)*(1-mix)+(mix?del(j,q,c)*mix:0);
+  const N0=g.attributes.normal,nor=new Float32Array(n*3),F=g.index.array;for(let q=0;q<n;q++)for(let c=0;c<3;c++)nor[q*3+c]=gc(N0,q,c);
+  // the light has to follow the new bones: how the surface turned from the old shape to the new one, points that share a place taken together
+  const key=new Map(),W=new Uint32Array(n);for(let q=0;q<n;q++){const s=P.getX(q).toFixed(4)+P.getY(q).toFixed(4)+P.getZ(q).toFixed(4);let w=key.get(s);if(w===undefined)key.set(s,w=key.size);W[q]=w}
+  const old=new Float32Array(n*3);for(let q=0;q<n;q++)for(let c=0;c<3;c++)old[q*3+c]=gc(P,q,c);const turn=A=>{const o=new Float32Array(key.size*3);for(let f=0;f<F.length;f+=3){const a=F[f]*3,b=F[f+1]*3,d=F[f+2]*3,ux=A[b]-A[a],uy=A[b+1]-A[a+1],uz=A[b+2]-A[a+2],vx=A[d]-A[a],vy=A[d+1]-A[a+1],vz=A[d+2]-A[a+2],x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;for(let e=0;e<3;e++){const w=W[F[f+e]]*3;o[w]+=x;o[w+1]+=y;o[w+2]+=z}}for(let w=0;w<o.length;w+=3){const l=Math.hypot(o[w],o[w+1],o[w+2])||1;o[w]/=l;o[w+1]/=l;o[w+2]/=l}return o};
+  const n0=turn(old),n1=turn(pos),bend=(B,out)=>{for(let q=0;q<n;q++){const w=W[q]*3,x=nor[q*3]+B[w]-n0[w],y=nor[q*3+1]+B[w+1]-n0[w+1],z=nor[q*3+2]+B[w+2]-n0[w+2],l=Math.hypot(x,y,z)||1;out[q*3]=x/l;out[q*3+1]=y/l;out[q*3+2]=z/l}return out};const nn=bend(n1,new Float32Array(n*3));
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nn,3));g.deleteAttribute(src.attributes.uv1?'uv1':'uv2');
+  if(moods){g.morphTargetsRelative=true;const mp=[],mn=[];for(let s=0;s<H.moods.length;s++){const d=new Float32Array(n*3),e=new Float32Array(n*3);for(let q=0;q<n;q++)for(let c=0;c<3;c++){d[q*3+c]=del(H.names.length+s,q,c);e[q*3+c]=pos[q*3+c]+d[q*3+c]}mp.push(new THREE.BufferAttribute(d,3));if(p.name==='head'){const b=bend(turn(e),new Float32Array(n*3));for(let q=0;q<n*3;q++)b[q]-=nn[q];mn.push(new THREE.BufferAttribute(b,3))}}g.morphAttributes={position:mp,...(mn.length?{normal:mn}:{})};m.geometry=g;m.updateMorphTargets();m.morphTargetInfluences.fill(0)}
+  else m.geometry=g}return H}
+// what his face is doing: he blinks, squints when he works, shows joy or gloom when told to (feel('joy',2.5)), and his eyes go to the ball first
+export function alive(ath,gaze){const M=['head','eye','lash','teeth'].map(k=>ath.parts[k]).filter(m=>m&&m.morphTargetInfluences&&m.morphTargetInfluences.length>=5),v=[0,0,0,0,0],want=[0,0,0,0,0];let bl=1+Math.random()*4,until=0,t=0;
+ ath.feel=(k,sec=2.2,a=1)=>{const i={joy:1,effort:2,down:3,open:4}[k];for(let q=1;q<5;q++)want[q]=q===i?a:0;until=t+sec};ath.face=want;
+ return dt=>{t+=dt;bl-=dt;if(bl<-.16)bl=(want[2]>.5?3.5:2)+Math.random()*4;const b=bl<0?Math.sin(Math.min(1,-bl/.16)*Math.PI):0;if(t>until){want[1]=want[3]=want[4]=0;const sp=ath._mo?ath._mo.v.length():0;want[2]=Math.min(.75,Math.max(0,(sp-3.2)/4.5));want[4]=Math.min(.35,Math.max(0,(sp-4)/9))}
+  const k=1-Math.exp(-dt*7);v[0]=b;for(let i=1;i<5;i++)v[i]+=(want[i]-v[i])*k;for(const m of M)for(let i=0;i<5;i++)m.morphTargetInfluences[i]=v[i];
+  if(gaze){const G=ath._gz,y=G&&ath.look?Math.max(-.22,Math.min(.22,(G.ty??G.y)*.5)):Math.sin(t*.7)*.03;gaze.value.x+=(y-gaze.value.x)*(1-Math.exp(-dt*18))}}}

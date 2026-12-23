@@ -23,11 +23,11 @@ export const SPORTS={
 export const OF=Object.fromEntries(Object.entries(SPORTS).flatMap(([s,x])=>x.games.map(g=>[g,s])));
 export const COLORS=[['#1d4ed8','#f8fafc','Blue'],['#b91c1c','#f8fafc','Red'],['#166534','#fef9c3','Green'],['#111827','#facc15','Black and gold'],['#7c3aed','#f5f3ff','Purple'],['#ea580c','#fef3c7','Orange'],['#0f766e','#fde68a','Teal'],['#f1f5f9','#1d4ed8','White']];
 export const BUILD=[['Lean',{muscle:.35,weight:0,neck:.2,limb:.05}],['Athletic',{muscle:.6,weight:.03,neck:.45,limb:.12}],['Strong',{muscle:.95,weight:.08,neck:.8,limb:.3}],['Heavy',{muscle:.7,weight:.42,neck:.9,limb:.4}]];
-export const HAIR=['Shaved','Buzz cut','Short','Curls'],HCOL=[['#0d0a08','Black'],['#24170e','Dark brown'],['#4a3018','Brown'],['#8a5a2b','Light brown'],['#c79a55','Blond'],['#7a2e14','Red']],BEARD=['Clean','Stubble','Full beard'],FACES=8;
+export const HAIR=['Shaved','Buzz cut','Fade','Curls','Afro','Locs','Crop','Swept','Cornrows'],HCOL=[['#0d0a08','Black'],['#24170e','Dark brown'],['#4a3018','Brown'],['#8a5a2b','Light brown'],['#c79a55','Blond'],['#7a2e14','Red']],BEARD=['Clean','Stubble','Full beard'],FACES=14;
 const NUM={basketball:30,football:12,hockey:19,soccer:10,baseball:24,boxing:0};
 export const fresh=s=>({v:1,n:'',num:NUM[s],tone:2,hair:2,hc:0,beard:1,face:1,build:1,h:SPORTS[s].h[2],c:0,g:{}});
 export function read(s){const d=fresh(s),m=ls.get('bfsme_'+s);if(!m||typeof m!=='object')return d;const i=(k,n)=>Number.isInteger(m[k])&&m[k]>=0&&m[k]<n?m[k]:d[k];
- return {v:1,n:String(m.n||'').replace(/[^\p{L}\p{N} .'-]/gu,'').slice(0,14),num:i('num',100),tone:i('tone',7),hair:i('hair',4),hc:i('hc',6),beard:i('beard',3),face:i('face',FACES),build:i('build',4),h:+cl(+m.h||d.h,SPORTS[s].h[0],SPORTS[s].h[1]).toFixed(3),c:i('c',COLORS.length),g:Object.fromEntries(Object.entries(SPORTS[s].gear).filter(([k,[,L]])=>m.g&&L.some(([v])=>v===m.g[k])).map(([k])=>[k,m.g[k]])),own:true}}
+ return {v:1,n:String(m.n||'').replace(/[^\p{L}\p{N} .'-]/gu,'').slice(0,14),num:i('num',100),tone:i('tone',7),hair:i('hair',9),hc:i('hc',6),beard:i('beard',3),face:i('face',FACES),build:i('build',4),h:+cl(+m.h||d.h,SPORTS[s].h[0],SPORTS[s].h[1]).toFixed(3),c:i('c',COLORS.length),g:Object.fromEntries(Object.entries(SPORTS[s].gear).filter(([k,[,L]])=>m.g&&L.some(([v])=>v===m.g[k])).map(([k])=>[k,m.g[k]])),own:true}}
 export const write=(s,m)=>ls.set('bfsme_'+s,{...m,own:undefined});
 export const made=s=>!!ls.get('bfsme_'+s);
 export const name=s=>read(s).n;

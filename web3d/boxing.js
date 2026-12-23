@@ -117,7 +117,7 @@ export async function start(el,done,hud,cfg){
   const nz=clamp(p.uz*.030,-.55,.3),nx=clamp(p.ux*.030,-.5,.5);a.nz=lerp(a.nz||0,nz,1-Math.exp(-dt*34));a.nx=lerp(a.nx||0,nx,1-Math.exp(-dt*34));if(!rest){for(const [b,k] of [['Neck',.45],['Head',.55]]){turn(a.bones[b],AX,a.nz*k+clamp(a.ly*.8,-.2,.1)*0);turn(a.bones[b],AF,-a.nx*k);turn(a.bones[b],UP,a.nx*k*1.1)}}
   plant(a);selfContact(a);
   // what he is wearing by now: sweat, a swelling eye, a red nose, red ribs, scuffed gloves
-  const L=a.live;if(L&&L.uBare){const wt=clamp((1-p.sta)*.5+G.rn*.16+(G.len-G.clock)/G.len*.16,0,1);L.uBare.value.y=lerp(L.uBare.value.y,wt,dt*.6);const m=a.hm||(a.hm=[0,0,0,0]);L.uHurt.value.set(...m.map(x=>clamp(x,0,1)));if(L.uWear)L.uWear.value=clamp(.2+G.rn*.2,0,1)}};
+  const L=a.live;if(L&&L.uWet){const wt=clamp((1-p.sta)*.5+G.rn*.16+(G.len-G.clock)/G.len*.16,0,1);L.uWet.value=lerp(L.uWet.value,wt,dt*.6);const m=a.hm||(a.hm=[0,0,0,0]);L.uHurt.value.set(...m.map(x=>clamp(x,0,1)));if(L.uWear)L.uWear.value=clamp(.2+G.rn*.2,0,1)}};
  // ---------------------------------------------------------------- the referee: round the two of them, out of the way, over the man who is down
  REF.rate=8;setPose(REF,'stand',1,true);let rx=0,rz=-1.9,rvx=0,rvz=0,rcount=0;const RK={Spine:[0,1,.12],hR:[-.20,1.36,.52],hL:[.24,1.10,.34],eR:[-1,-.6,-.1],eL:[1,-.6,-.2],gR:.2,gL:.3,RightUpLeg:[-.12,-1,.1],RightLeg:[0,-1,-.14],LeftUpLeg:[.14,-1,.12],LeftLeg:[0,-1,-.14]};
  const official=dt=>{const [p,q]=G.F,mx=(p.x+q.x)/2,mz=(p.z+q.z)/2,dn=G.F.find(f=>f.down>0)||(G.phase==='ready'?G.F[G.riser]:null);let tx,tz,lx=mx,lz=mz;

@@ -3,8 +3,13 @@
 # The body, faces, rig weights and eyes are MakeHuman's (makehumancommunity.org), released under CC0 1.0. The skeleton and the idle,
 # run and walk clips are those already in assets3d/. Everything worn is made here from the body's own surface: cloth hangs from the
 # chest, hips and thighs the way fabric does, each piece is cut cleanly at its hem, and skin hidden under cloth is removed.
-# Parts are named (skin, eye, hair, shirt, pants, sock, shoe, glove); web3d/core.js gives each its material.
-import sys,re,json,struct,numpy as np
+# Parts are named (skin, head, eye, lash, teeth, hair, shirt, pants, sock, shoe, glove); web3d/core.js gives each its material.
+# BFS_ART: the folder with MakeHuman's asset packs (system, face), all CC0. The 14 faces and the expressions (research/faces.py) are written once,
+# to assets3d/faces.bin next to <out.glb>, and shared by every sport: the head keeps the same points in all of them (its second texture coordinate
+# says which point is which).
+import sys,os,re,json,struct,numpy as np
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import faces as FC
+ART=os.environ.get('BFS_ART',os.path.expanduser('~/.bfs-art'))
 from scipy.sparse import coo_matrix,diags
 from scipy.spatial import cKDTree
 MH,SKEL,SPORT,OUT=sys.argv[1:5];MD=MH+'/makehuman/data/'
@@ -41,23 +46,20 @@ ETH=['african','asian','caucasian'];eth=[target(e+'-'+SEX+'-young') for e in ETH
 body=sorted({i for f in G['body'] for i,_ in f});lo=base[body][:,1].min();S=1.80/(base[body][:,1].max()-lo)
 to_m=lambda v:(v-[0,lo,0])*S
 src=to_m(base);morph=[(e-mean)*S for e in eth]
-# six more ways a face differs (each may run either way): square jaw, lean cheeks, wide nose, heavy brow, long face, full lips
-FACE={'square':[('head/head-square',.7),('chin/chin-width-incr',.5),('chin/chin-prominent-incr',.4)],'lean':[('head/head-fat-decr',.7),('cheek/l-cheek-bones-incr',.7),('cheek/r-cheek-bones-incr',.7)],
- 'nose':[('nose/nose-scale-horiz-incr',.8),('nose/nose-nostrils-width-incr',.6)],'brow':[('head/head-age-incr',.35),('eyebrows/eyebrows-trans-forward',.7),('eyebrows/eyebrows-trans-down',.4)],
- 'long':[('head/head-scale-vert-incr',.45),('chin/chin-height-incr',.5),('nose/nose-scale-vert-incr',.5)],'lips':[('mouth/mouth-lowerlip-volume-incr',.8),('mouth/mouth-upperlip-volume-incr',.8)]}
 def tgt(p):
     d=np.zeros((len(V0),3))
-    for l in open(MD+'targets/'+p+'.target'):
+    for l in open(FC.find(p,MD+'targets',ART+'/face/targets')):
         a=l.split()
-        if len(a)==4 and a[0][0]!='#': d[int(a[0])]=[float(x) for x in a[1:]]
+        if len(a)>=4 and a[0][0]!='#': d[int(a[0])]=[float(x) for x in a[1:4]]
     return d
-if not FAN: morph+=[sum(w*tgt(p) for p,w in L)*S for L in FACE.values()];ETH=ETH+list(FACE)
+NH=len(FC.HEADS)
+if not FAN: morph=[(sum(w*tgt(n) for n,w in FC.recipe(h))-mean)*S for h in FC.HEADS]+[sum(w*tgt(n) for n,w in m.items())*S for m in FC.MOODS.values()];ETH=list(FC.HEADS)+list(FC.MOODS)
 J={g[6:]:src[sorted({i for f in G[g] for i,_ in f})].mean(0) for g in G if g.startswith('joint-')}
 # ------------------------------------------------------------------ the skeleton: same bones and turns, joints moved to fit him
-CT={5121:np.uint8,5123:np.uint16,5126:np.float32};NC={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4,'MAT4':16}
+CT={5120:np.int8,5121:np.uint8,5122:np.int16,5123:np.uint16,5125:np.uint32,5126:np.float32};NC={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4,'MAT4':16}
 raw=open(SKEL,'rb').read();jl=struct.unpack('<I',raw[12:16])[0];js=json.loads(raw[20:20+jl]);bin0=raw[28+jl:]
 def acc(i):
-    a=js['accessors'][i];v=js['bufferViews'][a['bufferView']];n=NC[a['type']];return np.frombuffer(bin0,CT[a['componentType']],a['count']*n,v.get('byteOffset',0)+a.get('byteOffset',0)).reshape(-1,n)
+    a=js['accessors'][i];v=js['bufferViews'][a['bufferView']];n=NC[a['type']];x=np.frombuffer(bin0,CT[a['componentType']],a['count']*n,v.get('byteOffset',0)+a.get('byteOffset',0)).reshape(-1,n);return np.maximum(x/np.iinfo(x.dtype).max,-1).astype('f4') if a.get('normalized') else x
 sk=js['skins'][0];names=[js['nodes'][k]['name'].split(':')[-1] for k in sk['joints']];JI={n:i for i,n in enumerate(names)}
 BW=np.array([np.linalg.inv(m.reshape(4,4).T.astype(float)) for m in acc(sk['inverseBindMatrices'])]);P={n:BW[i][:3,3].copy() for i,n in enumerate(names)}
 node_of={k:i for i,k in enumerate(sk['joints'])};parent={}
@@ -126,7 +128,11 @@ for b,L_ in Wj.items():
     for k in range(len(morph)): np.add.at(mo[k],ix,w[:,None]*(morph[k][ix]@M.T))
 ok=tot>1e-6;pos[ok]/=tot[ok,None];W[ok]/=tot[ok,None]
 hd_=(W[:,JI['Head']]>.9)&(pos[:,1]>1.56);moc=[]
-for k in range(len(morph)): mo[k][ok]/=tot[ok,None];moc.append(mo[k][hd_].mean(0));mo[k]-=moc[k];mo[k]*=(1 if SPORT in('basketball','soccer','base','boxing') else np.clip((1.715-pos[:,1:2])/.04,0,1)*np.clip((pos[:,2:3]+.03)/.05,0,1))*np.clip((pos[:,1:2]-1.50)/.06,0,1)*np.clip(W[:,[JI['Head']]]*1.5,0,1)      # only the face varies: the body has to fit its clothes
+for k in range(len(morph)):
+    mo[k][ok]/=tot[ok,None]
+    if k>=NH and not FAN: moc.append(np.zeros(3));continue      # an expression is what it is
+    moc.append(mo[k][hd_].mean(0));mo[k]-=moc[k];s_=lambda x:np.clip(x,0,1)**2*(3-2*np.clip(x,0,1))
+    mo[k]*=s_((1.755-pos[:,1:2])/.06)*s_((pos[:,2:3]+.085)/.05)*s_((pos[:,1:2]-1.50)/.06)*np.clip(W[:,[JI['Head']]]*1.5,0,1)      # the face varies, the skull does not: hair, caps and helmets have to fit everybody
 eyes=[sorted({i for f in G['helper-%s-eye'%s] for i,_ in f}) for s in 'lr']
 a,o,M=X_['H']
 for ix in eyes: pos[ix]=(src[ix]-a)@M.T+o;W[ix]=0;W[ix,JI['Head']]=1;[mo[k].__setitem__(ix,morph[k][ix]@M.T-moc[k]) for k in range(len(morph))]
@@ -191,6 +197,11 @@ class Mesh:
             for q in((a,b),(b,c),(c,a)): e[q]=1
         E=[q for q in e if (q[1],q[0]) not in e];N=normals(s.p,s.F);v=sorted({x for q in E for x in q});ix={x:len(s.p)+k for k,x in enumerate(v)}
         if not v: return s
+        nb={}
+        for a,b in E: nb.setdefault(a,[]).append(b);nb.setdefault(b,[]).append(a)
+        two=[x for x in v if len(nb[x])==2];q0=np.array([nb[x] for x in two])
+        for _ in range(12):      # the cut runs as one smooth line, not from triangle to triangle
+            if len(two): s.p[two]=s.p[two]*.5+s.p[q0].mean(1)*.5
         s.edge=s.p[v].copy();s.p=np.vstack([s.p,s.p[v]-N[v]*d]);s.W=np.vstack([s.W,s.W[v]]);s.F=np.vstack([s.F,[t for a,b in E for t in([b,a,ix[a]],[b,ix[a],ix[b]])]]);return s
 B0=Mesh(pos,BF,W).used() if False else None
 ax=np.abs(pos[:,0]);y=pos[:,1]
@@ -252,6 +263,7 @@ def shirt(hem,sleeve,loose,neck,vdepth,sl=.012,tank=False,hang=.97,tuck=False,pa
     parts['shirt']=M.rim(.008)
     c=(headw<.5)&(y>hem+.03)&(y<neck-vdepth-.02)&(ax<(.13 if tank else sleeve-.03))&(legw<.97)&~((arm>.5)&(y<1.2))
     if not tank: c|=(y>1.30)&(y<1.5)&(ax>.09)&(ax<sleeve-.03)&(headw<.05)
+    if pads: c&=~((y>1.395)&(ax<.165))      # over pads the collar stands wide: his own neck and shoulders show inside it
     cover[c]=1
 def legs(name,hem,topy,loose,hang,amp,gap=0,tight=0,pad=None,merge=True,own=True):
     global cover
@@ -305,7 +317,7 @@ def rcone(Q,a,b,ra,rb,sc=(1,1,1)):
     return np.where(np.sign(z)*a2*z2>k,np.sqrt(x2+z2)*il-rb,np.where(np.sign(yy)*a2*y2<k,np.sqrt(x2+y2)*il-ra,(np.sqrt(np.maximum(x2*a2*il,0))+yy*rr)*il-ra))*min(sc)
 def smin(a,b,k): h=np.clip(.5+.5*(b-a)/k,0,1);return b*(1-h)+a*h-k*h*(1-h)
 def shoes():
-    H=.0052;lo_=np.array([-.075,-.012,-.125]);xs,ys,zs=np.arange(lo_[0],.076,H),np.arange(lo_[1],.26,H),np.arange(lo_[2],.215,H);Q=np.stack(np.meshgrid(xs,ys,zs,indexing='ij'),-1).reshape(-1,3);boot=SPORT=='hockey';hi=SPORT=='basketball'
+    H=.0042;lo_=np.array([-.075,-.012,-.125]);xs,ys,zs=np.arange(lo_[0],.076,H),np.arange(lo_[1],.26,H),np.arange(lo_[2],.215,H);Q=np.stack(np.meshgrid(xs,ys,zs,indexing='ij'),-1).reshape(-1,3);boot=SPORT=='hockey';hi=SPORT=='basketball'
     top=shoe_top
     D=rcone(Q,(0,.044,-.066),(0,.048,-.02),.037,.037,(.92,1.15,1));D=smin(D,rcone(Q,(0,.082,-.030),(.003,.052,.062),.043,.037,(.93,1,1)),.03);D=smin(D,rcone(Q,(.003,.040,.075),(.010,.032,.142),.043,.034,(1.12,.88,1)),.03)
     D=smin(D,rcone(Q,(0,.075,-.030),(0,top+.03,-.026),.046,.047 if not boot else .058,(.95,1,1.06)),.022)
@@ -313,7 +325,7 @@ def shoes():
     D=np.maximum(D,Q[:,1]-(top+.022*np.clip((-Q[:,2]-.03)/.05,0,1)+.03*np.clip((Q[:,2]-.0)/.03,0,1)*np.clip((.05-Q[:,2])/.03,0,1)))      # the collar, higher at the heel and the tongue
     sole=np.maximum(np.maximum(np.hypot((Q[:,0]-.004*np.clip(Q[:,2]/.1,-1,1))/ (.047+.006*np.clip(Q[:,2]/.12,-.6,1)),np.where(Q[:,2]>0,Q[:,2]/.186,Q[:,2]/.112))*.05-.05,Q[:,1]-.024),-Q[:,1])
     D=np.maximum(D,.006-Q[:,1]);D=np.minimum(D,sole)
-    v,f,_,_=marching_cubes(D.reshape(len(xs),len(ys),len(zs)),0,spacing=(H,)*3);v+=lo_;M=Mesh(v,f,np.zeros((len(v),1)));M.smooth(3,.45,hold=v[:,1]<.004);v=M.p;P_=[];F_=[];W_=[]
+    v,f,_,_=marching_cubes(D.reshape(len(xs),len(ys),len(zs)),0,spacing=(H,)*3);v+=lo_;M=Mesh(v,f,np.zeros((len(v),1)));M.smooth(7,.5,hold=v[:,1]<.004);v=M.p;P_=[];F_=[];W_=[]
     for s,X in (('Left',1),('Right',-1)):
         q=v*[X,1,1]+[P[s+'Foot'][0],0,P[s+'Foot'][2]+.005];w=np.zeros((len(q),len(names)));t=np.clip((q[:,2]-P[s+'ToeBase'][2]+.02)/.04,0,1);t=t*t*(3-2*t);u=np.clip((q[:,1]-.10)/.07,0,1)*.6;w[:,JI[s+'ToeBase']]=t*(1-u);w[:,JI[s+'Foot']]=(1-t)*(1-u);w[:,JI[s+'Leg']]=u
         F_.append((f if X>0 else f[:,::-1])+sum(map(len,P_)));P_.append(q);W_.append(w)
@@ -438,7 +450,7 @@ elif SPORT=='hockey':
 # ------------------------------------------------------------------ hair: a few thin shells over the scalp (short, faded hair)
 if FEM:
     parts['hair']=rigid(solid(lambda P_:smax(smin(ell(P_-[0,1.700,.000],np.array([.094,.108,.122])),rcone(P_,(0,1.66,-.055),(0,1.44,-.075),.080,.060,(1.15,1,.8)),.04),-ell(P_-[0,1.635,.125],np.array([.066,.092,.10])),.015)+.004*np.sin(P_[:,0]*160)*np.sin(P_[:,1]*22+1),(-.13,1.34,-.17),(.13,1.83,.15),.006),'Head')
-if SPORT in('basketball','soccer','base','fan','boxing'):
+if FAN and not FEM:      # the players' own hair is in research/hair_build.py
     ec=(eyeC[0]+eyeC[1])/2;dz=pos[:,2]-ec[2];dy=pos[:,1]-ec[1]
     hl=np.where(dz>-.06,.066+.02*np.clip(ax/.06-.4,0,1)*-1.2,np.where(dz>-.105,.012+(dz+.06)*0,-.035+0*dz));hair=(headw>.6)&(dy>-.09)
     M0=region(hair);d=M0.p-[0,ec[1],ec[2]]
@@ -452,11 +464,26 @@ if SPORT in('basketball','soccer','base','fan','boxing'):
         fade=np.clip(h/.055,0,1);PP.append(base_.p+N1*((.0010+.0085*k/(LAY-1))*(.25+.75*fade))[:,None]);FF.append(base_.F+k*len(base_.p));WW.append(base_.W);UV.append(np.stack([np.full(len(h),k/(LAY-1)),np.clip(h*8+.5,0,1)],1))
     H_=Mesh(np.vstack(PP),np.vstack(FF),np.vstack(WW),np.vstack(UV));ff=H_.uv[:,1];H_.F=H_.F[(ff[H_.F]>.42).any(1)];keep_=np.unique(H_.F);H_.used();parts['hair']=H_;H_.mo=[np.tile(m[near],(LAY,1))[keep_] for m in mo]
 # ------------------------------------------------------------------ skin: what cloth doesn't hide, with texture coordinates, face shapes, eyes
-F=BT[~cover[BF].all(1)];key,inv=np.unique(F.reshape(-1,2),axis=0,return_inverse=True);skin=Mesh(pos[key[:,0]],inv.reshape(-1,3),W[key[:,0]],VT[key[:,1]]);skin.N=NB[key[:,0]];skin.mo=[m[key[:,0]] for m in mo];parts['skin']=skin
+UVT=VT[BT[:,:,1]];hu,hv=UVT[:,:,0],UVT[:,:,1];inh=((hu>.638)&(hv>.145)&(hv<.82)).all(1);inm=((hu>.757)&(hu<.925)&(hv<.137)).all(1);sockR=((hu<.078)&(hv>.546)&(hv<.634)).all(1);sockL=((hu>.085)&(hu<.152)&(hv>.546)&(hv<.634)).all(1);HEADF=inh|inm|sockR|sockL
+def cutout(sel,uv=None):
+    f=BT[sel&~cover[BF].all(1)];key,inv=np.unique(f.reshape(-1,2),axis=0,return_inverse=True);M=Mesh(pos[key[:,0]],inv.reshape(-1,3),W[key[:,0]],VT[key[:,1]] if uv is None else uv[key[:,1]]);M.N=NB[key[:,0]];M.mo=[m[key[:,0]] for m in mo];M.key=key;return M
+if FAN: parts['skin']=cutout(np.ones(len(BT),bool))
+else:
+    # the head's picture: 768 by 1472 of the skin photograph, and under it a strip of 64 for the inside of the mouth and the eye sockets
+    HV=np.stack([(VT[:,0]*2048-1280)/768,((1-VT[:,1])*2048-320)/1536],1)
+    for u0,v0,w_,h_,x_ in ((.757,.011,.169,.127,2),(.011,.546,.068,.089,110),(.085,.546,.068,.089,170)):
+        m=(VT[:,0]>=u0-1e-6)&(VT[:,0]<=u0+w_)&(VT[:,1]>=v0)&(VT[:,1]<=v0+h_);HV[m]=np.stack([(x_+2+(VT[m,0]-u0)/w_*(96 if x_<9 else 50))/768,(1476+(1-(VT[m,1]-v0)/h_)*56)/1536],1)
+    parts['skin']=cutout(~HEADF);cover[:]=False;parts['head']=cutout(HEADF,HV)      # all of it, whatever he wears: the faces count on every point being there
 ep=[];ef=[];ew=[];eu=[];em=[[] for _ in mo]
 for ix,g,c in zip(eyes,('helper-l-eye','helper-r-eye'),eyeC):
     f=tri(G[g])[:,:,0];l={v:k for k,v in enumerate(ix)};r=(pos[ix].max(0)-pos[ix].min(0))[1]/2;n0=sum(map(len,ep));ef.append(np.vectorize(l.get)(f)+n0);ep.append(pos[ix]);ew.append(W[ix]);q=(pos[ix]-c)/r;eu.append(np.stack([q[:,0]*.5+.5,q[:,1]*.5+.5+(q[:,2]<0)*0],1));[em[k].append(mo[k][ix]) for k in range(len(mo))]
 E=Mesh(np.vstack(ep),np.vstack(ef),np.vstack(ew),np.vstack(eu));E.mo=[np.vstack(m) for m in em];parts['eye']=E
+if not FAN:
+    import athlete_proxy as AP;H_a,H_o,H_M=X_['H'];OD=os.path.dirname(os.path.abspath(OUT));BN_=OD+f'/_{SPORT}{GOALIE:d}';os.makedirs(BN_,exist_ok=True);np.savez(BN_+'/base.npz',base=base,lo=lo,S=S,a=H_a,o=H_o,M=H_M)
+    LP=ART+'/system/eyelashes/eyelashes02/eyelashes02.mhclo';p,f,ot=AP.fitted(LP,BN_);ix,w=AP.read_clo(LP)[:2];key,inv=np.unique(f.reshape(-1,2),axis=0,return_inverse=True);hw=np.zeros((len(key),len(names)));hw[:,JI['Head']]=1
+    L_=Mesh(p[key[:,0]],inv.reshape(-1,3),hw,ot[key[:,1]]*[1,-1]+[0,1]);L_.mo=[(m[ix]*w[:,:,None]).sum(1)[key[:,0]] for m in mo];parts['lash']=L_
+    f=np.vstack([np.concatenate([tri(G[g])[:,:,0],np.full((len(tri(G[g])),1),k)],1) for k,g in enumerate(('helper-upper-teeth','helper-lower-teeth','helper-tongue'))]);key,inv=np.unique(np.concatenate([f[:,[0,3]],f[:,[1,3]],f[:,[2,3]]]),axis=0,return_inverse=True);n_=len(f);F_=np.stack([inv.ravel()[:n_],inv.ravel()[n_:2*n_],inv.ravel()[2*n_:]],1);hw=np.zeros((len(key),len(names)));hw[:,JI['Head']]=1;R_=lambda x:x@X_['H'][2].T
+    T_=Mesh((src[key[:,0]]-X_['H'][0])@X_['H'][2].T+X_['H'][1],F_,hw,np.stack([(key[:,1]+.5)/3,0*key[:,1]],1));T_.mo=[(R_(morph[k][key[:,0]])-moc[k]) for k in range(len(mo))];parts['teeth']=T_
 # ------------------------------------------------------------------ contact shading: how much open sky each point sees, from 96 directions
 def openness():
     allp=[];allf=[]
@@ -490,12 +517,13 @@ for nm,M in parts.items():
     N=M.N if hasattr(M,'N') else normals(M.p,M.F);w=M.W.copy();w[w<.01]=0;top=np.argsort(-w,1)[:,:4];tw=np.take_along_axis(w,top,1);tw/=np.maximum(tw.sum(1,keepdims=True),1e-9);t8=np.floor(tw*255).astype(int);t8[:,0]+=255-t8.sum(1)
     at={'POSITION':put(M.p.astype('f4'),5126,'VEC3',True,tgt=34962),'NORMAL':put(N.astype('f4'),5126,'VEC3',tgt=34962),'JOINTS_0':put(top.astype('u1'),5121,'VEC4',tgt=34962),'WEIGHTS_0':put(t8.astype('u1'),5121,'VEC4',norm=True,tgt=34962)}
     cg=np.full((len(M.p),4),255,'u1');cg[:,0]=np.clip(M.ao,0,1)*255
+    if nm in('head','eye','lash','teeth') and not FAN: at['TEXCOORD_1']=put(np.stack([np.arange(len(M.p))%256,np.arange(len(M.p))//256],1).astype('f4')/256,5126,'VEC2',tgt=34962)
     if hasattr(M,'edge'): cg[:,1]=np.clip(cKDTree(M.edge).query(M.p)[0]/.06,0,1)*255
     at['COLOR_0']=put(cg,5121,'VEC4',norm=True,tgt=34962)
     if M.uv is not None: at['TEXCOORD_0']=put((M.uv*[1,-1]+[0,1] if nm=='skin' else M.uv).astype('f4'),5126,'VEC2',tgt=34962)
     pr={'attributes':at,'indices':put(M.F.astype('u4').ravel(),5125,'SCALAR',tgt=34963),'material':len(mats)};mats.append({'name':nm,'pbrMetallicRoughness':{'roughnessFactor':.8,'metallicFactor':0}})
     me={'name':nm,'primitives':[pr]}
-    if hasattr(M,'mo'): pr['targets']=[{'POSITION':put(m.astype('f4'),5126,'VEC3',True)} for m in M.mo];me['weights']=[0]*len(M.mo);me['extras']={'targetNames':ETH}
+    if FAN and hasattr(M,'mo'): pr['targets']=[{'POSITION':put(m.astype('f4'),5126,'VEC3',True)} for m in M.mo];me['weights']=[0]*len(M.mo);me['extras']={'targetNames':ETH}
     meshes.append(me);print(f'  {nm}: {len(M.p)} points, {len(M.F)} triangles, y {M.p[:,1].min():.3f}..{M.p[:,1].max():.3f}')
 old_mesh=[i for i,n in enumerate(nodes) if 'mesh' in n];par=next(i for i,n in enumerate(nodes) if old_mesh[0] in n.get('children',[]))
 for i in old_mesh: nodes[i].pop('mesh');nodes[i].pop('skin',None);nodes[par]['children'].remove(i)
@@ -512,6 +540,14 @@ O={'asset':{'version':'2.0','generator':'BFS athlete builder. Body: MakeHuman, C
 nb.extend(b'\0'*((-len(nb))%4));O['buffers'][0]['byteLength']=len(nb);s=json.dumps(O,separators=(',',':')).encode();s+=b' '*((-len(s))%4)
 open(OUT,'wb').write(struct.pack('<III',0x46546C67,2,28+len(s)+len(nb))+struct.pack('<I4s',len(s),b'JSON')+s+struct.pack('<I4s',len(nb),b'BIN\0')+bytes(nb));print('goalie' if GOALIE else SPORT,'triangles',sum(len(M.F) for M in parts.values()),'bytes',28+len(s)+len(nb))
 
+# ------------------------------------------------------------------ the faces, once for every sport: for each part (head, eye, lash, teeth) and each
+# face or expression, how far every point moves, in twentieths of a millimetre
+if SPORT=='base' and not FAN:
+    hd={'names':list(FC.HEADS),'moods':list(FC.MOODS),'parts':[]};B_=b''
+    for nm in ('head','eye','lash','teeth'):
+        M=parts[nm];d=np.stack([np.round(np.clip(m*20000,-32767,32767)) for m in M.mo]).astype('<i2');pad=np.zeros((*d.shape[:2],1),'<i2');hd['parts'].append({'name':nm,'n':len(M.p),'at':len(B_)});B_+=np.concatenate([d,pad],2).tobytes()
+    open(os.path.join(os.path.dirname(OUT),'faces_raw.bin'),'wb').write(B_);json.dump(hd,open(os.path.join(os.path.dirname(OUT),'faces_raw.json'),'w'))
+    sb=lambda q:np.array([[f[k] for k in range(4)] for f in q if len(f)==4]);np.savez(os.path.join(os.path.dirname(OUT),'body.npz'),pos=pos,quads=sb(G['body']),uv=VT,W=W,names=names,eyeC=np.array(eyeC),headuv=HV);np.savez(OD+'/base.npz',base=base,lo=lo,S=S,a=H_a,o=H_o,M=H_M);json.dump({n:p.tolist() for n,p in P.items()},open(OD+'/joints.json','w'))
 # ------------------------------------------------------------------ the skin map (once, with the base build): red = lips, green = brows, blue = where a beard and hair grow
 if SPORT=='base' and len(sys.argv)>5:
     from PIL import Image,ImageFilter
