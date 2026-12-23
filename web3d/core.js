@@ -244,7 +244,7 @@ export async function stage(el,opt={}){
  S.quality=q=>{Q=clamp(q,0,2);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,Q===2?(low?1.5:2):Q===1?(low?1.25:1.5):.8));bloom.enabled=Q===2;renderer.toneMapping=Q===2?THREE.AgXToneMapping:THREE.CustomToneMapping;   // (below full quality there is no lens pass, so the same contrast is part of the tone mapping)
   const sh=Q>0;if(renderer.shadowMap.enabled!==sh){renderer.shadowMap.enabled=sh;scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true)})}fit();try{localStorage.setItem('bfs3dq',Q)}catch(e){}};
  S.quality(Q);if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;CREW.clear();S.clipping=()=>{const o=overlap([...CREW]);if(S.ballIs&&S.ballIs[0].visible)o.ball=ballIn([...CREW],S.ballIs[0].position,S.ballIs[1]);return o};S.tick=()=>ticks.forEach(p=>p.tick());S.apart=dt=>{const C=[...CREW],R=C.filter(a=>a.rag&&a.obj.parent);if(R.length){fallStep(R.map(a=>a.rag),dt,C.filter(a=>!a.rag&&a.obj.visible&&a._near));for(const a of R)selfContact(a)}if(!window.__noContact)contacts(C,dt);for(const a of R){a.afterContact();if(a.dyn)M.swing(a,dt)}};S.faults=()=>[...CREW].filter(a=>a.rag).map(a=>faults(a.rag));   // one 3D game at a time; the play page stops it through this
- let last=performance.now(),fr=0,ft=0,checks=0,frames=0;
+ let last=performance.now(),fr=0,ft=0,checks=0,frames=0;let shown=false;renderer.domElement.style.opacity=0;   // nothing shows until the camera has been put somewhere
  const loop=now=>{if(!S.alive)return;const raw=(now-last)/1000;last=now;let dt=Math.min(.05,raw);
   if(raw<.5){fr++;ft+=raw;if(fr>=45){const avg=ft/fr;fr=0;ft=0;if(avg>.024&&Q>0&&checks<4&&window.__bfs3dQ==null)S.quality(Q-1);checks++}}
   if(S.t>slowUntil)tsc=lerp(tsc,1,Math.min(1,dt*6));dt*=tsc;S.t+=dt;frames++;
@@ -252,6 +252,7 @@ export async function stage(el,opt={}){
   ticks.forEach(p=>p.tick());
   try{S.onFrame&&S.onFrame(dt,S.t);S.apart(dt)}catch(err){console.error(err)}
   late.forEach(p=>p.tick());
+  if(!shown&&(S.onFrame||ui.querySelector('.a3intro'))){shown=true;renderer.domElement.style.transition='opacity .25s';renderer.domElement.style.opacity=1}
   for(let i=conf.length-1;i>=0;i--){const c=conf[i];c.l-=dt;c.v.y-=6*dt;c.v.multiplyScalar(1-dt*.8);c.m.position.addScaledVector(c.v,dt);c.m.rotation.x+=c.r.x*dt;c.m.rotation.y+=c.r.y*dt;if(c.l<=0||c.m.position.y<0){scene.remove(c.m);c.m.material.dispose();conf.splice(i,1)}}
   // keep in frame: each game lists the points that must stay on screen (its players, the target); the view widens just enough
   // that they clear the score bar at the top and the tips and meters at the bottom, on a tall phone or a wide laptop alike

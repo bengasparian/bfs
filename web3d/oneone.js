@@ -3,6 +3,7 @@
 // the green is wide when you are open and shrinks as a hand comes up. On defence the same two buttons jump and reach for the steal.
 import {THREE,player,recolor,setPose,SND,clamp,lerp,rand} from './core.js';
 import * as R from './street.js';
+import {offLegs} from './contact.js';
 const G9=9.81,RIM=3.048,V=(x,y,z)=>new THREE.Vector3(x,y,z),UP=V(0,1,0);
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const BD={HBR:{tall:1.06,muscle:.6},RDG:{tall:1.03,muscle:.45},LAK:{tall:1.01,muscle:.4},IRN:{tall:1.10,weight:.25,muscle:.9,neck:.7},SUN:{tall:1.06,muscle:.6},NTH:{tall:1.08,muscle:.6},RED:{tall:1.09,muscle:.8},BAY:{tall:1.04,muscle:.55}},LEAN={IRN:-.6,LAK:-.3,SUN:.8,BAY:.4,RED:-.4,NTH:.2,RDG:.3,HBR:0};
@@ -120,7 +121,7 @@ export async function play({S,scene,camera,GM,me,ball,fans,goal,hud,step,physics
   else{const V=a.mv,h=under(p,b,hs,_w);p.held=Math.max(0,(p.held||0)-dt);
    if(V&&V.loop&&V.m.rel!=null&&!p.held){const T=(V.m.n-1)/V.m.fps,ph=(V.t/T-V.m.rel/(V.m.n-1)+1)%1,air=clamp(.40*V.rate/T,.42,.66);if(ph<air){if(!p.bf||ph<(p.pf||0))p.bf={f:h.slice()};const u=ph/air;if(u>.5&&!p.bf.b){p.bf.b=1;bounce()}q=[lerp(p.bf.f[0],h[0],u),hop(u,p.bf.f[1],h[1]),lerp(p.bf.f[2],h[2],u)+.12*4*u*(1-u)]}else{q=h;p.bf=null}p.pf=ph}
    else q=h}
-  glo(p,b,q,_w);const near=ball.position.distanceToSquared(_w)<.6;if(near)ball.position.lerp(_w,1-Math.exp(-dt*46));else ball.position.lerp(_w,1-Math.exp(-dt*20));ball.rotation.x-=dt*6};
+  glo(p,b,q,_w);const near=ball.position.distanceToSquared(_w)<.6;if(near)ball.position.lerp(_w,1-Math.exp(-dt*46));else ball.position.lerp(_w,1-Math.exp(-dt*20));offLegs(P[1-p.s].a,ball.position,.12);offLegs(a,ball.position,.12);ball.rotation.x-=dt*6};
  S.focus=()=>camP.length()+1.6;
  const frame=(dt,t)=>{if(!g)return;const ax=S.axis();axis={x:clamp(ax.x,-1,1),y:clamp(ax.y,-1,1)};
   if(window.__bfs3dAuto&&phase==='live')bot(dt);

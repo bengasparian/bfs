@@ -1,4 +1,4 @@
-# Handoff: the site-wide recheck, the second and the third round (December 22, 2026)
+# Handoff: the site-wide recheck and the second, third and fourth rounds (December 23, 2026)
 
 The job: recheck the whole site, make it more accurate, improve formulas where testing supports it, remove code that isn't
 needed, make the articles better and more human, make the games' models, graphics and mechanics better, then run a full check
@@ -40,6 +40,11 @@ and fix every error it finds.
   are about 4.5 seconds between pitches. Award races, player ratings (hitters are adjusted for their ballpark) and the rating charts
   (college football's sat 47 points too high) corrected; `tests/audit.py` recomputes the shown numbers from the games. Articles know
   a finished trade from trade talk.
+- **Fourth round.** Player rankings are plain league places (1, 2, 3), and the NFL order was rebuilt and checked against what teams paid
+  players next (`research/players_nfl_pay.py`). Every other formula was tested again. Games: recorded dribbles, dunks, jump shots,
+  runs, throws, catches, pitches and swings; players of different speeds; tackles and falls from physics; nobody passes through
+  anybody (`web3d/contact.js`, measured with `S.clipping()`); seasons for basketball, football and hockey; Title Fight, a boxing game with a
+  career, a gauntlet and live fights online; colour and light that behave like a camera's (AgX tone mapping, duller turf).
 
 ## Left to do
 Nothing open. Found and fixed in the December 22 full check: rain-shortened MLB games were left out and a suspended one counted twice (records were right, ratings
@@ -61,6 +66,7 @@ python3 tests/modes.py                   # every career, mode and daily to its r
 python3 tests/scroll.py                  # swipes and wheels through every page, overlay and panel
 python3 tests/tools.py                   # playoff odds, comparison, filters, injury report, downloads (ESPN stood in for)
 node tests/ball_sim.mjs; node tests/drive_sim.mjs 420; node tests/street_sim.mjs   # the baseball, football and One on One rules, played out by the thousand
+for t in ring rink season fall defence; do node tests/${t}_sim.mjs; done    # boxing, hockey, seasons, falls, football defence
 python3 tests/audit.py                   # the site's records, margins, tables and pick record recomputed from the games
 python3 tests/stick.py; python3 tests/bat_aim.py   # the thumb stick, and the bat going where you point
 python3 tests/rules.py; python3 tests/online.py    # the database rules and two members playing each other, in Google's emulator
@@ -80,7 +86,7 @@ changes. ESPN's sites may be blocked where the tests run; they work in the workf
   settings and accounts are the owner's to change.
 - Articles are about real events, in plain human wording, with no forced slang. Every chart keeps its "How to read this chart"
   dropdown.
-- Games kept: BFS Football, BFS Baseball, Around the World, Penalty Shootout, Home Run Derby, Field Goal, Shootout, Flappy Dunk, the trivia and knowledge
-  games, and Pick'em. All skill, no luck, every difficulty unlocked.
+- Games kept: BFS Football, BFS Baseball, Around the World, Penalty Shootout, Home Run Derby, Field Goal, Shootout, Flappy Dunk, Title Fight, the trivia and
+  knowledge games, and Pick'em. Players and limbs never pass through each other, and movement follows real physics. All skill, no luck, every difficulty unlocked.
 - Daily Grid rarity stays BFS's own estimate.
 - Ask the owner before a change when it isn't clear what they want.

@@ -2,6 +2,7 @@
 // further out you go (100 in all). A 2K-style shot meter: hold to rise into the jumper, slide to aim, let go at the top in the
 // green. From Pro up there is a shot clock. Three makes in a row and you're ON FIRE: a bigger window and a bonus on every make.
 // Real dimensions: a 10-foot rim 18 inches across, the free-throw line 15 feet from the backboard, the corner three at 22 feet.
+import {offLegs} from './contact.js';
 import {THREE,stage,lvD,player,setPose,crowd,seatMat,floorMat,canvasTex,noise,SND,clamp,lerp,ease,rand} from './core.js';
 import {choose,goalBar} from './modes.js';
 const G=9.81,RIM_H=3.048,RIM_R=.2286,BALL_R=.12,BOARD_Z=-.38;
@@ -126,7 +127,7 @@ const y=.6+r*.75,z=-3.4-r*.95;const b=new THREE.Mesh(new THREE.BoxGeometry(26,.7
   const back=new THREE.Vector3(s.x,0,s.z).normalize();if(back.lengthSq()<.01)back.set(0,0,1);
   // over his shoulder, as close as the screen allows with him and the whole rim and backboard in view
   if(!S.frameShot(new THREE.Vector3(s.x,0,s.z),[new THREE.Vector3(0,RIM_H,0),new THREE.Vector3(0,RIM_H+1.15,-.3)],{side:s.x<0?.55:-.55,look:.42,hmin:2.4,hmax:4.4,high:1,box:[-9.4,9.4,-1.2,16.5],angs:[0,.3,-.3,.6,-.6,.9,-.9,1.2,-1.2,1.5,-1.5]})){camera.position.set(clamp(s.x+back.x*3.2+(s.x<0?.9:-.9)*(Math.abs(s.x)>3?1:.4),-9.4,9.4),2.65,clamp(s.z+back.z*3.2+.6,-1.2,16.5));camera.lookAt(0,RIM_H-.25,0)}
-  ball.position.set(s.x,1.1,s.z);shot=null;res=null;setZones();tick();drawGuide(0);
+  {const d=Math.hypot(s.x,s.z)||1;ball.position.set(s.x*(1-.36/d),1.05,s.z*(1-.36/d))}shot=null;res=null;setZones();tick();drawGuide(0);
   if(SC())S.clock(SC(),violation,'SHOT CLOCK');
   S.tip(n===0&&(CL||GM.i===0)?'Hold to rise · slide to aim · let go at the top, in the green':'')};
  const GN=48,gP=new Float32Array(GN*3),guide=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(gP,3)),new THREE.PointsMaterial({color:'#ffffff',size:.05,transparent:true,opacity:.85,depthWrite:false}));guide.visible=false;guide.frustumCulled=false;scene.add(guide);
@@ -199,7 +200,7 @@ const y=.6+r*.75,z=-3.4-r*.95;const b=new THREE.Mesh(new THREE.BoxGeometry(26,.7
   if(drag){const ax=S.axis().x;if(ax){drag.yaw=clamp(drag.yaw+ax*dt*.085,-.16,.16);if(drag.x0==null)drag.y0=drag.yaw}drawGuide(drag.yaw+sway(drag));if(me.mv&&!me.mv.out)me.mv.t=me.mv.m.key/me.mv.m.fps+lerp(SH[1],SH[2],ease(clamp(chg.value/GC,0,1)))+Math.max(0,chg.value-GC)*.5}
   me.update(dt);
   if(!shot){me.bones.LeftHandMiddle1.getWorldPosition(_hl);me.bones.RightHandMiddle1.getWorldPosition(_hr);_fw.set(-spot().x,0,-spot().z).normalize();const up=drag?clamp(chg.value/GC,0,1):0;   // the ball sits between his hands, and rolls up onto the shooting hand as he rises
-   if(dk&&!drag&&me.mv&&me.mv.loop){dkF=me.dribble(ball,dt,dkF)}else{_hl.lerp(_hr,.5+.22*up).addScaledVector(_fw,.05+.03*up);_hl.y+=.03+.09*up;ball.position.lerp(_hl,1-Math.exp(-dt*(drag?40:20)))}}
+   if(dk&&!drag&&me.mv&&me.mv.loop){dkF=me.dribble(ball,dt,dkF)}else{_hl.lerp(_hr,.5+.22*up).addScaledVector(_fw,.05+.03*up);_hl.y+=.03+.09*up;ball.position.lerp(_hl,1-Math.exp(-dt*(drag?40:20)));offLegs(me,ball.position,.115)}}
   fans.update(t,dt);ribT.offset.x=(t*.04)%1;swish=Math.max(0,swish-dt*1.5);drawNet(t);
   if(window.__bfs3dAuto&&phase==='aim'&&!shot){if(!drag)rise(null);else if(chg.value>=GC){drag.yaw=-sway(drag);letGo()}}   // test hook: a perfect release, every time
   if(CT)rackFrame(dt,t);

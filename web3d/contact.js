@@ -75,14 +75,16 @@ export function contacts(list,dt=1/60){const L=list.filter(a=>a.body&&!a.noConta
     if(flat&&Math.abs(dir.y)>.3){const top=dir.y>0?a:b;const u=g*Math.abs(dir.y);top._up+=u;for(const n in top._J.p)top._J.p[n].y+=u;for(const v of [top._J.top,top._J.hc,top._J.low])v.y+=u;const h=g*Math.hypot(dir.x,dir.z);if(h>.002){move(a,dir,h*wa);move(b,dir,-h*(1-wa))}}
     else{move(a,dir,g*wa);move(b,dir,-g*(1-wa))}}}
   // heads: a helmet does not go into a helmet
-  const hl=A.hc.distanceTo(B.hc),hm=a.body.hd*a.body.k+b.body.hd*b.body.k;if(hl<hm){dir.subVectors(A.hc,B.hc);if(!(a.down&&b.down))dir.y=0;if(dir.lengthSq()<1e-5)dir.set(1,0,0);dir.normalize();const g=a.rag&&b.rag?0:(hm-hl);mx=Math.max(mx,g);const wa=a.fix||a.rag?0:b.fix||b.rag?1:.5;move(a,dir,g*wa);move(b,dir,-g*(1-wa))}}
+  const hl=A.hc.distanceTo(B.hc),hm=a.body.hd*a.body.k+b.body.hd*b.body.k;if(hl<hm){dir.subVectors(A.hc,B.hc);if(!(a.down&&b.down))dir.y=0;if(dir.lengthSq()<1e-5)dir.set(1,0,0);dir.normalize();const g=a.rag&&b.rag?0:a.down&&b.down?hm-hl:Math.max(0,Math.sqrt(Math.max(0,hm*hm-(A.hc.y-B.hc.y)**2))-Math.hypot(A.hc.x-B.hc.x,A.hc.z-B.hc.z));mx=Math.max(mx,g);const wa=a.fix||a.rag?0:b.fix||b.rag?1:.5;move(a,dir,g*wa);move(b,dir,-g*(1-wa))}
+  // and a head does not go into a chest or a back
+  if(!(a.down||b.down||a.rag||b.rag))for(const [x,y] of [[a,b],[b,a]]){const d=outOf(y,x._J.hc,x.body.hd*x.body.k*.88,e1);if(d<.004)continue;dir.subVectors(e1,x._J.hc);dir.y=0;let h=dir.length();if(h<.01){dir.subVectors(x.obj.position,y.obj.position).setY(0);h=dir.length()||1}dir.divideScalar(h);const g=Math.min(d,.2),wa=x.fix?0:y.fix?1:.5;mx=Math.max(mx,g);move(x,dir,g*wa);move(y,dir,-g*(1-wa))}}
  for(const a of L)if(a._near){const want=a._up,h=a.hoist||0;a.hoist=h+(want-h)*(want>h?1-Math.exp(-dt*26):1-Math.exp(-dt*8));if(a.hoist>.002)a.model.position.y+=a.hoist/(a.body.k||1);else a.hoist=0;if(a._mv||a.hoist){a._mv=false;a.obj.updateMatrixWorld(true);read(a)}}
  // hands that go somewhere: a.reach={L:{on:him, x, y, hip, pole}, R:...} puts a palm flat on the near side of the other man
  for(const a of L)if(a._near&&a.reach){a._rw=Math.min(1,(a._rw||0)+dt*7);for(const q of ['L','R']){const T=a.reach[q];if(!T||!T.on._J||!T.on._near)continue;const o=T.on._J,sd=q==='L'?'Left':'Right',X=T.hip?o.H:o.R,b=T.hip?o.low:o.p.Spine1;dir.subVectors(a._J.p.Spine1,o.p.Spine1);dir.y=0;if(dir.lengthSq()<1e-6)continue;dir.normalize();
    // x is toward HIS left as the man who reaches sees it
    c1.set(dir.z,0,-dir.x).multiplyScalar(-T.x).add(b).addScaledVector(X[1],T.y);c1.addScaledVector(dir,T.back?-.05:.05);outOf(T.on,c1,.034,c2);ik(a,sd,c2,T.pole,ease_(a._rw))}}else if(a._rw)a._rw=0;
  // then arms and legs
- for(let q=0;q<3;q++){let any=0;for(const [a,b] of P)for(const [x,y] of [[a,b],[b,a]]){
+ for(let q=0;q<7;q++){let any=0;for(const [a,b] of P)for(const [x,y] of [[a,b],[b,a]]){
   for(const sd of ['Left','Right']){if(!(x.hold&&x.hold.includes(sd[0])))any=Math.max(any,armOut(x,sd,y,false));any=Math.max(any,legOut(x,sd,y))}
   if(x===a)for(const m of ['Left','Right'])for(const n of ['Left','Right']){const p=a._J.p,r=b._J.p,ha=a.hold&&a.hold.includes(m[0])?0:b.hold&&b.hold.includes(n[0])?1:.5;
    part(a,m+'ForeArm',p[m+'ForeArm'],p[m+'Hand'],b,n+'ForeArm',r[n+'ForeArm'],r[n+'Hand'],a.body.fa+b.body.fa,ha);
@@ -93,10 +95,15 @@ export function contacts(list,dt=1/60){const L=list.filter(a=>a.body&&!a.noConta
   for(const a of L)if(a._near&&a._hit)for(const sd of ['Left','Right'])armOut(a,sd,a,true);mx=Math.max(mx,any);if(any<.006)break}
  for(const a of L)if(a._hit&&a.afterContact)a.afterContact();return mx}
 function move(a,n,d){if(!d)return;a.obj.position.addScaledVector(n,d);a._mv=true;const J=a._J;for(const k in J.p)J.p[k].addScaledVector(n,d);J.top.addScaledVector(n,d);J.hc.addScaledVector(n,d);J.low.addScaledVector(n,d)}
+// a ball being dribbled goes round a leg, never through it: moved out sideways from his thighs, shins and body (p is changed)
+export function offLegs(a,p,r){if(!a.body)return p;read(a);const J=a._J.p,k=a.body.k;for(let n=0;n<2;n++){for(const sd of ['Left','Right'])for(const [A,B,q] of [[J[sd+'UpLeg'],J[sd+'Leg'],a.body.th],[J[sd+'Leg'],J[sd+'Foot'],a.body.sh]]){
+  _u.subVectors(B,A);const t=clamp(_d.subVectors(p,A).dot(_u)/_u.lengthSq(),0,1);_c.copy(A).addScaledVector(_u,t);_d.subVectors(p,_c);const R=q*k+r,l=_d.length();if(l>=R)continue;_d.y=0;let h=_d.length();if(h<.015){_d.copy(J.LeftUpLeg).sub(J.RightUpLeg).setY(0).multiplyScalar(sd==='Left'?1:-1);h=_d.length()||1}const dy=p.y-_c.y,w=Math.sqrt(Math.max(0,R*R-dy*dy));if(w>h)p.addScaledVector(_d.divideScalar(h),w-h)}
+ outOf(a,p,r*.9,_e5);p.x=_e5.x;p.z=_e5.z}return p}
+const _e5=V();
 // for the tests: how deep anything is in anything right now, in centimetres (what the solver would still have to push)
-export function overlap(list){let sw='';const L=list.filter(a=>a.body&&a.obj.visible&&a.obj.parent);let self=0,pair=0,who='';for(const a of L){a.obj.updateMatrixWorld(true);read(a)}
+export function overlap(list){let sw='';const L=list.filter(a=>a.body&&a.obj.visible&&a.obj.parent);let self=0,pair=0,who='',part='';for(const a of L){a.obj.updateMatrixWorld(true);read(a)}
  const arm=(a,o,own)=>{let m=0;for(const sd of ['Left','Right']){const p=a._J.p;for(const u of [.3,.6,1]){e3.lerpVectors(p[sd+'ForeArm'],p[sd+'Hand'],u);m=Math.max(m,outOf(o,e3,.022*a.body.k,e1))}if(!own)m=Math.max(m,outOf(o,p[sd+'ForeArm'],.03,e1))}return m},leg=(a,o)=>{let m=0;for(const sd of ['Left','Right']){const p=a._J.p;for(const u of [0,.35,.7,1]){e3.lerpVectors(p[sd+'Leg'],p[sd+'Foot'],u);m=Math.max(m,outOf(o,e3,.035*a.body.k,e1))}}return m};
- for(const a of L){const m=arm(a,a,true);if(m>self){self=m;sw=a.k||''}}for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(a.obj.position.distanceToSquared(b.obj.position)>5)continue;for(const [x,y] of [[a,b],[b,a]]){const m=Math.max(arm(x,y),leg(x,y),outOf(y,x._J.p.Spine1,.10,e1),outOf(y,x._J.hc,x.body.hd*.85,e1));if(m>pair){pair=m;who=(x.k||i)+'>'+(y.k||j)}}}return {self:+(self*100).toFixed(1),pair:+(pair*100).toFixed(1),who,sw}}
+ for(const a of L){const m=arm(a,a,true);if(m>self){self=m;sw=a.k||''}}for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(a.obj.position.distanceToSquared(b.obj.position)>5)continue;for(const [x,y] of [[a,b],[b,a]]){const q=[arm(x,y),leg(x,y),outOf(y,x._J.p.Spine1,.10,e1),outOf(y,x._J.hc,x.body.hd*.85,e1)],m=Math.max(...q);if(m>pair){pair=m;who=(x.k||i)+'>'+(y.k||j);part=['arm','leg','body','head'][q.indexOf(m)]}}}return {self:+(self*100).toFixed(1),pair:+(pair*100).toFixed(1),who,sw,part}}
 // how deep a ball is inside anybody (not counting the hands and forearms that hold it), in centimetres
 export function ballIn(list,p,r){let m=0;for(const a of list){if(!a.body||!a.obj.visible||!a.obj.parent||a.obj.position.distanceToSquared(p)>6)continue;read(a);const J=a._J.p,k=a.body.k;m=Math.max(m,outOf(a,p,r*.85,e1));for(const sd of ['Left','Right'])for(const [x,y,q] of [[J[sd+'UpLeg'],J[sd+'Leg'],a.body.th*.8],[J[sd+'Leg'],J[sd+'Foot'],a.body.sh*.8],[J[sd+'Arm'],J[sd+'ForeArm'],a.body.ar*.8]])m=Math.max(m,q*k+r*.9-nearest(x,y,p,s0.copy(p).setY(p.y+.001)))}return +(m*100).toFixed(1)}
 const s0=V();

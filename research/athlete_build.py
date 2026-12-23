@@ -268,10 +268,17 @@ def legs(name,hem,topy,loose,hang,amp,gap=0,tight=0,pad=None,merge=True,own=True
     if tight: M.p+=normals(M.p,M.F)*(tight*np.clip((hem+.05-M.p[:,1])/.04,0,1))[:,None]
     if pad: pad(M)
     low=M.p[:,1]<CR-.01;s=np.where(W_side(M),1,-1);M.p[low,0]=s[low]*np.maximum(s[low]*M.p[low,0],.0035)
-    M.smooth(3);M=M.split();folds(M,amp,11);low=M.p[:,1]<CR-.03;s=np.where(W_side(M),1,-1);M.p[low,0]=s[low]*np.maximum(s[low]*M.p[low,0],.003)
+    M.smooth(3);M=M.split();folds(M,amp,11);seat(M);low=M.p[:,1]<CR-.03;s=np.where(W_side(M),1,-1);M.p[low,0]=s[low]*np.maximum(s[low]*M.p[low,0],.003)
     if 'shirt' in parts: hull(M,lambda p:np.clip((p[:,1]-.985)/.025,0,1),.0045,parts['shirt'].p[parts['shirt'].p[:,1]<topy+.004])
     M=M.cut(M.p[:,1]-hem,[0,1,0]);M=M.cut(topy-M.p[:,1],[0,-1,0]);parts[name]=M.rim(.007)
     cover|=(y<topy-.03)&(y>hem+.035)&(arm<.3)&(ax<.32)
+def seat(M,n=70):      # the seat and the crotch follow both thighs and the hips a little each, so a deep or split stance stretches the cloth and never folds it through itself
+    k=np.clip((.125-np.abs(M.p[:,0]))/.06,0,1)*np.clip((M.p[:,1]-.80)/.04,0,1)*np.clip((1.02-M.p[:,1])/.05,0,1);L=lap(len(M.p),M.F);w=M.W.copy()
+    for _ in range(n): w+=k[:,None]*(L@w-w)*.6
+    M.W=w/w.sum(1,keepdims=True)
+    k=np.clip((.075-np.abs(M.p[:,0]))/.035,0,1)*np.clip((M.p[:,1]-.80)/.05,0,1)*np.clip((1.01-M.p[:,1])/.04,0,1);q=M.p.copy()      # and it bridges the hollow behind instead of sinking into it
+    for _ in range(n*2): q+=k[:,None]*(L@q-q)*.6
+    M.p=q
 def W_side(M):
     l=M.W[:,[JI['LeftUpLeg'],JI['LeftLeg'],JI['LeftFoot']]].sum(1);r=M.W[:,[JI['RightUpLeg'],JI['RightLeg'],JI['RightFoot']]].sum(1);return np.where(np.abs(l-r)<1e-6,M.p[:,0]>0,l>r)
 shoe_top={'boxing':.215,'hockey':.205,'basketball':.135,'football':.125}.get(SPORT,.098)

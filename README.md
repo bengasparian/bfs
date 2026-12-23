@@ -161,11 +161,19 @@ The 3D games are plain ES modules in `web3d/`, loaded only when a game opens: `c
 `venue.js` and `ballpark.js` (places), `modes.js` (careers, upgrades, the daily, weather; kept on the visitor's device), one file
 per game, `gridiron.js` (the rules and physics of BFS Football, with no graphics, so `tests/drive_sim.mjs` can play thousands of
 drives) and `ballgame.js` (the same for BFS Baseball, `tests/ball_sim.mjs`). Clubs in BFS Baseball live in `web/bfs_ball.js`.
+The same split holds elsewhere: `street.js` (One on One rules), `rink.js` and `hockey.js` (three-on-three hockey), `ring.js` and
+`boxing.js` (Title Fight), `season.js` (schedule, table and playoffs for the basketball, football and hockey seasons).
+
+Physics: `contact.js` gives every player a solid body, so limbs stay out of his own trunk and out of other people, and hands land on
+what they push; `ragdoll.js` makes tackles and falls out of masses, joints and gravity; `flight.js` flies the ball and the puck with drag, spin
+and bounce. Punches in `ring.js` start from the speeds and forces measured on Olympic boxers (Walilko, Viano and Bir, British Journal
+of Sports Medicine, 2005). Recorded movements for each sport are in `assets3d/moves_*.json`, cut from the CMU recordings by
+`research/moves_sports.py`; uniforms and bodies come from `research/athlete_build.py`.
 Only Classic counts for the shared leaderboards, so upgrades never decide them.
 
 What each game looks to: BFS Football to Madden (pick a play, read the defense, throw from the stick), Around the World and One on One
 to 2K (hold to rise, let go in the green, crossover and defend), baseball to The Show (put the bat where the ball will be), the
-penalties to EA FC and the shootout to NHL. Teams, names and art are BFS's own. The five difficulty levels change how fast and how
+penalties to EA FC, the shootout and hockey seasons to NHL, and Title Fight to Fight Night. Teams, names and art are BFS's own. The five difficulty levels change how fast and how
 smart the other side is and how much help the screen gives; every level is open from the start. On phones a thumb stick and buttons
 appear, and the games can be played sideways. `python tests/covers.py` retakes the pictures on the game cards.
 
@@ -173,7 +181,10 @@ appear, and the games can be played sideways. `python tests/covers.py` retakes t
 `web/bfs_online.js` plays the games against other people: a friend, a six-letter code, or Quick Match with anybody. It needs no server of
 its own: a match is a document in Firestore (`matches`), both players get the same seed so they face the same shots or questions, and
 `firestore.rules` says who may write what. There is no chat, only ready-made reactions. Results count toward a separate online
-ranking. The rules are tested in Google's own emulator (`tests/rules.py`), and two browsers play each other in `tests/online.py`.
+ranking. Boxing is too quick for a database, so there the two devices are joined directly (`web3d/link.js`, a WebRTC data channel). That
+shows each player's device the other's internet address, so both are asked first, every time; the addresses pass through the match
+record encrypted and are wiped once the line is open. If either says no, or no line can be made, both fight the same computer opponent
+and the better fight wins. Each device decides whether its own fighter was hit. The rules are tested in Google's own emulator (`tests/rules.py`), and two browsers play each other in `tests/online.py`.
 
 ## Checks
 Every run, `sports/check.py` checks each data file before it is saved: the ranked teams, ranks 1..n in order, BFS Power

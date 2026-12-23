@@ -157,7 +157,7 @@ const accDone=()=>{const e=acc.stop();const g=acc.green;let curl,tx=aimX;
    kk.at(kick.t);
    // the line fires on the snap: blockers stand up and square off, rushers drive in and leap with their hands up
    if(!kick.snap&&kick.t>-.62){kick.snap=1;line.forEach(L=>{L.a.rate=9;setPose(L.a,L.def?'rush':'block',1)})}
-   if(kick.snap)line.forEach(L=>{if(L.def&&L.jump==null)L.a.obj.position.z=Math.min(spot.z-7.15,L.a.obj.position.z+dt*.9)});
+   if(kick.snap)line.forEach(L=>{if(L.def&&L.jump==null)L.a.obj.position.z=Math.min(spot.z-7.36,L.a.obj.position.z+dt*.9)});
    if(!kick.launched){
     if(kick.t>=0){kick.launched=true;SND.kick();line.forEach(L=>{if(L.def){L.a.rate=16;L.a.ground=false;setPose(L.a,'leap',1);L.jump=-.02*L.k}})}}
    else{
