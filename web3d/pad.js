@@ -11,7 +11,7 @@ const A=0,B=1,X=2,Y=3,LB=4,RB=5,LT=6,RT=7,VIEW=8,MENU=9,L3=10,R3=11,UP=12,DOWN=1
 const RUN=['KeyQ','Sprint',[RT]],HOOPS=[['Space','Shoot, jump',[A]],['ShiftLeft','Crossover, steal',[X]],['KeyE','Pass',[B,RB]],['KeyF','Back him down, brace',[LT]],RUN];
 export const GAMES={hoops:HOOPS,oneone:[['Space','Shoot, jump',[A,RT]],['ShiftLeft','Crossover, steal',[X,LT]]],
  hockey:[['Space','Shoot, check',[X]],['ShiftLeft','Pass, change player',[A]],['KeyF','Shield the puck, block a shot',[LT,LB]],RUN],
- soccer:[['Space','Shoot, tackle',[B,RT]],['ShiftLeft','Pass, change player',[A,LT]],['KeyE','Skill move',[X,RB]]],
+ soccer:[['Space','Shoot, tackle',[B]],['ShiftLeft','Pass, change player',[A]],['KeyE','Quick cut, slide',[X,RB]],['KeyF','Shield, contain',[LT,LB]],RUN],
  football:[['Space','Snap, juke, dive',[A]],['ShiftLeft','Change the play, dive, switch',[LT,VIEW]],['KeyF','Cover the ball, strip',[LB]],RUN,['Digit1','Receiver or play 1',[X]],['Digit2','Receiver or play 2',[Y]],['Digit3','Receiver or play 3',[B]],['Digit4','Receiver or play 4',[LB]],['Digit5','Receiver or play 5',[RB]]],
  baseball:[['Space','Swing, pitch',[A,RT]],['ShiftLeft','Power swing',[X,LT]],['KeyE','Change your swing',[Y]],['KeyR','Steal, infield in',[UP]],['KeyT','How the runners go',[DOWN]],['Digit1','Pitch 1',[X]],['Digit2','Pitch 2',[Y]],['Digit3','Pitch 3',[B]],['Digit4','Pitch 4',[LB]],['Digit5','Pitch 5',[RB]]],
  boxing:[['KeyJ','Jab',[X]],['KeyK','Right hand',[Y]],['KeyL','Hook',[A]],['KeyI','Uppercut',[B]],['Space','Block, get up',[RT,RB]],['ShiftLeft','To the body (hold)',[LT,LB]]],
