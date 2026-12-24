@@ -11,7 +11,7 @@ import {built as shaders} from './built.js';
 import * as PAD from './pad.js';
 import {pausing} from './pause.js';
 export {weld};
-import {settle,bodyOf,selfContact,contacts,overlap,ballIn} from './contact.js';
+import {settle,bodyOf,selfContact,contacts,overlap,ballIn,legTo,readNow} from './contact.js';
 import {ragdoll,remember,step as fallStep,faults} from './ragdoll.js';
 import * as THREE from 'three';
 import {GLTFLoader} from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
@@ -445,18 +445,24 @@ export async function athlete(kit={}){
     ath.pose[side+'Arm']=[ua.x,ua.y,ua.z];ath.pose[side+'ForeArm']=[uf.x,uf.y,uf.z]}
    // a held bat (or stick) can follow the pose's own direction for it, blended like everything else
    if(ath.pose.bat){const w=_a.set(...ath.pose.bat).normalize();if(!ath.batDir)ath.batDir=w.clone();else ath.batDir.lerp(w,k).normalize()}
-   if(early)aimBones(ath,early,ath.mv?ease(ath.mv.w):0);else{aimBones(ath);playMove(dt)}fromSnap(dt);hands(k);feet(dt);if(ath.look||ath._gz)ath.gaze(dt);if(ath.body&&obj.visible){obj.updateMatrixWorld(true);human(ath);selfContact(ath);if(ath._hit!==false)human(ath);remember(ath,dt)}if(ath.gear.length)syncGear(ath);if(ath.dyn&&obj.visible){if(ath._gw<.01)obj.updateMatrixWorld(true);M.swing(ath,dt)}}};
+   if(early)aimBones(ath,early,ath.mv?ease(ath.mv.w):0);else{aimBones(ath);playMove(dt)}fromSnap(dt);hands(k);feet(dt);if(ath.body)plant(dt);if(ath.look||ath._gz)ath.gaze(dt);if(ath.body&&obj.visible){obj.updateMatrixWorld(true);human(ath);selfContact(ath);if(ath._hit!==false)human(ath);remember(ath,dt)}if(ath.gear.length)syncGear(ath);if(ath.dyn&&obj.visible){if(ath._gw<.01)obj.updateMatrixWorld(true);M.swing(ath,dt)}}};
 
  // the recorded move, laid over whatever else he is doing
  const fromSnap=dt=>{const F=ath._from;if(!F)return;F.x=Math.min(1,F.x+dt/F.fade);const u=1-ease(F.x);if(u<=0){ath._from=null;return}model.updateMatrixWorld(true);const H=bones.Hips;frame.getWorldQuaternion(_m1).invert().multiply(F.r);
   moves.bones.forEach((n,b)=>{if(F.q[b])bones[n].quaternion.slerp(n==='Hips'?_m1:F.q[b],u)});H.position.lerp(frame.worldToLocal(_v1.copy(F.h)),u);model.updateMatrixWorld(true)};
- const playMove=dt=>{const V=ath.mv;if(!V)return;const m=V.m,nb=moves.bones.length;V.t+=dt*V.rate;const end=Math.min((m.n-1)/m.fps,V.end);if(V.loop){V.t%=end;if(V.t<0)V.t+=end}else if(V.t>=end&&!V.hold)V.out=true;
-  V.w=clamp(V.w+(V.out?-1:1)*dt/V.fade,0,1);if(V.out&&V.w<=0){ath.mv=null;return}const w=ease(V.w),x=clamp(V.t,0,end)*m.fps,i=Math.min(m.n-1,Math.floor(x)),j=Math.min(m.n-1,i+1),f=x-i;const W={};
+ // where the floor of a recording is for this man: the man who was filmed had other legs, so the lowest his own soles would come is worked out from the
+ // turns of the hips, thighs, shins and feet in every frame, and that is laid on the ground
+ // and the frames in which each foot bears his weight are found (the bottom of every swing), with how far it is off the floor there
+ const floorOf=m=>{const M_=m.flo||(m.flo=new Map());if(M_.has(kit.build))return M_.get(kit.build);const nb=moves.bones.length,ix=n=>moves.bones.indexOf(n),Y=[[],[]],q=new THREE.Quaternion(),v=new THREE.Vector3(),p=new THREE.Vector3(),n=m.n;for(let i=0;i<n;i++)['Left','Right'].forEach((s,k)=>{p.set(0,m.h[i*3+1]*legK,0);for(const [a,b] of [['Hips',s+'UpLeg'],[s+'UpLeg',s+'Leg'],[s+'Leg',s+'Foot']])p.add(v.subVectors(P0[b],P0[a]).applyQuaternion(q.fromArray(m.q,(i*nb+ix(a))*4)));q.fromArray(m.q,(i*nb+ix(s+'Foot'))*4);let lo=9;for(const o of SOLE)lo=Math.min(lo,p.y+v.set(...o).applyQuaternion(q).y);Y[k].push(lo)});
+  const L=Y[0].map((y,i)=>Math.min(y,Y[1][i])).sort((a,b)=>a-b),f=clamp(L[Math.floor(L.length*.06)],-.03,.10),at=(k,i)=>Y[k][m.loop?((i%(n-1))+(n-1))%(n-1):clamp(i,0,n-1)]-f,r=Math.max(2,Math.round(m.fps*.13)),dn=[0,1].map(k=>{const D=new Float32Array(n).fill(9);for(let i=0;i<n;i++){const y=at(k,i);let lo=y;for(let e=-r;e<=r;e++)lo=Math.min(lo,at(k,i+e));if(lo<.075&&y<lo+.022)D[i]=y}return D});
+  const o={f,dn};M_.set(kit.build,o);return o};
+ const playMove=dt=>{const V=ath.mv;if(!V)return;const m=V.m,nb=moves.bones.length;ath._fi=-1;V.t+=dt*V.rate;const end=Math.min((m.n-1)/m.fps,V.end);if(V.loop){V.t%=end;if(V.t<0)V.t+=end}else if(V.t>=end&&!V.hold)V.out=true;
+  V.w=clamp(V.w+(V.out?-1:1)*dt/V.fade,0,1);if(V.out&&V.w<=0){ath.mv=null;return}const w=ease(V.w),x=clamp(V.t,0,end)*m.fps,i=Math.min(m.n-1,Math.floor(x)),j=Math.min(m.n-1,i+1),f=x-i;ath._fi=f<.5?i:j;const W={};
   for(let b=0;b<nb;b++){const n=moves.bones[b],B=bones[n];if(!B)continue;_m1.fromArray(m.q,(i*nb+b)*4);_m2.fromArray(m.q,(j*nb+b)*4);_m1.slerp(_m2,f).normalize();const q=(W[n]=new THREE.Quaternion()).copy(_m1).multiply(T0[n]);
    const pn=B.parent.name.replace(/^mixamorig:?/,'');_m3.copy(W[pn]||T0[pn]||frame._q0||(frame._q0=frame.getWorldQuaternion(new THREE.Quaternion()).premultiply(model.getWorldQuaternion(new THREE.Quaternion()).invert()))).invert().multiply(q);if(!V.skip||!V.skip.has(n))B.quaternion.slerp(_m3,w)}
   {const lf=V.name.endsWith('_m'),K=FLICK[lf?V.name.slice(0,-2):V.name];if(K)styled(K,V.t-m.key/m.fps,lf,w)}
   if(ath.styles){const lf=V.name.endsWith('_m'),L=ath.styles[lf?V.name.slice(0,-2):V.name];if(L)styled(L,V.t-m.key/m.fps,lf,w)}
-  const h=k=>lerp(m.h[i*3+k],m.h[j*3+k],f);_v1.set(h(0)*V.root*legK,h(1)*legK,h(2)*V.root*legK);ath.mvPos=_v1.clone();model.updateMatrixWorld(true);model.localToWorld(_v1);frame.worldToLocal(_v1);bones.Hips.position.lerp(_v1,w);
+  const h=k=>lerp(m.h[i*3+k],m.h[j*3+k],f);_v1.set(h(0)*V.root*legK,h(1)*legK-(ath._fl=floorOf(m)).f,h(2)*V.root*legK);ath.mvPos=_v1.clone();model.updateMatrixWorld(true);model.localToWorld(_v1);frame.worldToLocal(_v1);bones.Hips.position.lerp(_v1,w);
   if(!V.keepDrop)model.position.y=lerp(model.position.y,ath.lift,w);model.updateMatrixWorld(true)};
  // one man's own way of doing a recorded move: [bone, the axis it is turned about (his own frame), how far at a moment (seconds from the
  // key one)], turned the other way round for a left-hander
@@ -483,6 +489,19 @@ export async function athlete(kit={}){
   // in a jump (a recorded one leaves the ground by itself) he is only ever lifted out of the floor, never pulled down to it
   // and a foot or a knee under the ground comes out of it at once, whatever he is doing
   const need=ath.lift-mn;ath.gy=need>0?need:mv>.5?0:need*ath._gw;model.position.y+=ath.gy;ath.obj.updateMatrixWorld(true)};
+ // a foot that is on the ground stays where it is until it is lifted. In a stride the leg is reached or drawn in for as long as the foot bears his
+ // weight; a man who stands and turns or drifts takes a step, one foot at a time, instead of gliding
+ const FT={Left:{on:false,p:new THREE.Vector3(),e:new THREE.Vector3(),st:-1},Right:{on:false,p:new THREE.Vector3(),e:new THREE.Vector3(),st:-1}},_w=new THREE.Vector3(),_to=new THREE.Vector3(),_fw=new THREE.Vector3();ath.feet=FT;
+ const plant=dt=>{const off=ath.plant===false||ath.small&&HALF||kit.lift||!obj.visible||ath._n<3||ath.fall||ath.down||ath.ground===false||ath.pose.ground===false&&!(ath.mv&&ath.mv.w>.8)||Math.abs(obj.quaternion.x)+Math.abs(obj.quaternion.z)>.05;const far=ath._pp&&ath._pp.distanceToSquared(obj.position)>.36;(ath._pp||(ath._pp=new THREE.Vector3())).copy(obj.position);if(off||far){for(const s in FT){FT[s].on=false;FT[s].e.set(0,0,0);FT[s].st=-1}return}
+  const K=obj.scale.y,sp=ath._mo?ath._mo.v.length():0,run=ath.mv&&ath.mv.w>.5||sp>1.4;let need=false;obj.getWorldQuaternion(_ow);
+  for(const s of ['Left','Right']){const F=FT[s],o_=FT[s==='Left'?'Right':'Left'],B=bones[s+'Foot'];B.getWorldQuaternion(_pq);B.getWorldPosition(_w);let y=9;for(const o of SOLE){_v1.set(...o).multiplyScalar(K).applyQuaternion(_m2.copy(T0[s+'Foot']).invert()).applyQuaternion(_pq);y=Math.min(y,_v1.y+_w.y)}y-=obj.position.y+ath.lift*K;const rec=ath.mv&&ath.mv.w>.6&&ath._fi>=0&&ath._fl?ath._fl.dn[s==='Left'?0:1][ath._fi]:null,c=rec!=null?rec<5:y<(run?.030:.022);let up=0,dn=c&&rec!=null?-clamp(y,-.02,.085*K):0;
+   if(F.st>=0){F.st+=dt/.24;if(F.st>=1){F.st=-1;F.e.set(0,0,0)}else{F.e.multiplyScalar(Math.max(0,1-dt/.24/(1-F.st+dt/.24)));up=Math.sin(F.st*Math.PI)*.055*K}F.on=false}
+   else if(!c)F.on=false;
+   else if(!F.on){F.on=true;F.p.copy(_w).add(F.e)}
+   if(F.on){F.e.subVectors(F.p,_w);F.e.y=0;const l=F.e.length();if(l>(run?.24:.13)*K){if(run||l>.4)F.on=false;else if(o_.st<0){F.st=0;F.on=false}else if(l>.22*K)F.p.lerp(_w,.2)}}
+   if(!F.on&&F.st<0)F.e.multiplyScalar(Math.exp(-dt*16));
+   F.d=(F.d||0)+(dn-(F.d||0))*(1-Math.exp(-dt*(c?45:22)));up+=F.d;F.y=y+F.d;F.c=c;F.up=up;if(F.e.lengthSq()>2e-5||Math.abs(up)>.002)need=true}
+  if(!need)return;obj.updateMatrixWorld(true);readNow(ath);_fw.set(0,.05,1).applyQuaternion(_ow);for(const s of ['Left','Right']){const F=FT[s];if(F.e.lengthSq()<=2e-5&&Math.abs(F.up)<=.002)continue;const B=bones[s+'Foot'];B.getWorldQuaternion(_m3);_to.setFromMatrixPosition(B.matrixWorld).add(F.e);_to.y+=F.up;legTo(ath,s,_to,_fw);B.parent.getWorldQuaternion(_q2);B.quaternion.copy(_q2.invert().multiply(_m3));B.updateMatrixWorld(true)}};
  ath.sole=w=>{let y=9;obj.updateMatrixWorld(true);for(const s of ['Left','Right']){const F=bones[s+'Foot'];F.getWorldQuaternion(_pq);F.getWorldPosition(_v2);for(const o of SOLE){_v1.set(...o).applyQuaternion(_m2.copy(T0[s+'Foot']).invert()).applyQuaternion(_pq).add(_v2);y=Math.min(y,w?_v1.y:obj.worldToLocal(_v1).y)}}return y-ath.lift};
  if(kit.tall)obj.scale.setScalar(kit.tall);
  if(kit.gear)kit.gear.forEach(x=>wear(ath,x));
