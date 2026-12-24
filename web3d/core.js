@@ -238,14 +238,16 @@ export async function stage(el,opt={}){const notes=NOTES=new Map();
  S.axis=()=>J.on?{x:J.x,y:J.y}:PAD.axis()||keyAxis();
  S.rs=()=>{const p=PAD.skill();if(p&&(p.x||p.y))return p;const x=(HELD.has('KeyL')?1:0)-(HELD.has('KeyJ')?1:0),y=(HELD.has('KeyI')?1:0)-(HELD.has('KeyK')?1:0),l=Math.hypot(x,y)||1;return {x:x/l,y:y/l}};
  S.sprint=()=>HELD.has('KeyQ')||!!J.over;let rsOn=false,rsT=0,en=null;
- S._skill=now=>{if(!S.skill)return;const r=S.rs(),l=Math.hypot(r.x,r.y);if(rsOn){if(l<.35)rsOn=false;return}if(l<.62){rsT=0;return}rsT=rsT||now;if(now-rsT<28&&!PAD.active())return;/* two keys pressed together are one slanting flick */rsOn=true;rsT=0;ac();S.skill(r.x/l,r.y/l)};
+// a tap counts however short it was: a key that went down is remembered until it has been used
+ let TAP={};S._skill=now=>{if(!S.skill){TAP={};return}const pd=PAD.active(),tap=!pd&&(TAP.KeyI||TAP.KeyJ||TAP.KeyK||TAP.KeyL);let r;if(pd)r=S.rs();else{const k=c=>TAP[c]||HELD.has(c)?1:0;r={x:k('KeyL')-k('KeyJ'),y:k('KeyI')-k('KeyK')}}const l=Math.hypot(r.x,r.y);if(rsOn){if(l<.35)rsOn=false;if(!tap)return;rsOn=false;rsT=0}if(l<.62){rsT=0;TAP={};return}
+  rsT=rsT||now;if(now-rsT<28&&!pd)return;/* two keys pressed together are one slanting flick */rsOn=true;rsT=0;TAP={};ac();S.skill(r.x/l,r.y/l)};
  S.energy=v=>{if(v==null){if(en)en.hidden=true;return}if(!en){en=document.createElement('div');en.className='a3en';en.setAttribute('aria-hidden','true');en.innerHTML='<i></i>';ui.appendChild(en)}en.hidden=false;const w=Math.round(clamp(v,0,1)*100);if(en._w!==w){en._w=w;en.firstChild.style.transform=`scaleX(${w/100})`;en.classList.toggle('low',v<.25)}};
  const fire=(a,on)=>{const A=S[a];if(!A||A.off||ui.querySelector('.a3intro'))return;ac();if(on){A._on=true;A.down&&A.down()}else if(A._on){A._on=false;A.up&&A.up()}};
  const which=c=>S.keys&&S.keys[c]||(c==='Space'||c==='Enter'?'act':c==='ShiftLeft'||c==='ShiftRight'?'act2':null);   // S.keys={KeyJ:'jab'}: more actions of a game's own
  const kd=e=>{if(!S.alive||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test((e.target||{}).tagName||''))return;const go=ui.querySelector('.a3go');
   if(go){if(e.code==='Enter'||e.code==='Space'){e.preventDefault();if(!e.repeat)go.click()}return}
   if(/^(Arrow(Left|Right|Up|Down)|Key[WASD])$/.test(e.code)){e.preventDefault();HELD.add(e.code);S.onArrow&&!e.repeat&&S.onArrow(e.code)}
-  else if(e.code==='KeyQ'||S.skill&&/^Key[IJKL]$/.test(e.code)){HELD.add(e.code);e.preventDefault()}
+  else if(e.code==='KeyQ'||S.skill&&/^Key[IJKL]$/.test(e.code)){HELD.add(e.code);if(!e.repeat)TAP[e.code]=1;e.preventDefault()}
   const a=which(e.code);if(a&&(S[a]||a==='act'&&S.onKey)){e.preventDefault();if(!e.repeat){if(S[a])fire(a,true);else S.onKey()}}};
  const ku=e=>{HELD.delete(e.code);const a=which(e.code);if(a&&S[a])fire(a,false)},kb=()=>{HELD.clear();fire('act',false);fire('act2',false);if(S.keys)for(const c in S.keys)fire(S.keys[c],false)};
  addEventListener('keydown',kd);addEventListener('keyup',ku);addEventListener('blur',kb);S._unkey=()=>{removeEventListener('keydown',kd);removeEventListener('keyup',ku);removeEventListener('blur',kb)};
