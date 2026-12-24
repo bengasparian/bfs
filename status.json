@@ -1,8 +1,8 @@
 {
  "date": "2026-12-24",
- "failing_since": "2026-12-24",
+ "failing_since": null,
  "last_good": "2026-12-24",
- "ok": false,
+ "ok": true,
  "season": {
   "asof": "2026-12-24",
   "phase": "season",
@@ -12,13 +12,13 @@
  "steps": {
   "articles": "success",
   "calls": "success",
-  "check": "failure",
+  "check": "success",
   "ext": "success",
   "fetch": "success",
   "kdst": "success",
   "lines": "success",
   "page": "success",
   "produce": "success",
-  "save": "skipped"
+  "save": "success"
  }
 }
