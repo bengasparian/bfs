@@ -93,25 +93,33 @@ and fix every error it finds.
     close to a defender broke off halfway; men who had been knocked down slid back to where they fell; things that were due in a second happened in a paused game.
 
 ## Speed, measured
-Frames a second on average, and in the slowest 1% of frames. Before the realism rework of the players; measure again after it. The phone is simulated on the
-laptop (processor slowed four times), not a real one.
+Frames a second on average, in the slowest 1% of frames, and the longest single frame (thousandths of a second; 17 is perfect). December 23, 2026, after the new
+players, moves and the freeze fixes, counted from the first second of play, 15 seconds a game. The laptop is the real one (Intel Iris Xe); the phone is simulated on it
+(processor slowed four times), not a real one.
 
-| Game | Laptop (real, Intel) | Phone (simulated) | Phone before this round |
-|---|---|---|---|
-| Basketball | 60 / 60 | 60 / 42 | 59 / 26 |
-| Football | 60 / 34 | 54 / 21 | 27 / 9 |
-| Baseball | 59 / 21 | 59 / 19 | 57 / 14 |
-| Hockey | 60 / 60 | 60 / 42 | 47 / 14 |
-| Soccer | 60 / 60 | 59 / 28 | 56 / 15 |
-| Boxing | 60 / 60 | 60 / 36 | 58 / 19 |
+| Game | Laptop (real) | Laptop before the fixes | Phone (simulated) | Phone before the fixes |
+|---|---|---|---|---|
+| Basketball | 60 / 60 / 17 | 60 / 60 / 17 | 60 / 38 / 33 | 35 / 7 / 200 |
+| One on one | 60 / 60 / 17 | not measured | not measured | not measured |
+| Football | 60 / 34 / 67 | 59 / 24 / 150 | 52 / 25 / 67 | 33 / 4 / 317 |
+| Baseball | 60 / 60 / 17 | 60 / 34 / 100 | 59 / 26 / 83 | 59 / 17 / 133 |
+| Hockey | 60 / 60 / 17 | 60 / 38 / 100 | 60 / 45 / 33 | 60 / 60 |
+| Soccer | 60 / 60 / 17 | 60 / 60 / 17 | 55 / 30 / 34 | 59 / 30 |
+| Boxing | 60 / 60 / 17 | 56 / 9 / 217 | 59 / 30 / 150 | 58 / 16 / 183 |
 
-Still to do: the short hitches (100 to 150 ms) in football and baseball, why basketball drops its sharpness on the laptop, and ten minutes of play in a row.
+What froze the picture, and what stops it now (`core.js`, `faces.js`, `built.js`): the first sound started the sound system in the middle of play (now behind the
+curtain); things that came into view for the first time had their shaders built then (`prime` draws everything once before the game shows); a new batter's face was unpacked
+in the middle of play (now on a thread of its own); football threw its chalk shader away after every play; and in baseball one stand-in material made the whole
+preparation give up, so the page was blocked for five seconds (its Play button now shows after 0.8 seconds where it took 6). Measuring tools:
+`spikes.py` (what ran inside every long frame), `late2.py` (what is built late), `loadprof.py`, `cost.py`, in `~/.bfs-tests/session-tools`. An empty page has long frames
+on this computer too, so look for the same one twice.
 
 ## Left to do
 Open from the sixth round:
 - **The owner's own tests**: a real phone and a real controller (lists in WAITING_FOR_BEN.md). Every phone number here is simulated on the laptop.
-- **A physics engine (Rapier) was not tried.** It has to be downloaded first. The rules run on BFS's own physics with a fixed step, and the tests for falls, bounces
-  and contact pass, so it is a question of better, not of broken.
+- **A physics engine (Rapier 0.21, Apache 2.0) was tried and not taken** (`research/engine_test.mjs`, forty falls with the same men and speeds). Its joints come apart
+  2.2 to 3.8 cm where BFS's do 3.1, its men sink 1 cm into the ground (BFS's: 0), up to 150 joules appear in a frame (BFS's: 4), a frame costs the same or three times as much
+  depending on its settings, and it is 1.6 MB to download against 7 KB. It is not in the repository.
 - **"Without him" deep dives** count games from box scores, so one missing late box score puts a team's record one game off the standings.
 - The hockey "goals a game early" line in already stored stories is not corrected by `MEND`; new stories have it right.
 - `tests/formulas.py` does not check streaks and last-ten records (`tests/audit.py` does the streaks).

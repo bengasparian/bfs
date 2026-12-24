@@ -264,7 +264,7 @@ export async function stage(el,opt={}){const notes=NOTES=new Map();
   if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;S.opt=opt;pausing(S,{kb,ac,get sound(){return !MUTE},hush:on=>{HUSH=on;if(AC&&AC.state!=='closed')on?AC.suspend():AC.resume()}});CREW.clear();GEN++;S.clipping=()=>{const o=overlap([...CREW]);if(S.ballIs&&S.ballIs[0].visible)o.ball=ballIn([...CREW],S.ballIs[0].position,S.ballIs[1]);return o};S.hover=()=>[...CREW].filter(a=>a.obj.parent&&a.obj.visible&&!a.rag).map(a=>({y:a.sole(true),mv:a.mv?a.mv.name:'',at:a.obj.position.toArray(),a}));   // how far each man's lower sole is off the ground, for the tests
  S.tick=()=>ticks.forEach(p=>p.tick());S.apart=dt=>{const C=[...CREW],R=C.filter(a=>a.rag&&a.obj.parent);if(R.length){fallStep(R.map(a=>a.rag),dt,C.filter(a=>!a.rag&&a.obj.visible&&a._near));for(const a of R)selfContact(a)}if(!window.__noContact){if(S.warm)warmUp(C,dt);contacts(C,dt);if(S.warm)for(const a of C)if(a._bs){a._of.subVectors(a.obj.position,a._bs).setY(0);if(a._of.lengthSq()>.36)a._of.setLength(.6);a._af.copy(a.obj.position)}}for(const a of R){a.afterContact();if(a.dyn)M.swing(a,dt)}};S.faults=()=>[...CREW].filter(a=>a.rag).map(a=>faults(a.rag));   // one 3D game at a time; the play page stops it through this
  let last=performance.now(),busy=0,built=0,primes=0,primedAt=0;let shown=false,up_t=0;renderer.domElement.style.opacity=0;   // nothing shows until the camera has been put somewhere
- const loop=now=>{if(!S.alive)return;const raw=(now-last)/1000;last=now;let dt=Math.min(.05,raw);
+ const loop=now=>{if(!S.alive)return;const raw=Math.max(0,(now-last)/1000);last=now;/* (never below 0: a frame's own time can lie a little before the moment the loading ended) */let dt=Math.min(.05,raw);
   // the first thing, once a game has put everything in place: every shader is built side by side, away from the game, and every picture sent
   // to the graphics chip, so nothing has to stop for it later. The game waits behind its curtain until that is done
   if(built<2){if(!built&&(S.onFrame||ui.querySelector('.a3intro'))){built=1;QY.put();ready().then(()=>{built=2;last=performance.now()})}if(built<2){requestAnimationFrame(loop);return}}
@@ -295,7 +295,7 @@ export async function stage(el,opt={}){const notes=NOTES=new Map();
     need=Math.max(need,ty>0?ty/top:-ty/Math.max(.3,bot),tx/(.92*camera.aspect))}
    const base=S._fov||baseFov(),MX=S.maxFov||Math.min(76,base+8),want=Math.min(MX,Math.max(base,2*Math.atan(need)*180/Math.PI)),mt=Math.tan(MX*Math.PI/360);
    S._dolly=clamp((S._dolly||0)+(need>mt*1.01?dt*3:need<mt*.9?-dt*1.5:0),0,6);
-   if(Math.abs(want-camera.fov)>.05){camera.fov=lerp(camera.fov,want,Math.min(1,dt*(want>camera.fov?8:2.5)));camera.updateProjectionMatrix()}}catch(e){}}
+   if(Math.abs(want-camera.fov)>.05){camera.fov=shown?lerp(camera.fov,want,Math.min(1,dt*(want>camera.fov?8:2.5))):want;camera.updateProjectionMatrix()}}catch(e){}}
   let sv=null;if(shk>.001){sv=camera.position.clone();camera.position.add(new THREE.Vector3(rand(-1,1),rand(-1,1),rand(-1,1)).multiplyScalar(shk));shk*=Math.pow(.02,dt)}
   if(window.__bfs3dFast&&frames%20){requestAnimationFrame(loop);return}
   renderer.shadowMap.needsUpdate=frames%shN===0;paint(dt);S._drawn();if(sv)camera.position.copy(sv);if(dolly0)camera.position.copy(dolly0);

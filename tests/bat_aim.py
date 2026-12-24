@@ -7,7 +7,7 @@ def ck(ok,t):
     global bad;bad+=not ok;print('OK ' if ok else 'BAD',t)
 with sync_playwright() as p:
     b=p.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]);pg=b.new_page(viewport={'width':900,'height':560});er=[];pg.on('pageerror',lambda e:er.append(str(e)))
-    pg.goto("http://127.0.0.1:8790/tests/game.html?g=baseball&user=0&q=0");pg.wait_for_selector('.a3go',timeout=28000);pg.keyboard.press('Enter');pg.wait_for_function(f"{S}.state().phase=='wait'")
+    pg.goto("http://127.0.0.1:8790/tests/game.html?g=baseball&user=0&q=0");pg.wait_for_selector('.a3go',timeout=28000);pg.keyboard.press('Enter');pg.wait_for_function(f"{S}.state().phase=='wait'&&{S}.renderer.domElement.style.opacity==='1'&&{S}.t>0")   # (when the picture is there)
     ph=lambda x,t=30000:pg.wait_for_function(f"{S}.state().phase=='{x}'",timeout=t)
     pg.wait_for_timeout(600)
     for x,y in((450,330),(520,300),(400,380)):
