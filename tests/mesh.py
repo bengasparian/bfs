@@ -46,5 +46,6 @@ with ThreadPoolExecutor(int(os.environ.get('W', 3))) as ex:
         over = lambda a, c: 100 * sum(x > c for x in a) / max(1, len(a))
         print(f"{g}: {sum(r['frames'] for r in R)} looks, {len(P)} pairs close together. Into each other, cm: 95 in 100 under {q(P, .95)}, 99 under {q(P, .99)}, most {P[-1] if P else 0}; over 3 cm {over(P, 3):.1f}%, over 6 {over(P, 6):.1f}%. Into himself: 99 under {q(S, .99)}, most {S[-1] if S else 0}, over 3 cm {over(S, 3):.1f}%. Errors {e[:2]}")
         print('   ', sorted(W.items(), key=lambda x: -x[1])[:6], '| worst', sorted((w for r in R for w in r['worst']), reverse=True)[:4], '| own', sorted((w for r in R for w in r['ws']), reverse=True)[:3], flush=True)
+        if os.environ.get('DETAIL'): print('    over 6 cm:', *sorted((w for r in R for w in r['worst'] if w[0] > 6), key=lambda w: w[2]), sep='\n      ')
         if over(P, 6) > 1 or over(S, 6) > 1 or e or len(S) < 50 or (g not in ('baseball',) and len(P) < 20): bad.append(g)      # (nobody seen is no pass)
 print('BAD: ' + ', '.join(bad) if bad else 'nobody passes through anybody'); sys.exit(bool(bad))

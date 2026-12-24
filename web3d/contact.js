@@ -49,6 +49,9 @@ function armOut(a,sd,o,own){const J=a._J.p,S=a.body,k=S.k,A=J[sd+'Arm'],E=J[sd+'
  if(!own){e3.lerpVectors(A,E,.6);d=outOf(o,e3,S.ar*k,e1);if(d>.004){swing(a,sd+'Arm',e3,e1);mx=Math.max(mx,d)}}
  let best=0;for(const u of S.gl?GLV:HND){if(u<=1)e3.lerpVectors(E,W,u);else e3.copy(W).addScaledVector(e4.subVectors(H,W),(u-1)/.35*1);d=outOf(o,e3,(u>1?S.gl||.030:S.fa)*k,e1);if(d>best){best=d;e2.copy(e1);_n.copy(e3)}}
  if(best>.004){swing(a,sd+'ForeArm',_n,e2);mx=Math.max(mx,best)}return mx}
+// and the open hand laid along what it touches: bent back at the wrist until neither the knuckles nor the fingertips are in him, the whole arm coming
+// away by what the wrist cannot give
+function handOut(a,sd,o){if(a.body.gl)return;const J=a._J.p,k=a.body.k,H=J[sd+'Hand'],M=J[sd+'HandMiddle1'];if(H.distanceToSquared(o._J.p.Spine1)>.7)return;for(let q=0;q<2;q++){e3.copy(H).addScaledVector(e4.subVectors(M,H),2.05);let d=outOf(o,e3,.034*k,e1);if(d>.006)swing(a,sd+'Hand',e3,e1);e3.copy(M);d=outOf(o,e3,.040*k,e1);if(d>.006)swing(a,sd+'ForeArm',e3,e1);else break}}
 // one leg, kept out of a body
 function legOut(a,sd,o){const J=a._J.p,S=a.body,k=S.k,K=J[sd+'Leg'],F=J[sd+'Foot'],T=J[sd+'ToeBase'];let mx=0,d=outOf(o,K,S.sh*k,e1);if(d>.004){swing(a,sd+'UpLeg',K,e1);mx=d}let best=0;for(const u of [.35,.7,1,1.3]){if(u<=1)e3.lerpVectors(K,F,u);else e3.copy(T);d=outOf(o,e3,S.sh*k*.9,e1);if(d>best){best=d;e2.copy(e1);_n.copy(e3)}}if(best>.004){swing(a,sd+'Leg',_n,e2);mx=Math.max(mx,best)}return mx}
 // two limbs that cross: each gives way by half (or one of them by all of it)
@@ -85,10 +88,15 @@ const thick=(a,X,q,n)=>{const x=n.dot(X[0]),z=n.dot(X[2]);return Math.sqrt((q[0]
 const LT=(a)=>a.down?1:0;
 /* everybody on the field, after they have all been posed. a.fix: he stays where he is; a.down: he is on the ground or going there;
    a.hold: 'L','R','LR', a hand that has the ball (others give way to it); a.grab: the man he has hold of (his arms may touch him) */
-export function contacts(list,dt=1/60){const L=list.filter(a=>a.body&&!a.noContact&&a.obj.visible&&a.obj.parent);if(L.length<2){return 0}
+let PAIRS=[];
+const apart_=(a,b,g)=>{dir.y=0;let h=dir.length();if(h<.01){dir.subVectors(a.obj.position,b.obj.position).setY(0);h=dir.length()||1}dir.divideScalar(h);const wa=a.fix?0:b.fix?1:.5;g=Math.min(g,.14);move(a,dir,g*wa);move(b,dir,-g*(1-wa))},sh1=V(),sh2=V(),SD=['Left','Right'];
+function shoulders(a,b){for(const [x,y] of [[a,b],[b,a]])for(const sd of SD){let best=0;const J=x._J.p,r=x.body.ar*x.body.k;for(const u of [.12,.5]){e3.lerpVectors(J[sd+'Arm'],J[sd+'ForeArm'],u);const d=outOf(y,e3,u<.3?Math.min(r*1.35,.11):r,e1);if(d>best){best=d;dir.subVectors(e1,e3)}}if(best>.012)apart_(x,y,best*.85)}
+ for(const s of SD)for(const t of SD){const A=a._J.p,B=b._J.p;let R=(a.body.ar*a.body.k+b.body.ar*b.body.k)*1.12;sh1.lerpVectors(A[s+'Arm'],A[s+'ForeArm'],.55);sh2.lerpVectors(B[t+'Arm'],B[t+'ForeArm'],.55);let l=nearest(A[s+'Arm'],sh1,B[t+'Arm'],sh2);if(l<R-.01){dir.subVectors(near1,near2);apart_(a,b,(R-l)*.8)}
+  R=(a.body.th*a.body.k+b.body.th*b.body.k)*.92;l=nearest(A[s+'UpLeg'],A[s+'Leg'],B[t+'UpLeg'],B[t+'Leg']);if(l<R-.01){dir.subVectors(near1,near2);apart_(a,b,(R-l)*.6)}}}
+export function contacts(list,dt=1/60){PAIRS=[];const L=list.filter(a=>a.body&&!a.noContact&&a.obj.visible&&a.obj.parent);if(L.length<2){return 0}
  let close=0;const P=[];for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];const x=a.obj.position.x-b.obj.position.x,z=a.obj.position.z-b.obj.position.z;if(x*x+z*z<(a.down||b.down||a.rag||b.rag?5.3:3.2))P.push([a,b])}
  for(const a of L){a._near=false;a._v=0}for(const [a,b] of P)a._near=b._near=true;for(const a of L)if(a._near){a.obj.updateMatrixWorld(true);read(a);a._hit=false;a._up=0}else if(a.hoist){a.hoist=0}
- if(!P.length)return 0;let mx=0;
+ PAIRS=P;if(!P.length)return 0;let mx=0;
  // chests and hips, twice over so that a pile sorts itself out
  for(let q=0;q<3;q++)for(const [a,b] of P){const A=a._J,B=b._J;for(const [a0,a1,Xa,qa] of [[A.low,A.p.Spine1,A.H,a.body.h],[A.p.Spine1,A.top,A.R,a.body.c]])for(const [b0,b1,Xb,qb] of [[B.low,B.p.Spine1,B.H,b.body.h],[B.p.Spine1,B.top,B.R,b.body.c]]){
    const l=nearest(a0,a1,b0,b1);if(l>.7)continue;dir.subVectors(near1,near2);const flat=a.down&&b.down;if(!flat)dir.y=0;if(dir.lengthSq()<1e-4){dir.subVectors(a.obj.position,b.obj.position);if(flat)dir.set(0,1,0);else dir.y=0;if(dir.lengthSq()<1e-6)dir.set(1,0,0)}dir.normalize();
@@ -100,7 +108,10 @@ export function contacts(list,dt=1/60){const L=list.filter(a=>a.body&&!a.noConta
   // heads: a helmet does not go into a helmet
   const hl=A.hc.distanceTo(B.hc),hm=a.body.hd*a.body.k+b.body.hd*b.body.k;if(hl<hm){dir.subVectors(A.hc,B.hc);if(!(a.down&&b.down))dir.y=0;if(dir.lengthSq()<1e-5)dir.set(1,0,0);dir.normalize();const g=a.rag&&b.rag?0:a.down&&b.down?hm-hl:Math.max(0,Math.sqrt(Math.max(0,hm*hm-(A.hc.y-B.hc.y)**2))-Math.hypot(A.hc.x-B.hc.x,A.hc.z-B.hc.z));mx=Math.max(mx,g);const wa=a.fix||a.rag?0:b.fix||b.rag?1:.5;move(a,dir,g*wa);move(b,dir,-g*(1-wa))}
   // and a head does not go into a chest or a back
-  if(!(a.down||b.down||a.rag||b.rag))for(const [x,y] of [[a,b],[b,a]]){const d=outOf(y,x._J.hc,x.body.hd*x.body.k*.88,e1);if(d<.004)continue;dir.subVectors(e1,x._J.hc);dir.y=0;let h=dir.length();if(h<.01){dir.subVectors(x.obj.position,y.obj.position).setY(0);h=dir.length()||1}dir.divideScalar(h);const g=Math.min(d,.2),wa=x.fix?0:y.fix?1:.5;mx=Math.max(mx,g);move(x,dir,g*wa);move(y,dir,-g*(1-wa))}}
+  if(!(a.down||b.down||a.rag||b.rag))for(const [x,y] of [[a,b],[b,a]]){const d=outOf(y,x._J.hc,x.body.hd*x.body.k*.88,e1);if(d<.004)continue;dir.subVectors(e1,x._J.hc);dir.y=0;let h=dir.length();if(h<.01){dir.subVectors(x.obj.position,y.obj.position).setY(0);h=dir.length()||1}dir.divideScalar(h);const g=Math.min(d,.2),wa=x.fix?0:y.fix?1:.5;mx=Math.max(mx,g);move(x,dir,g*wa);move(y,dir,-g*(1-wa))}
+  // shoulders: the round of a shoulder (and the pad on it) goes neither into the other man's chest nor into his shoulder, and thighs do not share a
+  // place. The men stand that much further apart
+  if(!(a.down||b.down||a.rag||b.rag)&&(q||A.p.Spine1.distanceToSquared(B.p.Spine1)<1.2))shoulders(a,b)}
  for(const a of L)if(a._near){const want=a._up,h=a.hoist||0;a.hoist=h+(want-h)*(want>h?1-Math.exp(-dt*26):1-Math.exp(-dt*8));if(a.hoist>.002)a.model.position.y+=a.hoist/(a.body.k||1);else a.hoist=0;if(a._mv||a.hoist){a._mv=false;a.obj.updateMatrixWorld(true);read(a)}}
  // hands that go somewhere: a.reach={L:{on:him, x, y, hip, pole}, R:...} puts a palm flat on the near side of the other man
  for(const a of L)if(a._near&&a.reach){a._rw=Math.min(1,(a._rw||0)+dt*7);for(const q of ['L','R']){const T=a.reach[q];if(!T||!T.on._J||!T.on._near)continue;const o=T.on._J,sd=q==='L'?'Left':'Right',X=T.hip?o.H:o.R,b=T.hip?o.low:o.p.Spine1;dir.subVectors(a._J.p.Spine1,o.p.Spine1);dir.y=0;if(dir.lengthSq()<1e-6)continue;dir.normalize();
@@ -114,10 +125,24 @@ export function contacts(list,dt=1/60){const L=list.filter(a=>a.body&&!a.noConta
  // an arm that is still caught between two bodies: the men give each other that much more room
  for(let q=0;q<2;q++){let any=0;for(const [a,b] of P){if(a.down||b.down||a.rag||b.rag)continue;const g=Math.min(.08,Math.max(armIn(a,b),armIn(b,a)));if(g<.008)continue;any=1;dir.subVectors(a._J.p.Spine1,b._J.p.Spine1).setY(0);if(dir.lengthSq()<1e-6)dir.set(1,0,0);dir.normalize();const wa=a.fix?0:b.fix?1:.5;move(a,dir,g*wa);move(b,dir,-g*(1-wa));a._mv=b._mv=false;a.obj.updateMatrixWorld(true);b.obj.updateMatrixWorld(true);a._hit=b._hit=true}if(!any)break}
  // the joints have the word before the last: what a wrist or an elbow would not do is taken back, and then hands and feet come out of the bodies once more
- for(let q=0;q<2;q++){for(const a of L)if(a._near&&a._turned)human(a),read(a);for(const [a,b] of P)for(const [x,y] of [[a,b],[b,a]])for(const sd of ['Left','Right']){armOut(x,sd,y,false);legOut(x,sd,y)}}
+ for(let q=0;q<2;q++){for(const a of L)if(a._near&&a._turned)human(a),read(a);for(const [a,b] of P)for(const [x,y] of [[a,b],[b,a]])for(const sd of ['Left','Right']){armOut(x,sd,y,false);legOut(x,sd,y);handOut(x,sd,y)}}
  for(const a of L)if(a._hit&&a.afterContact){if(a._turned)human(a);a.afterContact()}return mx}
 // whoever had an arm or a leg put somewhere since his joints were last looked at (a glove on a chin, a hand on a stick)
 export const settle=list=>{for(const a of list)if(a._turned&&a.obj.visible){a.obj.updateMatrixWorld(true);human(a);if(a.afterContact)a.afterContact()}};
+// nobody's arm or leg is in one place now and somewhere else a sixtieth of a second later: each joint turns no faster than a man can turn it. Measured
+// on athletes: a sprinter's knee and hip about 1,000 degrees a second, an elbow in a jab or a pass 1,500 to 2,500 (a recorded throw or punch is let be)
+const FAST={Arm:900,ForeArm:1300,UpLeg:800,Leg:1200},_c0=new THREE.Quaternion();
+export function calm(list,dt){if(dt<=0)return;for(const a of list){if(!a.bones||!a.obj.visible)continue;const V=a.mv,free=a.rag||a.fall||a._n<3||V&&!V.loop&&V.w>.5||a._cp&&a._cp.distanceToSquared(a.obj.position)>.6;(a._cp||(a._cp=V_())).copy(a.obj.position);const L=a._calm||(a._calm={});let hit=false;
+ for(const sd of ['Left','Right'])for(const n in FAST){const b=a.bones[sd+n],k=sd+n;if(!b)continue;let q=L[k];if(!q){L[k]=b.quaternion.clone();continue}if(!free&&a._near&&/Arm/.test(n)){_c0.copy(q).slerp(b.quaternion,1-Math.exp(-dt*(V&&V.w>.5?45:24)));b.quaternion.copy(_c0);hit=true}      // (two men's hands fighting for the same place settle, they do not flicker)
+  if(!free){const w=2*Math.acos(Math.min(1,Math.abs(q.dot(b.quaternion)))),mx=FAST[n]*(V&&V.w>.5?1.25:1)*.01745*Math.min(dt,.05);if(w>mx){_c0.copy(q).slerp(b.quaternion,mx/w);b.quaternion.copy(_c0);hit=true}}q.copy(b.quaternion)}
+ a._soft=hit;if(hit)a.obj.updateMatrixWorld(true)}
+ // what the easing left inside somebody comes out again: only the last centimetres, so nothing jumps
+ for(const [a,b] of PAIRS)if(a._soft||b._soft){read(a);read(b)}for(let q=0;q<2;q++)for(const [a,b] of PAIRS)if(a._soft||b._soft)for(const [x,y] of [[a,b],[b,a]])for(const sd of ['Left','Right']){armOut(x,sd,y,false);legOut(x,sd,y)}
+ for(const [a,b] of PAIRS)if(a._soft||b._soft)limbs(a,b);
+ for(const a of list)if(a._soft)human(a),read(a);
+ for(const [a,b] of PAIRS)if(a._soft||b._soft)for(const sd of SD){handOut(a,sd,b);handOut(b,sd,a)}
+ for(const a of list)if(a._soft){const L=a._calm;for(const k in L)if(a.bones[k])L[k].copy(a.bones[k].quaternion);if(a.afterContact)a.afterContact()}}
+const V_=V;
 // how deep a man's forearms and elbows are in somebody's body
 function armIn(a,o){let m=0;const p=a._J.p,k=a.body.k;for(const sd of ['Left','Right']){for(const u of [.3,.6,1]){e3.lerpVectors(p[sd+'ForeArm'],p[sd+'Hand'],u);m=Math.max(m,outOf(o,e3,.022*k,e1))}m=Math.max(m,outOf(o,p[sd+'ForeArm'],.03,e1))}return m}
 function move(a,n,d){if(!d)return;a.obj.position.addScaledVector(n,d);a._mv=true;const J=a._J;for(const k in J.p)J.p[k].addScaledVector(n,d);J.top.addScaledVector(n,d);J.hc.addScaledVector(n,d);J.low.addScaledVector(n,d)}

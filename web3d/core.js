@@ -11,7 +11,7 @@ import {built as shaders} from './built.js';
 import * as PAD from './pad.js';
 import {pausing} from './pause.js';
 export {weld};
-import {settle,bodyOf,selfContact,contacts,overlap,ballIn,legTo,readNow} from './contact.js';
+import {settle,bodyOf,selfContact,contacts,overlap,ballIn,legTo,readNow,calm} from './contact.js';
 import {ragdoll,remember,step as fallStep,faults} from './ragdoll.js';
 import * as THREE from 'three';
 import {GLTFLoader} from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
@@ -265,7 +265,7 @@ export async function stage(el,opt={}){const notes=NOTES=new Map();
  let shN=1,frames=0;const QY=quality(S,{pipe,low,fix:window.__bfs3dQ,gl:renderer.getContext(),apply:q=>{pr=Math.max(.4,Math.min(window.devicePixelRatio||1,FULL?1.75:low?1.6:1.5)*q.res);renderer.setPixelRatio(pr);HALF=q.cpu>0&&!!S.warm;if(lens)lens.on={ao:q.ao,dof:q.dof,bloom:q.bloom};
   shN=q.sh;S._mirOn=FULL&&!!q.mir;scene.traverse(o=>{const k=o.userData.thin;if(k)o.geometry.instanceCount=Math.round(k*q.crowd)});fit()}});S.q=QY;
   if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;S.opt=opt;pausing(S,{kb,ac,get sound(){return !MUTE},hush:on=>{HUSH=on;if(AC&&AC.state!=='closed')on?AC.suspend():AC.resume()}});CREW.clear();GEN++;S.clipping=()=>{const o=overlap([...CREW]);if(S.ballIs&&S.ballIs[0].visible)o.ball=ballIn([...CREW],S.ballIs[0].position,S.ballIs[1]);return o};S.hover=()=>[...CREW].filter(a=>a.obj.parent&&a.obj.visible&&!a.rag).map(a=>({y:a.sole(true),mv:a.mv?a.mv.name:'',at:a.obj.position.toArray(),a}));   // how far each man's lower sole is off the ground, for the tests
- S.tick=()=>ticks.forEach(p=>p.tick());S.apart=dt=>{const C=[...CREW],R=C.filter(a=>a.rag&&a.obj.parent);if(R.length){fallStep(R.map(a=>a.rag),dt,C.filter(a=>!a.rag&&a.obj.visible&&a._near));for(const a of R)selfContact(a)}if(!window.__noContact){if(S.warm)warmUp(C,dt);contacts(C,dt);if(S.warm)for(const a of C)if(a._bs){a._of.subVectors(a.obj.position,a._bs).setY(0);if(a._of.lengthSq()>.36)a._of.setLength(.6);a._af.copy(a.obj.position)}}settle(C);for(const a of R){a.afterContact();if(a.dyn)M.swing(a,dt)}};S.faults=()=>[...CREW].filter(a=>a.rag).map(a=>faults(a.rag));   // one 3D game at a time; the play page stops it through this
+ S.tick=()=>ticks.forEach(p=>p.tick());S.apart=dt=>{const C=[...CREW],R=C.filter(a=>a.rag&&a.obj.parent);if(R.length){fallStep(R.map(a=>a.rag),dt,C.filter(a=>!a.rag&&a.obj.visible&&a._near));for(const a of R)selfContact(a)}if(!window.__noContact){if(S.warm)warmUp(C,dt);contacts(C,dt);if(S.warm)for(const a of C)if(a._bs){a._of.subVectors(a.obj.position,a._bs).setY(0);if(a._of.lengthSq()>.36)a._of.setLength(.6);a._af.copy(a.obj.position)}}settle(C);calm(C,dt);for(const a of R){a.afterContact();if(a.dyn)M.swing(a,dt)}};S.faults=()=>[...CREW].filter(a=>a.rag).map(a=>faults(a.rag));   // one 3D game at a time; the play page stops it through this
  let last=performance.now(),busy=0,built=0,primes=0,primedAt=0;let shown=false,up_t=0;renderer.domElement.style.opacity=0;   // nothing shows until the camera has been put somewhere
  const loop=now=>{if(!S.alive)return;const raw=Math.max(0,(now-last)/1000);last=now;/* (never below 0: a frame's own time can lie a little before the moment the loading ended) */let dt=Math.min(.05,raw);
   // the first thing, once a game has put everything in place: every shader is built side by side, away from the game, and every picture sent
@@ -346,7 +346,7 @@ const getMove=n=>ALL.moves[n]||(n&&n.endsWith('_m')?mirrored(n):null);
 // hanging in the follow-through, then let go. rel: when the ball leaves, against the key moment
 const flick=rel=>{const st=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};return [['RightHand',[1,0,0],t=>{t-=rel;return -.95*st(-.42,-.20,t)*(1-st(-.035,.055,t))+1.05*st(-.035,.055,t)*(1-st(.42,.70,t))}],['LeftHand',[1,0,0],t=>{t-=rel;return -.35*st(-.42,-.20,t)*(1-st(.02,.25,t))}]]};
 const FLICK={jumper:flick(-.10),setshot:flick(-.02),pullup:flick(-.03),jumper2:flick(-.02),freethrow:flick(0)};
-const ARMS=new Set(['LeftShoulder','LeftArm','LeftForeArm','LeftHand','RightShoulder','RightArm','RightForeArm','RightHand']);
+const ARMS=new Set(['LeftShoulder','LeftArm','LeftForeArm','LeftHand','RightShoulder','RightArm','RightForeArm','RightHand']);const TOP=new Set([...ARMS,'Spine','Spine1','Spine2','Neck','Head']),ARMR=new Set([...ARMS].filter(n=>n[0]==='R'));
 const _m1=new THREE.Quaternion(),_m2=new THREE.Quaternion(),_m3=new THREE.Quaternion(),_v1=new THREE.Vector3(),_v2=new THREE.Vector3(),_v3=new THREE.Vector3();
 const CASTER=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
 export async function athlete(kit={}){
@@ -369,11 +369,11 @@ export async function athlete(kit={}){
  const ath={_n:0,_odd:!!(odd++&1),obj,model,bones,dyn:kit.dyn,live:kit.live,mixer,parts,T0,pose:{},cur:{},w:0,tw:0,drop:0,tdrop:0,gear:[],frame_:FR,own:PL,lift:kit.lift||0,grip:{L:.22,R:.22},_grip:{L:.22,R:.22},
   // play a recorded move. o.at: where in it to start (seconds before its key moment: the release, the contact, the strike), o.rate:
   // speed, o.hold: stay on the last frame, o.root: how much of his travel to keep (0..1), o.fade: seconds to blend in
-  move(name,o={}){const m=getMove(name);if(!m){ath.mv=null;return false}if(ath.mv&&ath.mv.w>.5&&!o.cut&&!o.snap)ath.snap(o.fade??.15);if(o.snap)o.cut=true;ath.mv={m,name,skip:o.skip==='arms'?ARMS:o.skip||null,t:(o.at??-m.key/m.fps)+m.key/m.fps,rate:o.rate??1,w:ath.mv?ath.mv.w:0,fade:o.fade??.15,hold:o.hold,root:o.root??1,end:(o.end??1e9)+m.key/m.fps,out:false};if(o.cut||ath._from)ath.mv.w=1;return true},
+  move(name,o={}){const m=getMove(name);if(!m){ath.mv=null;return false}if(ath.mv&&ath.mv.w>.5&&!o.cut&&!o.snap)ath.snap(o.fade??.15);if(o.snap)o.cut=true;ath.mv={m,name,skip:o.skip==='arms'?ARMS:o.skip==='armR'?ARMR:o.skip==='top'?TOP:o.skip||null,t:(o.at??-m.key/m.fps)+m.key/m.fps,rate:o.rate??1,w:ath.mv?ath.mv.w:0,fade:o.fade??.15,hold:o.hold,root:o.root??1,end:(o.end??1e9)+m.key/m.fps,out:false};if(o.cut||ath._from)ath.mv.w=1;return true},
   // a recorded stride that repeats (a dribble, a slide, a sprint), run at the pace he is really moving: s in metres a second. phase
   // carries over from one gait to the next, so the feet never stutter when he speeds up
-  gait(name,s,o={}){const m=getMove(name);if(!m)return false;const V=ath.mv,sp=m.v?Math.hypot(m.v[0],m.v[1]):0,rate=o.rate??(sp>.3?clamp(s/sp,.55,o.max||1.75):1);if(V&&V.name===name&&!V.out){V.rate=rate;V.skip=o.skip==='arms'?ARMS:null;return true}
-   const u=V&&V.m.loop?V.t/((V.m.n-1)/V.m.fps):0,keep=V?V.w:0;if(V)ath.snap(o.fade??.18);else ath._from=null;ath.mv={m,name,skip:o.skip==='arms'?ARMS:null,t:u*(m.n-1)/m.fps,rate,w:V?1:0,fade:o.fade??.18,hold:true,root:0,end:1e9,out:false,loop:true};return true},
+  gait(name,s,o={}){const m=getMove(name);if(!m)return false;const V=ath.mv,sp=m.v?Math.hypot(m.v[0],m.v[1]):0,rate=o.rate??(sp>.3?clamp(s/sp,.55,o.max||1.75):1);if(V&&V.name===name&&!V.out){V.rate=rate;V.skip=o.skip==='arms'?ARMS:o.skip==='armR'?ARMR:o.skip==='top'?TOP:null;return true}
+   const u=V&&V.m.loop?V.t/((V.m.n-1)/V.m.fps):0,keep=V?V.w:0;if(V)ath.snap(o.fade??.18);else ath._from=null;ath.mv={m,name,skip:o.skip==='arms'?ARMS:o.skip==='armR'?ARMR:o.skip==='top'?TOP:null,t:u*(m.n-1)/m.fps,rate,w:V?1:0,fade:o.fade??.18,hold:true,root:0,end:1e9,out:false,loop:true};return true},
   // the ball under a recorded dribble: it leaves the hand at the bottom of the push, hits the floor, and comes back up into the palm
   dribble(ball,dt,F){const V=ath.mv,T=(V.m.n-1)/V.m.fps,ph=(V.t/T-(V.m.rel||0)/(V.m.n-1)+1)%1,air=clamp(.40*V.rate/T,.42,.66),h=bones[V.name.endsWith('_m')?'LeftHandMiddle1':'RightHandMiddle1'].getWorldPosition(_v1);h.y-=.115;
    if(ph<air){if(!F||F.p>ph)F={x:h.x,y:h.y,z:h.z,b:0};const u=ph/air,q=_v2.set(lerp(F.x,h.x,u),u<.5?lerp(F.y,.12,u*2*(.62+.76*u)):lerp(.12,h.y,(u*2-1)*(1.38-.38*(u*2-1))),lerp(F.z,h.z,u)).addScaledVector(_v3.set(Math.sin(obj.rotation.y),0,Math.cos(obj.rotation.y)),.48*u*(1-u));if(u>.5&&!F.b){F.b=1;tone(92,.05,.10,'sine',60)}ball.position.lerp(q,1-Math.exp(-dt*46));F.p=ph}
@@ -436,7 +436,7 @@ export async function athlete(kit={}){
     if(!T){ath[key]=null;continue}const want=_a.set(...T);if(!ath[key])ath[key]=want.clone();else ath[key].lerp(want,k);
     const side=sd==='R'?'Right':'Left',A=bones[side+'Arm'],F=bones[side+'ForeArm'],H=bones[side+'Hand'];if(!A||!F||!H)continue;
     if(!ath._len)ath._len={};if(!ath._len[sd]){A.getWorldPosition(_b);F.getWorldPosition(_ik1);const a=_b.distanceTo(_ik1);H.getWorldPosition(_ik2);ath._len[sd]=[a,_ik1.distanceTo(_ik2)]}
-    const [la,lb]=ath._len[sd];obj.updateMatrixWorld(true);A.getWorldPosition(_b);const Sw=_b.clone(),Tw=obj.localToWorld(ath[key].clone());
+    const [la,lb]=ath._len[sd];obj.updateMatrixWorld(true);A.getWorldPosition(_b);const Sw=_b.clone(),Tw=obj.localToWorld(ath.pose.ride&&bones.Spine2?ath[key].clone().add(obj.worldToLocal(bones.Spine2.getWorldPosition(new THREE.Vector3()))).sub(P0.Spine2):ath[key].clone());/* (ride: held to his chest, so it goes where his chest goes) */
     const u=Tw.clone().sub(Sw);const d=clamp(u.length(),Math.abs(la-lb)+.01,la+lb-.002);u.normalize();
     obj.getWorldQuaternion(_ow);const pole=new THREE.Vector3(...(ath.pose['e'+sd]||[sd==='R'?-.3:.3,-1,-.1])).applyQuaternion(_ow);
     pole.sub(u.clone().multiplyScalar(pole.dot(u))).normalize();

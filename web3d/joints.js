@@ -24,7 +24,10 @@ function limb(a,r,S,arm){const B=a.bones,p=S+(arm?'Arm':'UpLeg'),m=S+(arm?'ForeA
  // a limb that is all but straight has no plane of its own: it keeps the turn it has
  const has=clamp((bend/R-5)/15,0,1),k=has*has*(3-2*has);if(h.lengthSq()>1e-8)h.normalize();else h.copy(f).multiplyScalar(arm?1:-1);if(!arm)h.negate();
  let now=signed(n0,f,u)*o,want=signed(n0,h,u)*o,dw=want-now;dw=Math.atan2(Math.sin(dw),Math.cos(dw));let tw=now+dw*k;tw=Math.atan2(Math.sin(tw),Math.cos(tw));
- const over=arm?clamp((d.y-.1)/.6,0,1)*RANGE.over:0,hi=((arm?RANGE.shoulderIn:RANGE.hipIn)+over)*R,lo=-((arm?RANGE.shoulderOut:RANGE.hipOut)+over)*R,ok=clamp(tw,lo,hi);
+ const over=arm?clamp((d.y-.1)/.6,0,1)*RANGE.over:0,hi=((arm?RANGE.shoulderIn:RANGE.hipIn)+over)*R,lo=-((arm?RANGE.shoulderOut:RANGE.hipOut)+over)*R,TL=a._tl||(a._tl={});let ok=tw;
+ // past what the shoulder or the hip can turn: to the limit that is nearer, and it stays with that one until the other is clearly nearer (else he would
+ // flick from one to the other every frame)
+ if(tw>hi||tw<lo){const w=x=>Math.abs(Math.atan2(Math.sin(x),Math.cos(x))),dh=w(tw-hi)-(TL[S+p]===1?.7:0),dl=w(tw-lo)-(TL[S+p]===-1?.7:0),up=dh<dl;TL[S+p]=up?1:-1;ok=up?hi:lo}else TL[S+p]=0;
  let moved=false;if(ok!==tw&&k>.02){out=Math.abs(tw-ok)/R;q3.setFromAxisAngle(u,(ok-tw)*o*k);v.applyQuaternion(q3);moved=true}
  if(bend>mx){t.crossVectors(u,v).normalize();v.applyQuaternion(q3.setFromAxisAngle(t,mx-bend));moved=true;out=Math.max(out,(bend-mx)/R)}
  // the upper part: same direction, turned about its own length
