@@ -84,7 +84,7 @@ devices and visitors who ask for less motion keep the photograph. Everything was
 3. **Each sport has its own formula**, because testing said so:
    - **NFL**: rating + Elo + a **market rating** (the same regression run on earlier games' closing point spreads,
      `research/nfl_market.py`). Games with a betting line use the line plus BFS's ratings: on 2019–2025, log loss 0.610
-     against 0.636 for the ratings alone (the line alone: 0.608). Season so far: 68.5% picked right, up from 63.5%.
+     against 0.636 for the ratings alone (the line alone: 0.608). The season's own record is on the site's model page, updated after every week.
    - **NHL**: rating + Elo + a **shot rating** (shots-on-goal margins, `research/nhl_shots.py`): log loss 0.6643 → 0.6607
      on 2022–2026. Shootouts count as a quarter-goal margin.
    - **MLB**: the margin regression added almost nothing once Elo was in, so MLB Power is essentially a slow Elo.
@@ -157,11 +157,9 @@ running again for the site to keep updating; rerun it after a season ends if you
 - **Community rules**: `firestore.rules` is published in Firebase (Firestore Database > Rules). Publish it again after
   changing it.
 - **Ask BFS's AI**: `ai/worker.js` runs as the Cloudflare Worker `bff-ai` with a Workers AI binding named `AI`; its address
-  is in `accounts.json` (`"ai"`). It uses gpt-oss-120b (the strongest model in Workers AI's free daily allocation), falls
-  back to smaller models if a model is retired, and stops for the day when the free allocation runs out (Ask BFS then
+  is in `accounts.json` (`"ai"`). It uses GLM-4.7-Flash (see **BFS's AI** below), falls
+  back to other open models if a model is retired, and stops for the day when the free allocation runs out (Ask BFS then
   gives its quick answers).
-- **The timer**: `timer/worker.js` runs as the Cloudflare Worker `bff-timer` with a `GH_TOKEN` secret (a fine-grained
-  GitHub token with Actions read and write on this repository only).
 
 ## The games
 The 3D games are plain ES modules in `web3d/`, loaded only when a game opens: `core.js` (the stage, players, animation, sound),
@@ -700,8 +698,8 @@ server code, no card on file.
   but blocks slurs, sexual talk aimed at a person ("im gonna fuck you", also spelled with symbols or spaces), threats,
   explicit content, hate slogans, phone numbers, email addresses and links to unknown sites. One post every 20 seconds
   at most; three reports hide a post until the site owner reviews it; the author or the site owner deletes.
-- **Sign-up prompt:** after 5 minutes of use without an account, BFS asks the visitor to create one (or sign in); the
-  prompt cannot be closed without an account. Search engines, ad crawlers and automated browsers never see it, so
+- **Sign-up prompt:** after 5 minutes of use without an account, BFS asks the visitor to create one (or sign in), never
+  in the middle of a game; the prompt cannot be closed without an account. Search engines, ad crawlers and automated browsers never see it, so
   search listings and ads keep working.
 - Deleting an account removes its profile, username, posts, best scores and online record too. Tested end to end against a
   stand-in for Firebase (36 checks: sign-up, usernames, pictures, the filter, posting, reports, approvals, the
@@ -810,8 +808,8 @@ last few messages; the reply streams back.
   shows `BFS AI: alive`.
 - Without an address (a copy of the site, or the claude.ai copy) Ask BFS gives quick answers, and a visitor with a
   capable device can still download an on-device AI (WebLLM; Qwen3.5 0.8B to 9B, 0.45 to 5.1 GB once, needs WebGPU).
-- Tested: `tests/aisrvtest.py` (a stand-in for the server: what is sent, streaming, the checks, LOOKUP, follow-ups,
-  out of answers, unreachable, quick answers only, copies without a server) and `tests/aitest.py` (the on-device AI).
+- Tested when it was built with a stand-in for the server (what is sent, streaming, the checks, LOOKUP, follow-ups, out of
+  answers, unreachable, quick answers only, copies without a server) and on a device; those two test files are not in this folder.
 
 ## Updating an existing site to this version
 If Claude has access to your repository it pushes updates itself. By hand: replace the files from this kit (everything

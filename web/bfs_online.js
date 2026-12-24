@@ -210,7 +210,7 @@ B.render.online=async()=>{const hash=/^[A-Za-z0-9]{6}$/.test(st.arg||'')?st.arg:
  await load().catch(()=>{});const top=await topR();const r=O.rec||{r:1000,w:0,l:0,t:0};await Promise.all([...new Set(O.fr.flatMap(f=>f.members).concat(O.mt.flatMap(m=>m.pl)))].filter(u=>u&&u!==uid()).slice(0,60).map(who));
  if(hash){st.arg='';setTimeout(()=>enter(hash),50)}
  const k=rank(r.r),nx=RANK[RANK.indexOf(k)-1],pos=top.findIndex(x=>x._id===uid()),fr=O.fr.filter(f=>f.ok),inn=O.fr.filter(f=>!f.ok&&!f.no&&f.from!==uid()),out=O.fr.filter(f=>!f.ok&&f.from===uid()),oth=f=>f.members.find(u=>u!==uid());
- const act=O.mt.filter(m=>!m.f),done=O.mt.filter(m=>m.f).slice(0,8),ago=t=>{const s=(now()-t)/1000;return s<90?'just now':s<5400?Math.round(s/60)+' min ago':s<129600?Math.round(s/3600)+' h ago':Math.round(s/86400)+' days ago'};
+ const act=O.mt.filter(m=>!m.f),done=O.mt.filter(m=>m.f).slice(0,8),ago=t=>{const s=(now()-t)/1000;return s<90?'just now':s<5400?Math.round(s/60)+' min ago':s<129600?Math.round(s/3600)+' h ago':(d=>d+(d===1?' day ago':' days ago'))(Math.round(s/86400))};
  const row=m=>{const k_=mineK(m),o=foeK(m),a=m[k_],b=m[o]||{},u=m.pl.find(x=>x!==uid()),n=b.n||(u?nm(u):'Open'),to=m.to===uid()&&!m.guest,left=Math.max(0,48-(now()-T(m.st))/36e5);
   if(m.f){const w=m.w==='t'?'T':m.w===k_?'W':'L';return `<li><i class="onw ${w}">${w}</i><span class="oni s">${ico(m.game)}</span><div><b>${E(n)}</b><small>${E(G[m.game].n)} · ${ago(T(m.st))}</small></div><em>${m.game==='bx'?'':/^(ft|so|dr)$/.test(m.game)?`${E(tx(m.game,a))} / ${E(tx(m.game,b))}`:`${Math.max(0,a.s)}–${b.s<0?'left':b.s}`}</em></li>`}
   if(to&&m.live&&now()-T(m.h.p)>70e3)return '';

@@ -14,6 +14,7 @@ sports/awards_model.json and shown on the site. This file holds the features, us
 import os, json, re, math, unicodedata
 import numpy as np, pandas as pd
 from . import sources as S
+from .qualified import cup_ids
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FR = (.25, .5, .75, 1.0)
@@ -57,6 +58,7 @@ def bball_games(sp, y, now=False):
     if d is None: return None
     d = d[(d.season_type == 2) & (~d.did_not_play.fillna(False).astype(bool)) & (pd.to_numeric(d.minutes, errors="coerce").fillna(0) > 0)].copy()
     d = d[pd.to_numeric(d.athlete_id, errors="coerce").notna() & pd.to_numeric(d.team_id, errors="coerce").notna()]
+    d = d[~pd.to_numeric(d.game_id, errors="coerce").fillna(0).astype("int64").astype(str).isin(cup_ids(sp))]      # the NBA Cup final counts for neither the standings nor a season
     if d.empty: return None
     n = lambda c: pd.to_numeric(d[c], errors="coerce").fillna(0).astype(float) if c in d else 0.0
     o = pd.DataFrame({"pid": d.athlete_id.astype(float).astype(int), "gid": d.game_id.astype(str), "tid": d.team_id.astype(int), "n": d.athlete_display_name, "date": pd.to_datetime(d.game_date), "ab": d.team_abbreviation,
@@ -227,7 +229,7 @@ def nhl(sp, y, frac=1.0, now=False, G=None):
     dec = g[g.decision.isin(["W", "L", "O"])].drop_duplicates(["team_abbrev", "game_id"]); w = dec.groupby("team_abbrev").decision; win = w.agg(lambda x: ((x == "W").sum() * 2 + (x == "O").sum()) / (2 * len(x)))
     rcd = w.agg(lambda x: f"{(x == 'W').sum()}-{(x == 'L').sum()}-{(x == 'O').sum()}"); m = s.toi.astype(str).str.split(":", expand=True); s["t"] = pd.to_numeric(m[0], errors="coerce") + pd.to_numeric(m[1], errors="coerce") / 60
     a = s.groupby("player_id").agg(n=("player_name", "last"), tm=("team_abbrev", "last"), pos=("position", "last"), gp=("game_id", "nunique"), pts=("points", "sum"), g=("goals", "sum"), a=("assists", "sum"), pm=("plus_minus", "sum"), t=("t", "mean"))
-    sv = g.saves.sum() / max(1, g.shots_against.sum()); b = g.assign(w=(g.decision == "W")).groupby("player_id").agg(n=("player_name", "last"), tm=("team_abbrev", "last"), gp=("game_id", "nunique"), sa=("shots_against", "sum"), ga=("goals_against", "sum"), w=("w", "sum"))
+    sv = g.saves.sum() / max(1, g.shots_against.sum()); b = g[g.shots_against.fillna(0) > 0].assign(w=(g.decision == "W")).groupby("player_id").agg(n=("player_name", "last"), tm=("team_abbrev", "last"), gp=("game_id", "nunique"), sa=("shots_against", "sum"), ga=("goals_against", "sum"), w=("w", "sum"))
     b = b[b.sa > 0]; b["gsaa"] = b.sa * (1 - sv) - b.ga; b["svp"] = 1 - b.ga / b.sa; b["pos"] = "G"; a = pd.concat([a[~a.index.isin(b.index)], b]); n = dec.groupby("team_abbrev").size()
     a["win"] = a.tm.map(win); a["tg"] = a.tm.map(n); a["rcd"] = a.tm.map(rcd); a["mgp"] = n.max(); return a[a.win.notna()]
 

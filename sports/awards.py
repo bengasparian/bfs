@@ -87,7 +87,7 @@ def nhl():
     sk = s.groupby("player_id").agg(n=("player_name", "last"), team=("team_abbrev", "last"), pos=("position", "last"), gp=("game_id", "nunique"),
                                    pts=("points", "sum"), g=("goals", "sum"), a=("assists", "sum"), pm=("plus_minus", "sum"), t=("t", "mean")).reset_index()
     sv = g.saves.sum() / max(1, g.shots_against.sum())
-    go = g.groupby("player_id").agg(n=("player_name", "last"), team=("team_abbrev", "last"), gp=("game_id", "nunique"), sa=("shots_against", "sum"),
+    go = g[g.shots_against.fillna(0) > 0].groupby("player_id").agg(n=("player_name", "last"), team=("team_abbrev", "last"), gp=("game_id", "nunique"), sa=("shots_against", "sum"),
                                    ga=("goals_against", "sum"), sav=("saves", "sum")).reset_index()
     go["gsaa"] = go.sa * (1 - sv) - go.ga
     for x in (sk, go): x["win"] = x.team.map(tp)

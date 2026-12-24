@@ -13,6 +13,7 @@ questions to the trivia bank (sports/trivia.py calls add_questions).
 import json, os, re, sys, time, random
 from concurrent.futures import ThreadPoolExecutor
 from . import sources as S
+from .bios import verify, tname
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get("BFS_OUT") or os.path.join(HERE, "..", "data")
@@ -146,13 +147,13 @@ def update(src):
 def facts(src, P):
     """each person's checkable facts: bio fields, plus season finishes and awards from ESPN's season records"""
     names = src.get("names", {})
-    from .trivia import CATS, season_label, fmt
+    from .trivia import CATS, season_label, fmt, rows_of
     out = {}
     for key, s_ in src.get("seasons", {}).items():
         sp, y = key.split(":"); y = int(y); lab = season_label(sp, y)
         for cat, c in s_.get("leaders", {}).items():
             if cat not in CATS.get(sp, {}): continue
-            rows = c.get("r", [])
+            rows = rows_of(src, sp, y, cat, c)
             for k, r in enumerate(rows[:5]):
                 pid = f"{sp}:{r[0]}"
                 if pid not in names: continue
@@ -168,6 +169,7 @@ def facts(src, P):
         if not b or b.get("err"): continue
         n = names[pid]; sp = pid.split(":")[0]
         p = {"id": pid, "sp": sp, "n": n, **{k: v for k, v in b.items() if k not in ("n", "err")}}
+        if p.get("dt") and p.get("dr"): p["dt"] = tname(p["dt"], p["dr"][0])
         p["lead"] = sorted(f["lead"], key=lambda x: (x[1], x[3])); p["aw"] = sorted(f["aw"], key=lambda x: x[1])
         ys = sorted({x[1] for x in p["lead"]} | {x[1] for x in p["aw"]})
         p["yrs"] = [ys[0], ys[-1]]
@@ -180,13 +182,13 @@ def facts(src, P):
 def hl_items(src):
     """single-season stat lines for Higher or Lower: (player, season, stat, value), top-five finishes only"""
     names = src.get("names", {})
-    from .trivia import CATS, season_label, fmt
+    from .trivia import CATS, season_label, fmt, rows_of
     sets = {}
     for key, s_ in src.get("seasons", {}).items():
         sp, y = key.split(":"); y = int(y)
         for cat, c in s_.get("leaders", {}).items():
             if cat not in CATS.get(sp, {}): continue
-            for r in c.get("r", [])[:5]:
+            for r in rows_of(src, sp, y, cat, c)[:5]:
                 n = names.get(f"{sp}:{r[0]}")
                 if not n or r[2] is None: continue
                 sets.setdefault(f"{sp}|{cat}", {"lab": f"{LGN[sp]} · {CATS[sp][cat]} in a season", "items": []})["items"].append({"n": n, "sub": season_label(sp, y), "v": float(r[2]), "dv": fmt(sp, cat, r[2], r[3])})
@@ -208,16 +210,17 @@ def add_questions(B, people):
     for sp, L in by.items():
         lg = LGN[sp]
         cols = [p["col"] for p in L if p.get("col")]
-        born = [p["born"] for p in L if p.get("born")]
+        born = [p["born"] for p in L if p.get("born") and p.get("bv")]; two = {p["n"] for p in L if sum(q["n"] == p["n"] for q in L) > 1}      # two men with one name: no question says which
         dteams = [p["dt"] for p in L if p.get("dt")]
         for p in L:
+            if p["n"] in two: continue
             n = p["n"]; era = p["yrs"][1]; famous = len(p["lead"]) + 3 * len(p["aw"]) >= 6
             d = 1 if famous and era >= 2015 else 2 if famous or era >= 2015 else 3
             if p.get("col") and sp in ("nfl", "nba"):
                 pool = [c for c in dict.fromkeys(rnd.sample(cols, min(40, len(cols)))) if c != p["col"]]
                 B.add(sp, d, f"Where did {n} play college {'football' if sp == 'nfl' else 'basketball'}?", p["col"], pool,
                       f"{n} played at {p['col']}. Source: ESPN's player record.", era, f"col:{p['id']}")
-            if p.get("born") and (famous or sp in ("nhl", "mlb")):
+            if p.get("born") and p.get("bv") and (famous or sp in ("nhl", "mlb")):
                 pool = [b for b in dict.fromkeys(rnd.sample(born, min(40, len(born)))) if b != p["born"] and b.split(", ")[-1] != p["born"].split(", ")[-1] or rnd.random() < .3]
                 B.add(sp, min(3, d + 1), f"Where was {n} born?", p["born"], pool, f"{n} was born in {p['born']}. Source: ESPN's player record.", era, f"born:{p['id']}")
             if p.get("dr") and p.get("dt") and p["dr"][2] <= 64:
@@ -228,8 +231,8 @@ def add_questions(B, people):
                     alts = sorted({max(1, k + j) for j in (-6, -3, 3, 6, 9)} - {k})
                     B.add(sp, 3, f"{n} was a first-round pick in {y}. Which pick?", f"No. {k}", [f"No. {a}" for a in alts], f"{n} went No. {k} overall in the {y} {lg} draft. Source: ESPN's player record.", era, f"pick:{p['id']}")
             for lab, y, aw in p["aw"]:
-                if re.search(r"rookie of the year", aw, re.I) and p.get("col"):
-                    pool = [c for c in dict.fromkeys(rnd.sample(cols, min(40, len(cols)))) if c != p["col"]]
+                if re.search(r"rookie of the year", aw, re.I) and (p.get("col") if sp in ("nfl", "nba") else p.get("born") and p.get("bv")):
+                    pool = [c for c in dict.fromkeys(rnd.sample(cols, min(40, len(cols)))) if c != p.get("col")]
                     B.add(sp, 3, f"The {lab} {aw} winner, {n}, went to which college?" if sp in ("nfl", "nba") else f"Where was the {lab} {aw}, {n}, born?",
                           p["col"] if sp in ("nfl", "nba") else p.get("born"), pool if sp in ("nfl", "nba") else [b for b in born if b != p.get("born")][:40],
                           f"{n}: {aw} for {lab}." + (f" College: {p['col']}." if sp in ("nfl", "nba") else f" Born in {p.get('born')}."), y, f"roycol:{p['id']}:{y}")
@@ -252,7 +255,7 @@ def fits(pp):
 
 def build(src):
     """bios, people and Higher or Lower sets: writes data/people.json and returns the people (for the trivia bank)"""
-    P = update(src)
+    P = verify(update(src))
     os.makedirs(OUT, exist_ok=True)
     json.dump(P, open(PSRC, "w"), separators=(",", ":"), ensure_ascii=False)
     people = [pp for pp in facts(src, P) if fits(pp)]

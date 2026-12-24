@@ -12,7 +12,7 @@ def pc(x, n=0):
     if x is None: return "n/a"
     if 0 < x < 0.005: return "under 1%"
     if 0.995 < x < 1: return "over 99%"
-    return f"{100 * x:.{n}f}%"
+    return f"{np.floor(100 * x * 10 ** n + .5 + 1e-9) / 10 ** n:.{n}f}%"      # half rounds up, the way the chart beside it does
 
 
 def sg(x, n=2):

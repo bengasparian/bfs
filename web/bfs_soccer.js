@@ -7,7 +7,7 @@ const B=BFS,SP=B.SP,E=BFSC.esc,st=B.st,$=id=>document.getElementById(id);
 const sg=BFSC.sgn,pc=p=>p==null?'–':p>0&&p<.005?'<1%':p<1&&p>.995?'>99%':Math.round(p*100)+'%';
 const f2=(v,d=2)=>v==null?'–':BFSC.fmt(v,d);
 const ord=n=>n+(n%100>=11&&n%100<=13?'th':({1:'st',2:'nd',3:'rd'})[n%10]||'th');
-const ago=iso=>{const m=(Date.now()-new Date(iso))/6e4;return m<60?Math.max(1,Math.round(m))+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'};
+const ago=iso=>{const m=(Date.now()-new Date(iso))/6e4;return m<60?Math.max(1,Math.round(m))+' min ago':m<1440?Math.round(m/60)+' h ago':(d=>d+(d===1?' day ago':' days ago'))(Math.round(m/1440))};
 const head=(t,sub)=>`<div class="bday"><h2>${t}</h2>${sub?`<span class="bmut">${sub}</span>`:''}</div>`;
 const tName=(D,id,long)=>{const t=(D&&D.teams||{})[id]||{};return (long?t.n:t.s)||t.n||t.ab||id};
 const tLogo=(D,id)=>{const t=(D&&D.teams||{})[id]||{};return B.logo(t.logo,t.ab)};

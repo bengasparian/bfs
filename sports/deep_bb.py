@@ -17,6 +17,7 @@ Definitions (the same ones analysts use):
 """
 import math
 import numpy as np, pandas as pd
+from .qualified import cup_ids
 
 PERIOD = {"nba": 48, "wnba": 40, "ncaam": 40}
 ROT = {"nba": 22, "wnba": 20, "ncaam": 22}          # minutes a game that make a player a regular
@@ -39,6 +40,8 @@ def load(sport, season, sdv):
     # a row without a game, team or player id (it happens in some seasons' files) can't be used, and must not stop the rest
     tb = tb[pd.to_numeric(tb.game_id, errors="coerce").notna() & pd.to_numeric(tb.team_id, errors="coerce").notna() & pd.to_numeric(tb.opponent_team_id, errors="coerce").notna()].copy()
     pb = pb[pd.to_numeric(pb.game_id, errors="coerce").notna() & pd.to_numeric(pb.team_id, errors="coerce").notna() & pd.to_numeric(pb.athlete_id, errors="coerce").notna()].copy()
+    cup = cup_ids(sport)                                  # the cup finals are not in the standings, so not in a team's splits either
+    tb = tb[~tb.game_id.astype("int64").astype(str).isin(cup)].copy(); pb = pb[~pb.game_id.astype("int64").astype(str).isin(cup)].copy()
     T = pd.DataFrame({"gid": tb.game_id.astype("int64").astype(str), "team": tb.team_id.astype("int64").astype(str),
                       "opp": tb.opponent_team_id.astype("int64").astype(str), "date": pd.to_datetime(tb.game_date),
                       "home": tb.team_home_away.astype(str).eq("home")})

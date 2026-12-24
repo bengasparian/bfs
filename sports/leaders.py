@@ -5,8 +5,9 @@ basketball, and each soccer league's scoring and assist leaders.
 Award races come from sports/awards.py.
     python -m sports.leaders
 """
-import os, json, datetime, math
+import os, json, datetime, math, re
 from . import sources as S
+from .qualified import BOX, boards
 
 OUT = os.environ.get("BFS_OUT", "data")
 V3 = {"nba": "basketball/nba", "wnba": "basketball/wnba", "nhl": "hockey/nhl", "mlb": "baseball/mlb", "nfl": "football/nfl",
@@ -27,11 +28,16 @@ def team_of(x, a, sport=None):
     return {"tm": ab, "tid": str(t.get("id") or "") or None}
 
 
+# ESPN's lists with no minimum at all (a man with one good evening "leads"), or a number nobody can explain
+DROP = {"PER", "foulsPerGame", "NBARating", "quarterbackRating"}
+COUNT = {"points", "doubleDouble"}
+NAMES = {"3PointPct": "3-Point Percentage", "FreeThrowPct": "Free Throw Percentage", "3PointsMadePerGame": "3-Pointers Made Per Game"}
 RATE3 = {"AVG", "OBP", "SLG", "OPS"}; RATE2 = {"ERA", "WHIP"}
 
 
 def show(v, dv, ab):
     """ESPN's display value, unless it is a whole stat line (MLB gives "179-567, 42 HR, ..."): then the number itself"""
+    if v is not None and ab in ("SACK", "PTS", "DBLDBL") and (ab == "SACK" or float(v).is_integer()): return str(int(v)) if float(v).is_integer() else f"{v:.1f}"      # half sacks stay halves, counts have no decimals
     if dv and len(str(dv)) <= 9: return dv
     if v is None: return dv
     if ab in RATE3: return f"{v:.3f}".lstrip("0") if v < 1 else f"{v:.3f}"
@@ -44,16 +50,24 @@ def v3_leaders(sport):
     L = js.get("leaders")
     cats = L.get("categories") if isinstance(L, dict) else L if isinstance(L, list) else []
     season = (js.get("requestedSeason") or js.get("currentSeason") or {}).get("displayName")
-    out = []
+    out = []; Q = {}
+    if sport in BOX:                                      # basketball: counted from the box scores, with the league's own minimums
+        yr = num((js.get("requestedSeason") or js.get("currentSeason") or {}).get("year"))
+        try: Q = boards(sport, int(yr), now=True) if yr else {}
+        except Exception as e: S.STATS["fail"].append(f"qualified {sport}: {e}")
     for c in (cats or [])[:18]:
+        k = c.get("name")
+        if k in DROP: continue
         if sport == "mlb" and c.get("abbreviation") == "OBA": continue   # ESPN's list has no innings minimum (a 1-inning pitcher "leads")
-        rows = []
-        for x in (c.get("leaders") or [])[:10]:
+        rows = [] if len(Q.get(k) or []) < 5 else [{"id": i, "n": n, "tm": ab, "tid": tid, "pos": pos, "v": v, "dv": f"{v:.1f}"} for i, tid, ab, pos, n, v in Q[k]]
+        for x in [] if rows else (c.get("leaders") or [])[:10]:
             a = x.get("athlete") or {}
             if not a.get("id"): continue
-            rows.append({"id": str(a["id"]), "n": a.get("displayName"), **team_of(x, a, sport), "pos": (a.get("position") or {}).get("abbreviation"),
+            rows.append({"id": str(a["id"]), "n": re.sub(r"\s+ESPN\s+", " ", a.get("displayName") or ""), **team_of(x, a, sport), "pos": (a.get("position") or {}).get("abbreviation"),
                          "v": num(x.get("value")), "dv": show(num(x.get("value")), x.get("displayValue"), c.get("abbreviation"))})
-        if rows: out.append({"k": c.get("name"), "n": c.get("displayName") or c.get("name"), "ab": c.get("abbreviation"), "rows": rows})
+        if k in ("3PointPct", "FreeThrowPct", "fieldGoalPercentage") and rows and max(r["v"] or 0 for r in rows) <= 1.0001:      # a share, not a percentage
+            for r in rows: r["v"] = round(100 * (r["v"] or 0), 2); r["dv"] = f"{r['v']:.1f}"
+        if rows: out.append({"k": k, "n": NAMES.get(k) or c.get("displayName") or k, "ab": c.get("abbreviation"), "rows": rows})
     return {"season": season, "cats": out}
 
 

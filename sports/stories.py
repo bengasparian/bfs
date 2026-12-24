@@ -253,7 +253,7 @@ def streak_story(sport, D, BX, t, hot):
     blocks = [{"p": f"{cap1(bold(full(D, t, sport)))} ({m['rec']}) {'has' if full(D, t, sport)[:4] != 'the ' else 'have'} {'won' if hot else 'lost'} {k} straight. During the run they "
                     f"{'outscored opponents' if mg > 0 else 'were outscored'} by **{abs(mg):.1f} {u} a game**"
                     + (f" (before it: {mg0:+.1f})" if mg0 is not None else "") + f", {'none' if not home else 'all' if home == k else home} of the {k} games {'was' if home in (0, 1) else 'were'} at home, and the opponents averaged "
-                    f"**{f1(opp)}** in BFS Power" + (" (about average)." if abs(opp) < .05 else " (better than average)." if opp > 0 else " (worse than average).")}]
+                    f"**{f1(opp)}** in BFS Power" + (" (about average)." if abs(opp) < EVEN.get(sport, .5) else " (better than average)." if opp > 0 else " (worse than average).")}]
     if ps:
         blocks.append({"p": f"Before each game BFS gave its own win chance. Added up, it expected **{exp:.1f} {'wins' if hot else 'losses'}** in these {k} games. "
                             f"The chance of {'winning' if hot else 'losing'} all {k}, from those numbers, was **{pct(chance, 1 if chance >= .01 else 2)}**. "
@@ -344,8 +344,8 @@ def streak_story(sport, D, BX, t, hot):
             verdict = "luck" if bounce and not process else "real" if process and not bounce else "mixed"
     if verdict is None and ps:
         verdict = "real" if ((mg if hot else -mg) >= (8 if sport in ("nba", "ncaam", "wnba") else 1.5 if sport == "nhl" else 2 if sport == "mlb" else 10)) and close <= k // 2 else "mixed"
-    sched = ("against an above-average schedule" if opp > 0.5 else "against a below-average schedule, so the matchups helped" if opp < -0.5 else "against a roughly average schedule") if hot else \
-            ("against an above-average schedule, which explains part of it" if opp > 0.5 else "against a below-average schedule, which makes it worse" if opp < -0.5 else "against a roughly average schedule")
+    sched = ("against an above-average schedule" if opp >= EVEN.get(sport, .5) else "against a below-average schedule, so the matchups helped" if opp <= -EVEN.get(sport, .5) else "against a roughly average schedule") if hot else \
+            ("against an above-average schedule, which explains part of it" if opp >= EVEN.get(sport, .5) else "against a below-average schedule, which makes it worse" if opp <= -EVEN.get(sport, .5) else "against a roughly average schedule")
     rk_txt = f"BFS Power has them {ordinal(m['rk'])} ({f1(m['P'])}), and their win chances from here use that number, not the {'streak' if hot else 'skid'}."
     head = {"real": "mostly real" if hot else "a real problem", "luck": "a lot of luck" if hot else "a lot of bad luck", "mixed": "part real, part bounces"}[verdict or "mixed"]
     v_txt = f"**Verdict: {head}.** They were {by(mg, u)} {sched}. {rk_txt}"
@@ -456,6 +456,8 @@ def _how_it_happened(sport, D, BX, g, w, l):
     return out
 
 
+EVEN = {"nhl": .15, "mlb": .15}      # a run of opponents this close to average is an average schedule (points a game elsewhere: half a point)
+
 MEND = [   # sentences older stories were published with that were wrong or said nothing (found reading every kind of story on December 23, 2026)
     (("news",), None, r" He hasn't missed a game this season\.", ""),
     (("calib",), None, r"(is (?:2\.[6-9]|[3-9]\.\d) standard errors [^;]+); with (\d+) games that can still be chance\.", r"\1. With \2 games, chance alone almost never misses by that much."),
@@ -472,6 +474,7 @@ MEND = [   # sentences older stories were published with that were wrong or said
 
 # the line under the headline, and paragraphs about a team on the unlucky side
 def _side(s):
+    if s["kind"] in ("streak", "skid"): s["title"] = re.sub(r"^(Is|What is behind) (?!the )(.+?) (\d+-game (?:win streak|skid))", lambda m: f"{m[1]} the {m[2]} {m[3]}" if s["sport"] in ("nba", "nfl", "nhl", "mlb", "wnba") else m[0], s["title"])
     if s["kind"] == "turn" and isinstance(s.get("dek"), str): s["dek"] = re.sub(r"^[-+\u2212](\d+(?:\.\d+)?) (\w+) a game (better|worse) since", r"\1 \2 a game \3 since", s["dek"])
     if s["kind"] == "close":
         for x in s["blocks"]:

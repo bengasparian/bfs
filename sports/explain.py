@@ -141,7 +141,7 @@ def how_dumbbell(c, s, D):
     R = c.get("rows") or []; L = c.get("legend") or ["first", "second", ""]
     if not R: return []
     r = R[0]; a, b = r.get("a"), r.get("b"); un = c.get("unit") or ""; lab = lambda v: f"{plain(v)}{un}" if un == "%" else plain(v)
-    out = [f"Each row compares two numbers for the same {'team' if s['kind'] in ('home', 'market') else 'measure'}: the {L[0]} value and the {L[1]} value, as two dots joined by a line "
+    out = [f"Each row compares two numbers for the same {'team' if s['kind'] in ('home', 'market') else 'measure'}: the {re.sub('^The ', '', L[0])} value and the {re.sub('^The ', '', L[1])} value, as two dots joined by a line "
            f"(the key above the chart shows which dot is which). The longer the line, the bigger the difference."
            + (" The small tick on each row is the league average, so you can see whether a number is good or bad, not just whether it moved." if any("lg" in x for x in R) else "")]
     if a is not None and b is not None:

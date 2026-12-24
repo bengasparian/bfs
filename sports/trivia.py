@@ -98,13 +98,36 @@ def update_src():
         try:
             src["seasons"][f"{sp}:{y}"] = fetch_season(sp, y, src["names"], src["teams"], deadline); print(f"  trivia source: {sp} {y}")
         except Exception as e: print(f"  {sp} {y}: {e}", file=sys.stderr)
+    nba_boards(src, deadline)
     return src
+
+QUAL = ("pointsPerGame", "assistsPerGame", "reboundsPerGame", "stealsPerGame", "blocksPerGame", "3PointsMadePerGame", "fieldGoalPercentage", "FreeThrowPct")
+def nba_boards(src, deadline=1e18):
+    """ESPN's NBA averages have no minimum (Joel Embiid "led" 2023-24 with 39 games), so these boards are counted from the box scores with the league's own"""
+    from .qualified import boards
+    q = src.setdefault("nbaq", {})
+    for y in sorted({int(k[4:]) for k in src["seasons"] if k.startswith("nba:")} - {int(k) for k in q}, reverse=True):
+        if time.time() > deadline: break
+        try: b = boards("nba", y, missing=12, n=8)
+        except Exception as e: print(f"  nba boards {y}: {e}", file=sys.stderr); continue
+        o = {}
+        for k in QUAL:
+            E = {r[0]: float(r[2]) for r in src["seasons"][f"nba:{y}"]["leaders"].get(k, {}).get("r", []) if r[2] is not None}      # ESPN's own average for the same man, where it lists him
+            L = sorted(([r[0], r[1], round(E.get(r[0], r[5]), 4), r[4], r[0] in E] for r in b.get(k, [])), key=lambda r: -r[2])[:5]
+            if len(L) > 1 and not L[0][4] and L[0][2] - L[1][2] < .15: L = []                                                       # too close to call from a file that may lack a game
+            for r in L: src["names"].setdefault(f"nba:{r[0]}", r[3])
+            o[k] = [[r[0], r[1], r[2], f"{r[2]:.1f}"] for r in L]
+        q[str(y)] = o
+
+def rows_of(src, sp, y, cat, c):
+    """a season's leaderboard: ESPN's, or for the NBA's averages the one with the league's minimum"""
+    return (src.get("nbaq", {}).get(str(y), {}).get(cat) or []) if sp == "nba" and cat in QUAL else c.get("r") or []
 
 # ------------------------------------------------------------------ building questions
 def words(disp):
     """'Points Per Game' -> 'points per game', keeping acronyms (ERA, WHIP) as they are"""
     return " ".join(w if (w.isupper() and len(w) > 1) else w.lower() for w in disp.split())
-# only leaderboards ESPN restricts to qualified players, and that people follow (December 2026: unqualified boards like player
+# only leaderboards that rank qualified players, and that people follow (the NBA's averages come from nba_boards above; unqualified boards like player
 # efficiency rating and opponent average put fringe players on top, and MLB's display value is a whole stat line, not the number)
 CATS = {"nba": {"pointsPerGame": "points per game", "assistsPerGame": "assists per game", "reboundsPerGame": "rebounds per game", "stealsPerGame": "steals per game",
                 "blocksPerGame": "blocks per game", "fieldGoalPercentage": "field goal percentage", "FreeThrowPct": "free throw percentage",
@@ -125,6 +148,7 @@ def fmt(sp, cat, v, dv):
         if cat in ("ERA", "WHIP"): return f"{v:.2f}"
         return f"{int(round(v)):,}"
     if sp == "nba" and cat in ("fieldGoalPercentage", "FreeThrowPct"): return f"{v:.1f}%"
+    if sp == "nba" and cat in QUAL: return f"{v:.1f}"
     if sp == "nhl" and cat == "savePct": return f"{v:.3f}".replace("0.", ".", 1)
     if sp == "nhl" and cat == "avgGoalsAgainst": return f"{v:.2f}"
     if float(v).is_integer(): return f"{int(v):,}"
@@ -139,6 +163,7 @@ class Bank:
     def add(s, sp, d, q, right, wrong, x, era, key):
         opts = [right] + [w for w in dict.fromkeys(wrong) if w and w != right][:3]
         if len(opts) < 4 or len(set(o.lower() for o in opts)) < 4: return
+        q, x, right = (re.sub(r"\s+", " ", t).strip() for t in (q, x, right)); opts = [re.sub(r"\s+", " ", o).strip() for o in opts]
         i = qid(sp, key)
         if i in s.seen: return
         s.seen.add(i); rnd = random.Random(i); rnd.shuffle(opts)
@@ -160,7 +185,8 @@ def champs(B):
         for i, r in enumerate(rows):
             y, w, l, mvp = int(r[0]), r[wc_], r[lc_], r[-1]
             ev = ev_of(r); d = 1 if y >= 2015 else 2 if y >= 1995 else 3
-            others = [t for t in near(rows, i, wc_) + near(rows, i, lc_) if t not in (w, l)]
+            nick = lambda t: t.split()[-1]                  # (the Oakland and the Las Vegas Raiders are one team: never offer it against itself)
+            others = [t for t in near(rows, i, wc_) + near(rows, i, lc_) if nick(t) not in (nick(w), nick(l))]
             x = f"{w} beat {l}{f'; {mvp} was the {mvp_name}' if mvp and mvp_name else ''}."
             B.add(sp, d, f"Who won {ev}?", w, [l] + others, x, y, f"win:{ev}")
             B.add(sp, min(3, d + 1), f"Who did {the(w, sp)} beat in {ev}?", l, [t for t in others if t != w], x, y, f"lose:{ev}")
@@ -209,7 +235,7 @@ def leaders(B, src):
     for key, S_ in src.get("seasons", {}).items():
         sp, y = key.split(":"); y = int(y); lab = season_label(sp, y)
         for cat, c in S_.get("leaders", {}).items():
-            rows = c["r"]
+            rows = rows_of(src, sp, y, cat, c)
             if len(rows) < 4: continue
             if cat not in CATS.get(sp, {}): continue
             nm = [names.get(f"{sp}:{r[0]}") for r in rows]
@@ -221,14 +247,14 @@ def leaders(B, src):
             disp = CATS[sp][cat]; dl = disp
             tm = teams.get(f"{sp}:{y}:{rows[0][1]}") or ""
             # (no team names: ESPN's leaderboard links a player to his latest team, not the one he played for that season)
-            x = f"{nm[0]} led with {f0}; {nm[1]} was next with {f1_}. Source: ESPN's {lab} season leaderboard."
+            x = f"{nm[0]} led with {f0}; {nm[1]} was next with {f1_}. Source: {"the box scores, players with enough games" if sp == "nba" and cat in QUAL else f"ESPN's {lab} season leaderboard"}."
             d = 2 if y >= 2015 else 3
             if y >= 2018 and cat in ("passingYards", "rushingYards", "receivingYards", "goals", "homeRuns", "points", "pointsPerGame"): d = 1
             B.add(sp, d, f"Who led {LEAD[sp]} in {dl} in {lab}?", nm[0], nm[1:], x, y, f"lead:{sp}:{y}:{cat}")
             by_cat.setdefault((sp, cat, disp), []).append((y, nm[0], f0, tm))
             try:
                 val = float(rows[0][2])
-                if float(val).is_integer() and val >= 20 and not (sp == "mlb" and cat in ("avg", "onBasePct", "slugAvg", "OPS", "ERA", "WHIP")):
+                if float(val).is_integer() and val >= 20 and not (sp == "nba" and cat in QUAL) and not (sp == "mlb" and cat in ("avg", "onBasePct", "slugAvg", "OPS", "ERA", "WHIP")):
                     v = int(round(val)); alt = sorted({int(round(v * f)) for f in (0.9, 0.95, 1.05, 1.1)} - {v})
                     B.add(sp, 3, f"{nm[0]} led {LEAD[sp]} in {dl} in {lab}. How many?", f"{v:,}", [f"{a:,}" for a in alt], x, y, f"val:{sp}:{y}:{cat}")
             except Exception: pass
@@ -238,7 +264,7 @@ def leaders(B, src):
             if sum(1 for q in L if q[1] == n) != 1: continue
             yrs = [season_label(sp, q[0]) for q in L if q[1] != n and abs(q[0] - y) <= 5]
             random.Random(f"{sp}{cat}{y}").shuffle(yrs)
-            B.add(sp, 3, f"In which season did {n} lead {LEAD[sp]} in {dl} ({v})?", season_label(sp, y), yrs, f"{n} led with {v} in {season_label(sp, y)}. Source: ESPN's season leaderboard.", y, f"leadyr:{sp}:{cat}:{y}")
+            B.add(sp, 3, f"In which season did {n} lead {LEAD[sp]} in {dl} ({v})?", season_label(sp, y), yrs, f"{n} led with {v} in {season_label(sp, y)}. Source: {'the box scores, players with enough games' if sp == 'nba' and cat in QUAL else "ESPN's season leaderboard"}.", y, f"leadyr:{sp}:{cat}:{y}")
     aw = {}
     for key, S_ in src.get("seasons", {}).items():
         sp, y = key.split(":"); y = int(y)

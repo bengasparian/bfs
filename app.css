@@ -975,7 +975,7 @@ body.boton .botfab{opacity:0;pointer-events:none}
 .vnm .pnm{font-weight:700}
 .vbar{position:relative;height:22px;border-radius:6px;background:var(--line);overflow:hidden}
 .vbar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:linear-gradient(90deg,var(--acc2),var(--acc))}
-.vbar b{position:absolute;right:8px;top:50%;transform:translateY(-50%);font:800 .95rem/1 var(--cond);color:var(--ink)}
+.vbar b{position:absolute;right:8px;top:50%;transform:translateY(-50%);font:800 .95rem/1 var(--cond);color:#fff;background:rgba(10,14,22,.72);border-radius:5px;padding:1px 6px}
 .vsub{display:flex;flex-direction:column;gap:2px;font-size:.8rem;color:var(--mute)}
 .vtier{margin:14px 0 2px;padding:0 10px;font:800 .8rem/1.2 var(--cond);letter-spacing:.012em;color:var(--acc)}
 @media(max-width:700px){.vhead{display:none}.vrow{grid-template-columns:30px minmax(0,1fr) 92px;gap:8px;padding:8px 4px}.vsub{grid-column:2/4;flex-direction:row;gap:12px;flex-wrap:wrap}.vrk{font-size:1.05rem}}
