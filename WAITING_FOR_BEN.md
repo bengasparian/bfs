@@ -34,6 +34,7 @@ on the phone. You already let Python through the firewall for private networks, 
 - [ ] Home page: do the words and scores show up before the 3D? Does scrolling stay smooth?
 - [ ] Football, hoops, hockey, soccer, baseball, boxing: play two minutes of each. Does any of them stutter?
 - [ ] The busiest moments: a full football play, a crowded hockey net, a knockdown.
+- [ ] Flick on the right half of the screen for a skill move, and push your thumb past the ring to sprint. Is it easy, or does it happen by accident?
 - [ ] Play one game for ten minutes. Does it slow down, or does the phone get hot?
 - [ ] Turn the phone sideways in a game. Can you reach every button?
 - [ ] Press pause, leave the app, and come back. Is the game still paused?
@@ -45,6 +46,7 @@ Tell me the phone's model and which game stuttered, and I can look at that one.
 
 - [ ] Plug it in (or connect Bluetooth) and press any button on the site. Do small button hints appear?
 - [ ] Move around the pages with the stick or D-pad, and open one with A (Cross).
+- [ ] Flick the right stick in each game: that is a skill move (a punch in boxing). Is it quick enough?
 - [ ] In each game: does every button do what the hint says? Do the hints match your controller (Xbox or PlayStation)?
 - [ ] Let go of the stick. Does the player stand still, without drifting?
 - [ ] Does it shake on a hit or a goal?
@@ -54,6 +56,11 @@ Tell me the phone's model and which game stuttered, and I can look at that one.
 ## 5. Choices I made for you
 **Why:** these are matters of taste. Everything works as it is; tell me any you want changed.
 
+- [ ] Keys for the new moves: I J K L are flicks, Q is sprint, F is the body button (lean, shield, contain, clinch, bunt).
+- [ ] Skill moves and sprinting use up breath, so nobody can do them without end.
+- [ ] A move works best when it is timed against the other player.
+- [ ] Clinches and loaded punches in boxing, and sending runners in baseball, are off online for now, so both players always see the same thing.
+- [ ] I tried the Rapier physics engine you allowed. It was not better than our own and adds 1.6 MB to download, so I left it out.
 - [ ] The top story is a dark, floodlit panel with the sport's ball, puck, glove or trophy. It replaced the chart that used to sit there (the chart is still in the story).
 - [ ] UFC gets the trophy, because BFS has no belt.
 - [ ] Page titles stand on a small lit stage. On the Scores pages it is slim, so games stay near the top.

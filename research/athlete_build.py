@@ -332,7 +332,7 @@ def sock(top,off,shin=0,knee=None):
     M=M.cut(top-M.p[:,1],[0,-1,0]);M=M.cut(M.p[:,1]-(shoe_top-.022),[0,1,0]);parts['sock']=M.rim(.004);cover[(y<top-.012)&(legw>.5)]=1
 if SPORT=='basketball': shirt(1.020,9,.010,1.500,.075,tank=True,tuck=True,hang=.93,amp=.0035);legs('pants',.655,1.066,.013,.985,lambda p:.0030+.0045*np.clip((.85-p[:,1])/.20,0,1),gap=.012);belt(1.024,1.066);sock(.262,.0050)      # tucked in, a wide band at the waist, straight loose legs
 elif SPORT=='soccer': legs('pants',.665,1.050,.013,.985,lambda p:.004+.006*np.clip((.85-p[:,1])/.2,0,1),gap=.010);shirt(.930,.395,.011,1.505,.030,sl=.019,hang=.965,amp=.0040);sock(.475,.004,.010)
-elif SPORT=='baseball': shirt(1.020,.425,.012,1.500,.045,sl=.023,tuck=True,hang=.92,amp=.0044);legs('pants',.082,1.060,.010,.945,lambda p:.0022+.0030*np.clip((.45-p[:,1])/.3,0,1),gap=.003);belt(1.026,1.062);sock(.20,.004)
+elif SPORT=='baseball': shirt(1.020,.405,.012,1.500,.045,sl=.0065,tuck=True,hang=.92,amp=.0040);legs('pants',.082,1.060,.010,.945,lambda p:.0022+.0030*np.clip((.45-p[:,1])/.3,0,1),gap=.003);belt(1.026,1.062);sock(.20,.004)
 elif SPORT=='football':
     def pads(M):
         a=np.abs(M.p[:,0])-.104;N=normals(M.p,M.F);f=np.clip(N[:,2],0,1);M.p+=N*(f*(.012*np.exp(-(a/.050)**6-((M.p[:,1]-.755)/.082)**8)+.013*np.exp(-(a/.044)**6-((M.p[:,1]-.572)/.046)**6)))[:,None]      # thigh and knee pads: flat plates with an edge

@@ -1,9 +1,8 @@
 # Handoff: the site-wide recheck and the second to sixth rounds (December 23, 2026)
 
-> **Where it stands: the sixth round is still being worked on and is NOT published.** The owner looked at it on December 23: better, but hair, gear, body
-> types, movement and physics do not look real yet. That is the main job now, one basketball player first, with before and after pictures. It is all on the local branch `blender-upgrade`; nothing
-> was pushed, no workflow was run and nothing changed in Firebase. The owner looks at it first (WAITING_FOR_BEN.md says how) and says when to publish.
-> The fifth round is on that branch too and is not live either.
+> **Where it stands: the sixth round is finished on this computer and is NOT published.** Players and gear were rebuilt after the owner's photos, every game got deeper
+> moves, controls and contact, and the freezes are gone. It is all on the local branch `blender-upgrade`; nothing was pushed, no workflow was run and nothing changed in
+> Firebase. The owner looks at it first (WAITING_FOR_BEN.md says how) and says when to publish. The fifth round is on that branch too and is not live either.
 >
 > **Moves, controls and contact, every game (done on this branch, not published).** `S.skill` (right stick, I J K L, or a flick on the right of the screen),
 > `S.sprint` (Q, right trigger, thumb past the ring), `S.energy` and `act4` (F) live in `core.js` and `pad.js`; each game's rules decide what they do and what they cost.

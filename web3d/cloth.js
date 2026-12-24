@@ -102,7 +102,7 @@ export const STYLE={basketball:1,soccer:2,keeper:2,football:3,baseball:4,pitcher
 export const PART={shirt:0,pants:1,sock:2,glove:3,belt:4,cap:5,sleeve:6};
 export function clothMat(part,style,a,b,c,num){const none=clothMat.none||(clothMat.none=new THREE.DataTexture(new Uint8Array(4),1,1));
  return hook(new THREE.MeshStandardMaterial({color:a,roughness:.82}),`bfs-cloth${part}.${style}`,`
-vec3 A=col,T=uB,U=uC;if(uP==1)ao=mix(ao,mix(ao,sqrt(ao),.85),smoothstep(.72,.80,B.y));float n=fbm(B*70.),fr=length(fwidth(B)),fine=1.-smoothstep(.0008,.0030,fr);bool fnt=vBN.z>0.;
+vec3 A=col,T=uB,U=uC;if(uP==1)ao=mix(ao,pow(ao,.30),smoothstep(.68,.80,B.y));/* (a soft shade between the legs and behind, not a stain) */float n=fbm(B*70.),fr=length(fwidth(B)),fine=1.-smoothstep(.0008,.0030,fr);bool fnt=vBN.z>0.;
 hgt=(fbm(B*vec3(22.,11.,22.))-.5)*.0009+(fbm(B*vec3(75.,48.,75.))-.5)*.0004;
 float knit=sin(B.x*2100.)*sin(B.y*2100.+B.z*1200.);hgt+=fine*knit*(uS==1?.00003:.00005);
 { // folds: where the cloth is pulled it runs in straight lines from what pulls it; where there is too much of it, it piles up

@@ -199,6 +199,12 @@ at 30 pictures a second or 144; `tests/clock_sim.mjs` proves it. `quality.js` me
 time; it touches only what is drawn, never the game. `built.js` prepares the graphics chip before a game appears, `bones.js` moves skeletons cheaply and
 `far.js` draws men far away with fewer points. A computer that was once too slow for the full look is asked again after two days, then after four.
 
+**Moves.** Every game has a skill stick (right stick, I J K L, or a flick on the right half of a phone), a sprint (Q, right trigger, or the thumb past the ring) that costs
+breath, and a body button (F) for leaning, shielding, containing, clinching or bunting. Which way you flick, what you were doing and where the other man is decide what
+happens; nothing is drawn by lot. Moves chain when the next one is a different one and well timed. Poses come from recordings where there is one, and hands reach for what
+they hold or hit. `tests/moves.py` tries them on the keys, on glass and on a pretend controller; each game's rules (`trio.js`, `gridiron.js`, `rink.js`, `pitch.js`, `ring.js`,
+`ballgame.js`) can be played by the thousand without a picture.
+
 **Controllers and pausing.** `pad.js` plays every game and walks every page with an Xbox, PlayStation or ordinary controller: button hints, rumble,
 changing the buttons, two controllers, and a pause when one comes unplugged. `pause.js` stops everything, also when you go to another window.
 Whatever a game has planned for a moment later (`S.after`) waits too. A game online cannot wait, so there the pause screen only covers it.

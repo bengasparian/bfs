@@ -37,10 +37,7 @@ def run(a):
             else:pg.evaluate("on=>{const e=document.querySelector('.a3pad.act4');if(e)e.dispatchEvent(new PointerEvent(on?'pointerdown':'pointerup',{bubbles:true,cancelable:true,pointerId:7,pointerType:'touch'}))}",on)
         try:
             pg.goto('http://127.0.0.1:8790/tests/game.html?q=0&'+t['q']);
-            if g=='baseball':
-                for _ in range(2):
-                    try:pg.click('.a3go',timeout=4000);pg.wait_for_timeout(250)
-                    except Exception:break
+            if g=='baseball':pg.click('.a3go',timeout=40000);pg.wait_for_selector('.a3go',state='detached',timeout=20000)
             pg.wait_for_function(f"!!({S}&&{S}.state&&{S}.t>1)",timeout=60000)
             if how=='pad':
                 pg.evaluate('PADS.plug()');pg.wait_for_timeout(150);pg.evaluate('PADS.b(12,1)');pg.wait_for_timeout(80);pg.evaluate('PADS.b(12,0)')
