@@ -84,7 +84,7 @@ export async function play({S,scene,camera,GM,me,ball,fans,hud,step,physics,men}
   else if(k==='made'){const two=e[2]===2,dk=e[4]==='dunk',who=men[us?'a':'b'][i%3],as=e[3]!=null?men[us?'a':'b'][e[3]%3]:null;S.call(us?(two?'FROM DOWNTOWN':dk?'SLAM DUNK':e[4]==='layup'?'TO THE RACK':'BUCKET'):two?'THEY HIT A TWO':dk?'THEY SLAM IT':'THEY SCORE',us?'good':'bad',`${i===0?'You':who.n}${as?`, from ${e[3]===0?'you':as.n}`:''} · +${e[2]}`);if(us){cheer(.8,.7);S.haptic([25,30,40]);if(two||dk)S.slowmo(.55,.4)}else SND.groan()}
   else if(k==='miss'){if(us)SND.groan()}else if(k==='bounce')SND.tone(92,.05,.10,'sine',60);else if(k==='out')S.call('OUT OF BOUNDS','','');else if(k==='clock')S.call('SHOT CLOCK',i===0?'bad':'good',i===0?'Twelve seconds go fast':'Twelve seconds of defense');
   else if(k==='ot')S.call('OVERTIME','gold','First to score two');else if(k==='end')finish()};
- const grab=i=>{const p=P[i];p.two=.22;p.x_=null;p.kd='';p.st='';p.q=null};
+ let tk=null;const grab=i=>{const p=P[i];p.nt=.55;tk={t:0,f:ball.position.clone()};p.two=.22;p.x_=null;p.kd='';p.st='';p.q=null};
  const finish=()=>{if(phase==='done')return;phase='done';S.stick(false);chg.hide();S.tip('');const [x,y]=g.s,w=x>y,b=g.P[0].bx;S.call(w?'YOU WIN':'FINAL',w?'good':'bad',`${x}-${y}${g.ot?' in overtime':''}`);if(w){cheer(1.3,1.2);S.confetti(V(0,3,2),140,[Y.c1,Y.c2,'#ffffff'])}else SND.groan();
   const NN=(n,w)=>`${n} ${w}${n===1?'':'s'}`,top=g.P.slice(1,3).sort((a,b)=>b.bx.pts-a.bx.pts)[0];S.after(()=>{if(S.alive)GM.finish({x,y,ot:!!g.ot,st:{...b}},`You: ${NN(b.pts,'point')}, ${NN(b.reb,'rebound')}, ${NN(b.ast,'assist')}${b.stl+b.blk?`, ${[b.stl?b.stl+' steal'+(b.stl>1?'s':''):'',b.blk?b.blk+' block'+(b.blk>1?'s':''):''].filter(Boolean).join(' and ')}`:''}. ${men.a[top.i].n} added ${top.bx.pts}.`)},1500)};
  // ---------------------------------------------------------------- the camera: high over half court, sliding with the ball, the whole floor in view
@@ -105,6 +105,8 @@ export async function play({S,scene,camera,GM,me,ball,fans,hud,step,physics,men}
   if(fl)flyShot(dt);else if(g.mode==='loose'){const b=g.b;ball.position.set(b.x,b.y,b.z);ball.rotation.x-=dt*8}
   else if(g.mode==='pass'){const s=g.ps;if(s.t<0||s.x==null){carry(P[s.p.i],s.p,dt,t);s.o=ball.position.clone()}else{const u=clamp(s.t/.09,0,1);_w.set(s.x,s.y,s.z);if(s.o&&u<1)_w.lerpVectors(s.o,_w,u);ball.position.copy(_w);ball.rotation.x-=dt*14;const l=s.T-s.t;if(l<.10){const a=P[s.q.i].a;RG.palm(a,true,_a);RG.palm(a,false,_b);_a.lerp(_b,.5);ball.position.lerp(_a,(1-l/.10)*.7)}clearOf(A,ball.position,.12)}}
   else if(g.mode==='ball')carry(P[g.A.i],g.A,dt,t);
+   // a ball that is taken goes from one hand to the other: knocked loose, low, and picked up, not there at once
+   if(tk){tk.t+=dt;const u=tk.t/.34;if(u>=1||g.mode!=='ball')tk=null;else{const e=u*u*(3-2*u);_w.copy(ball.position);ball.position.lerpVectors(tk.f,_w,e);ball.position.y=Math.max(.12,ball.position.y-.30*Math.sin(Math.PI*u))}}
   arcM.material.opacity=lerp(arcM.material.opacity,g.clear&&g.turn===0&&g.mode!=='loose'?.55+.3*Math.sin(t*6):0,Math.min(1,dt*6));
   label();pads();cam(dt);CK.hide()};
  // test hook: the same brain that runs the other side, with an ordinary release

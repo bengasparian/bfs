@@ -27,7 +27,7 @@ export function rig(C){const ball=C.ball;
   if(off){want=rim+clamp(wrap(want-rim),-1.0,1.0);if(shooting)want=rim;else if(b.post)want=rim+(g.hand>0?-1:1)*2.45}
   // a defender who has to run opens his hips to where he is going
   else if(sp>1.2&&b.air<0&&!(b.stun>0)){const go=Math.atan2(b.vx,b.vz),d=wrap(go-want),sd=d>0?1:-1,slip=want+wrap(go-sd*1.35-want);want+=clamp(wrap(slip-want),-.75,.75)}
-  p.yaw+=clamp(wrap(want-p.yaw),-dt*(off?6.5:9),dt*(off?6.5:9));const fx=Math.sin(p.yaw),fz=Math.cos(p.yaw),fw=b.vx*fx+b.vz*fz,lt=b.vx*fz-b.vz*fx;   // speed ahead and to his left
+  p.nt=Math.max(0,(p.nt||0)-dt);const tr=(off?6.5:9)*(p.nt>0?.5:1);/* (he has only just got it: he gathers it before he turns) */p.yaw+=clamp(wrap(want-p.yaw),-dt*tr,dt*tr);const fx=Math.sin(p.yaw),fz=Math.cos(p.yaw),fw=b.vx*fx+b.vz*fz,lt=b.vx*fz-b.vz*fx;   // speed ahead and to his left
   let y=0,turn=0;p.x=b.x;p.z=b.z;a.lookK=1;touch(p,b,o,off,dt);
   if(off&&p.st==='jumper'){const M=a.mv,J=p.js;if(M&&s&&M.name===J[0]){const u=clamp(s.t/s.need,0,1);if(!s.done)M.t=Math.max(0,M.m.key/M.m.fps+along(J[2],u));else if(M.hold){M.hold=false;M.rate=1;M.end=M.m.key/M.m.fps+J[3];M.fade=.22}setPose(a,{},0);
     if(s.st==='fade'){p.fd=lerp(p.fd||0,s.done&&s.t>s.need+.35?0:.24,1-Math.exp(-dt*6))}}else if(!M||M.out)p.st=''}

@@ -60,7 +60,7 @@ export async function start(el,done,hud,cfg){
  const cnt=a=>a.filter(Boolean).length;
  const tick=()=>{{hud(`${cnt(mine)}-${cnt(theirs)}`);S.board({style:'fc',t:[{n:'You',v:cnt(mine),c:MYC,k:mine},{n:NET.name,v:cnt(theirs),c:'#b91c1c',k:theirs}]});GM.say(cnt(mine))}};
  let joy=null;const reset=()=>{joy=null;if(turn==='save'){resetSave();return}nm.opacity=1;led.visible=true;cast();S.lens(34,34);ball.position.set(0,BR,SPOT);ball.rotation.set(0,0,0);kk.ready(new THREE.Vector3(0,0,SPOT),Math.PI);
-  kp={dive:null,plan:null};kpos.set(0,0,.35);keeper.obj.position.copy(kpos);keeper.up();keeper.obj.rotation.set(0,0,0);keeper.play('idle',.1);keeper.rate=12;setPose(keeper,'gkSet',1,true);
+  kp={dive:null,plan:null};S.pad&&S.pad('act',{label:'STRIKE'});kpos.set(0,0,.35);keeper.obj.position.copy(kpos);keeper.up();keeper.obj.rotation.set(0,0,0);keeper.play('idle',.1);keeper.rate=12;setPose(keeper,'gkSet',1,true);
   if(!S.frameShot(new THREE.Vector3(-.97,0,SPOT+2.35),[new THREE.Vector3(-3.66,2.44,0),new THREE.Vector3(3.66,2.44,0),new THREE.Vector3(0,.2,0)],{side:camera.aspect<.9?1.15:.6,look:.6,hmin:camera.aspect<.9?2.3:1.5,hmax:3.4,dmin:2.5,dmax:17,wide:1.1,fovs:camera.aspect<.9?null:[16,19,22,26,30,34]})){camera.position.set(1.3,1.8,SPOT+5.4);camera.lookAt(-.1,1.45,0)}back.geometry.attributes.position.array.set(back0);back.geometry.attributes.position.needsUpdate=true;bulge=null;tick();const lean=hist.length>=2?hist.reduce((a,b)=>a+b,0)/hist.length:0;S.tip(Math.abs(lean)>.3&&!NET?`${K.n} has noticed you like the ${lean<0?'left':'right'}. Drag to aim, let go to lock it in`:'Drag to aim · let go to lock it in')};
 
  // their kick: he has picked his spot before he runs, and his run-up bends toward it. Dive before he strikes and he changes his mind

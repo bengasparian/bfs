@@ -1308,7 +1308,7 @@ details.bfold>summary .lv{color:#ef4444}
 @media (max-width:560px) and (orientation:portrait){.a3bug.bd .tm{flex:none;padding-left:9px;gap:6px}.a3bug.bd .tm em{font-size:.92rem}.a3bug.bd .tm strong{min-width:29px;padding:0 6px;font-size:1.2rem}.a3bug.bd .cl{padding:0 8px;font-size:.86rem;letter-spacing:.01em}.a3bug.bd:has(.tm u) .cl:not(.hi){display:none}      /* the dots already count the kicks */
  .a3read{left:8px;right:8px;top:calc(48px + env(safe-area-inset-top));width:auto;padding:7px 12px 8px;transform:translateY(-12px)}.a3read h5{display:none}.a3read dl{grid-template-columns:auto 1fr auto 1fr;gap:3px 10px;font-size:.76rem}.a3read .bar{margin:1px 0 17px}
  .a3grade{top:21%}.a3call{top:31%}}
-@media (min-width:900px) and (min-height:521px){.a3bug.bd.nfl{top:auto;bottom:16px;left:50%;transform:translateX(-50%);animation:none;height:40px}.a3wrap:has(.a3bug.nfl) .a3tip{bottom:auto;top:16px}.a3wrap:has(.a3bug.nfl) .a3pow{bottom:74px}.a3wrap:has(.a3bug.nfl) .m3plays{padding-bottom:68px}.a3tag b{font-size:.92rem}
+@media (min-width:900px) and (min-height:521px){.a3bug.bd.nfl{top:12px;left:50%;transform:translateX(-50%);animation:none;height:40px}.a3wrap:has(.a3bug.nfl) .a3tip{bottom:auto;top:64px}.a3tag b{font-size:.92rem}
  .m3box{width:min(920px,100%)!important}.m3box:has(.m3l){display:grid!important;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;align-items:start}.m3box:has(.m3l) .m3how{margin-top:26px}}
 @media (min-width:1180px) and (min-height:521px){.a3bug.bd.nba{top:auto;bottom:16px;left:auto;right:16px;height:40px}}
 @media (max-width:640px) and (min-height:521px){.a3bug.bd .cl{padding:0 8px;font-size:.88rem}.a3bug.bd .tm em{max-width:74px}}
@@ -1444,3 +1444,7 @@ button.ofr.pk{width:100%;border:1px solid rgba(255,255,255,.13);border-radius:10
 .padon .padf{outline:3px solid #fff!important;outline-offset:3px;box-shadow:0 0 0 8px color-mix(in srgb,var(--acc,#ff4fd8) 65%,transparent)!important;border-radius:10px}.padon .a3pad,.padon .a3jz{display:none!important}
 .m3rec .pg{width:100%;height:100%;min-width:0;padding:0;border:0;background:rgba(7,11,24,.9)}.m3pl u,.bbpick u{text-decoration:none}
 @media(max-width:560px){.padon .padh{font-size:.72rem;max-width:calc(100vw - 28px)}.a3pbt button{flex-basis:100%}}
+/* boxing: the big words go up between the two bars, never over a face, and the pause button is beside the bars, not under them */
+.bxui .a3call{top:calc(10px + env(safe-area-inset-top));padding:0 24%}.bxui .a3call b{font-size:clamp(1.5rem,4.2vw,3rem)}.bxui .a3call small{margin-top:3px;font-size:.88rem}
+@media (orientation:portrait) and (max-width:899px){.bxui .a3call{top:calc(104px + env(safe-area-inset-top));padding:0 12px}.bxui .a3call b{font-size:2.1rem}}
+@media (orientation:landscape) and (max-height:520px){.bxui .a3psb{top:8px}.bxui .a3call b{font-size:1.7rem}.bxui .a3call small{font-size:.76rem}}

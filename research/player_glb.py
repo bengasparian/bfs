@@ -129,6 +129,8 @@ for n in('shirt','pants','belt','sock','glove','helmet','padding','mask','strap'
         m=parts[n]=piece(*two(n))
         if n in('shirt','pants','belt'): mend(m)
         if n=='shirt': sleeves(m)
+        if n=='pants' and 'shirt' not in have:      # nothing over the waistband: it moves with the small of his back and his belly, or it stands off him when he bends
+            bv=np.unique(tri(G['body'])[:,:,0]);tr=bv[W[bv][:,[i for i,q in enumerate(names) if 'Arm' in q or 'Hand' in q]].sum(1)<.2];k=np.clip((m.p[:,1]-(m.p[:,1].max()-.15))/.09,0,1);dd,j=cKDTree(pos[tr]).query(m.p,k=6);w_=1/(dd+.004);w_/=w_.sum(1,keepdims=True);m.W=m.W*(1-k)[:,None]+(W[tr[j]]*w_[:,:,None]).sum(1)*k[:,None]
         if n in('shirt','pants','sock','sleeve'):      # cloth has an inside: its open edges are turned in
             e=rim(m.F);m.hem=m.p[e].copy();N=m.N[e];ix={v:len(m.p)+i for i,v in enumerate(e)};s={(a,c) for t in m.F.tolist() for a,c in((t[0],t[1]),(t[1],t[2]),(t[2],t[0]))};E=[x for x in s if (x[1],x[0]) not in s];m.p=np.vstack([m.p,m.p[e]-N*.006]);m.W=np.vstack([m.W,m.W[e]]);m.F=np.vstack([m.F,[t for a,c in E for t in([c,a,ix[a]],[c,ix[a],ix[c]])]]);m.N=normals(m.p,m.F)
 # a goalie wears a chest and arm protector under his shirt: it stands well off him at the chest, the belly, the shoulders and the upper arms
