@@ -74,7 +74,7 @@ export function park(S,o={}){const {scene}=S;
   for(let k=0;k<3;k++)for(let j=0;j<4;j++){const l=new THREE.Mesh(new THREE.BoxGeometry(1.3,.9,.3),lampM);l.position.set(x+(j-1.5)*1.5*Math.cos(a),42+k*1.1,z+(j-1.5)*1.5*Math.sin(a));l.lookAt(0,0,0);scene.add(l)}if(H.k!=='day')glare(scene,new THREE.Vector3(x*.99,43,z*.99),26,.5)}
  const boardC=document.createElement('canvas');boardC.width=1024;boardC.height=512;const boardT=new THREE.CanvasTexture(boardC);boardT.colorSpace=THREE.SRGBColorSpace;boardT.anisotropy=4;
  // the big board: draw(c, w, h) paints it; call it again whenever the score changes
- const paint=f=>{const c=boardC.getContext('2d'),w=1024,h=512;c.fillStyle='#020617';c.fillRect(0,0,w,h);f(c,w,h);c.fillStyle='rgba(255,255,255,.06)';for(let y=0;y<h;y+=6)c.fillRect(0,y,w,2);boardT.needsUpdate=true};if(o.board)paint(o.board);
+ const paint=f=>{const c=boardC.getContext('2d',{willReadFrequently:true}),w=1024,h=512;c.fillStyle='#020617';c.fillRect(0,0,w,h);f(c,w,h);c.fillStyle='rgba(255,255,255,.06)';for(let y=0;y<h;y+=6)c.fillRect(0,y,w,2);boardT.needsUpdate=true};if(o.board)paint(o.board);
  const board=new THREE.Mesh(new THREE.PlaneGeometry(26,13),new THREE.MeshBasicMaterial({map:boardT,toneMapped:false}));board.position.set(-30,43,-158);board.lookAt(0,4,0);scene.add(board);
  return {fans,paint,key}}
 // the strike zone (faint), the ball and its glowing trail
@@ -82,8 +82,8 @@ export function ballAndZone(scene){
  const zoneL=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-ZONE.w/2,ZONE.lo,0),new THREE.Vector3(ZONE.w/2,ZONE.lo,0),new THREE.Vector3(ZONE.w/2,ZONE.hi,0),new THREE.Vector3(-ZONE.w/2,ZONE.hi,0)]),new THREE.LineBasicMaterial({color:'#e2e8f0',transparent:true,opacity:.28}));scene.add(zoneL);
  const ballT=canvasTex(256,128,(c,w,h)=>{c.fillStyle='#f5f5f4';c.fillRect(0,0,w,h);noise(c,w,h,.05,3000);c.strokeStyle='#dc2626';c.lineWidth=3;c.setLineDash([4,4]);c.beginPath();for(let x=0;x<=w;x+=2)c.lineTo(x,h/2+Math.sin(x/w*Math.PI*4)*h*.3);c.stroke()});
  const ball=new THREE.Mesh(new THREE.SphereGeometry(BR,20,14),new THREE.MeshStandardMaterial({map:ballT,roughness:.6,color:'#e5e5e5'}));ball.castShadow=true;scene.add(ball);ball.visible=false;
- const TR=90,trP=new Float32Array(TR*3),trail=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(trP,3)),new THREE.LineBasicMaterial({color:'#7dd3fc',transparent:true,opacity:.85,blending:THREE.AdditiveBlending}));trail.frustumCulled=false;scene.add(trail);let trN=0;
- return {zoneL,ball,trail,reset(){trN=0;trail.visible=false},add(p){if(trN>=TR)return;trP.set([p.x,p.y,p.z],trN*3);trN++;trail.geometry.setDrawRange(0,trN);trail.geometry.attributes.position.needsUpdate=true;trail.visible=true}}}
+ const TR=90,trP=new Float32Array(TR*3),trail=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(trP,3).setUsage(THREE.DynamicDrawUsage)),new THREE.LineBasicMaterial({color:'#7dd3fc',transparent:true,opacity:.85,blending:THREE.AdditiveBlending}));trail.frustumCulled=false;scene.add(trail);let trN=0;
+ return {zoneL,ball,trail,reset(){trN=0;trail.visible=false},add(p){if(trN>=TR)return;for(let i=trN;i<TR;i++)trP.set([p.x,p.y,p.z],i*3);trN++;/* (the rest waits at its end: a line that grows stops the graphics chip) */trail.geometry.attributes.position.needsUpdate=true;trail.visible=true}}}
 // the hitter: his swing is a recorded one. H.bt is where he is in it (seconds before contact); hold(dt) puts the bat in his hands
 export const SET=-.66,LOAD=-.17,SWING=.15;   // SWING: seconds from the tap until the bat reaches the plate
 export function hitter(S,batter){const {scene}=S;let aimP=null,on=true;const H={bt:SET,swinging:false,st:{left:false},bu:0,by:.8},hB=()=>H.st.left?'RightHandMiddle1':'LeftHandMiddle1';
