@@ -89,7 +89,7 @@ export async function start(el,done,hud,cfg){
  const glove=(i,dt)=>{const a=A[i],o=A[1-i],p=G.F[i],act=p.act;let w=0,sd='Left';if(act&&!act.fe&&!a.rag){sd=act.p.h==='L'?'Left':'Right';const t=act.t-act.at;w=t<0?ease(clamp(1+t/.13,0,1)):ease(clamp(1-t/.13,0,1))}
   {const os=sd==='Left'?'Right':'Left',mw=a.mv&&!a.rag&&!a.dn?ease(a.mv.w)*.9:0;if(mw>.02){const J=a._J,q=os==='Left'?1:-1;_c.copy(J.hc).addScaledVector(J.R[0],q*.105).addScaledVector(J.R[2],.135).addScaledVector(J.R[1],-.095);handTo(a,os,_c,[q*.45,-1,.05],mw)}}
   // a parry: the near glove goes out and knocks the punch off its line
-  if(a.pr&&a.pr.t>0){a.pr.t-=dt;const q=o._J.p[a.pr.sd==='Left'?'RightHand':'LeftHand'],u=1-a.pr.t/.26,e=Math.sin(Math.PI*clamp(u,0,1));if(q){_c.copy(q);_c.x+=Math.cos(p.f)*(a.pr.sd==='Left'?-.10:.10)*u;_c.z-=Math.sin(p.f)*(a.pr.sd==='Left'?-.10:.10)*u;const sh=a._J.p[a.pr.sd+'Arm'];if(sh&&_c.distanceTo(sh)<.72)handTo(a,a.pr.sd,_c,[a.pr.sd==='Left'?.6:-.6,-1,0],e*.85)}}
+  if(a.pr&&a.pr.t>0){a.pr.t-=dt;const q=o._J.p[a.pr.sd==='Left'?'RightHand':'LeftHand'],u=1-a.pr.t/.26,e=Math.sin(Math.PI*clamp(u,0,1));if(q){_c.copy(q);_c.x+=Math.cos(p.f)*(a.pr.sd==='Left'?-.10:.10)*u;_c.z-=Math.sin(p.f)*(a.pr.sd==='Left'?-.10:.10)*u;/* out in front of his own face, never past it */_c.sub(a.obj.position);const pf=Math.sin(p.f),pc=Math.cos(p.f),lh=a.pr.sd==='Left',lx=clamp(_c.x*pc-_c.z*pf,lh?.07:-.30,lh?.30:-.07),lz=clamp(_c.x*pf+_c.z*pc,.30,.50);_c.set(a.obj.position.x+lx*pc+lz*pf,clamp(_c.y+a.obj.position.y,1.25,1.62),a.obj.position.z-lx*pf+lz*pc);handTo(a,a.pr.sd,_c,[a.pr.sd==='Left'?.6:-.6,-1,0],e*.85)}}
   if(w<.01)return;const d=H(p.x-G.F[1-i].x,p.z-G.F[1-i].z);if(d>1.45)return;const T=spot(o,a,act,_c);if(act.miss){T.copy(act.miss)}else if(!act.hit){(act.mk||(act.mk=V())).copy(T)}
   // a straight punch goes through the guard's line; a round one arrives from the side
   const s=act.p.h==='L'?1:-1;_d.set(Math.sin(p.f),0,Math.cos(p.f));if(!act.miss){T.addScaledVector(_d,-.055);if(act.p.path==='r'&&!act.p.bd)T.addScaledVector(_e.set(_d.z,0,-_d.x),s*.085);if(act.p.path==='u')T.y-=.05}
@@ -153,6 +153,8 @@ export async function start(el,done,hud,cfg){
   else if(k==='throw'){SND.whoosh&&SND.whoosh(R.PUNCH[x].v/9);const f=G.F[i];if(f.act)f.act.miss=null}
   else if(k==='hit'){const a=A[i],o=A[1-i],p=G.F[i],q=G.F[1-i],act=p.act,rr=y;if(!act&&!rr)return;const T=rr.T||0;_d.set(Math.sin(p.f),0,Math.cos(p.f));
    if(rr.k==='miss'){if(act){act.miss=(act.mk?act.mk.clone():V(p.x,1.5,p.z)).addScaledVector(_d,.16);act.miss.addScaledVector(_e.set(_d.z,0,-_d.x),(act.p.h==='L'?1:-1)*(act.p.path==='r'?-.22:.02))}if(rr.why==='slip'){if(i===1){S.pop('SLIPPED',_c.set(q.x,1.9,q.z),'good');fans.cheer(.1)}}return}
+   // knocked aside: his glove goes by, outside the shoulder
+   if(rr.pr&&act){act.miss=(act.mk?act.mk.clone():V(q.x,1.5,q.z)).addScaledVector(_d,-.02).addScaledVector(_e.set(_d.z,0,-_d.x),(rr.p.h==='L'?1:-1)*.30)}
    const s=rr.p.h==='L'?1:-1,at=spot(o,a,{p:rr.p},_c).clone().addScaledVector(_d,-.10);smack(rr.E,rr.k==='block');
    // his own chest takes what is left of it: a twist, a shove, a fold over a body shot
    const w=o.sw;if(rr.p.path==='r')w.vy+=s*rr.E*(rr.bl?1.1:2.2);else w.vy+=s*rr.E*(rr.bl?.6:1.2);w.vz-=rr.E*(rr.p.bd?-1.1:rr.bl?.35:.7);w.vx-=(rr.p.path==='r'?s*.6:0)*rr.E;

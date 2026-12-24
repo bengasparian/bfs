@@ -86,7 +86,7 @@ export function ballAndZone(scene){
  return {zoneL,ball,trail,reset(){trN=0;trail.visible=false},add(p){if(trN>=TR)return;trP.set([p.x,p.y,p.z],trN*3);trN++;trail.geometry.setDrawRange(0,trN);trail.geometry.attributes.position.needsUpdate=true;trail.visible=true}}}
 // the hitter: his swing is a recorded one. H.bt is where he is in it (seconds before contact); hold(dt) puts the bat in his hands
 export const SET=-.66,LOAD=-.17,SWING=.15;   // SWING: seconds from the tap until the bat reaches the plate
-export function hitter(S,batter){const {scene}=S;let aimP=null,on=true;const H={bt:SET,swinging:false,st:{left:false}},hB=()=>H.st.left?'RightHandMiddle1':'LeftHandMiddle1';
+export function hitter(S,batter){const {scene}=S;let aimP=null,on=true;const H={bt:SET,swinging:false,st:{left:false},bu:0,by:.8},hB=()=>H.st.left?'RightHandMiddle1':'LeftHandMiddle1';
  // the barrel's path (his own frame: x toward the pitcher, z out over the plate)
  const BAT=[[-.7,-.14,.93,-.28],[-.22,-.24,.88,-.34],[-.14,-.46,.62,-.62],[-.09,-.84,.22,-.46],[-.045,-.78,-.10,.62],[0,.02,-.16,.98],[.04,.78,-.06,.62],[.08,.98,.12,-.06],[.13,.62,.32,-.7],[.2,-.2,.44,-.86],[.3,-.8,.25,-.5],[.9,-.72,.42,-.5]];
  const batAt=t=>{let k=1;while(k<BAT.length-1&&BAT[k][0]<t)k++;const a=BAT[k-1],b=BAT[k],u=clamp((t-a[0])/(b[0]-a[0]),0,1);return new THREE.Vector3(lerp(a[1],b[1],u)*(H.st.left?-1:1),lerp(a[2],b[2],u),lerp(a[3],b[3],u)).normalize()};
@@ -94,18 +94,23 @@ export function hitter(S,batter){const {scene}=S;let aimP=null,on=true;const H={
  const bat=new THREE.Mesh(new THREE.LatheGeometry([[0,0],[.022,.001],[.025,.012],[.021,.022],[.0125,.034],[.012,.16],[.0135,.30],[.019,.44],[.028,.58],[.0325,.70],[.033,.80],[.031,.845],[.022,.858],[0,.862]].map(q=>new THREE.Vector2(...q)),20),new THREE.MeshPhysicalMaterial({map:woodT,roughness:.42,clearcoat:.5,clearcoatRoughness:.3}));bat.castShadow=true;scene.add(bat);
  const _q=new THREE.Quaternion(),_y=new THREE.Vector3(0,1,0),bdir=batAt(SET);
  // both hands on the handle: the barrel follows its path, drawn to the ball at contact; the wrists turn so the palms close round it
- const holdBat=dt=>{const hL=batter.bones[hB()].getWorldPosition(new THREE.Vector3()),want=batAt(H.bt);batter.obj.getWorldQuaternion(_q);const inv=_q.clone().invert();
+ const _hb=new THREE.Vector3(),holdBat=dt=>{if(H.bu>.02){// squared round: the bat lies level across both hands, out in front of the plate
+   const L=H.st.left,a=batter.bones[hB()].getWorldPosition(_hb),b=batter.bones[L?'LeftHandMiddle1':'RightHandMiddle1'].getWorldPosition(new THREE.Vector3()),d=b.sub(a).normalize();bdir.lerp(d.clone().applyQuaternion(batter.obj.getWorldQuaternion(_q).clone().invert()),1-Math.exp(-dt*26)).normalize();const w=bdir.clone().applyQuaternion(batter.obj.getWorldQuaternion(_q));bat.quaternion.setFromUnitVectors(_y,w);bat.position.copy(a).addScaledVector(w,-.06);return}
+  const hL=batter.bones[hB()].getWorldPosition(new THREE.Vector3()),want=batAt(H.bt);batter.obj.getWorldQuaternion(_q);const inv=_q.clone().invert();
   if(H.bt<LOAD-.05){want.x+=Math.sin(S.t*2.1)*.05;want.z+=Math.cos(S.t*1.7)*.05;want.normalize()}   // the little waggle while he waits
   if(aimP){const w=Math.exp(-((H.bt/.032)**2));if(w>.01)want.lerp(aimP.clone().sub(hL).normalize().applyQuaternion(inv),w).normalize()}
   bdir.lerp(want,H.swinging?1:1-Math.exp(-dt*9)).normalize();const d=bdir.clone().applyQuaternion(_q);bat.quaternion.setFromUnitVectors(_y,d);bat.position.copy(hL).addScaledVector(d,-.055);
   for(const [k,s_] of [['R','Right'],['L','Left']]){const a=batter.bones[s_+'Hand'].getWorldPosition(new THREE.Vector3()).sub(batter.bones[s_+'ForeArm'].getWorldPosition(new THREE.Vector3())).applyQuaternion(inv);const u=k==='R'?a.cross(bdir):bdir.clone().cross(a);if(u.lengthSq()>1e-4){u.normalize();batter.pose['up'+k]=[u.x,u.y,u.z]}}};
  return Object.assign(H,{bat,aim(p){aimP=p},hold(dt){if(on)holdBat(dt)},
-  stance(fade=.4){H.bt=SET;H.swinging=false;aimP=null;on=true;bat.visible=true;bat.rotation.set(0,0,0);const L=H.st.left;batter.obj.position.set(L?1.14:-1.14,0,.12);batter.obj.rotation.set(0,L?-Math.PI/2:Math.PI/2,0);bdir.copy(batAt(SET));batter.rate=60;setPose(batter,{gR:.92,gL:.92,upR:[0,1,0],upL:[0,1,0]},1,true);batter.move(L?'swing_m':'swing',{at:SET,rate:0,hold:true,fade,cut:!fade})},
+  // he turns to face the pitcher and slides his top hand up the barrel. on: 0..1, y: how high he holds it
+  square(on,dt,y){const L=H.st.left,m=L?-1:1,was=H.bu;H.bu+=clamp(on-H.bu,-dt*6,dt*5);H.by=lerp(H.by,clamp(y,.45,1.25),1-Math.exp(-dt*12));if(H.bu<=0){if(was>0)H.stance(.2);return}const u=H.bu*H.bu*(3-2*H.bu);if(batter.mv&&!batter.mv.out)batter.moveOut(.14);
+   batter.obj.position.x=-m*(1.14-.50*u);batter.obj.position.z=.12-.10*u;batter.obj.rotation.y=m*(Math.PI/2+1.35*u);batter.rate=16;const h=lerp(1.2,H.by,u),k=clamp((1.0-h)/.5,0,1),A=[m*.10,h,.40],T=[-m*.27,h+.06,.46];setPose(batter,{Spine:[0,1,.30+.35*k],Head:[0,1,.1],[L?'hR':'hL']:A,[L?'hL':'hR']:T,eR:[-1,-.7,-.2],eL:[1,-.7,-.2],gR:.8,gL:.8,RightUpLeg:[-.24,-1,.45+.4*k],RightLeg:[-.03,-1,-.46-.4*k],LeftUpLeg:[.24,-1,.45+.4*k],LeftLeg:[.03,-1,-.46-.4*k]},1)},
+  stance(fade=.4){H.bu=0;H.bt=SET;H.swinging=false;aimP=null;on=true;bat.visible=true;bat.rotation.set(0,0,0);const L=H.st.left;batter.obj.position.set(L?1.14:-1.14,0,.12);batter.obj.rotation.set(0,L?-Math.PI/2:Math.PI/2,0);bdir.copy(batAt(SET));batter.rate=60;setPose(batter,{gR:.92,gL:.92,upR:[0,1,0],upL:[0,1,0]},1,true);batter.move(L?'swing_m':'swing',{at:SET,rate:0,hold:true,fade,cut:!fade})},
  // who is up: the side he hits from and how he does it
   who(st){H.st=st;batter.styles={...(batter.styles||{}),swing:swingOf(st)}},
   // after the swing he drops the bat and it lies where it fell
   drop(){if(!on)return;on=false;bat.position.set(H.st.left?.9:-.9,.035,.75);bat.quaternion.setFromUnitVectors(_y,new THREE.Vector3(.8,0,.35).normalize())},
-  put(){if(batter.mv)batter.mv.t=batter.mv.m.key/batter.mv.m.fps+H.bt}})}
+  put(){if(batter.mv&&!(H.bu>.02))batter.mv.t=batter.mv.m.key/batter.mv.m.fps+H.bt}})}
 // the pitcher: a recorded delivery. His back foot starts on the rubber and the ball leaves his hand where the recording lets it go
 export const REL=-.025;const PYAW=.55;
 const hash=n=>{let h=7;for(const c of String(n||''))h=(h*31+c.charCodeAt(0))>>>0;return h},bell=(t,a,b,c,d)=>t<=a||t>=d?0:t<b?smooth_((t-a)/(b-a)):t>c?smooth_((d-t)/(d-c)):1,smooth_=u=>u*u*(3-2*u);

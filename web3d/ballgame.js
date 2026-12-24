@@ -11,7 +11,7 @@ export const PITCH={FB:{n:'Fastball',k:1,brk:[0,0]},CH:{n:'Changeup',k:.86,brk:[
 export const BASE=[[0,0],[19.4,-19.4],[0,-38.8],[-19.4,-19.4]],LEG=27.43;
 export const POS=['P','C','1B','2B','3B','SS','LF','CF','RF'];
 const SPOT={P:[0,-17.2],C:[0,1.6],'1B':[17.6,-25.5],'2B':[9.6,-39.5],'3B':[-17.6,-24.5],SS:[-9.8,-38.8],LF:[-37,-79],CF:[0,-97],RF:[37,-79]};
-export const spots=(o={})=>{const s={};for(const k of POS)s[k]=SPOT[k].slice();if(o.dp){s['2B']=[5.5,-36];s.SS=[-6.5,-35.5]}if(o.in3){for(const k of ['1B','2B','3B','SS'])s[k]=[s[k][0]*.86,s[k][1]*.78]}return s};
+export const spots=(o={})=>{const s={};for(const k of POS)s[k]=SPOT[k].slice();if(o.dp){s['2B']=[5.5,-36];s.SS=[-6.5,-35.5]}if(o.bunt){for(const k of ['1B','3B'])s[k]=[s[k][0]*.86,s[k][1]*.78]}else if(o.in3){for(const k of ['1B','2B','3B','SS'])s[k]=[s[k][0]*.86,s[k][1]*.78]}return s};
 // what a rating does. 0-99, 50 is an average big leaguer
 export const runSpeed=s=>6.7+s*.021,glove=g=>({react:.42-g*.0022,v:6.6+g*.017,reach:.75+g*.004,arm:33+g*.09});
 
@@ -38,18 +38,21 @@ export const ballAt=at;
 
 // ---------------------------------------------------------------- the play: who gets it, where the throw goes, who is out
 // runners: [batter, on first, on second, on third] each null or {spd}; D: {pos: glove rating}; o: {outs, dare: 0 careful, 1 normal, 2 bold}
+// While it is on, somebody can change his mind, and the same rules work it out again from there: o.to: the base the ball is thrown to, o.sent: {k: base}
+// where a runner has been told to go, o.now: the time it was said, o.prev: the throws already made, o.hook: {k: seconds} a slide away from the tag,
+// o.boost: {pos, r}: a man who has thrown himself at it reaches r metres further
 // Returns {out:[...], runs, bases:[who], plan} where runner k ends at end[k] (1..3, 4 = scored, 0 = out) and everything has its time.
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
-export function play(F,run,D,o={}){const outs=o.outs||0,S=spots({dp:run[1]&&outs<2,in3:o.in3}),M=o.dare==null?.2:[.5,.2,-.1][o.dare];
+export function play(F,run,D,o={}){const outs=o.outs||0,S=spots({dp:run[1]&&outs<2&&!o.bunt,in3:o.in3,bunt:o.bunt}),M=o.dare==null?.2:[.5,.2,-.1][o.dare];
  const R=[0,1,2,3].map(k=>run[k]&&{k,spd:runSpeed(run[k].spd),segs:[],at:k,out:null,home:null});const res={outs:0,runs:0,end:[null,null,null,null],kind:'',ev:[],throws:[],fielder:null,tf:null,F,who:R};
- const go=(r,to,t0)=>{const d=r.at===0?LEG:LEG-(r.lead||0);const T=d/r.spd+(r.segs.length?0:.12);const t1=t0+T;r.segs.push({a:r.at,b:to,t0,t1});r.at=to;r.lead=0;if(to===4)r.home=t1;r.t=t1;return t1};
+ const go=(r,to,t0,q=1)=>{const d=r.at===0?LEG:LEG-(r.lead||0);const T=d/r.spd*q+(r.segs.length?0:.12);const t1=t0+T;r.segs.push({a:r.at,b:to,t0,t1});r.at=to;r.lead=0;if(to===4)r.home=t1;r.t=t1;return t1};
  const walk=n=>{let t;for(const r of [R[3],R[2],R[1],R[0]])if(r){t=.35;const to=Math.min(4,r.k+n);while(r.at<to){const b=r.at+1,T=LEG/(r.spd*(F.hr?.62:.85));r.segs.push({a:r.at,b,t0:t,t1:t+T});t+=T;r.at=b}if(to===4){r.home=t;res.runs++}res.end[r.k]=to}
   res.kind=F.hr?'HR':'2B';res.rule=F.rule;res.dur=F.hr?Math.max(F.P.length*DT+.6,5.4):F.P.length*DT+1.4;return res};
  if(F.hr)return walk(4);
  // the first fielder who can get to it. The catcher leaves the plate only for soft ones in front of it
  let best=null;for(const pos of POS){const g=glove(D[pos]??50),s=S[pos],n=F.P.length;const re=g.react+(pos==='P'?.26:0)+(/F$/.test(pos)?.12:T_.ir);
   for(let i=Math.round(re/DT);i<=n+220;i++){const t=i*DT;if(best&&t>=best.t)break;const p=F.P[Math.min(i,n-1)],h=p[1],air=F.land==null||t<=F.land;if(h>(/F$/.test(pos)?2.75:2.5))continue;const d=dist(s,[p[0],p[2]]);
-   const top=g.v*(/F$/.test(pos)?T_.ov:T_.iv);if(pos==='C'&&d>9)continue;const need=Math.max(0,d-g.reach-(air&&h<1?.35:.15));const run_=t-re;if(run_<=0)continue;const can=run_<.5?top*run_*run_:top*(run_-.25);if(can>=need){best={pos,t,p,air,dive:need>can-.55&&d>3,d};break}}}
+   const top=g.v*(/F$/.test(pos)?T_.ov:T_.iv);if(pos==='C'&&d>9)continue;const bo=o.boost&&o.boost.pos===pos?o.boost.r:0;const need=Math.max(0,d-g.reach-bo-(air&&h<1?.35:.15));const run_=t-re;if(run_<=0)continue;const can=run_<.5?top*run_*run_:top*(run_-.25);if(can>=need){best={pos,t,p,air,dive:need>can-.55&&d>3||bo>0,d};break}}}
  if(F.rule&&!(best&&best.air))return walk(2);                                                          // it bounced over the fence: two bases for everyone
  if(!best){const p=F.P[F.P.length-1];best={pos:'CF',t:F.P.length*DT+2,p,air:false,d:20}}
  const f=best;res.fielder=f.pos;res.tf=f.t;res.dive=f.dive;res.spot=[f.p[0],f.p[2]];res.catch=f.air;const g=glove(D[f.pos]??50),of=/F$/.test(f.pos)||Math.hypot(...res.spot)>46;const tr=of?T_.ot:f.dive?1.25:.78;
@@ -69,10 +72,10 @@ export function play(F,run,D,o={}){const outs=o.outs||0,S=spots({dp:run[1]&&outs
  if(!of){                                                                                               // an infielder has it
   const F_=[3,2,1,0].filter(k=>R[k]&&forced[k]).map(k=>({k,b:k+1,arr:next[k],th:f.pos==='1B'&&k===0&&dist(here,BASE[1])/6.5<dist(here,BASE[1])/g.arm+tr?f.t+dist(here,BASE[1])/6.8:thr(k+1)}));
   const can=F_.filter(x=>x.th<x.arr-.02);let done=[];
-  if(can.length){let first;if(outs===2)first=can.reduce((a,b)=>b.arr-b.th>a.arr-a.th?b:a);
+  if(can.length||o.to&&F_.some(x=>x.b===o.to)){let first;if(o.to&&F_.some(x=>x.b===o.to))first=F_.find(x=>x.b===o.to);else if(outs===2)first=can.reduce((a,b)=>b.arr-b.th>a.arr-a.th?b:a);
    else{first=can.find(x=>x.k!==0&&(()=>{const rel=x.th+.72+dist(BASE[x.b%4],BASE[1])/32;return rel<next[0]})())||(can.find(x=>x.b===4))||can.find(x=>x.k===0)||can[0]}
-   done.push(first.k);res.throws.push({t0:f.t+tr*.9,t1:first.th,from:here,to:first.b,walk:f.pos==='1B'&&first.k===0});
-   if(first.k!==0&&outs<2){const t1=first.th+.72+dist(BASE[first.b%4],BASE[1])/32;if(t1<next[0]){done.push(0);res.throws.push({t0:first.th+.55,t1,from:BASE[first.b%4],to:1});res.dp=true}}}
+   const late=first.th>=first.arr-.02;if(!late)done.push(first.k);res.throws.push({t0:f.t+tr*.9,t1:first.th,from:here,to:first.b,walk:f.pos==='1B'&&first.k===0});
+   if(first.k!==0&&outs<2&&!late){const t1=first.th+.72+dist(BASE[first.b%4],BASE[1])/32;if(t1<next[0]){done.push(0);res.throws.push({t0:first.th+.55,t1,from:BASE[first.b%4],to:1});res.dp=true}}}
   const nOut=done.length,over=outs+nOut>=3;
   for(const k of [3,2,1,0]){const r=R[k];if(!r)continue;const isOut=done.includes(k);
    if(isOut){r.out=res.throws.find(x=>x.to===k+1||x.to===4&&k===3).t1;go(r,k+1,k?start:.7);res.end[k]=0;continue}
@@ -84,13 +87,14 @@ export function play(F,run,D,o={}){const outs=o.outs||0,S=spots({dp:run[1]&&outs
   res.dur=Math.max(f.t+1,...res.throws.map(x=>x.t1+.7),...R.filter(Boolean).flatMap(r=>r.segs.slice(-1).map(s=>Math.min(s.t1,f.t+3.4)+.4)));return res}
  // through to the outfield: lead runners first, each takes a base when he can beat the throw to it
  let limit=5;for(const k of [3,2,1,0]){const r=R[k];if(!r)continue;let t=k?start:.7;t=go(r,k+1,t);
-  while(r.at<4&&r.at+1<limit){const b=r.at+1,arr=t+LEG/r.spd,lead=R.slice(k+1).some(x=>x&&res.end[x.k]===b);if(lead)break;const cut=arr<thr(b)-M;if(!cut)break;t=go(r,b,t)}
+  while(r.at<4&&r.at+1<limit){const b=r.at+1,told=o.sent&&o.sent[k];if(told!=null&&r.at>=told)break;const nat=t+LEG/r.spd<thr(b)-M,early=told!=null&&!nat&&o.now!=null&&o.now<t-.35;if(told!=null&&!nat&&o.now!=null&&t<o.now)t=o.now+.15;const arr=t+LEG/r.spd,lead=R.slice(k+1).some(x=>x&&res.end[x.k]===b);if(lead)break;const cut=told!=null||arr<thr(b)-M;if(!cut)break;t=go(r,b,t,early?.945:1)}/* told in time he takes the bag on the run, in a wide turn */
   res.end[k]=r.at;if(r.at===4)res.runs++;else limit=r.at}
  // the throw goes ahead of the runner who tried last; a bold runner can be thrown out
  const last=R.filter(Boolean).map(r=>({r,s:r.segs[r.segs.length-1]})).sort((a,b)=>b.s.t1-a.s.t1);const risky=last.filter(x=>x.s.t1>f.t).sort((a,b)=>(thr(a.s.b)-a.s.t1)-(thr(b.s.b)-b.s.t1))[0];
- if(risky){const b=risky.s.b,th=thr(b);res.throws.push({t0:f.t+tr,t1:Math.max(th,f.t+tr+.2),from:here,to:b});
-  if(th<risky.s.t1-.03){risky.r.out=risky.s.t1;res.end[risky.r.k]=0;res.outs=1;if(b===4)res.runs--;res.thrown=b;if(outs+1>=3){for(const r of R)if(r&&r!==risky.r&&r.home&&r.home>risky.s.t1){res.runs--}}}}
- else res.throws.push({t0:f.t+tr,t1:thr(2),from:here,to:2});
+ const P0_=(o.prev||[]).filter(x=>x.t0<=(o.now??-1)),pl=P0_[P0_.length-1];   // it has already been thrown somewhere: from there it is a relay
+ if(risky&&(o.to==null||o.to===risky.s.b)){const b=risky.s.b,relay=pl&&pl.to!==b,th=relay?Math.max(pl.t1+.55,(o.now||0)+.35)+dist(BASE[pl.to%4],BASE[b%4])/31:pl?pl.t1:thr(b),hk=o.hook&&o.hook[risky.r.k]||0;if(P0_.length)res.throws.push(...P0_);if(!pl||relay)res.throws.push(relay?{t0:Math.max(pl.t1+.5,(o.now||0)+.3),t1:th,from:BASE[pl.to%4],to:b}:{t0:f.t+tr,t1:Math.max(th,f.t+tr+.2),from:here,to:b});risky.r.tag=th-risky.s.t1;
+  if(th<risky.s.t1-.03-hk){risky.r.out=risky.s.t1;res.end[risky.r.k]=0;res.outs=1;if(b===4)res.runs--;res.thrown=b;if(outs+1>=3){for(const r of R)if(r&&r!==risky.r&&r.home&&r.home>risky.s.t1){res.runs--}}}}
+ else if(P0_.length)res.throws.push(...P0_);else res.throws.push({t0:f.t+tr,t1:thr(o.to||2),from:here,to:o.to||2});
  const bb=res.end[0]||(risky&&risky.r.k===0?R[0].at-1:1);res.kind=['','1B','2B','3B','HR'][clamp(bb,1,4)];if(res.kind==='HR')res.inside=true;
  res.dur=Math.max(...res.throws.map(x=>x.t1+.5),...R.filter(Boolean).flatMap(r=>r.segs.map(s=>s.t1+.4)));return res}
 
@@ -119,6 +123,7 @@ export function inPlay(g,res){const t=g.half,i=g.up[t];g.pc[1-t]++;if(res.kind==
 // e: seconds late (+) or early (-); dy: how far under the ball the barrel was (+ lifts it), in units of a comfortable miss; dx sideways.
 // h: {con, pow}; mode: 'con' a shorter, safer swing, 'pow' a bigger one. Returns null for a miss, else {ev, la, phi, sq}
 export function contact(e,dx,dy,h,mode='',ease_=0){const con=h.con/99,pow=h.pow/99,W=(.074+con*.05+ease_*.03)*(mode==='con'?1.18:mode==='pow'?.82:1),RCH=(.82+con*.36+ease_*.25)*(mode==='con'?1.12:mode==='pow'?.88:1);
+ if(mode==='bunt'){/* the bat held out in front of it: easy to touch, hard to lay down. Under the ball it pops up, over it it dies on the grass */const r=Math.hypot(dx*.75,dy*.8);if(r>1.05)return null;const sq=clamp(1-r*.8,0,1),off=Math.abs(dy)>.62||Math.abs(dx)>.9;return off?{bunt:1,foul:true,ev:52,la:dy>0?50:-20,phi:(dx>=0?1:-1)*(dy>0?130:62),sq}:{bunt:1,ev:+(27+20*Math.abs(dy)+(1-con)*8).toFixed(1),la:Math.round(clamp(-22+dy*58,-55,60)),phi:Math.round(clamp(ease_.dir!=null?ease_.dir*36+dx*9:dx*30,-44,44)),sq}}
  const reach=Math.hypot(dx,dy*.8);if(Math.abs(e)>W||reach>RCH)return null;const sq=clamp(1-Math.pow(reach/RCH,1.7)*.62-Math.pow(Math.abs(e)/W,1.7)*.42,0,1);
  if(reach>RCH*T_.fr&&Math.abs(dy)*.8>reach*.4||Math.abs(e)>W*T_.fe)return {foul:true,ev:Math.round(62+sq*20),la:dy>0?Math.round(62+22*sq):Math.round(-12-20*sq),phi:(e>0?1:-1)*(dy>0?150:58),sq};
  const top=T_.t+pow*18+(mode==='pow'?4:mode==='con'?-7:0),ev=Math.round((top-T_.p*Math.pow(1-sq,T_.q))*10)/10,la=Math.round(clamp((mode==='pow'?17:mode==='con'?9:13)+dy*T_.l,-65,82)),phi=Math.round((e/W*56+dx*7)*10)/10;return {ev,la,phi,sq}}

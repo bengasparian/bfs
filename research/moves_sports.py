@@ -98,7 +98,7 @@ SPORTS=dict(
   dash=dict(f='143_01',a=1,b=33,turn='v',loop=(26,30,3)),
   jog=dict(f='02_03',a=1,b=60,turn='v',loop=(24,38,14)),
   run5=dict(f='16_46',a=1,b=46,turn='v',loop=(24,30,16)),
-  divef=dict(f='90_16',a=112,b=172,key=149,turn='t'),
+  divef=dict(f='90_16',a=112,b=172,key=149,turn='t',add=169),
   toss=dict(f='141_11',a=78,b=126,key=105,turn='to:RightHand',tk=108),
   sling=dict(f='79_91',a=58,b=112,key=84,turn='to:RightHand',tk=90)),
  soccer=dict(
@@ -109,7 +109,7 @@ SPORTS=dict(
   jog=dict(f='02_03',a=1,b=60,turn='v',loop=(24,38,14)),
   run5=dict(f='16_46',a=1,b=46,turn='v',loop=(24,30,16)),
   leap=dict(f='13_40',a=16,b=104,key=60,turn='h0'),
-  divef=dict(f='90_16',a=112,b=172,key=149,turn='t')),
+  divef=dict(f='90_16',a=112,b=172,key=149,turn='t',add=169)),
  football=dict(
   dash=dict(f='143_01',a=1,b=33,turn='v',loop=(26,30,3)),       # flat out
   spinr=dict(f='78_17',a=1,b=54,key=20,turn='v'),
@@ -127,7 +127,7 @@ SPORTS=dict(
   push=dict(f='82_06',a=95,b=250,turn='v',loop=(55,100,50)),      # driving a heavy load: blocking
   hurdle=dict(f='127_25',a=12,b=60,key=33,turn='t'),
   roll=dict(f='127_23',a=14,b=84,key=40,turn='t'),
-  divef=dict(f='90_16',a=112,b=172,key=149,turn='t'),
+  divef=dict(f='90_16',a=112,b=172,key=149,turn='t',add=169),
   fallb=dict(f='90_18',a=18,b=80,key=45,turn='h0'),
   throw1=dict(f='79_91',a=48,b=112,key=84,turn='to:RightHand',tk=90),
   throw2=dict(f='34_02',a=284,b=338,key=317,turn='to:RightHand',tk=322),
