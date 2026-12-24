@@ -7,7 +7,7 @@ export function weld(scene,...mats){for(const m of mats){const L=scene.children.
   one.castShadow=L.some(o=>o.castShadow);one.receiveShadow=L.some(o=>o.receiveShadow);one.renderOrder=L[0].renderOrder;for(const o of L){scene.remove(o);o.geometry.dispose()}scene.add(one)}}
 // A man who is only a few dozen pixels tall is drawn as one body in the right colours instead of ten parts. His shirt with its number, his helmet
 // and his cap stay what they are, and so does every joint: nothing about how he moves or what he touches is different.
-const WITH=['skin','head','pants','sock','belt','shoe','strap','glove','cuff','sleeve','mask','blade'];
+const WITH=['skin','head','pants','sock','belt','shoe','strap','glove','cuff','sleeve','mask','blade','padding'];
 function join(parts,names,key){const id=names.join();key._far??={};let g=key._far[id];if(g)return g;let n=0,t=0;for(const k of names){const q=parts[k].userData.g0||parts[k].geometry;n+=q.attributes.position.count;t+=q.index.count}
  const P=new Float32Array(n*3),N=new Float32Array(n*3),J=new Uint8Array(n*4),W=new Float32Array(n*4),K=new Uint8Array(n),I=n>65535?new Uint32Array(t):new Uint16Array(t);let v=0,i=0;
  names.forEach((k,part)=>{const q=parts[k].userData.g0||parts[k].geometry,a=q.attributes,c=a.position.count;for(let x=0;x<c;x++){const y=v+x;P[y*3]=a.position.getX(x);P[y*3+1]=a.position.getY(x);P[y*3+2]=a.position.getZ(x);N[y*3]=a.normal.getX(x);N[y*3+1]=a.normal.getY(x);N[y*3+2]=a.normal.getZ(x);for(let j=0;j<4;j++){J[y*4+j]=a.skinIndex.getComponent(x,j);W[y*4+j]=a.skinWeight.getComponent(x,j)}K[y]=part}for(let x=0;x<q.index.count;x++)I[i++]=q.index.getX(x)+v;v+=c});

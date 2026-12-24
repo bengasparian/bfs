@@ -1,0 +1,159 @@
+# Puts a new player into the games' format.
+#   python research/player_glb.py <makehuman> <build> <parts.npz from player_gear.py> <donor.glb> <out.glb> [bare]
+# donor.glb gives the names of the joints, how each is turned at rest (arms straight out: the recorded moves are written against that) and the
+# idle, walk and run clips. The skin keeps the sculpt's own stance as its resting one, arms half down, which is close to how he plays, so it
+# bends far less than a body modelled with its arms out. Three helper joints a side (ArmUp, ForeArmLow, UpLegUp) are turned by web3d/twist.js.
+# Every point also carries _REST: where it lies on the pattern the uniforms are drawn on (a man of 1.80 m, arms straight out, the donor's joints),
+# whatever his own build: numbers, stripes, seams and hairlines are drawn by it, so they land on the same place of every man.
+import sys,os,json,struct,re,numpy as np
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import player_body as PB,athlete_proxy as AP
+from scipy.spatial import cKDTree
+from scipy.sparse import coo_matrix,diags
+MH,KIND,PARTS,DONOR,OUT=sys.argv[1:6];ART=os.environ.get('BFS_ART',os.path.expanduser('~/.bfs-art'));b=PB.bends(PB.body(MH,KIND));h=b.h;pos=h.v;G=h.groups;VT=h.uv
+H=pos[h.body][:,1].max();U=1.80/H;pos=pos*U;b.J={k:v*U for k,v in b.J.items()}      # kept as a man of 1.80 m; the game makes him as tall as he is
+# ------------------------------------------------------------------ the donor's skeleton
+CT={5120:np.int8,5121:np.uint8,5122:np.int16,5123:np.uint16,5125:np.uint32,5126:np.float32};NC={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4,'MAT4':16}
+raw=open(DONOR,'rb').read();jl=struct.unpack('<I',raw[12:16])[0];js=json.loads(raw[20:20+jl]);bin0=raw[28+jl:]
+def acc(i):
+    a=js['accessors'][i];v=js['bufferViews'][a['bufferView']];n=NC[a['type']];x=np.frombuffer(bin0,CT[a['componentType']],a['count']*n,v.get('byteOffset',0)+a.get('byteOffset',0)).reshape(-1,n);return np.maximum(x/np.iinfo(x.dtype).max,-1).astype('f4') if a.get('normalized') else x
+sk=js['skins'][0];nodes=js['nodes'];names=[nodes[k]['name'].split(':')[-1] for k in sk['joints']];JI={n:i for i,n in enumerate(names)};BW=np.array([np.linalg.inv(m.reshape(4,4).T.astype(float)) for m in acc(sk['inverseBindMatrices'])]);D0={n:BW[i][:3,3].copy() for n,i in JI.items()};TR={n:BW[i][:3,:3].copy() for n,i in JI.items()}
+nodeof={k:i for i,k in enumerate(sk['joints'])};par={nodeof[c]:nodeof[k] for k in sk['joints'] for c in nodes[k].get('children',[]) if c in nodeof}
+# ------------------------------------------------------------------ where each joint rests, in the sculpt's stance (J) and with the arms out (T), and
+# how the one is turned into the other (R)
+unit=lambda v:np.asarray(v,float)/np.linalg.norm(v)
+def fr(d,r): d=unit(d);r=np.asarray(r,float);r=unit(r-d*(r@d));return np.stack([d,r,np.cross(d,r)],1)
+J=dict(b.J);R={n:np.eye(3) for n in names};T={};Z=np.array([0,0,1.]);S=lambda n:J[n]
+for n in('Hips','Spine','Spine1','Spine2','Neck','Head'): T[n]=J[n].copy()
+def after(n,p): T[n]=T[p]+R[p].T@(J[n]-J[p])      # a joint that hangs on p
+for L,X in(('Left',1),('Right',-1)):
+    T[L+'Shoulder']=J[L+'Shoulder'].copy();T[L+'Arm']=J[L+'Arm'].copy();palm=lambda Q:Q[L+'HandIndex1']-Q[L+'HandPinky1']
+    u=J[L+'ForeArm']-J[L+'Arm'];f=J[L+'Hand']-J[L+'ForeArm'];hd=(J[L+'HandMiddle1']+J[L+'HandRing1'])/2-J[L+'Hand'];du,df,dh=D0[L+'ForeArm']-D0[L+'Arm'],D0[L+'Hand']-D0[L+'ForeArm'],(D0[L+'HandMiddle1']+D0[L+'HandRing1'])/2-D0[L+'Hand']
+    R[L+'Arm']=fr(u,b.J_bend[L])@fr(du,Z).T;R[L+'ForeArm']=fr(f,-unit(u)+b.J_bend[L]*.0 if np.linalg.norm(np.cross(unit(u),unit(f)))<.05 else b.J_bend[L])@fr(df,Z).T;R[L+'Hand']=fr(hd,palm(J))@fr(dh,palm(D0)).T
+    after(L+'ForeArm',L+'Arm');after(L+'Hand',L+'ForeArm')
+    for i in('Thumb','Index','Middle','Ring','Pinky'):
+        for k in(1,2,3):
+            n=f'{L}Hand{i}{k}';p=L+'Hand' if k==1 else f'{L}Hand{i}{k-1}';after(n,p);a=J[f'{L}Hand{i}{k+1}']-J[n] if k<3 else J[n]-J[f'{L}Hand{i}{k-1}'];a0=D0[f'{L}Hand{i}{k+1}']-D0[n];R[n]=fr(a,palm(J))@fr(a0,palm(D0)).T if i!='Thumb' else fr(a,palm(J))@fr(R[L+'Hand'].T@unit(J[L+'HandThumb2']-J[L+'HandThumb1']),palm(D0)).T
+    T[L+'UpLeg']=J[L+'UpLeg'].copy();a=J[L+'Leg']-J[L+'UpLeg'];c=J[L+'Foot']-J[L+'Leg'];ft=J[L+'ToeBase']-J[L+'Foot'];ft[1]=0;f0=D0[L+'ToeBase']-D0[L+'Foot'];f0[1]=0;dn=np.array([X*.012,-1,0.]);kn=unit(Z+.55*unit(ft))
+    R[L+'UpLeg']=fr(a,kn)@fr(dn,Z).T;R[L+'Leg']=fr(c,kn)@fr(dn,Z).T;R[L+'Foot']=R[L+'ToeBase']=fr(ft,[0,1,0])@fr(f0,[0,1,0]).T;after(L+'Leg',L+'UpLeg');after(L+'Foot',L+'Leg');after(L+'ToeBase',L+'Foot')
+dy=J['LeftFoot'][1]-T['LeftFoot'][1]
+for n in list(T): T[n]=T[n]+[0,dy,0]
+par_name={names[c]:names[p] for c,p in par.items()}
+HELP={}      # the helpers sit where their joint sits, turned as it is
+for L in('Left','Right'):
+    for q,p in(('ArmUp','Arm'),('ForeArmLow','ForeArm'),('UpLegUp','UpLeg')):
+        n=L+q;HELP[n]=L+p;T[n]=T[L+p]+(R[L+p].T@(J[n]-J[L+p]));R[n]=R[L+p]
+        if q=='ForeArmLow':      # half way to how the hand is turned
+            d=unit(J[L+'Hand']-J[L+'ForeArm']);M=R[L+'Hand']@R[L+'ForeArm'].T;ax=np.array([M[2,1]-M[1,2],M[0,2]-M[2,0],M[1,0]-M[0,1]]);an=np.arctan2(ax@d/2,(np.trace(M)-1)/2);R[n]=PB.axis(d,np.degrees(an)/2)@R[L+p]
+        TR[n]=TR[L+p];names.append(n);JI[n]=len(names)-1;nodes.append({'name':'mixamorig:'+n});k=len(nodes)-1;pk=sk['joints'][JI[L+p]];nodes[pk].setdefault('children',[]).append(k);sk['joints'].append(k);nodeof[k]=JI[n];par[JI[n]]=JI[L+p]
+for i,n in enumerate(names):      # ends (top of the head, fingertips, eyes): where they were on their parent
+    if n not in T:
+        p=names[par[i]];o=D0[n]-D0[p];T[n]=T[p]+o;J[n]=J[p]+R[p]@o;R[n]=R[p]
+Bt=np.tile(np.eye(4),(len(names),1,1));Bj=Bt.copy()
+for i,n in enumerate(names): Bt[i,:3,:3]=TR[n];Bt[i,:3,3]=T[n];Bj[i,:3,:3]=R[n]@TR[n];Bj[i,:3,3]=J[n]
+arm=np.linalg.inv(BW[0])      # what the hips hang from, out of the donor
+p0=nodes[sk['joints'][0]];L0=np.eye(4);q=p0.get('rotation',[0,0,0,1]);x,y,z,w=q;L0[:3,:3]=np.array([[1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w)],[2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)],[2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)]])*np.array(p0.get('scale',[1,1,1]));L0[:3,3]=p0['translation'];Wp=BW[0]@np.linalg.inv(L0)
+for i,k in enumerate(sk['joints']):
+    M=np.linalg.inv(Bt[par[i]] if i in par else Wp)@Bt[i];nd=nodes[k];nd['translation']=M[:3,3].tolist()
+    if names[i] in HELP: nd['rotation']=[0,0,0,1]
+# ------------------------------------------------------------------ the pieces
+W=np.zeros((h.n,len(names)))
+for i,n in enumerate(b.names): W[:,JI[n]]=b.W[:,i]
+tri=lambda F:np.array([[f[0],f[k],f[k+1]] for f in F for k in range(1,len(f)-1)])
+def normals(p,F):
+    n=np.cross(p[F[:,1]]-p[F[:,0]],p[F[:,2]]-p[F[:,0]]);N=np.zeros_like(p)
+    for k in range(3): np.add.at(N,F[:,k],n)
+    return N/(np.linalg.norm(N,axis=1,keepdims=True)+1e-12)
+def lap(n,F):
+    I=F[:,[0,1,2,1,2,0]].T.ravel();K=F[:,[1,2,0,0,1,2]].T.ravel();A=coo_matrix((np.ones(len(I)),(I,K)),shape=(n,n)).tocsr();A.data[:]=1;return diags(1/np.maximum(np.asarray(A.sum(1)).ravel(),1))@A
+def rim(F): s={(a,b_) for t in F.tolist() for a,b_ in((t[0],t[1]),(t[1],t[2]),(t[2],t[0]))};return np.unique([e for e in s if (e[1],e[0]) not in s]) if len(F) else np.zeros(0,int)
+class M_:
+    def __init__(s,p,F,W,uv=None,N=None,id=False): s.p,s.F,s.W,s.uv,s.id=p,F,W,uv,id;s.N=normals(p,F) if N is None else N;s.hem=None
+parts={};Q=np.load(PARTS);bn=b.names
+def piece(*ns):
+    P=[];F=[];w=[];n=0
+    for k in ns: P.append(Q[k+'_P']*U);F.append(Q[k+'_F']+n);x=np.zeros((len(P[-1]),len(names)));x[:,[JI[q] for q in bn]]=Q[k+'_W'];w.append(x);n+=len(P[-1])
+    return M_(np.vstack(P),np.vstack(F),np.vstack(w))
+have=sorted({k[:-2] for k in Q.files});two=lambda n:[n+s for s in('Left','Right')] if n+'Left' in have else [n]
+for n in('shirt','pants','belt','sock','glove','helmet','padding','mask','strap','shoe','cuff','cap','visor','blade','sleeve','pad'):
+    if two(n)[0] in have:
+        m=parts[n]=piece(*two(n))
+        if n in('shirt','pants','sock','sleeve'):      # cloth has an inside: its open edges are turned in
+            e=rim(m.F);m.hem=m.p[e].copy();N=m.N[e];ix={v:len(m.p)+i for i,v in enumerate(e)};s={(a,c) for t in m.F.tolist() for a,c in((t[0],t[1]),(t[1],t[2]),(t[2],t[0]))};E=[x for x in s if (x[1],x[0]) not in s];m.p=np.vstack([m.p,m.p[e]-N*.006]);m.W=np.vstack([m.W,m.W[e]]);m.F=np.vstack([m.F,[t for a,c in E for t in([c,a,ix[a]],[c,ix[a],ix[c]])]]);m.N=normals(m.p,m.F)
+# skin that no eye can reach is left out: under cloth, more than 3 cm from its hem
+BT=tri(G['body']);BF=BT[:,:,0];NB=normals(pos,BF);cover=np.zeros(h.n,bool);bi=np.unique(BF)
+for n in('shirt','pants','sock','glove','shoe'):
+    if n not in parts: continue
+    m=parts[n];d,i=cKDTree(m.p).query(pos[bi]);inside=((m.p[i]-pos[bi])*m.N[i]).sum(1)>-.001;e=m.hem if m.hem is not None else m.p[rim(m.F)] if len(rim(m.F)) else None;far=cKDTree(e).query(pos[bi])[0]>.045 if e is not None and len(e) else np.ones(len(bi),bool);cover[bi[(d<.055)&inside&far]]=True
+UVT=VT[BT[:,:,1]];hu,hv=UVT[:,:,0],UVT[:,:,1];inh=((hu>.638)&(hv>.145)&(hv<.82)).all(1);inm=((hu>.757)&(hu<.925)&(hv<.137)).all(1);sR=((hu<.078)&(hv>.546)&(hv<.634)).all(1);sL=((hu>.085)&(hu<.152)&(hv>.546)&(hv<.634)).all(1);HEADF=inh|inm|sR|sL
+def cutout(sel,uv,hide): f=BT[sel&~hide[BF].all(1)];key,inv=np.unique(f.reshape(-1,2),axis=0,return_inverse=True);return M_(pos[key[:,0]],inv.reshape(-1,3),W[key[:,0]],uv[key[:,1]],NB[key[:,0]])
+HV=np.stack([(VT[:,0]*2048-1280)/768,((1-VT[:,1])*2048-320)/1536],1)
+for u0,v0,w_,h_,x_ in((.757,.011,.169,.127,2),(.011,.546,.068,.089,110),(.085,.546,.068,.089,170)):
+    m=(VT[:,0]>=u0-1e-6)&(VT[:,0]<=u0+w_)&(VT[:,1]>=v0)&(VT[:,1]<=v0+h_);HV[m]=np.stack([(x_+2+(VT[m,0]-u0)/w_*(96 if x_<9 else 50))/768,(1476+(1-(VT[m,1]-v0)/h_)*56)/1536],1)
+AR=HEADF&(W[BF][:,:,JI['Head']]+W[BF][:,:,JI['Neck']]<.01).all(2) if False else HEADF&(np.abs(pos[BF][:,:,0]).min(1)>.3);parts['skin']=cutout(~HEADF|AR,VT*[1,-1]+[0,1],cover);hd=cutout(HEADF,HV,np.zeros(h.n,bool));hd.F=hd.F[np.abs(hd.p[hd.F][:,:,0]).min(1)<=.3];hd.id=True;parts['head']=hd
+one=np.zeros(len(names));one[JI['Head']]=1;P=[];F=[];uv=[];n0=0;EC=[]
+for g in('helper-l-eye','helper-r-eye'):
+    ix=np.unique([i for f in G[g] for i,_ in f]);l={v:k for k,v in enumerate(ix)};q=pos[ix];c=(q.max(0)+q.min(0))/2;r=np.ptp(q[:,1])/2;EC.append(c);P.append(q);F.append(np.vectorize(l.get)(tri(G[g])[:,:,0])+n0);n0+=len(ix);uv.append((q-c)[:,:2]/r*.5+.5)
+P=np.vstack(P);parts['eye']=M_(P,np.vstack(F),np.tile(one,(len(P),1)),np.vstack(uv),id=True)
+D=os.path.join(ART,'players','_'+KIND);os.makedirs(D,exist_ok=True);np.savez(D+'/base.npz',base=pos,lo=0.,S=1.,a=np.zeros(3),o=np.zeros(3),M=np.eye(3));p,f,ot=AP.fitted(ART+'/system/eyelashes/eyelashes02/eyelashes02.mhclo',D);key,inv=np.unique(f.reshape(-1,2),axis=0,return_inverse=True);parts['lash']=M_(p[key[:,0]],inv.reshape(-1,3),np.tile(one,(len(key),1)),ot[key[:,1]]*[1,-1]+[0,1],id=True)
+f=np.vstack([np.c_[tri(G[g])[:,:,0],np.full(len(tri(G[g])),k)] for k,g in enumerate(('helper-upper-teeth','helper-lower-teeth','helper-tongue'))]);key,inv=np.unique(np.concatenate([f[:,[0,3]],f[:,[1,3]],f[:,[2,3]]]),axis=0,return_inverse=True);n=len(f);inv=inv.ravel();parts['teeth']=M_(pos[key[:,0]],np.stack([inv[:n],inv[n:2*n],inv[2*n:]],1),np.tile(one,(len(key),1)),np.stack([(key[:,1]+.5)/3,0*key[:,1]],1),id=True)
+# soft contact shading: how much open sky each point sees, from 96 directions, standing as he does in the sculpt
+def sky():
+    L=list(parts.values());Pn=np.vstack([m.p for m in L]);o=np.cumsum([0]+[len(m.p) for m in L]);Fn=np.vstack([m.F+o[i] for i,m in enumerate(L)]);Nn=np.vstack([m.N for m in L]);C=Pn[Fn];S_=np.vstack([C.mean(1),(C[:,0]+C[:,1])/2,(C[:,1]+C[:,2])/2,(C[:,2]+C[:,0])/2,Pn]);k=np.arange(96)+.5;ph=np.arccos(1-2*k/96);th=np.pi*(1+5**.5)*k;t=np.zeros(len(Pn));w=np.zeros(len(Pn));e=.007
+    for d in np.stack([np.cos(th)*np.sin(ph),np.cos(ph),np.sin(th)*np.sin(ph)],1):
+        a=unit(np.cross(d,[0,0,1.] if abs(d[2])<.9 else [1.,0,0]));c=np.cross(d,a);g=lambda q:(np.clip(np.floor((q@a+1.6)/e).astype(int),0,639),np.clip(np.floor((q@c+2.3)/e).astype(int),0,639));Zb=np.full((640,640),-9.);np.maximum.at(Zb,g(S_),S_@d);s=Nn@d;m=s>.05;q=Pn[m]+Nn[m]*.004;t[m]+=s[m]*(Zb[g(q)]<q@d+.009);w[m]+=s[m]
+    A=np.clip(t/np.maximum(w,1e-6),0,1)
+    for i,m in enumerate(L):
+        a=A[o[i]:o[i+1]];l=lap(len(a),m.F)
+        for _ in range(2): a=.5*a+.5*(l@a)
+        m.ao=a
+sky()
+# ------------------------------------------------------------------ write it
+nb=bytearray();ac=[];bv=[]
+def put(a,ct,ty,mm=False,norm=False,tgt=None):
+    a=np.ascontiguousarray(a);nb.extend(b'\0'*((-len(nb))%4));bv.append({'buffer':0,'byteOffset':len(nb),'byteLength':a.nbytes,**({'target':tgt} if tgt else {})});nb.extend(a.tobytes());d={'bufferView':len(bv)-1,'componentType':ct,'count':len(a),'type':ty}
+    if mm: d['min']=np.atleast_1d(a.min(0)).tolist();d['max']=np.atleast_1d(a.max(0)).tolist()
+    if norm: d['normalized']=True
+    ac.append(d);return len(ac)-1
+# each joint's part of him is laid on the pattern's: turned as the pattern is, and as long; the head goes by its eyes, which are the same points
+def donor(name):
+    m=next(m for m in js['meshes'] if m['name']==name)['primitives'][0]['attributes'];t=acc(m['TEXCOORD_1']);return acc(m['POSITION']).astype(float)[np.argsort(np.round(t[:,0]*256)+256*np.round(t[:,1]*256))]
+e0=np.vstack([donor('eye'),donor('teeth')]);e1=np.vstack([parts['eye'].p,parts['teeth'].p]);c0,c1=e0.mean(0),e1.mean(0);HS=((e0-c0)*(e1-c1)).sum()/((e0-c0)**2).sum();HD=c1-HS*c0;print('  head: scale %.4f, eyes and teeth within %.2f mm'%(HS,1e3*np.abs(e1-HS*e0-HD).max()))
+KID={'Hips':'Spine','Spine':'Spine1','Spine1':'Spine2','Spine2':'Neck','Neck':'Head'}
+for L in('Left','Right'): KID.update({L+'Shoulder':L+'Arm',L+'Arm':L+'ForeArm',L+'ForeArm':L+'Hand',L+'UpLeg':L+'Leg',L+'Leg':L+'Foot'})
+Rm=[];Tm=[]
+for n in names:
+    q=HELP.get(n,n)
+    if q=='Head' or (q in par_name and par_name[q]=='Head'): A=np.eye(3)/HS;Rm.append(A);Tm.append(-HD/HS);continue
+    if q in('Hips','Spine','Spine1','Spine2','LeftShoulder','RightShoulder'):
+        h0,s0,h1,s1=D0['LeftUpLeg'],D0['LeftArm'],J['LeftUpLeg'],J['LeftArm'];k=(s0[1]-h0[1])/(s1[1]-h1[1]);A=np.diag([1.,k,1.]);A[2,1]=((s0[2]-s1[2])-(h0[2]-h1[2]))/(s1[1]-h1[1]);Rm.append(A);Tm.append(np.array([0,h0[1]-k*h1[1],h0[2]-h1[2]-A[2,1]*h1[1]]));continue
+    A=R[q].T
+    if q in KID:
+        a=D0[KID[q]]-D0[q];s=np.linalg.norm(a)/np.linalg.norm(J[KID[q]]-J[q]);d=unit(a);A=(np.eye(3)+(s-1)*np.outer(d,d))@A
+    Rm.append(A);Tm.append(D0[q]-A@J[q])
+Rm=np.array(Rm);Tm=np.array(Tm);meshes=[];mats=[]
+for nm,m in parts.items():
+    w=m.W.copy();w[w<.01]=0;top=np.argsort(-w,1,kind='stable')[:,:4];tw=np.take_along_axis(w,top,1);tw/=np.maximum(tw.sum(1,keepdims=True),1e-9);t8=np.floor(tw*255).astype(int);t8[:,0]+=255-t8.sum(1);top[t8==0]=0;rest=np.einsum('vb,bjk,vk->vj',m.W,Rm,m.p)+m.W@Tm
+    c=np.full((len(m.p),4),255,'u1');c[:,0]=np.clip(m.ao,0,1)*255
+    if m.hem is not None: c[:,1]=np.clip(cKDTree(m.hem).query(m.p)[0]/.06,0,1)*255
+    at={'POSITION':put(m.p.astype('f4'),5126,'VEC3',True,tgt=34962),'NORMAL':put(m.N.astype('f4'),5126,'VEC3',tgt=34962),'JOINTS_0':put(top.astype('u1'),5121,'VEC4',tgt=34962),'WEIGHTS_0':put(t8.astype('u1'),5121,'VEC4',norm=True,tgt=34962),'COLOR_0':put(c,5121,'VEC4',norm=True,tgt=34962),'_REST':put(rest.astype('f4'),5126,'VEC3',tgt=34962)}
+    if m.uv is not None: at['TEXCOORD_0']=put(m.uv.astype('f4'),5126,'VEC2',tgt=34962)
+    if m.id: at['TEXCOORD_1']=put(np.stack([np.arange(len(m.p))%256,np.arange(len(m.p))//256],1).astype('f4')/256,5126,'VEC2',tgt=34962)
+    meshes.append({'name':nm,'primitives':[{'attributes':at,'indices':put(m.F.astype('u4').ravel(),5125,'SCALAR',tgt=34963),'material':len(mats)}]});mats.append({'name':nm,'pbrMetallicRoughness':{'roughnessFactor':.8,'metallicFactor':0}});print(f'  {nm}: {len(m.p)} points, {len(m.F)} triangles')
+old=[i for i,n in enumerate(nodes) if 'mesh' in n];pa=next(i for i,n in enumerate(nodes) if old[0] in n.get('children',[]))
+for i in old: nodes[i].pop('mesh');nodes[i].pop('skin',None);nodes[pa]['children'].remove(i)
+for k,m in enumerate(meshes): nodes.append({'name':m['name'],'mesh':k,'skin':0});nodes[pa]['children'].append(len(nodes)-1)
+sk['inverseBindMatrices']=put(np.array([np.linalg.inv(m).T.ravel() for m in Bj]).astype('f4'),5126,'MAT4');leg=T['LeftUpLeg'][1]/D0['LeftUpLeg'][1];an=[]
+for a in js['animations']:
+    ch=[];sm=[]
+    for c in a['channels']:
+        k=c['target'];nm=nodes[k['node']]['name'].split(':')[-1];s=a['samplers'][c['sampler']]
+        if k['path']=='rotation' or (k['path']=='translation' and nm=='Hips'):
+            o=acc(s['output']).astype(float)
+            if k['path']=='translation':      # his hips ride as high as his own legs hold them
+                x=np.c_[o,np.ones(len(o))]@Wp.T;x[:,:3]=(x[:,:3]-[0,0,0])*leg;x[:,1]+=T['Hips'][1]-D0['Hips'][1]*leg;o=(x@np.linalg.inv(Wp).T)[:,:3]
+            sm.append({'input':put(acc(s['input']).ravel().astype('f4'),5126,'SCALAR',True),'output':put(o.astype('f4'),5126,'VEC4' if k['path']=='rotation' else 'VEC3'),'interpolation':'LINEAR'});ch.append({'sampler':len(sm)-1,'target':dict(k)})
+    an.append({'name':a['name'],'channels':ch,'samplers':sm})
+nodes[js['scenes'][0]['nodes'][0]]['extras']={'player':1,'hair':[round(float(x),5) for x in(HS,*HD)],'high':round(float(H),4),'leg':round(float(leg),4),'ankle':round(float(J['LeftFoot'][1]-min(0,parts['shoe'].p[:,1].min() if 'shoe' in parts else 0)),4),'head':[round(float(x),4) for x in J['Head']],'eyes':[round(float(x),4) for x in(EC[0]+EC[1])/2]}
+O={'asset':{'version':'2.0','generator':'BFS player builder. Body: MakeHuman, CC0 1.0'},'scene':0,'scenes':js['scenes'],'nodes':nodes,'meshes':meshes,'materials':mats,'skins':[sk],'animations':an,'accessors':ac,'bufferViews':bv,'buffers':[{'byteLength':len(nb)}]}
+nb.extend(b'\0'*((-len(nb))%4));O['buffers'][0]['byteLength']=len(nb);s=json.dumps(O,separators=(',',':')).encode();s+=b' '*((-len(s))%4)
+open(OUT,'wb').write(struct.pack('<III',0x46546C67,2,28+len(s)+len(nb))+struct.pack('<I4s',len(s),b'JSON')+s+struct.pack('<I4s',len(nb),b'BIN\0')+bytes(nb));print(KIND,'legs',round(leg,3),'of the donor;',len(names),'joints; bytes',28+len(s)+len(nb))
