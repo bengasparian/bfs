@@ -507,7 +507,10 @@ export async function athlete(kit={}){
    if(F.on){F.e.subVectors(F.p,_w);F.e.y=0;const l=F.e.length();if(l>(run?.24:.13)*K){if(run&&!(ath.mv&&!ath.mv.loop&&ath.mv.root===0)||l>.4)F.on=false;/* (a move played on the spot while he is pushed across: he steps, he does not skate) */else if(o_.st<0){F.st=0;F.on=false}else if(l>.22*K)F.p.lerp(_w,.2)}}
    if(!F.on&&F.st<0)F.e.multiplyScalar(Math.exp(-dt*16));
    F.d=(F.d||0)+(dn-(F.d||0))*(1-Math.exp(-dt*(c?45:22)));up+=F.d;F.y=y+F.d;F.c=c;F.up=up;if(F.e.lengthSq()>2e-5||Math.abs(up)>.002)need=true}
-  if(!need)return;obj.updateMatrixWorld(true);readNow(ath);_fw.set(0,.05,1).applyQuaternion(_ow);for(const s of ['Left','Right']){const F=FT[s];if(F.e.lengthSq()<=2e-5&&Math.abs(F.up)<=.002)continue;const B=bones[s+'Foot'];B.getWorldQuaternion(_m3);_to.setFromMatrixPosition(B.matrixWorld).add(F.e);_to.y+=F.up;legTo(ath,s,_to,_fw);B.parent.getWorldQuaternion(_q2);B.quaternion.copy(_q2.invert().multiply(_m3));B.updateMatrixWorld(true)}};
+  if(!need)return;obj.updateMatrixWorld(true);const J=readNow(ath).p;for(const s of ['Left','Right']){const F=FT[s];if(F.e.lengthSq()<=2e-5&&Math.abs(F.up)<=.002)continue;const B=bones[s+'Foot'];B.getWorldQuaternion(_m3);_to.setFromMatrixPosition(B.matrixWorld).add(F.e);_to.y+=F.up;
+    // the knee goes on bending the way it already bends (his hips may be turned well away from the way he stands); a straight leg bends over its own toes
+    {const A=J[s+'UpLeg'],E=J[s+'Leg'],W=J[s+'Foot'],T=J[s+'ToeBase'];_v1.subVectors(W,A).normalize();_fw.subVectors(E,A);_fw.addScaledVector(_v1,-_fw.dot(_v1));const b=Math.min(1,_fw.length()/.03);if(b>1e-3)_fw.normalize().multiplyScalar(b);_v2.subVectors(T,W);_v2.y=0;if(_v2.lengthSq()>1e-6)_fw.addScaledVector(_v2.normalize(),1.001-b)}
+    legTo(ath,s,_to,_fw);B.parent.getWorldQuaternion(_q2);B.quaternion.copy(_q2.invert().multiply(_m3));B.updateMatrixWorld(true)}};
  ath.sole=w=>{let y=9;obj.updateMatrixWorld(true);for(const s of ['Left','Right']){const F=bones[s+'Foot'];F.getWorldQuaternion(_pq);F.getWorldPosition(_v2);for(const o of SOLE){_v1.set(...o).applyQuaternion(_m2.copy(T0[s+'Foot']).invert()).applyQuaternion(_pq).add(_v2);y=Math.min(y,w?_v1.y:obj.worldToLocal(_v1).y)}}return y-ath.lift};
  if(kit.tall)obj.scale.setScalar(kit.tall);
  if(kit.gear)kit.gear.forEach(x=>wear(ath,x));

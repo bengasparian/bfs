@@ -284,4 +284,4 @@ export function bot(P,mem,dt,o={}){const inp={x:0,y:0},q=P.QB,rt=o.react??.3;if(
   inp.sprint=n>4.5;{const cr=o.care??1;inp.cover=two>1&&cr>.5||!!P.wrap&&P.wrap.t>.34-.24*cr}if(!inp.cover&&n<1.6&&P.jcd<=0&&(!o.rnd||o.rnd()<.03)){inp.juke=true;inp.mv=fr&&kg(c)>kg(fr)*1.02&&fr.pos!=='LB'?'truck':(P.jn=(P.jn||0)+1)%4===3?'spin':'juke';if(inp.mv==='truck'){inp.x*=.3;inp.y=1}}}
  return inp}
 // their offence against your defence, by level: your men are quicker to the ball at the low levels, and their quarterback sees it later
-export const foe=D=>({D:lerp(1,.55,Math.min(1.1,D)),react:lerp(.56,.42,Math.min(1,D)),noise:lerp(1.15,.8,Math.min(1,D))});
+export const foe=D=>({D:lerp(1,.55,Math.min(1.1,D)),react:lerp(.62,.40,Math.min(1,D)),noise:lerp(1.35,.72,Math.min(1,D))});

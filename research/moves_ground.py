@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 HERE=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','assets3d');FILES=['moves','moves_baseball','moves_basketball','moves_football','moves_soccer']
 SKIP={'divef','leap','fallb','upf','upb','roll'};FLAT={'hurdle'};CHECK='--check' in sys.argv
 JS='''async files=>{while(!window.A||A.length<1)await new Promise(r=>setTimeout(r,100));S.onFrame=()=>{};const p=A[0],out={};p.obj.position.set(0,0,0);p.obj.rotation.set(0,0,0);p.look=null;p.lean=()=>{};
- for(const f of files){const j=await fetch('/assets3d/'+f+'.json',{cache:'no-store'}).then(r=>r.json());for(const n in j.moves){const m=j.moves[n],L=[];for(let i=0;i<m.n;i++){p.mv=null;p._from=null;p.pose={};p.move(n,{at:(i-m.key)/m.fps,rate:0,hold:true,cut:true});for(let k=0;k<3;k++)p.update(.08);L.push(p.sole())}out[f+'/'+n]=L}}return out}'''
+ for(const f of files){const j=await fetch('/assets3d/'+f+'.json',{cache:'no-store'}).then(r=>r.json());for(const n in j.moves){const m=j.moves[n],L=[];for(let i=0;i<m.n;i++){p.mv=null;p._from=null;p.pose={};for(const s in p.feet){p.feet[s].on=false;p.feet[s].st=-1;p.feet[s].e.set(0,0,0)}/* (each frame by itself: no foothold kept from another one) */p.move(n,{at:(i-m.key)/m.fps,rate:0,hold:true,cut:true});for(let k=0;k<3;k++)p.update(.08);L.push(p.sole())}out[f+'/'+n]=L}}return out}'''
 def off(c,fps,loop,flat):
     n=len(c);c=np.maximum(c,0)
     if flat: return np.full(n,c.min())
