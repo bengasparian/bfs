@@ -17,8 +17,8 @@ const basis=(q,dir,pole)=>{const y=a_.copy(dir).normalize(),z=b_.copy(pole).addS
 const now=ath=>{ath.obj.updateMatrixWorld(true);return PT.map(n=>V().setFromMatrixPosition(ath.bones[n].matrixWorld))};
 // keep a note of where his joints were a frame ago, so that a fall starts with the speed every limb already has
 export function remember(ath,dt){const a=ath._is,b=ath._wasP||PT.map(()=>V());PT.forEach((n,i)=>b[i].setFromMatrixPosition(ath.bones[n].matrixWorld));ath._was=a?{p:a,dt}:null;ath._wasP=a||null;ath._is=b}
-export function ragdoll(ath,{vel=null,mass=90,spin=0,brace=1,mu=.8,floor=0,tone=1,tuck=null,pitch=null}={}){
- const p=now(ath),N=p.length,k=mass/99.9,R={ath,p,o:p.map(v=>v.clone()),w:MASS.map(m=>1/(m*k)),v:p.map(()=>V()),t:0,mu,floor,tone,brace,grips:[],mass,hits:[],still:0};
+export function ragdoll(ath,{vel=null,mass=90,spin=0,brace=1,mu=.8,floor=0,tone=1,tuck=null,pitch=null,buckle=0,wall=0}={}){
+ const p=now(ath),N=p.length,k=mass/99.9,R={ath,p,o:p.map(v=>v.clone()),w:MASS.map(m=>1/(m*k)),v:p.map(()=>V()),t:0,mu,floor,tone,brace,grips:[],mass,hits:[],still:0,buckle,wall};
  const w=ath._was,ok=w&&w.dt>0&&w.p[0].distanceTo(p[0])<.6&&w.p[0].distanceToSquared(p[0])>0,mv=V();if(ok){const h=V().addVectors(p[0],p[1]).sub(w.p[0]).sub(w.p[1]).multiplyScalar(.5/w.dt);p.forEach((x,i)=>{R.v[i].subVectors(x,w.p[i]).divideScalar(w.dt).sub(h).clampLength(0,7)});mv.copy(h).clampLength(0,10)}
  if(vel)mv.copy(vel);for(const v of R.v)v.add(mv);
  // pitch: a turn over his own centre, the way he is driving (his chest gains that much for every metre it is above his hips)
@@ -48,6 +48,8 @@ const toward=(R,i,x,k)=>{R.p[i].lerp(x,k)};
 // where the arms and legs want to go: in front of the chest to catch himself, knees a little bent
 const BR={7:[.27,-.10,.20],8:[-.27,-.10,.20],9:[.20,.10,.42],10:[-.20,.10,.42]},BK={7:[.34,-.16,-.10],8:[-.34,-.16,-.10],9:[.44,-.34,.06],10:[-.44,-.34,.06]};
 const LF={11:[.11,-.42,.05],12:[-.11,-.42,.02],13:[.15,-.84,.02],14:[-.13,-.83,-.03]};
+// legs that give way under him: the knees go forward, the seat goes down between the heels
+const GO={11:[.14,-.26,.33],12:[-.14,-.26,.30],13:[.14,-.52,-.02],14:[-.14,-.52,-.06]};
 const LG={11:[.12,-.36,.22],12:[-.12,-.38,.12],13:[.14,-.74,.02],14:[-.14,-.76,-.10]};
 /* grip: a hand holds on to somebody. R.grips.push({i: 9 or 10 (left, right hand), to: his ragdoll, at: which point of his, len, until}) */
 export function step(rags,dt,others=[]){if(!rags.length)return;const n=Math.max(1,Math.ceil(dt/.0084)),h=dt/n;if(rags[0]._n!==rags.length)rags[0]._E=null;
@@ -72,7 +74,7 @@ function law(rags,h){let C=0,K=0,U=0;for(const R of rags){let m=0;cv.set(0,0,0);
 function muscles(R,h){const p=R.p,t=R.t;frames(R);const back=F_.cz.y>.15,X=V().subVectors(p[5],p[6]).normalize();const k0=R.tone*(t<.12?.02:t<.9?.05:.018*Math.max(0,1-(t-.9)/.9))*h*120;const tot=V(),put=(m,c,up,z,k)=>{for(const i in m){if(R.grips.some(g=>!g.off&&t<g.until&&(g.i==i||g.i-2==i)))continue;if(R.keep&&R.keep.includes(+i))continue;const o=m[i];d_.copy(c).addScaledVector(X,o[0]*R.size).addScaledVector(up,o[1]*R.size).addScaledVector(z,o[2]*R.size).sub(p[i]).multiplyScalar(k);p[i].add(d_);tot.addScaledVector(d_,-1/R.w[i])}};
  const Y=V().copy(F_.c),Zc=V().copy(F_.cz),Yp=V().copy(F_.p),Zp=V().copy(F_.pz);put(back?BK:BR,V().lerpVectors(p[2],p[3],.6),Y,Zc,k0*R.brace);
  // once his head or his chest is on the ground nothing holds his hips up: he straightens out and lies down, wherever his weight was going
- const dn=R.on0&&(R.on0[2]||R.on0[3]||R.on0[4]||R.on0[5]||R.on0[6]),hy=(p[0].y+p[1].y)/2-R.floor,flat=dn&&t>.25;put(flat?LF:LG,V().addVectors(p[0],p[1]).multiplyScalar(.5),Yp,Zp,flat?Math.max(k0,R.tone*.03*h*120*(t<1.8?1:0))*.45:k0*.55);
+ const dn=R.on0&&(R.on0[2]||R.on0[3]||R.on0[4]||R.on0[5]||R.on0[6]),hy=(p[0].y+p[1].y)/2-R.floor,flat=dn&&t>.25;const go=!flat&&t<R.buckle;put(flat?LF:go?GO:LG,V().addVectors(p[0],p[1]).multiplyScalar(.5),Yp,Zp,flat?Math.max(k0,R.tone*.03*h*120*(t<1.8?1:0))*.45:go?h*120*.075:k0*.55);
  if(flat&&hy>.26*R.size&&t<2.6){d_.addVectors(p[0],p[1]).multiplyScalar(.5).sub(p[2]);d_.y=0;if(d_.lengthSq()<.0025)d_.set(R.cv?R.cv.x:0,0,R.cv?R.cv.z:0);if(d_.lengthSq()<1e-5)d_.copy(X).setY(0);d_.normalize().multiplyScalar(h*1.4*Math.min(1,(hy-.2)*3));d_.y=-h*.8;for(const i of [0,1])p[i].add(d_);d_.multiplyScalar(.6);for(const i of [11,12])p[i].add(d_)}
  // what the arms gain the trunk gives back (nobody pulls himself off the ground), and the chin stays tucked
  let m=0;for(const i of [0,1,2,3,5,6])m+=1/R.w[i];tot.divideScalar(m);if(t>.12&&tot.y>0)tot.y=0;/* (and his legs do not stand him up again on the way down) */for(const i of [0,1,2,3,5,6])p[i].add(tot);
@@ -91,7 +93,10 @@ function joints(R){const p=R.p;for(const [i,j,l] of R.tuck)push(R,i,j,l,.5);RIGI
   b_.addVectors(p[h],p[a]).multiplyScalar(.5);const f=d_.subVectors(p[k],b_).dot(z),shin=c_.subVectors(p[a],p[k]).dot(z);if(f<0&&shin>0)give(R,k,a,z,Math.min(.05,-f)*.7)}
  for(const [i,j,d] of [[11,12,.165],[13,14,.13],[9,2,.17],[10,2,.17],[11,2,.26],[12,2,.26],[7,8,.24]]){if(p[i].distanceTo(p[j])<d*R.size)push(R,i,j,d*R.size,.5)}
  for(const [t,k,q] of [[15,11,18],[16,12,19]]){const a=t===15?13:14,s=p[a].distanceTo(p[k]),f=R.L[q],lo=Math.sqrt(s*s+f*f*.55),hi=Math.sqrt(s*s+f*f)+f*.75,l=p[t].distanceTo(p[k]);if(l<lo)push(R,t,k,lo,.5);else if(l>hi)push(R,t,k,hi,.5)}}
-function ground(R){const p=R.p,o=R.o;for(let i=0;i<p.length;i++){const r=(i===4&&R.ath.body?R.ath.body.hd:RAD[i])*R.size,g=R.floor+r-p[i].y;if(g>-.004)R.on[i]=1;if(g>0){p[i].y+=g;if(i<7&&g>.004&&R.v[i].y<-1.2)R.hits.push([i,-R.v[i].y]);const x=p[i].x-o[i].x,z=p[i].z-o[i].z,l=Math.hypot(x,z);if(l>1e-7){const f=Math.min(1,R.mu*g/l*1.4);p[i].x-=x*f;p[i].z-=z*f}}}}
+function ground(R){const p=R.p,o=R.o;
+ // the ropes and the padded corners of a ring: he slides down the inside of them
+ if(R.wall)for(let i=0;i<p.length;i++){const W=R.wall-RAD[i]*R.size,x=p[i];x.x=clamp(x.x,-W,W);x.z=clamp(x.z,-W,W);const c=Math.abs(x.x)+Math.abs(x.z)-(2*W-.34);if(c>0){x.x-=Math.sign(x.x)*c/2;x.z-=Math.sign(x.z)*c/2}}
+ for(let i=0;i<p.length;i++){const r=(i===4&&R.ath.body?R.ath.body.hd:RAD[i])*R.size,g=R.floor+r-p[i].y;if(g>-.004)R.on[i]=1;if(g>0){p[i].y+=g;if(i<7&&g>.004&&R.v[i].y<-1.2)R.hits.push([i,-R.v[i].y]);const x=p[i].x-o[i].x,z=p[i].z-o[i].z,l=Math.hypot(x,z);if(l>1e-7){const f=Math.min(1,R.mu*g/l*1.4);p[i].x-=x*f;p[i].z-=z*f}}}}
 // two falling men: every part of the one against every part of the other
 function bump(A,B){if(A.p[2].distanceToSquared(B.p[2])>5)return;for(const [a,b,ra] of PARTS)for(const [c,d,rb] of PARTS){const m=(ra+(a===4?.03:0))*A.size+(rb+(c===4?.03:0))*B.size,l=a===b||c===d?point(A.p[a],A.p[b],B.p[c],B.p[d]):nearest2(A.p[a],A.p[b],B.p[c],B.p[d]);if(l>=m||l<1e-5)continue;
   d_.subVectors(n1,n2).divideScalar(l);const ta=share(A.p[a],A.p[b],n1),tb=share(B.p[c],B.p[d],n2),wa=A.w[a]*(1-ta)**2+(a===b?0:A.w[b]*ta*ta),wb=B.w[c]*(1-tb)**2+(c===d?0:B.w[d]*tb*tb),k=(m-l)*.6/(wa+wb);

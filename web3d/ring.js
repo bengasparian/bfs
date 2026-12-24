@@ -109,13 +109,13 @@ export function brain(G,f,D,S,dt){const o=G.F[1-f.i],r=G.rnd,B=f.br||(f.br={plan
  if(!B.plan){B.wait-=dt*(o.dz>1||o.stun>0?2.6:1)*(o.down>0?0:1);if(B.wait<=0&&!bad&&d<1.55){const hi=o.blk>.5||o.want,W=COMBO.map(c=>{let w=c.length===1?1.3:c.length===2?1.1:lp(.4,1.2,L);const n0=PUNCH[c[0]];if(c[0]==='jab')w*=S.jab*(d>.95?1.5:.7);else w*=S.pow*(d<1.0?1.3:.5);if(c.some(k=>PUNCH[k].bd))w*=S.bd*(hi?lp(1,2.4,L):1);if(hi&&c[0]==='upper')w*=lp(1,2,L);if(c.length>f.sta*5)w*=.2;return w});let x=r()*W.reduce((p,q)=>p+q,0),k=0;while((x-=W[k])>0&&k<W.length-1)k++;B.plan=COMBO[k];B.i=0;B.tm=1.1}
    else if(B.wait<=0&&bad)B.wait=.5}
  else{B.tm-=dt;const k=B.plan[B.i],p=PUNCH[k];if(B.tm<=0||f.stun>.15){B.plan=null;B.wait=lp(.5,.15,L)}
-  else if(!f.act&&!f.slip&&d<p.r1+(r()<.02?.05:-.02)&&d>p.r0-.14){if(throwIt(G,f,k,{beat:B.i>0&&r()<.15+L*.6,hold:!G.net&&PUNCH[k].m>2&&B.i===B.plan.length-1&&r()<L*(o.blk>.5||o.stun>0?.45:.12)&&(f.hold=.10+r()*.18)>0})){B.i++;B.tm=.8;if(B.i>=B.plan.length){B.plan=null;B.wait=lp(1.45,.30,L)*(.6+r()*.9)/S.pace*(1.5-.5*f.sta)}}}}
+  else if(!f.act&&!f.slip&&d<p.r1+(r()<.02?.05:-.02)&&d>p.r0-.14){if(!(o.act&&!o.act.fe&&o.act.k===k&&o.act.t<.17)/* (two men do not throw the same punch in the same instant) */&&throwIt(G,f,k,{beat:B.i>0&&r()<.15+L*.6,hold:!G.net&&PUNCH[k].m>2&&B.i===B.plan.length-1&&r()<L*(o.blk>.5||o.stun>0?.45:.12)&&(f.hold=.10+r()*.18)>0})){B.i++;B.tm=.8;if(B.i>=B.plan.length){B.plan=null;B.wait=lp(1.45,.30,L)*(.6+r()*.9)/S.pace*(1.5-.5*f.sta)}}}}
  if(!B.plan&&!f.act&&!(B.gd>0)&&d<1.25&&(bad||r()<dt*lp(1.6,7,L)*S.gd)){guard(f,true);B.gd=.35+r()*.6}
  const m=H(ax,az);return m>1?{x:ax/m,z:az/m}:{x:ax,z:az}}
 // ---------------------------------------------------------------- one step. inp: your stick in the ring's own directions {x,z}; null: the computer drives you too
 export function step(G,dt,inp){G.t+=dt;
  if(G.phase==='intro'||G.phase==='rest'){G.wait-=dt;if(G.phase==='rest')for(const f of G.F)if(!G.net||!f.i){f.sta=Math.min(f.max,f.sta+dt*.20*f.rec);f.head=Math.min(1,f.head+dt*.018*f.rec);f.body=Math.min(1,f.body+dt*.010)}for(const f of G.F)neck(f,dt);if(G.wait<=0&&!G.hold){G.phase='fight';G.clock=G.len;G.ev.push(['bell',G.rn])}return}
- if(G.phase==='over'){for(const f of G.F)neck(f,dt);return}
+ if(G.phase==='over'){for(const f of G.F)neck(f,dt);const f=G.F.find(q=>q.down>0),o=f&&G.F[1-f.i];if(o&&!(o.down>0)&&!(G.net&&o.i)){const x=Math.sign(o.x-f.x||1)*2.1-o.x,z=Math.sign(o.z-f.z||1)*2.1-o.z,l=H(x,z);move(G,o,l>.15?x/l:0,l>.15?z/l:0,dt)}return}
  if(G.phase==='count'){if(G.count===0)G.cs=0;G.count+=dt;const f=G.F.find(q=>q.down>0);const o=f&&G.F[1-f.i];for(const q of G.F)neck(q,dt);if(!f){G.phase='fight';return}
   if(o){const cx=Math.sign(o.x-f.x||1)*2.1,cz=Math.sign(o.z-f.z||1)*2.1,x=cx-o.x,z=cz-o.z,l=H(x,z);o.act=o.slip=o.q=null;o.blk*=.9;move(G,o,l>.15?x/l:0,l>.15?z/l:0,dt)}
   f.vx*=.9;f.vz*=.9;const s=Math.floor(G.count);if(s!==G.cs){G.cs=s;G.ev.push(['count',s]);if(!G.net||!f.i){if(f.i||inp===null){const at=2.6+f.kd*1.5+(1-f.head)*5.2-(f.i?G.D*1.6:1)-(1.3*(f.chin-1));if(s>=at&&s<10)stand(G,f)}}}
