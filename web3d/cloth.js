@@ -208,6 +208,9 @@ float s1=abs(q.y+.012+.010*sin(ax*40.)),sm=(1.-smoothstep(.0007,.0024,s1))*step(
 float cr=abs(fract(ax*30.+n*1.6+q.z*6.)-.5);hgt-=(1.-smoothstep(.02,.34,cr))*.0013*smoothstep(.010,.035,-q.y);float sc=smoothstep(.58,.80,fbm(B*vec3(28.,70.,28.)+9.))*uWear;col=mix(col,col*.55+.10,sc*.5);rgh=mix(rgh,.72,sc*.7);col*=.86+.28*n;`,u,{pars:'uniform float uWear;'})}
 export function cuffMat(a,b){return hook(new THREE.MeshStandardMaterial({color:a,roughness:.62}),'bfs-cuff',`
 float n=vn(B*150.);hgt=(n-.5)*.0004;float t=band(ax,.640,.668);col=mix(col,uB,t);hgt+=t*.0008+.0004*sin(atan(B.y-1.437,B.z+.022)*46.)*(1.-t);col*=.92+.12*n;`,{uB:{value:C(b)}},{pars:'uniform vec3 uB;'})}
+// a skate: a black holder on the sole, open between its two posts, and the bright steel runner under it
+export const skateMat=()=>hook(new THREE.MeshStandardMaterial({color:'#15171b',roughness:.45}),'bfs-skate',`
+float st=1.-smoothstep(-.036,-.033,B.y);vec2 w=vec2((B.z-.085)/.060,(B.y+.021)/.0085);if(dot(w,w)<1.)discard;col=mix(col,vec3(.62,.66,.71),st);rgh=mix(rgh,.22,st);`,{});
 export const steelMat=c=>hook(new THREE.MeshStandardMaterial({color:c||'#d7dbe0',roughness:.25,metalness:.9}),'bfs-steel','',{});
 export const plainMat=(c,r=.6)=>hook(new THREE.MeshStandardMaterial({color:c,roughness:r}),'bfs-plain','',{});
 export const visorMat=()=>new THREE.MeshPhysicalMaterial({color:'#dfeaf2',roughness:.04,metalness:0,transparent:true,opacity:.11,clearcoat:1,side:THREE.DoubleSide,depthWrite:false});

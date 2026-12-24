@@ -28,7 +28,6 @@ function ground(){return canvasTex(2048,2048,(c,w,h)=>{const s=w/170,X=m=>(m+85)
  c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=s*.1;c.beginPath();c.moveTo(X(0),Z(0));c.lineTo(X(-105),Z(-105));c.moveTo(X(0),Z(0));c.lineTo(X(105),Z(-105));c.stroke();
  c.strokeRect(X(-1.52),Z(-.9),1.22*s,1.83*s);c.strokeRect(X(.3),Z(-.9),1.22*s,1.83*s);
  c.fillStyle='#f8fafc';c.beginPath();c.moveTo(X(-.216),Z(-.216));c.lineTo(X(.216),Z(-.216));c.lineTo(X(.216),Z(0));c.lineTo(X(0),Z(.216));c.lineTo(X(-.216),Z(0));c.fill();
- for(const [x,z] of [[19.4,-19.4],[0,-38.8],[-19.4,-19.4]])c.fillRect(X(x)-.19*s,Z(z)-.19*s,.38*s,.38*s);
  c.fillStyle='#f1f5f9';c.fillRect(X(-.3),Z(MOUND)-.05*s,.6*s,.15*s)},{})}
 export function park(S,o={}){const {scene}=S;
  const H=o.hour||{k:'night'};sky(scene,H);
@@ -39,6 +38,8 @@ export function park(S,o={}){const {scene}=S;
  {const n=22,q=48,P=[],I=[];for(let i=0;i<=n;i++)for(let j=0;j<q;j++){const r=MR*i/n,a=j/q*Math.PI*2,x=Math.sin(a)*r,z=MOUND+MC+Math.cos(a)*r;P.push(x,moundH(x,z)+(i===n?-.01:.004),z);if(i<n){const k=i*q+j,l=i*q+(j+1)%q;I.push(k,k+q,l,l,k+q,l+q)}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();const mound=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:'#8d5f3c',roughness:1}));mound.receiveShadow=true;scene.add(mound);
   const rub=new THREE.Mesh(new THREE.BoxGeometry(.61,.03,.152),new THREE.MeshStandardMaterial({color:'#eef1f4',roughness:.6}));rub.position.set(0,.249,MOUND-.076);rub.receiveShadow=true;scene.add(rub)}
+ // the bags: 18 inches square, square with the base lines, first and third inside them
+ {const s=.457,r=.02,sh=new THREE.Shape(),q=s/2-r;sh.moveTo(-q,-q);sh.lineTo(q,-q);sh.lineTo(q,q);sh.lineTo(-q,q);sh.closePath();const g=new THREE.ExtrudeGeometry(sh,{depth:.045,bevelEnabled:true,bevelThickness:.02,bevelSize:r,bevelSegments:4});g.rotateX(-Math.PI/2);const m=new THREE.MeshStandardMaterial({color:'#eceff2',roughness:.62});const o=s*Math.SQRT1_2;for(const [x,z] of [[19.4,-19.4],[0,-38.8],[-19.4,-19.4]]){const b=new THREE.Mesh(g,m);b.position.set(x-Math.sign(x)*o,.018,z);b.rotation.y=Math.PI/4;b.castShadow=b.receiveShadow=true;scene.add(b)}}
  const hemi=new THREE.HemisphereLight("#9db8ff","#13200f",.45);scene.add(hemi);
  const key=new THREE.DirectionalLight("#fff7e8",2.5);key.position.set(-20,40,25);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-25,right:25,top:10,bottom:-45,near:1,far:120});key.shadow.bias=-.0004;scene.add(key);daylight(H,key,hemi);
  // the outfield wall: padded, with the distances painted on
@@ -104,7 +105,12 @@ export function hitter(S,batter){const {scene}=S;let aimP=null,on=true;const H={
    // the top hand is on the handle too, a hand's width up, all the way through (a man who finishes with one hand lets go once the ball is hit)
    {const L=H.st.left,w=H.st.one?1-clamp((H.bt-.15)/.12,0,1):1;if(w>.01&&batter.body){handTo(batter,L?'Left':'Right',_ht.copy(hL).addScaledVector(d,.092),null,w);if(batter.afterContact)batter.afterContact()}}
   for(const [k,s_] of [['R','Right'],['L','Left']]){const a=batter.bones[s_+'Hand'].getWorldPosition(new THREE.Vector3()).sub(batter.bones[s_+'ForeArm'].getWorldPosition(new THREE.Vector3())).applyQuaternion(inv);const u=k==='R'?a.cross(bdir):bdir.clone().cross(a);if(u.lengthSq()>1e-4){u.normalize();batter.pose['up'+k]=[u.x,u.y,u.z]}}};
- return Object.assign(H,{bat,aim(p){aimP=p},hold(dt){if(on)holdBat(dt)},
+ return Object.assign(H,{bat,aim(p){aimP=p},hold(dt){if(on){holdBat(dt);H.fall=null;return}const F=H.fall;if(!F||F.b>3)return;
+   // it leaves his hands with what they gave it, turns over once, and bounces on whichever end comes down first
+   const n=Math.max(1,Math.ceil(dt/.008)),h=dt/n;for(let q=0;q<n;q++){F.v.y-=9.81*h;bat.position.addScaledVector(F.v,h);const l=F.w.length();if(l>1e-3)bat.quaternion.premultiply(_q.setFromAxisAngle(_ht.copy(F.w).divideScalar(l),l*h));
+    _hb.set(0,.86,0).applyQuaternion(bat.quaternion);const a=bat.position.y,b=a+_hb.y,lo=Math.min(a,b);if(lo<.034){bat.position.y+=.034-lo;const end=b<a?1:-1,lv=Math.abs(_hb.y);if(F.v.y<0)F.v.y*=-.28;F.v.x*=.72;F.v.z*=.72;
+     // the other end falls to the ground after it
+     _ht.set(-_hb.z,0,_hb.x).multiplyScalar(end);if(_ht.lengthSq()>1e-6)_ht.normalize();if(lv<.02){F.w.multiplyScalar(.6);F.b+=h*8;if(F.w.length()<.3)F.b=9}else F.w.multiplyScalar(.80).addScaledVector(_ht,end*Math.min(1.2,lv*2.6))}}},
   // he turns to face the pitcher and slides his top hand up the barrel. on: 0..1, y: how high he holds it
   square(on,dt,y){const L=H.st.left,m=L?-1:1,was=H.bu;H.bu+=clamp(on-H.bu,-dt*6,dt*5);H.by=lerp(H.by,clamp(y,.45,1.25),1-Math.exp(-dt*12));if(H.bu<=0){if(was>0)H.stance(.2);return}const u=H.bu*H.bu*(3-2*H.bu);if(batter.mv&&!batter.mv.out)batter.moveOut(.14);
    batter.obj.position.x=-m*(1.14-.50*u);batter.obj.position.z=.12-.10*u;batter.obj.rotation.y=m*(Math.PI/2+1.35*u);batter.rate=16;const h=lerp(1.2,H.by,u),k=clamp((1.0-h)/.5,0,1),A=[m*.10,h,.40],T=[-m*.27,h+.06,.46];setPose(batter,{Spine:[0,1,.30+.35*k],Head:[0,1,.1],[L?'hR':'hL']:A,[L?'hL':'hR']:T,eR:[-1,-.7,-.2],eL:[1,-.7,-.2],gR:.8,gL:.8,RightUpLeg:[-.24,-1,.45+.4*k],RightLeg:[-.03,-1,-.46-.4*k],LeftUpLeg:[.24,-1,.45+.4*k],LeftLeg:[.03,-1,-.46-.4*k]},1)},
@@ -112,7 +118,7 @@ export function hitter(S,batter){const {scene}=S;let aimP=null,on=true;const H={
  // who is up: the side he hits from and how he does it
   who(st){H.st=st;batter.styles={...(batter.styles||{}),swing:swingOf(st)}},
   // after the swing he drops the bat and it lies where it fell
-  drop(){if(!on)return;on=false;bat.position.set(H.st.left?.9:-.9,.035,.75);bat.quaternion.setFromUnitVectors(_y,new THREE.Vector3(.8,0,.35).normalize())},
+  drop(){if(!on)return;on=false;const s=H.st.left?1:-1;H.fall={v:new THREE.Vector3(s*.7,.5,1.5),w:new THREE.Vector3(1.6,s*2.2,-s*3.2),b:0}},
   put(){if(batter.mv&&!(H.bu>.02))batter.mv.t=batter.mv.m.key/batter.mv.m.fps+H.bt}})}
 // the pitcher: a recorded delivery. His back foot starts on the rubber and the ball leaves his hand where the recording lets it go
 export const REL=-.025;const PYAW=.55;

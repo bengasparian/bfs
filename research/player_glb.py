@@ -59,6 +59,7 @@ for i,k in enumerate(sk['joints']):
 W=np.zeros((h.n,len(names)))
 for i,n in enumerate(b.names): W[:,JI[n]]=b.W[:,i]
 tri=lambda F:np.array([[f[0],f[k],f[k+1]] for f in F for k in range(1,len(f)-1)])
+unit_=lambda v:v/(np.linalg.norm(v,axis=1,keepdims=True)+1e-9)
 def normals(p,F):
     n=np.cross(p[F[:,1]]-p[F[:,0]],p[F[:,2]]-p[F[:,0]]);N=np.zeros_like(p)
     for k in range(3): np.add.at(N,F[:,k],n)
@@ -114,6 +115,15 @@ for n in('shirt','pants','belt','sock','glove','helmet','padding','mask','strap'
         if n=='shirt': sleeves(m)
         if n in('shirt','pants','sock','sleeve'):      # cloth has an inside: its open edges are turned in
             e=rim(m.F);m.hem=m.p[e].copy();N=m.N[e];ix={v:len(m.p)+i for i,v in enumerate(e)};s={(a,c) for t in m.F.tolist() for a,c in((t[0],t[1]),(t[1],t[2]),(t[2],t[0]))};E=[x for x in s if (x[1],x[0]) not in s];m.p=np.vstack([m.p,m.p[e]-N*.006]);m.W=np.vstack([m.W,m.W[e]]);m.F=np.vstack([m.F,[t for a,c in E for t in([c,a,ix[a]],[c,ix[a],ix[c]])]]);m.N=normals(m.p,m.F)
+# a goalie wears a chest and arm protector under his shirt: it stands well off him at the chest, the belly, the shoulders and the upper arms
+if KIND=='goalie' and 'shirt' in parts:
+    s=parts['shirt'];d=cKDTree(s.hem).query(s.p)[0];up=s.W[:,[i for i,q in enumerate(names) if 'Arm' in q and 'Fore' not in q]].sum(1);fo=s.W[:,[i for i,q in enumerate(names) if 'ForeArm' in q]].sum(1);tk=1-np.clip(up+fo,0,1)
+    a=np.clip(d/.10,0,1);a=a*a*(3-2*a)*(.040*tk+.030*up+.014*fo);Lp=lap(len(s.p),s.F);N=s.N.copy()
+    for _ in range(12): N=Lp@N;a=.5*a+.5*(Lp@a)
+    s.p=s.p+unit_(N)*a[:,None];s.N=normals(s.p,s.F)
+# socks under trousers lie a little deeper than they do on him, so they do not come through at the shin
+if 'sock' in parts and 'pants' in parts and 'shorts' not in FL:
+    s,q=parts['sock'],parts['pants'];d,i=cKDTree(q.p).query(s.p);t=np.clip((cKDTree(q.hem).query(s.p)[0]-.010)/.03,0,1)*(d<.05)*(((q.p[i]-s.p)*q.N[i]).sum(1)>-.012)*(s.p[:,1]<q.p[:,1].max());s.p=s.p-s.N*(.011*t)[:,None]
 # skin that no eye can reach is left out: under cloth, well up from its hem (a sleeve or the leg of a pair of shorts rides up as he moves), and what is
 # left of it under there lies a little deeper than it does on him, so it cannot come through the cloth when he bends
 UPH=.09;deep=np.zeros(h.n);BT=tri(G['body']);BF=BT[:,:,0];NB=normals(pos,BF);cover=np.zeros(h.n,bool);bi=np.unique(BF)

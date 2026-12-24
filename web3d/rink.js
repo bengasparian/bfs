@@ -15,7 +15,7 @@ export function match(o={}){const G={D:o.D||0,mate:o.mate??lp(.5,.72,cl(o.D||0,0
 const lvl=(G,p)=>Math.max(0,(p.t?G.D:G.mate)+p.lv);
 // a faceoff at one of the dots: the puck drops after a moment nobody can know in advance
 export function face(G,x,z){G.phase='face';G.fx=x;G.fz=z;G.wait=1.5+G.rnd()*1.1;G.drop=0;G.early=false;const B=G.puck;Object.assign(B,{x,y:0,z,vx:0,vy:0,vz:0,by:null,last:null,shot:null,to:null,held:null,in:0});G.me=0;
- for(const p of G.P){const s=p.t?-1:1,q=p.i;p.vx=p.vz=0;p.stun=p.down=p.wind=p.go=0;p.cd=0;p.hold=0;p.pr=p.sh=p.hx=p.fk=0;p.x=cl(q===0?x:x+(q===1?-4.6:4.6),-11.8,11.8);p.z=z+s*(q===0?1.12:3.4);p.f=p.t?0:Math.PI}
+ for(const p of G.P){const s=p.t?-1:1,q=p.i;p.vx=p.vz=0;p.stun=p.down=p.wind=p.go=0;p.cd=0;p.hold=0;p.pr=p.sh=p.hx=p.fk=0;p.rel=null;p.x=cl(q===0?x:x+(q===1?-4.6:4.6),-11.8,11.8);p.z=z+s*(q===0?1.12:3.4);p.f=p.t?0:Math.PI}
  for(const g of G.g){g.x=0;g.vx=0;g.down=0;g.see=null;g.frz=0}}
 export function draw(G){if(G.phase!=='face')return;if(!G.drop){G.early=true;return}if(G.won==null)win(G,0)}
 function win(G,t){G.won=t;const w=G.rnd()<.5?1:2,m=G.P.find(p=>p.t===t&&p.i===w),B=G.puck;G.phase='live';B.last=t;const d=H(m.x-B.x,m.z-B.z);B.vx=(m.x-B.x)/d*8;B.vz=(m.z-B.z)/d*8;B.to=m;G.ev.push(['draw',t])}
@@ -56,7 +56,9 @@ function save(G,g,c,s){const B=G.puck,v=H(B.vx,B.vz);const real=B.shot;if(real)G
  const o=Math.sign(B.x-g.x)||1;B.z=g.z-s*.12;B.vz=-s*v*(c==='pad'?.30:.20);B.vx=B.vx*.3+o*v*(c==='pad'?.26:.20);B.vy=0;B.y=Math.min(B.y,.3)}
 function goal(G,t){G.s[t]++;const B=G.puck,by=B.shot;B.vx*=.2;B.vz*=.12;B.vy=0;B.shot=null;B.in=1;G.phase='goal';G.wait=3;G.scorer=by?by.p:null;G.ass=by&&by.ass&&by.ass!==by.p&&by.ass.t===t?by.ass:null;G.ev.push(['goal',t])}
 /* a shot: x where along the line, y how high, pw how hard (0 to 1), off: metres it misses by. The goalie sees it leave and reacts from there */
-export function shoot(G,p,{x=0,y=.2,pw=.7,off=0,offY=0}={}){const B=G.puck;if(B.by!==p)return false;const b=blade(p),z=goalOf(p.t),d=H(b.x-x,z-b.z),v=lp(15,38,cl(pw,0,1))*(1+(p.t?0:G.up('shot')*.03)),T=Math.max(.05,d/(v*.97)),tx=x+off,ty=Math.max(.02,y+offY);
+// he swings first: the puck goes when the blade comes through it, a tenth of a second later (a one-timer is met on the way in: now)
+export const REL=.10;export function shoot(G,p,o={}){if(G.puck.by!==p||p.rel)return false;if(o.now)return fire(G,p,o);p.rel={t:REL,o};p.go=.5;G.ev.push(['swing',p.k]);return true}
+function fire(G,p,{x=0,y=.2,pw=.7,off=0,offY=0}={}){const B=G.puck;if(B.by!==p)return false;const b=blade(p),z=goalOf(p.t),d=H(b.x-x,z-b.z),v=lp(15,38,cl(pw,0,1))*(1+(p.t?0:G.up('shot')*.03)),T=Math.max(.05,d/(v*.97)),tx=x+off,ty=Math.max(.02,y+offY);
  B.by=null;p.hold=0;p.cd=.45;p.go=.5;B.x=b.x;B.z=b.z;B.y=.03;B.vx=(tx-b.x)/T;B.vz=(z-b.z)/T;B.vy=ty<.12?0:(ty-.03)/T+4.905*T;B.t=0;B.last=p.t;B.to=null;B.shot={p,x:tx,y:ty,T,v,d,ass:p.from,wood:0};
  const on=Math.abs(tx)<GW/2&&ty<GH;if(on)G.sh[p.t]++;const g=G.g[1-p.t];g.see={t:0,x:tx,y:ty,T};G.ev.push(['shot',p.k,Math.round(v*2.237),on]);return true}
 // a pass, led so that he skates onto it
@@ -113,21 +115,22 @@ function think(G,p,dt){const B=G.puck,s=p.t?1:-1,gz=goalOf(p.t),L=lvl(G,p),I={x:
 function tend(G,g,dt){const B=G.puck,s=Math.sign(g.z),z0=s*GZ;let want;if(g.frz>0){g.frz-=dt;if(g.frz<=0&&B.held===g){B.held=null;G.ev.push(['frozen']);const x=B.x<0?-6.7:6.7;face(G,x,s*21)}return}
  const px=B.by?blade(B.by).x:B.x,pz=B.by?blade(B.by).z:B.z,d=Math.max(1.2,Math.abs(z0-pz)+.4);want=cl(px*(1.15/d)*1.2,-.72,.72);if((pz-z0)*s>0)want=Math.sign(px)*.72;let sp=g.sp*.72;
  if(g.see){g.see.t+=dt;if(g.see.t>g.rt){want=cl(g.see.x,-1.05,1.05);sp=g.sp;if(g.see.y<.5)g.down=Math.min(1,g.down+dt*7)}else want=g.x;if(g.see.t>g.see.T+.35||B.by)g.see=null}
- else{const c=B.by,rd=c&&c.t!==g.t&&(c.wind>0||H(px,z0-pz)<2.8)&&H(px,z0-pz)<10;if(g.was>0)g.was-=dt;if(g.fl>0){g.fl-=dt;g.down=Math.min(1,g.down+dt*8);want=lp(want,g.x,.6)}else g.down=Math.max(0,Math.min(1,g.down+(rd?6.5*g.rd:-2.4)*dt))}
+ else{const c=B.by,rd=c&&c.t!==g.t&&(c.wind>0||c.rel||H(px,z0-pz)<2.8)&&H(px,z0-pz)<10;if(g.was>0)g.was-=dt;if(g.fl>0){g.fl-=dt;g.down=Math.min(1,g.down+dt*8);want=lp(want,g.x,.6)}else g.down=Math.max(0,Math.min(1,g.down+(rd?6.5*g.rd:-2.4)*dt))}
  const v=cl((want-g.x)*9,-sp,sp);g.vx=lp(g.vx,v,Math.min(1,dt*14));g.x+=g.vx*dt}
 // ---------------------------------------------------------------- one step. inp: your man: {x,z} the way you push, plus what you pressed
 export function step(G,dt,inp=null){if(G.over)return;G.t+=dt;G.user=!!inp;const B=G.puck;
- if(G.phase==='goal'){G.wait-=dt;slide2(G,dt);for(const p of G.P){skate(p,0,0,VM,dt)}if(G.wait<=0){B.in=0;if(G.ot||G.per>=3&&G.clock<=0&&G.s[0]!==G.s[1]){G.over=true;G.ev.push(['end']);return}if(G.clock<=0)nextPer(G);else face(G,0,0)}return}
+ if(G.phase==='goal'){G.wait-=dt;slide2(G,dt);{const s=G.scorer;for(const p of G.P){let x=0,z=0;p.look=null;if(s&&p.t===s.t&&G.wait<2.6){// the scorer curls away along the boards with his arms up, and the others go to him
+   const tx=p===s?(s.x<0?-8.5:8.5):s.x,tz=p===s?goalOf(s.t)*.62:s.z,d=H(tx-p.x,tz-p.z);if(d>(p===s?1:1.7)){const k=p===s?.55:.8;x=(tx-p.x)/d*k;z=(tz-p.z)/d*k}else p.look=Math.atan2(s.x-p.x+(p===s?1e-3:0),s.z-p.z)}skate(p,x,z,VM,dt)}}if(G.wait<=0){B.in=0;if(G.ot||G.per>=3&&G.clock<=0&&G.s[0]!==G.s[1]){G.over=true;G.ev.push(['end']);return}if(G.clock<=0)nextPer(G);else face(G,0,0)}return}
  if(G.phase==='face'){G.wait-=dt;if(!G.drop&&G.wait<=0){G.drop=1;G.won=null;G.dt=0;G.ev.push(['drop'])}if(G.drop){G.dt+=dt;if(G.won==null&&G.dt>(G.early&&inp?.02:inp?lp(.50,.27,cl(G.D,0,1)):.1))win(G,inp?1:G.rnd()<.5+(G.mate-G.D)*.25?0:1)}return}
  if(G.phase!=='live')return;
  G.clock-=dt;if(G.clock<=0&&!(B.shot&&B.t<.8)){G.clock=0;G.ev.push(['horn',G.per]);if(G.per>=3&&G.s[0]!==G.s[1]||G.ot&&G.s[0]!==G.s[1]){G.over=true;G.ev.push(['end']);return}nextPer(G);return}
- for(const p of G.P){for(const k of ['stun','cd','down','go','deke','dk','sw','jab','fk','fw','hx','slam','shw'])if(p[k]>0)p[k]=Math.max(0,p[k]-dt);p.age=(p.age||0)+dt;
+ for(const p of G.P){for(const k of ['stun','cd','down','go','deke','dk','sw','jab','fk','fw','hx','slam','shw'])if(p[k]>0)p[k]=Math.max(0,p[k]-dt);p.age=(p.age||0)+dt;if(p.rel){p.rel.t-=dt;if(B.by!==p)p.rel=null;else if(p.rel.t<=0){const o=p.rel.o;p.rel=null;fire(G,p,o)}}
   {const u=inp&&p.t===0&&p.i===G.me,run=u?!!inp.s&&p.en>(p.spr?0:.12)&&H(inp.x,inp.z)>.3:0;p.spr=run;p.en=cl(p.en+(run?-dt/4.2:dt/7),0,1);p.sh=B.by===p&&!(p.deke>0)&&(u?!!inp.f:p.shw>0)?1:0;p.lay=u&&B.by!==p&&!!inp.f?1:0}
   const L=lvl(G,p),me=inp&&p.t===0&&p.i===G.me;let vm=VM*p.sk*(p.t?lp(.90,1.0,cl(L,0,1.1)):me?.985+G.up('legs')*.008:.95)*(B.by===p?.935:1)*(p.spr?1.075:1)*(p.sh?.84:1)*(p.lay?.55:1)*(.95+.05*cl(p.en*4,0,1)),I=me?inp:think(G,p,dt);
   if(p.down>0||p.stun>0)I={x:0,z:0};if(p.wind>0&&!me)I={x:I.x*.4,z:I.z*.4};
   if(me)p.look=null;skate(p,I.x,I.z,vm,dt);if(me)continue;
-  if(I.pass)pass(G,p,I.pass,.4+L*.3);else if(I.deke)deke(G,p,I.deke);else if(I.check)check(G,p);else if(I.fake)fakeShot(G,p);
-  else if(I.shot&&!p.wind){p.wind=lp(.34,.22,cl(L,0,1));p.ws=I.shot}
+  if(p.rel){/* he is in the middle of it */}else if(I.pass)pass(G,p,I.pass,.4+L*.3);else if(I.deke)deke(G,p,I.deke);else if(I.check)check(G,p);else if(I.fake)fakeShot(G,p);
+  else if(I.shot&&!p.wind&&!p.rel){p.wind=lp(.34,.22,cl(L,0,1))-REL;p.ws=I.shot}
   if(p.wind>0){p.wind-=dt;if(B.by!==p)p.wind=0;else if(p.wind<=0){p.wind=0;const w=p.ws,gs=()=>{const u=G.rnd()+G.rnd()+G.rnd()-1.5;return u/.5},e=lp(.40,.15,cl(L,0,1));shoot(G,p,{x:w.side*.66,y:w.hi?1.02:.14,pw:lp(.5,.8,cl(L,0,1)),off:gs()*e,offY:gs()*e*.5})}}}
  // men are solid: they push off one another, each by the speed he brings
  for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){const a=G.P[i],b=G.P[j];if(a.down>0&&b.down>0)continue;const dx=b.x-a.x,dz=b.z-a.z,d=H(dx,dz)||.01,R=a.down>0||b.down>0?1.3:.84;
