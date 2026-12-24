@@ -1,6 +1,7 @@
 """The pictures on the game cards: a real frame of each 3D game being played by the built-in player, without its buttons.
 python tests/covers.py [game ...]         saves the frame below for each game (server on port 8790)
-python tests/covers.py --sheet game       six frames of one game side by side in /tmp/bfs_tests/sheet_<game>.png, to pick a better one"""
+python tests/covers.py --sheet game       six frames of one game side by side in /tmp/bfs_tests/sheet_<game>.png, to pick a better one;
+                                          each is also saved as cover_<game>_<0 to 5>.webp there: copy the one you like to img/games/<game>.webp"""
 import sys, io
 from playwright.sync_api import sync_playwright
 from PIL import Image
@@ -20,7 +21,7 @@ with sync_playwright() as p:
             pg.wait_for_function(f"!{S}||{S}.t>{t + wait + k * .55}", timeout=300000); I.append(Image.open(io.BytesIO(pg.screenshot(timeout=60000))).convert("RGB"))
         if sheet:
             M = Image.new("RGB", (1440, 540))
-            for k, m in enumerate(I): M.paste(m.resize((480, 270), Image.LANCZOS), (k % 3 * 480, k // 3 * 270))
+            for k, m in enumerate(I): M.paste(m.resize((480, 270), Image.LANCZOS), (k % 3 * 480, k // 3 * 270)); m.resize((640, 360), Image.LANCZOS).save(f"/tmp/bfs_tests/cover_{g}_{k}.webp", quality=80, method=6)
             M.save(f"/tmp/bfs_tests/sheet_{g}.png")
         else: (I[0].crop((200, 130, 808, 472)) if g == "flappy" else I[0]).resize((640, 360), Image.LANCZOS).save(f"img/games/{g}.webp", quality=80, method=6)
         print(g, "ok", flush=True); pg.close()
