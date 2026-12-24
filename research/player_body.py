@@ -114,3 +114,13 @@ def pose(b,p):
         elif k=='Foot' and n in p: r=axis([0,1,0],p[n][1])@axis([1,0,0],p[n][0])
         R[i]=r;O[i]=b.J[n] if pa<0 else O[pa]+R[pa]@(b.J[n]-b.J[b.names[pa]])
     R=np.array(R);O=np.array(O);Jm=np.array([b.J[n] for n in b.names]);T=O-np.einsum('ijk,ik->ij',R,Jm);P=np.einsum('vb,bjk,vk->vj',b.W,R,b.h.v)+b.W@T;P[:,1]-=P[b.h.body][:,1].min();return P,R,O
+def bends(b):      # which way each elbow bends: the forearm of the sculpt is already bent a little, that is the way
+    b.J_bend={}
+    for sd in('Left','Right'):
+        u=b.J[sd+'ForeArm']-b.J[sd+'Arm'];u=u/np.linalg.norm(u);f=b.J[sd+'Hand']-b.J[sd+'ForeArm'];f=f-u*(f@u);b.J_bend[sd]=f/np.linalg.norm(f)
+    return b
+STAND=dict(LeftArm=(.20,-1,.0),RightArm=(-.20,-1,.0),LeftForeArm=(.10,-1,.16),RightForeArm=(-.10,-1,.16),LeftHand=-55,RightHand=55,LeftUpLeg=(.11,-1,.0),RightUpLeg=(-.11,-1,.0),LeftLeg=(.05,-1,-.03),RightLeg=(-.05,-1,-.03),LeftFoot=(0,14),RightFoot=(0,-14))
+def save(b,path):      # for research/player_gear.py
+    bends(b);_,R,O=pose(b,STAND);Jm=np.array([b.J[n] for n in b.names]);np.savez(path,P=b.h.v[b.h.body[0]:b.h.body[-1]+1],Q=np.array([q for q in b.h.quads if len(q)==4]),W=b.W[b.h.body[0]:b.h.body[-1]+1],N=b.names,J=Jm,par=b.parent,R=R,T=O-np.einsum('ijk,ik->ij',R,Jm))
+if __name__=='__main__':
+    import sys;save(body(sys.argv[1],sys.argv[2]),sys.argv[3])
