@@ -1,6 +1,6 @@
 // The night ballpark the baseball games share: the field, the wall, the stands and the lights, the ball and its trail, the hitter
 // with his bat and the pitcher on the mound. derby.js and baseball.js are played in it.
-import {THREE,netTexture,turfMat,glare,sky,daylight,canvasTex,noise,crowd,seatMat,clamp,lerp,setPose,swapMitt} from './core.js';
+import {THREE,tail,netTexture,turfMat,glare,sky,daylight,canvasTex,noise,crowd,seatMat,clamp,lerp,setPose,swapMitt} from './core.js';
 import {FT,fence,MOUND,ZONE,BR} from './ballgame.js';
 import {handTo} from './contact.js';
 // the ground right around home plate, drawn again at eight times the detail
@@ -84,8 +84,8 @@ export function ballAndZone(scene){
  const zoneL=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-ZONE.w/2,ZONE.lo,0),new THREE.Vector3(ZONE.w/2,ZONE.lo,0),new THREE.Vector3(ZONE.w/2,ZONE.hi,0),new THREE.Vector3(-ZONE.w/2,ZONE.hi,0)]),new THREE.LineBasicMaterial({color:'#e2e8f0',transparent:true,opacity:.28}));scene.add(zoneL);
  const ballT=canvasTex(256,128,(c,w,h)=>{c.fillStyle='#f5f5f4';c.fillRect(0,0,w,h);noise(c,w,h,.05,3000);c.strokeStyle='#dc2626';c.lineWidth=3;c.setLineDash([4,4]);c.beginPath();for(let x=0;x<=w;x+=2)c.lineTo(x,h/2+Math.sin(x/w*Math.PI*4)*h*.3);c.stroke()});
  const ball=new THREE.Mesh(new THREE.SphereGeometry(BR,20,14),new THREE.MeshStandardMaterial({map:ballT,roughness:.6,color:'#e5e5e5'}));ball.castShadow=true;scene.add(ball);ball.visible=false;
- const TR=90,trP=new Float32Array(TR*3),trail=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(trP,3).setUsage(THREE.DynamicDrawUsage)),new THREE.LineBasicMaterial({color:'#7dd3fc',transparent:true,opacity:.85,blending:THREE.AdditiveBlending}));trail.frustumCulled=false;scene.add(trail);let trN=0;
- return {zoneL,ball,trail,reset(){trN=0;trail.visible=false},add(p){if(trN>=TR)return;for(let i=trN;i<TR;i++)trP.set([p.x,p.y,p.z],i*3);trN++;/* (the rest waits at its end: a line that grows stops the graphics chip) */trail.geometry.attributes.position.needsUpdate=true;trail.visible=true}}}
+ const TR=90,trP=new Float32Array(TR*3),trail=tail(TR,trP,{color:'#7dd3fc',transparent:true,opacity:.85,blending:THREE.AdditiveBlending});scene.add(trail);let trN=0;
+ return {zoneL,ball,trail,reset(){trN=0;trail.visible=false},add(p){if(trN>=TR)return;for(let i=trN;i<TR;i++)trP.set([p.x,p.y,p.z],i*3);trN++;/* (the rest waits at its end) */trail.visible=true}}}
 // the hitter: his swing is a recorded one. H.bt is where he is in it (seconds before contact); hold(dt) puts the bat in his hands
 export const SET=-.66,LOAD=-.17,SWING=.15;   // SWING: seconds from the tap until the bat reaches the plate
 export function hitter(S,batter){const {scene}=S;let aimP=null,on=true;const H={bt:SET,swinging:false,st:{left:false},bu:0,by:.8},hB=()=>H.st.left?'RightHandMiddle1':'LeftHandMiddle1';

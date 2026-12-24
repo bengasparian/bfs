@@ -40,6 +40,15 @@ export const rand=(a,b)=>a+Math.random()*(b-a);
 export function canvasTex(w,h,draw,o={}){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});/* (kept in ordinary memory: a picture drawn on the graphics chip makes the game wait a tenth of a second every time it changes) */draw(x,w,h);
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
  if(o.repeat){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(o.repeat[0],o.repeat[1])}return t}
+// a shape that gives way while the game runs (ropes, nets, a ball's trail) does it in the vertex shader, from a few numbers. Sending the shape itself again made the
+// graphics chip stop for up to half a second, and taking turns between four buffers made it worse (measured: 18 freezes in 160 seconds of boxing against 0)
+export function gives(o,uniforms,head,body,key){const f=m=>{m.onBeforeCompile=q=>{Object.assign(q.uniforms,uniforms);q.vertexShader=head+'\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+body)};m.customProgramCacheKey=()=>key;return m};
+ f(o.material);if(o.isMesh)o.customDepthMaterial=f(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking}));return uniforms}
+// a net's back (a flat sheet h high): .set(how deep, where across, how high), and s is how wide the dent is
+export function netGives(o,h,s){return gives(o,{uDent:{value:new THREE.Vector3()}},'uniform vec3 uDent;',`{vec2 d=vec2(position.x-uDent.y,position.y+${(h/2).toFixed(4)}-uDent.z);transformed.z-=uDent.x*exp(-dot(d,d)/${s.toFixed(4)});}`,'net'+h+'/'+s).uDent.value}
+// the line behind a ball through the n places in p (x, y, z after each other)
+export function tail(n,p,look){const g=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(Array.from({length:n*3},(_,i)=>i%3?0:i/3),3)),l=new THREE.Line(g,new THREE.LineBasicMaterial(look));
+ gives(l,{uTail:{value:p}},`uniform vec3 uTail[${n}];`,'transformed=uTail[int(position.x+.5)];','tail'+n);l.frustumCulled=false;l.visible=false;return l}
 export function noise(c,w,h,a=.05,n=4000,rgb='255,255,255'){for(let i=0;i<n;i++){c.fillStyle=`rgba(${rgb},${Math.random()*a})`;const s=Math.random()*2+.5;c.fillRect(Math.random()*w,Math.random()*h,s,s)}}
 
 const CALM=()=>{try{return matchMedia('(prefers-reduced-motion:reduce)').matches}catch(e){return false}};

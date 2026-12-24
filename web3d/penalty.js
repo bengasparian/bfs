@@ -1,7 +1,7 @@
 // Penalties against somebody real (soccer's live online game, web/bfs_online.js): both kick, then each keeps goal against the other's shot on
 // his own screen, five rounds and then sudden death. Aim, hold to strike, let go in the green. Real sizes: a goal 7.32 m by 2.44 m, the spot
 // 11 m out. The match itself is soccer.js.
-import {THREE,stage,lvD,player,setPose,kicking,crowd,seatMat,turfMat,blades,nightSky,glare,soccerBall,netTexture,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,mine as mineOf,rival} from './core.js';
+import {THREE,netGives,stage,lvD,player,setPose,kicking,crowd,seatMat,turfMat,blades,nightSky,glare,soccerBall,netTexture,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,mine as mineOf,rival} from './core.js';
 import {choose} from './modes.js';
 import {flight,goalNet} from './flight.js';
 const GW=7.32,GH=2.44,SPOT=11,BR=.11;
@@ -37,7 +37,7 @@ export async function start(el,done,hud,cfg){
  const pL=new THREE.Mesh(new THREE.CylinderGeometry(pr,pr,GH,16),postM);pL.position.set(-GW/2,GH/2,0);const pR=pL.clone();pR.position.x=GW/2;const bar=new THREE.Mesh(new THREE.CylinderGeometry(pr,pr,GW+2*pr,16),postM);bar.rotation.z=Math.PI/2;bar.position.set(0,GH,0);
  [pL,pR,bar].forEach(m=>{m.castShadow=true;scene.add(m)});
  const nm=new THREE.MeshStandardMaterial({map:netTexture(15,5),alphaTest:.18,transparent:true,side:THREE.DoubleSide,roughness:.8});
- const back=new THREE.Mesh(new THREE.PlaneGeometry(GW,GH,24,10),nm);back.position.set(0,GH/2,-2);scene.add(back);const back0=Float32Array.from(back.geometry.attributes.position.array);
+ const back=new THREE.Mesh(new THREE.PlaneGeometry(GW,GH,24,10),nm.clone()),dent=netGives(back,GH,.5);back.position.set(0,GH/2,-2);scene.add(back);
  const roof=new THREE.Mesh(new THREE.PlaneGeometry(GW,2),nm);roof.rotation.x=Math.PI/2;roof.position.set(0,GH,-1);scene.add(roof);
  for(const sx of [-1,1]){const sd=new THREE.Mesh(new THREE.PlaneGeometry(2,GH),nm);sd.rotation.y=Math.PI/2;sd.position.set(sx*GW/2,GH/2,-1);scene.add(sd)}
  let bulge=null;
@@ -59,15 +59,15 @@ export async function start(el,done,hud,cfg){
  let n=0,goals=0,phase='intro',shot=null,res=null,resT=0,hist=[],kp={dive:null},streak=0;
  const cnt=a=>a.filter(Boolean).length;
  const tick=()=>{{hud(`${cnt(mine)}-${cnt(theirs)}`);S.board({style:'fc',t:[{n:'You',v:cnt(mine),c:MYC,k:mine},{n:NET.name,v:cnt(theirs),c:'#b91c1c',k:theirs}]});GM.say(cnt(mine))}};
- let joy=null;const reset=()=>{joy=null;if(turn==='save'){resetSave();return}nm.opacity=1;led.visible=true;cast();S.lens(34,34);ball.position.set(0,BR,SPOT);ball.rotation.set(0,0,0);kk.ready(new THREE.Vector3(0,0,SPOT),Math.PI);
+ let joy=null;const reset=()=>{joy=null;if(turn==='save'){resetSave();return}nm.opacity=back.material.opacity=1;led.visible=true;cast();S.lens(34,34);ball.position.set(0,BR,SPOT);ball.rotation.set(0,0,0);kk.ready(new THREE.Vector3(0,0,SPOT),Math.PI);
   kp={dive:null,plan:null};S.pad&&S.pad('act',{label:'STRIKE'});kpos.set(0,0,.35);keeper.obj.position.copy(kpos);keeper.up();keeper.obj.rotation.set(0,0,0);keeper.play('idle',.1);keeper.rate=12;setPose(keeper,'gkSet',1,true);
-  if(!S.frameShot(new THREE.Vector3(-.97,0,SPOT+2.35),[new THREE.Vector3(-3.66,2.44,0),new THREE.Vector3(3.66,2.44,0),new THREE.Vector3(0,.2,0)],{side:camera.aspect<.9?1.15:.6,look:.6,hmin:camera.aspect<.9?2.3:1.5,hmax:3.4,dmin:2.5,dmax:17,wide:1.1,fovs:camera.aspect<.9?null:[16,19,22,26,30,34]})){camera.position.set(1.3,1.8,SPOT+5.4);camera.lookAt(-.1,1.45,0)}back.geometry.attributes.position.array.set(back0);back.geometry.attributes.position.needsUpdate=true;bulge=null;tick();const lean=hist.length>=2?hist.reduce((a,b)=>a+b,0)/hist.length:0;S.tip(Math.abs(lean)>.3&&!NET?`${K.n} has noticed you like the ${lean<0?'left':'right'}. Drag to aim, let go to lock it in`:'Drag to aim · let go to lock it in')};
+  if(!S.frameShot(new THREE.Vector3(-.97,0,SPOT+2.35),[new THREE.Vector3(-3.66,2.44,0),new THREE.Vector3(3.66,2.44,0),new THREE.Vector3(0,.2,0)],{side:camera.aspect<.9?1.15:.6,look:.6,hmin:camera.aspect<.9?2.3:1.5,hmax:3.4,dmin:2.5,dmax:17,wide:1.1,fovs:camera.aspect<.9?null:[16,19,22,26,30,34]})){camera.position.set(1.3,1.8,SPOT+5.4);camera.lookAt(-.1,1.45,0)}dent.x=0;bulge=null;tick();const lean=hist.length>=2?hist.reduce((a,b)=>a+b,0)/hist.length:0;S.tip(Math.abs(lean)>.3&&!NET?`${K.n} has noticed you like the ${lean<0?'left':'right'}. Drag to aim, let go to lock it in`:'Drag to aim · let go to lock it in')};
 
  // their kick: he has picked his spot before he runs, and his run-up bends toward it. Dive before he strikes and he changes his mind
- let foe=null;const resetSave=()=>{cast();led.visible=false;nm.opacity=.45;ball.position.set(0,BR,SPOT);ball.rotation.set(0,0,0);const r=GM.rnd,hard=clamp(D2,0,1.1),sd=r()<.5?-1:1,mid=r()<.12;
+ let foe=null;const resetSave=()=>{cast();led.visible=false;nm.opacity=back.material.opacity=.45;ball.position.set(0,BR,SPOT);ball.rotation.set(0,0,0);const r=GM.rnd,hard=clamp(D2,0,1.1),sd=r()<.5?-1:1,mid=r()<.12;
   foe={x:mid?GM.rand(-.5,.5):sd*GM.rand(1.5,2.6+hard*.75),y:GM.rand(.25,.9+hard*1.2),T:lerp(1.12,.62,Math.min(1,hard))*1,off:r()<.07,t0:S.t+GM.rand(1.2,2.1),hard};if(foe.off)foe.x+=Math.sign(foe.x||1)*1.6;
   kk.ready(new THREE.Vector3(0,0,SPOT),Math.PI-clamp(foe.x/3.3,-1,1)*lerp(.34,.15,Math.min(1,hard)));kp={dive:null,plan:{guess:false,tell:0}};kpos.set(0,0,.35);keeper.obj.position.copy(kpos);keeper.up();keeper.obj.rotation.set(0,0,0);keeper.rate=12;setPose(keeper,'gkSet',1,true);aim.set(0,1.1);ring.visible=true;ring.position.set(0,1.1,.05);
-  back.geometry.attributes.position.array.set(back0);back.geometry.attributes.position.needsUpdate=true;bulge=null;S._fov=null;S._look=null;S._box=null;S._dolly=0;const ph=camera.aspect<.9;S.lens(34,ph?43:34);camera.position.set(0,ph?5.2:2.7,ph?-10:-8.6);camera.lookAt(0,ph?.9:1.25,ph?SPOT*.35:SPOT*.6);out.material.color.set('#41692c');tick();S.pad&&S.pad('act',{label:'DIVE'});S.tip('Drag to where he is going · let go to dive as he strikes it')};
+  dent.x=0;bulge=null;S._fov=null;S._look=null;S._box=null;S._dolly=0;const ph=camera.aspect<.9;S.lens(34,ph?43:34);camera.position.set(0,ph?5.2:2.7,ph?-10:-8.6);camera.lookAt(0,ph?.9:1.25,ph?SPOT*.35:SPOT*.6);out.material.color.set('#41692c');tick();S.pad&&S.pad('act',{label:'DIVE'});S.tip('Drag to where he is going · let go to dive as he strikes it')};
  const dive=()=>{if(turn!=='save'||kp.dive||phase!=='save'||NET&&!shot)return;const early=!shot||shot.t<-.16,d=Math.hypot(aim.x-kpos.x,(aim.y-.9)*.7),sp=5.6;ring.visible=false;S.tip('');diveTo(aim.x,aim.y,clamp(d/sp,.26,.75));kp.early=!NET&&early&&(!shot||shot.t<-.16);if(NET)netD=[aim.x,aim.y,clamp(d/sp,.26,.75),shot.t]};
  K.reachMe=1.02;
  setTimeout(()=>S.alive&&reset(),0);
@@ -205,7 +205,7 @@ const strike=()=>{mode=null;const v=chg.stop();dots.visible=false;ring.visible=f
     const ty=lerp(1.35,1.98,u);P.hR=[-.11,ty,.30-.12*u];P.hL=[.11,ty,.30-.12*u];P.eR=[-1,-.2,.2];P.eL=[1,-.2,.2];P.upR=[-.3,.1,-1];P.upL=[.3,.1,-1];keeper.tw=1}
    else{const h=clamp(d.y,.12,2.15);O.position.x=kpos.x;O.position.y=d.y>1.9?Math.sin(k*Math.PI)*.22:0;O.rotation.z=0;const lx=clamp(d.tx-kpos.x,-.7,.7);P.hR=[lx-.10,lerp(.98,h,k),.42];P.hL=[lx+.10,lerp(.98,h,k),.42];const c=clamp((1.0-h)/.9,0,1)*k;P.Spine=[lx*.4,1,.30+c*.9];for(const [n,q] of [['Left',1],['Right',-1]]){P[n+'UpLeg']=[q*.32,-1,.5+c*.9];P[n+'Leg']=[q*.05,-1,-.42-c*.8]}}}}
   else keeper.ground=true;
-  if(bulge){bulge.a*=Math.exp(-dt*5);if(bulge.a<.001)bulge.a=0;const P=back.geometry.attributes.position;for(let i=0;i<P.count;i++){const x=back0[i*3],y=back0[i*3+1]+GH/2;const f=Math.exp(-((x-bulge.x)**2+(y-bulge.y)**2)/.5);P.setZ(i,-f*bulge.a*1.15)}P.needsUpdate=true}
+  if(bulge){bulge.a*=Math.exp(-dt*5);if(bulge.a<.001)bulge.a=0;dent.set(bulge.a*1.15,bulge.x,bulge.y)}
   if(turn==='kick'&&shot&&shot.launched){camera.position.x=lerp(camera.position.x,camera.position.x*.75,dt*1.1);camera.position.z=lerp(camera.position.z,Math.max(SPOT+2.2,camera.position.z-1.2),dt*1.2);camera.lookAt(S._look||new THREE.Vector3(-.1,1.45,0))}};
  S.launch=launch; S.state=()=>({phase,n,goals,plan:kp.plan,aim,res,turn,saves,mine,theirs,shot,foe});   // (read by the test scripts)
  const after=m=>{const was=turn;{const r=res;shot=null;res=null;if(was==='save'){theirs.push(r==='goal');NET.answer(rn,pack([r==='save'?1:0,...(netD||[0,0,0,0])]));tick();turn='kick';phase='wait2';S.tip(`Now your kick: waiting for ${NET.name}'s keeper`)}else{mine.push(!m);tick();nextNet()}return}};

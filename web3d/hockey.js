@@ -1,7 +1,7 @@
 // BFS Hockey, three on three, the 3D side: the rules, the skating and both teams' brains are in rink.js. You skate with the stick; PASS and
 // SHOOT with the puck, SWITCH and CHECK without it. The camera follows the play from behind your end, the way televised hockey games do.
 import {clock as fixed} from './clock.js';
-import {THREE,stage,setPose,POSES,crowd,seatMat,floorMat,netTexture,weld,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,clubMan,mine as mineOf} from './core.js';
+import {THREE,netGives,stage,setPose,POSES,crowd,seatMat,floorMat,netTexture,weld,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,clubMan,mine as mineOf} from './core.js';
 import {UPS} from './me.js';
 import {choose} from './modes.js';
 import * as R from './rink.js';
@@ -39,7 +39,7 @@ export async function start(el,done,hud,cfg){
  const lampM=new THREE.MeshBasicMaterial({color:'#f8fbff'});for(let i=-4;i<=4;i++)for(const z of [-26,-13,0,13]){const l=new THREE.Mesh(new THREE.BoxGeometry(1,.1,.6),lampM);l.position.set(i*3,18,z);scene.add(l)}weld(scene,tier,tier2,lampM);
  // two nets
  const postM=new THREE.MeshStandardMaterial({color:'#dc2626',roughness:.3,metalness:.4}),pc=l=>new THREE.CylinderGeometry(.03,.03,l,12),netT=netTexture(16,10,true),nm=new THREE.MeshStandardMaterial({map:netT,transparent:true,alphaTest:.18,side:THREE.DoubleSide}),NET=[-1,1].map(e=>{const G=new THREE.Group();for(const sx of [-1,1]){const p=new THREE.Mesh(pc(GH),postM);p.position.set(sx*GW/2,GH/2,0);G.add(p);const sd=new THREE.Mesh(new THREE.PlaneGeometry(1,GH),nm);sd.rotation.y=Math.PI/2;sd.position.set(sx*GW/2,GH/2,-.5);G.add(sd)}const bar=new THREE.Mesh(pc(GW),postM);bar.rotation.z=Math.PI/2;bar.position.y=GH;G.add(bar);
-  const back=new THREE.Mesh(new THREE.PlaneGeometry(GW,GH,12,6),nm);back.position.set(0,GH/2,-1);back.rotation.x=-.22;G.add(back);const top=new THREE.Mesh(new THREE.PlaneGeometry(GW,1),nm);top.rotation.x=Math.PI/2;top.position.set(0,GH,-.5);G.add(top);G.traverse(o=>{if(o.isMesh)o.castShadow=true});G.position.z=e*GZ;G.rotation.y=e>0?Math.PI:0;scene.add(G);return {G,back,p0:Float32Array.from(back.geometry.attributes.position.setUsage(THREE.DynamicDrawUsage).array),a:0,x:0,y:0}});
+  const back=new THREE.Mesh(new THREE.PlaneGeometry(GW,GH,12,6),nm.clone()),dent=netGives(back,GH,.15);back.position.set(0,GH/2,-1);back.rotation.x=-.22;G.add(back);const top=new THREE.Mesh(new THREE.PlaneGeometry(GW,1),nm);top.rotation.x=Math.PI/2;top.position.set(0,GH,-.5);G.add(top);G.traverse(o=>{if(o.isMesh)o.castShadow=true});G.position.z=e*GZ;G.rotation.y=e>0?Math.PI:0;scene.add(G);return {G,dent,a:0,x:0,y:0}});
  const puck=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.03,24),new THREE.MeshStandardMaterial({color:'#0a0a0a',roughness:.4}));puck.castShadow=true;puck.scale.set(1.35,1.5,1.35);scene.add(puck);   // a little over life size, or a phone can't show it
  const pTr=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:'#0b1a33',transparent:true,opacity:0,depthWrite:false}));pTr.rotation.order='YXZ';scene.add(pTr);const p0=[];
  // sticks
@@ -159,7 +159,7 @@ export async function start(el,done,hud,cfg){
   // the streak a hard pass or a shot leaves on the ice
   p0.unshift([puck.position.x,puck.position.z]);if(p0.length>7)p0.pop();const [ox,oz]=p0[p0.length-1],px=puck.position.x-ox,pz=puck.position.z-oz,pl=H(px,pz),on=!b.by&&b.y<.25&&pl>.5&&pl<5;pTr.material.opacity=lerp(pTr.material.opacity,on?.30:0,Math.min(1,dt*14));if(on){pTr.position.set(ox+px/2,.012,oz+pz/2);pTr.rotation.set(-Math.PI/2,Math.atan2(px,pz),0);pTr.scale.set(.07,pl,1)}
   spray.forEach(s=>{if(s.l>0){s.l-=dt;s.v.y-=6*dt;s.m.position.addScaledVector(s.v,dt);s.m.material.opacity=s.l*1.6;if(s.l<=0)s.m.visible=false}});
-  for(const n of NET)if(n.a>.002||n.on){n.on=n.a>.002;n.a*=Math.exp(-dt*4);const P=n.back.geometry.attributes.position;for(let k=0;k<P.count;k++){const x=n.p0[k*3],y=n.p0[k*3+1]+GH/2;P.setZ(k,-Math.exp(-((x-n.x)**2+(y-n.y)**2)/.15)*n.a)}P.needsUpdate=true}CK.hide()};
+  for(const n of NET)if(n.a>.002||n.on){n.on=n.a>.002;n.a*=Math.exp(-dt*4);n.dent.set(n.a,n.x,n.y)}CK.hide()};
  // the sticks go to the hands after everybody has been kept out of everybody
  const apart=S.apart;S.apart=dt=>{apart(dt);for(let k=0;k<6;k++)lay(k,dt);layG(0);layG(1)};
  S.warm=true; S.state=()=>({phase:ended?'done':G.phase,G,s:G.s});S.season=()=>({side:0,sc:G.s,nd:[G.per]});S.crewA=[...M,...GK];

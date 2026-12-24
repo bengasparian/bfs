@@ -104,7 +104,16 @@ and fix every error it finds.
   - *Found in the last check*: `research/player_glb.py` cut skin that showed (elbows, throat): it now puts back whatever a straight line out of the skin says can be seen, and stops if
     it cannot. Sleeve ends go with the arm. The goalie's pads stand clear of his thighs. One library clip (79_91: throw1, sling) had knees that bent forwards, which wrung the
     hips: `research/moves_knees.py` (`--check`). A planted foot bends its knee the way the knee already bends (`plant` in `core.js`): the pitcher used to slip off the rubber.
-  - *Known and not fixed*: @@LEFT@@
+  - *Found by three separate checkers who had not done the work, and fixed*: with a person playing (not the self-playing mode the tests used) baseball had no batter and your own
+    jump shot in three on three blacked the screen out (the second one had been live for weeks): `tests/person.py` now plays every game with real keys. Men who fell bounced and
+    hung in the air at 60 pictures a second (`up0` in `ragdoll.js`, checked in `tests/fall_sim.mjs`). A keeper who caught it hung in the air. Slides are real slides (`slideFeet` in
+    `core.js`, soccer and baseball). Getting up, the knee bends instead of the body hopping (`F.up`). A steal has a throw and a tag. Infielders no longer dive for balls that come to
+    them. A field goal has a snap, a hold and a line that blocks (`fgLine`). After the whistle men get up and walk back. Boxing's big words are between the bars, not on the faces.
+    One on one shows both men from head to foot. Skin no longer shows through the seat of the trousers.
+  - *Known and not fixed*: a short throw is all arm; the guide hand drifts wide after a jump shot; a skater's lower hand sits a little off the stick and his feet cross roughly;
+    the spin move floats; hands go into the dirt on some dives; the linemen's belt is wavy; gloves are thin for the sport; the goalie's head is egg-shaped; a bald head has a greenish
+    tint; a dark crease shows between the batter's legs in a wide stride; no sideburn at the temple; the penalty keeper's feet sink a little; in soccer a high ball from behind can go through a man's waist;
+    baseball's catcher and umpire are only drawn after contact when you bat; UFC has a trophy because there is no belt.
 
 ## Speed, measured
 Frames a second on average, in the slowest 1% of frames, and the longest single frame (thousandths of a second; 17 is perfect). December 23, 2026, after the new
@@ -194,6 +203,7 @@ python3 tests/moments.py                 # the last shot at 0:00, pauses, other 
 python3 tests/pad.py; python3 tests/pad.py --ps    # every game and page with a pretend controller
 python3 tests/moves.py                   # the skill moves and the body button in every game: keys, touch and a pretend controller
 python3 tests/bodies.py                  # every body in every game, picture by picture: jumps, sinking, floating
+python3 tests/person.py                  # every game played with real keys, the way a person starts it: nothing missing, nothing broken, no black screen
 python3 tests/ob3d.py; python3 tests/speed.py      # the 3D on the pages, and what a page costs on a slow phone
 python3 tests/formulas.py; python3 tests/stories.py   # the shown numbers against the raw games, every stored story read for known mistakes
 BFS_OUT=data python3 -m sports.check

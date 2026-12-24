@@ -2,7 +2,7 @@
 // SHOOT, PASS, SHIELD and the skill stick with the ball, TACKLE, SWITCH, SLIDE and CONTAIN without it. On a wide screen the camera is up in the main stand, the way
 // soccer is on television; on an upright phone it is behind your own goal.
 import {clock as fixed} from './clock.js';
-import {THREE,stage,setPose,slideFeet,slideOver,crowd,seatMat,turfMat,hour,sky,daylight,glare,soccerBall,netTexture,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,clubMan} from './core.js';
+import {THREE,netGives,stage,setPose,slideFeet,slideOver,crowd,seatMat,turfMat,hour,sky,daylight,glare,soccerBall,netTexture,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,clubMan} from './core.js';
 import {UPS} from './me.js';
 import {choose} from './modes.js';
 import * as R from './pitch.js';
@@ -43,8 +43,8 @@ export async function start(el,done,hud,cfg){
  // two goals: posts, bar, and a net that slopes back and gives where the ball hits it
  const postM=new THREE.MeshStandardMaterial({color:'#f8fafc',roughness:.25,metalness:.1}),rod=(a,b,r=.05)=>{const d=b.clone().sub(a),m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),14),postM);m.position.copy(a).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());m.castShadow=true;return m},netMat=(x,y)=>new THREE.MeshStandardMaterial({map:netTexture(x,y),alphaTest:.18,transparent:true,side:THREE.DoubleSide,roughness:.8}),yb=GH-.35*ND;
  const NET=[-1,1].map(e=>{const G_=new THREE.Group(),w=GW/2+.05,h=GH+.05;G_.add(rod(V(-w,0,0),V(-w,h,0)),rod(V(w,0,0),V(w,h,0)),rod(V(-w-.05,h,0),V(w+.05,h,0)));for(const x of [-w,w])G_.add(rod(V(x,h,0),V(x,yb,-ND),.018),rod(V(x,yb,-ND),V(x,0,-ND),.018),rod(V(x,.02,0),V(x,.02,-ND),.018));G_.add(rod(V(-w,.02,-ND),V(w,.02,-ND),.018));
-  const back=new THREE.Mesh(new THREE.PlaneGeometry(2*w,yb,20,8),netMat(10,4));back.position.set(0,yb/2,-ND);const quad=(P,rx,ry)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P.flat(),3));g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,0,1,1,1],2));g.setIndex([0,1,2,2,1,3]);g.computeVertexNormals();return new THREE.Mesh(g,netMat(rx,ry))};
-  G_.add(back,quad([[-w,h,0],[w,h,0],[-w,yb,-ND],[w,yb,-ND]],10,3.5));for(const x of [-w,w])G_.add(quad([[x,0,0],[x,0,-ND],[x,h,0],[x,yb,-ND]],3.4,5));G_.position.z=e*PL;G_.rotation.y=e>0?Math.PI:0;scene.add(G_);return {back,p0:Float32Array.from(back.geometry.attributes.position.array),a:0,x:0,y:0}});
+  const back=new THREE.Mesh(new THREE.PlaneGeometry(2*w,yb,20,8),netMat(10,4)),dent=netGives(back,yb,.5);back.position.set(0,yb/2,-ND);const quad=(P,rx,ry)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P.flat(),3));g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,0,1,1,1],2));g.setIndex([0,1,2,2,1,3]);g.computeVertexNormals();return new THREE.Mesh(g,netMat(rx,ry))};
+  G_.add(back,quad([[-w,h,0],[w,h,0],[-w,yb,-ND],[w,yb,-ND]],10,3.5));for(const x of [-w,w])G_.add(quad([[x,0,0],[x,0,-ND],[x,h,0],[x,yb,-ND]],3.4,5));G_.position.z=e*PL;G_.rotation.y=e>0?Math.PI:0;scene.add(G_);return {dent,a:0,x:0,y:0}});
  for(const x of [-1,1])for(const z of [-1,1]){const f=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,1.5,8),new THREE.MeshStandardMaterial({color:'#fde047',roughness:.5}));f.position.set(x*PW,.75,z*PL);f.castShadow=true;const fl=new THREE.Mesh(new THREE.PlaneGeometry(.34,.24),new THREE.MeshStandardMaterial({color:'#dc2626',side:THREE.DoubleSide,roughness:.8}));fl.position.set(.17,.6,0);f.add(fl);scene.add(f)}
  const ball=soccerBall(BR);scene.add(ball);S.ballIs=[ball,BR];
  const GM=await choose(S,MENU,cfg,c=>{S.stop();start(el,done,hud,c)},done);
@@ -212,7 +212,7 @@ export async function start(el,done,hud,cfg){
   const ev=G.ev.splice(0);for(const e of ev)said(e);
   CK.show();if(mine())once('o',S.touch?'PASS to the man you point at, hold it for a long one. Flick on the right for a skill move':'Shift passes where you point, hold it for a long one · hold Space to shoot · I J K L skill moves · F shields · Q sprints');else if(G.phase==='live'&&G.ball.by&&G.ball.by.t)once('d',S.touch?'Stay goal side. TACKLE when the ball leaves his foot, SWITCH takes the nearest man':'Stay goal side · Space tackles when the ball leaves his foot · F contains · Shift changes man');
   for(let k=0;k<8;k++)body(k,dt);keep(0,dt);keep(1,dt);pads();tick();cam(dt);fans.update(t,dt);LED.forEach(l=>{l.offset.x=(t*.03)%1});
-  for(const n of NET)if(n.a>.002||n.on){n.on=n.a>.002;n.a*=Math.exp(-dt*3.2);const P=n.back.geometry.attributes.position;for(let k=0;k<P.count;k++){const x=n.p0[k*3],y=n.p0[k*3+1]+yb/2;P.setZ(k,-Math.exp(-((x-n.x)**2+(y-n.y)**2)/.5)*n.a)}P.needsUpdate=true}CK.hide()};
+  for(const n of NET)if(n.a>.002||n.on){n.on=n.a>.002;n.a*=Math.exp(-dt*3.2);n.dent.set(n.a,n.x,n.y)}CK.hide()};
  // the last word, after everybody has been kept out of everybody: the foot that touches the ball reaches it, the ball stays out of legs and
  // turns the way it rolls, and a keeper's hands close on it
  const feet_=(k)=>{const a=M[k],p=G.P[k],B=G.ball;if(a.rag||a.dn||a.kk||p.down>0)return;const jab=p.jab>.02,tc=p.touch>0&&B.by===p;a.tq=lerp(a.tq||0,jab?1:tc?Math.sin(clamp(1-p.touch/.16,0,1)*Math.PI):0,.5);if(a.tq<.04)return;
