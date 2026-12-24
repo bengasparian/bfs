@@ -67,7 +67,7 @@ export function newPlay(o){const {yl,bx=0,D=0,up={}}=o,rnd=o.rnd||Math.random,pl
  else if(c==='c4'){zone('CX',bx+L*18,16,9,1);zone('CZ',bx+Q*18,16,9,1);zone('FS',bx+Q*7,16,9,1);zone('SS',bx+L*7,16,9,1);zone('N',bx+Q*12,6,8);zone('M',bx+L*11,6,8);zone('W',bx,7,8)}
  else{zone('CX',bx+L*17,17,11,1);zone('CZ',bx+Q*17,17,11,1);zone('FS',bx,18,14,1);zone('N',bx+Q*13,7,8);zone('SS',bx+L*12,7,8);if(c==='zb'){blitz('W');zone('M',bx,8.5,9)}else{zone('M',bx+L*4,9,7);zone('W',bx+Q*5,9,7)}}
  // who blocks whom. Nothing here says how long it lasts: that is between the two of them (trenches.js)
- const rush=P.P.filter(p=>p.job==='rush'),hold=(a,b)=>{if(b.by)b.by.blk=null;a.blk=b;b.by=a;b.free=99;b.e=null};for(const d of P.P)if(d.s==='D'&&(d.pos==='DL'||d.job==='rush'))d.plan=plan(d,P,rnd);
+ const rush=P.P.filter(p=>p.job==='rush'),hold=(a,b)=>{if(a.blk&&a.blk.by===a)a.blk.by=null;/* the man he had is free now */if(b.by&&b.by.blk===b)b.by.blk=null;a.blk=b;b.by=a;b.free=99;b.e=null};for(const d of P.P)if(d.s==='D'&&(d.pos==='DL'||d.job==='rush'))d.plan=plan(d,P,rnd);
  if(!pl.run){const dl=['D1','D2','D3','D4'].map(k=>P[k]);[['LT',0],['LG',1],['RG',2],['RT',3]].forEach(([k,i])=>hold(P[k],dl[i]));const bz=rush.filter(p=>p.pos!=='DL');
   if(bz.length){hold(P.C,bz[0]);if(bz[1]&&(pl.B==='block'||pl.B==='check')){hold(P.B,bz[1]);P.B.stay=1}}else P.C.help=dl[rnd()<.5?1:2];      // nobody for the centre: he helps on a tackle
   if(pl.Y==='block'){P.Y.stay=1;P.Y.help=dl[f>0?0:3]}if(pl.scr)rush.forEach(p=>{p.let=.95+(p.pos==='DL'?.2:0)})}

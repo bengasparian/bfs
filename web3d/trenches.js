@@ -11,7 +11,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const MAN={OL:[1,.80,1],DL:[1,.86,1],TE:[.90,.86,.84],LB:[.88,1.08,.86],RB:[.86,1.04,.74],WR:[.80,1.10,.66],CB:[.80,1.16,.70],S:[.84,1.08,.76],QB:[.7,.9,.4]};
 // the ends are the quick ones, the tackles the strong ones; the left tackle has the best feet on the line
 const OWN={D1:[.94,1.17,1.05],D4:[.94,1.14,1.02],D2:[1.10,.94,1],D3:[1.08,.96,.98],LT:[1,1.12,1.05],RT:[1.03,1.03,1],LG:[1.05,.98,1],RG:[1.03,1.01,1],C:[1,1.02,1.04]};
-export const stats=(p,P)=>{const m=MAN[p.pos],o=OWN[p.k]||[1,1,1],D=Math.min(1.15,P.D),lv=p.s==='D'?1+(D-.5)*.018:1+(P.up.line||0)*.022;return {f:m[0]*o[0]*lv,q:m[1]*o[1]*lv,h:m[2]*o[2]*lv}};
+export const stats=(p,P)=>{const m=MAN[p.pos],o=OWN[p.k]||[1,1,1],D=Math.min(1.15,P.D),lv=p.s==='D'?1+(D-.5)*.012:1+(P.up.line||0)*.022;return {f:m[0]*o[0]*lv,q:m[1]*o[1]*lv,h:m[2]*o[2]*lv}};
 export const WIN=.60,SEE=.194;      // past his shoulder (yards); how late a blocker sees which way it goes (seconds)
 // what he means to try: a list of [when, what, which side]
 export function plan(d,P,rnd){const end=d.k==='D1'||d.k==='D4',out=Math.sign(d.x-P.bx)||1,r=rnd(),t0=.55+.35*rnd(),L=[];
@@ -19,7 +19,7 @@ export function plan(d,P,rnd){const end=d.k==='D1'||d.k==='D4',out=Math.sign(d.x
  L.push([kind==='speed'?.15:t0,kind,side]);L.push([t0+1.05+.5*rnd(),rnd()<.5?'swim':'rip',rnd()<.7?-side:side]);L.push([t0+2.3+.6*rnd(),rnd()<.4?'bull':'rip',side]);return L}
 export function engage(p,d,P,lat=0){const a=stats(p,P),b=stats(d,P);d.e={by:p.k,t:0,lat,vl:0,vp:0,grip:.35,a,b,side:0,kind:'',i:0,see:[],hit:0};return d.e}
 // one step. help: the weight of a second blocker on him, on side hs; want: a side he goes to whatever he had planned. Gives back true when he is past
-export function contest(d,dt,o){const e=d.e,{ma,mb,run=0,help=0,hs=0,want=0}=o;e.t+=dt;const tired=Math.exp(-Math.max(0,e.t-1.2)/5.2);
+export function contest(d,dt,o){const e=d.e,{ma,mb,run=0,help=0,hs=0,want=0}=o;e.t+=dt;const tired=Math.exp(-Math.max(0,e.t-1.2)/8);
  // the hands
  e.grip+=((run?.80:.88)*e.a.h*tired-e.grip)*Math.min(1,dt*(e.hit>0?1.2:4.5));if(e.hit>0)e.hit-=dt;
  const L=d.plan||[];while(e.i<L.length&&e.t>=L[e.i][0]){e.kind=L[e.i][1];e.side=L[e.i][2]*(e.sg||1);if(e.kind==='swim'||e.kind==='rip'){e.grip*=1-.569*e.b.h;e.hit=.34}e.i++}

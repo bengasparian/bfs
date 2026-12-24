@@ -255,7 +255,8 @@ export function step(G,dt,inp=null){if(G.over)return;G.t+=dt;G.user=!!inp;const 
  if(B.by){carry(G,B.by,dt);if(B.by){const c=B.by;ball(G,dt,false);if(G.phase!=='live')return;if(B.by===c&&B.held)B.by=null;return}}
  ball(G,dt,false);if(G.phase!=='live'||B.held)return;
  // whose foot, chest or head gets to it first
- let bp=null,bd=9;const v=H(B.vx,B.vz);for(const p of G.P){if(p.cd>0&&p!==B.to||p.down>0||p.stun>0||p.noTouch>0&&B.lk===p||p===B.lk&&B.t<.30)continue;const d=H(B.x-p.x,B.z-p.z),rv=H(B.vx-p.vx,B.vz-p.vz),r=B.y>1.3?.62:p===B.to?1.0:p.t!==B.last&&v>9?lp(.52,p.t?.84:.74,cl(lvl(G,p)+(p.q.tkl||0)*.4,0,1)):.82;if(B.shot&&(p.t===B.shot.p.t||B.t<.1))continue;if(p===B.to&&B.y>1.25&&B.vy<0&&!p.want_&&H(p.x,goalOf(p.t)-p.z)>8.5&&space(G,p.x,p.z,p.t)>1.7)continue;/* nobody near him: he lets it drop */if(d<r&&B.y<2.25&&(rv<17||p===B.to))if(d<bd){bd=d;bp=p}}
+ let bp=null,bd=9;const v=H(B.vx,B.vz);if(B.shot&&B.t>.4&&v<2.5&&B.y<.5)B.shot=null;   // (a shot that has died on the grass is anybody's ball)
+ for(const p of G.P){if(p.cd>0&&p!==B.to||p.down>0||p.stun>0||p.noTouch>0&&B.lk===p||p===B.lk&&B.t<.30)continue;const d=H(B.x-p.x,B.z-p.z),rv=H(B.vx-p.vx,B.vz-p.vz),r=B.y>1.3?.62:p===B.to?1.0:p.t!==B.last&&v>9?lp(.52,p.t?.84:.74,cl(lvl(G,p)+(p.q.tkl||0)*.4,0,1)):.82;if(B.shot&&(p.t===B.shot.p.t||B.t<.1))continue;if(p===B.to&&B.y>1.25&&B.vy<0&&!p.want_&&H(p.x,goalOf(p.t)-p.z)>8.5&&space(G,p.x,p.z,p.t)>1.7)continue;/* nobody near him: he lets it drop */if(d<r&&B.y<2.25&&(rv<17||p===B.to))if(d<bd){bd=d;bp=p}}
  if(bp&&!B.shot){const p=bp,me=inp&&p.t===0&&p.i===G.me,dg=H(p.x,goalOf(p.t)-p.z);
   if(p.want_&&G.t-p.want_.t<.55){const w=p.want_;p.want_=null;p.first_=1;p.from=B.lk&&B.lk.t===p.t?B.lk:null;const hd=B.y>1.3;w.f(hd);p.first_=0;p.head=hd?.4:0;return}
   if(B.y>1.3){// a header: at goal if he is close enough, away if he is defending, otherwise down to a team-mate
