@@ -151,10 +151,6 @@ Open from the sixth round:
 - **A physics engine (Rapier 0.21, Apache 2.0) was tried and not taken** (`research/engine_test.mjs`, forty falls with the same men and speeds). Its joints come apart
   2.2 to 3.8 cm where BFS's do 3.1, its men sink 1 cm into the ground (BFS's: 0), up to 150 joules appear in a frame (BFS's: 4), a frame costs the same or three times as much
   depending on its settings, and it is 1.6 MB to download against 7 KB. It is not in the repository.
-- **"Without him" deep dives** count games from box scores, so one missing late box score puts a team's record one game off the standings.
-- The hockey "goals a game early" line in already stored stories is not corrected by `MEND`; new stories have it right.
-- `tests/formulas.py` does not check streaks and last-ten records (`tests/audit.py` does the streaks).
-
 Before the sixth round:
 Nothing was open. Found and fixed in the December 22 full check: rain-shortened MLB games were left out and a suspended one counted twice (records were right, ratings
 were not), and the weekly rankings story now turns into one final story when a season ends (`season_over` in `sports/stories_soccer.py`). Offense and defense
@@ -186,6 +182,7 @@ This needs a session that runs on the owner's computer, not in the cloud. What t
 ```
 BFS_LOCAL=1 python3 assemble.py          # writes local.html from the current sources
 python3 check_page.py --local            # the same check the update job runs: if this fails, the site stops updating after a push
+# .github/workflows/check.yml ("Check a change") runs that check, the data check, tests/formulas.py and tests/stories.py on GitHub after every push that changes code
 python3 -m http.server 8790 &            # from the repo root; the tests below use it
 mkdir -p /tmp/bfs_tests                  # where screenshots go (tests need Python Playwright with Chromium)
 python3 tests/crawl.py                   # every page at two sizes: script errors, NaN, overflow, empty pages

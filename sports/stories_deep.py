@@ -328,9 +328,19 @@ def prev_season(ADV, pid):
 
 
 # ------------------------------------------------------------------------------------------------ 1. without (or back)
+def late_box(D, t, G):
+    """has t finished a game its box scores don't show yet? Then every record counted from box scores is a game short of the standings: the story waits an hour or two.
+    (Regular season only. A game's day is its Eastern date in both.)"""
+    days = [g[1] for g in D.get("games") or [] if t in (g[2], g[3]) and g[4] is not None and g[5] is not None and g[7] != 1]
+    if not days or not len(G): return False
+    last = (pd.Timestamp("2000-01-01", tz="UTC") + pd.Timedelta(days=float(max(days)))).tz_convert("America/New_York").date()
+    return last > pd.Timestamp(G.date.max()).date()
+
+
 def without_story(sport, D, T, P, per, L, t, a, FAN, ADV, story, NOW):
     pid, name, kind, n_before, missed, since, first_missed, reason = a
     tm = Tm(D, t, sport); G = B.games_of(T, t)
+    if late_box(D, t, G): return None
     played = set(P[(P.pid == pid) & P.played].gid)
     if kind == "out":
         w_rows = G.iloc[: len(G) - missed]; w_rows = w_rows[w_rows.gid.isin(played)]; x_rows = G.iloc[len(G) - missed:]

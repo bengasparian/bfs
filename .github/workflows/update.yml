@@ -122,8 +122,9 @@ jobs:
           STEP_SAVE: ${{ steps.save.outcome }}
         run: |
           python health.py
-          # the health report is saved once a day (or when the page could not be saved), so it adds few commits
-          if [ "$STEP_SAVE" = "success" ] && git show HEAD:status.json 2>/dev/null | grep -q "\"date\": \"$(date -u +%F)\""; then echo "Health report already saved today"; exit 0; fi
+          # the health report is saved once a day, and again whenever the answer changes (a failure, or the run that fixes one), so it adds few commits
+          git show HEAD:status.json > /tmp/health_before.json 2>/dev/null || true
+          if grep -q "\"date\": \"$(date -u +%F)\"" /tmp/health_before.json && [ "$(grep '"ok"' /tmp/health_before.json)" = "$(grep '"ok"' status.json)" ]; then echo "Health report already saved today"; exit 0; fi
           git config user.name "bfs-data-bot"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add status.json

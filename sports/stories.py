@@ -476,6 +476,11 @@ MEND = [   # sentences older stories were published with that were wrong or said
 def _side(s):
     if s["kind"] in ("streak", "skid"): s["title"] = re.sub(r"^(Is|What is behind) (?!the )(.+?) (\d+-game (?:win streak|skid))", lambda m: f"{m[1]} the {m[2]} {m[3]}" if s["sport"] in ("nba", "nfl", "nhl", "mlb", "wnba") else m[0], s["title"])
     if s["kind"] == "turn" and isinstance(s.get("dek"), str): s["dek"] = re.sub(r"^[-+\u2212](\d+(?:\.\d+)?) (\w+) a game (better|worse) since", r"\1 \2 a game \3 since", s["dek"])
+    if s["kind"] == "regress" and s["sport"] == "nhl":      # no hockey team is ten goals a game better than its opponents: say it with one goal, from the line in the same paragraph
+        for x in s["blocks"]:
+            if not (isinstance(x, dict) and isinstance(x.get("p"), str)): continue
+            m = re.search(r"second-half margin = ([-+\u2212]\d+\.\d+) \+ \*\*([-\u2212]?\d+\.\d+)\*\*", x["p"])
+            if m: x["p"] = re.sub(r"\+10 goals a game early is expected to be about \S+ later", f"+1 goal a game early is expected to be about {float(m[1].replace(chr(0x2212), '-')) + float(m[2].replace(chr(0x2212), '-')):+.2f} later", x["p"])
     if s["kind"] == "close":
         for x in s["blocks"]:
             if not (isinstance(x, dict) and isinstance(x.get("p"), str)): continue

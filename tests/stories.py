@@ -7,6 +7,18 @@ bad=0
 def ok(name,v,got=''):
     global bad
     bad+=not v;print('OK ' if v else 'BAD',name,'' if v else got)
+# a team whose newest box score hasn't arrived isn't written up "without him" yet; one that is up to date is, and a playoff game doesn't hold it back
+import pandas as pd
+from sports.stories_deep import late_box
+GG=lambda day,post=0:['x',day,'7','2',3,1,.5,post,0]
+BX=pd.DataFrame({'date':pd.to_datetime(['2026-12-20','2026-12-22'])}); D1=(pd.Timestamp('2026-12-23T00:30Z')-pd.Timestamp('2000-01-01',tz='UTC'))/pd.Timedelta(days=1)   # 7:30 pm Eastern on the 22nd
+ok('up to date is not late',not late_box({'games':[GG(D1-2),GG(D1)]},'7',BX))
+ok('a missing box score is late',late_box({'games':[GG(D1),GG(D1+1)]},'7',BX))
+ok('a game not played yet is not late',not late_box({'games':[GG(D1),['x',D1+1,'7','2',None,None,.5,0,0]]},'7',BX))
+ok('a playoff game does not hold it back',not late_box({'games':[GG(D1),GG(D1+1,1)]},'7',BX))
+ok('another team is not held back',not late_box({'games':[GG(D1),GG(D1+1)]},'9',BX))
+OLD={'id':'t','sport':'nhl','kind':'regress','title':'','dek':'','blocks':[{'p':'The fitted line is: second-half margin = +0.06 + **0.52** × first-half margin. At 0.52, a team that was +10 goals a game early is expected to be about +5.2 later: it keeps'}]}
+S.mend(OLD);ok('no hockey team is ten goals better a game','+1 goal a game early is expected to be about +0.58 later: it keeps' in OLD['blocks'][0]['p'],OLD['blocks'][0]['p'])
 # a forecast that misses by almost four standard errors is not chance, one that misses by two can be; every group that is off is named
 row=lambda lo,p,y,n:{'lo':lo,'hi':lo+.1,'p':p,'y':y,'n':n,'z':(y-p)/(p*(1-p)/n)**.5}
 R=[row(.5,.549,.517,315),row(.6,.647,.589,358),row(.7,.75,.671,444),row(.8,.854,.841,521)];v=X._calib_verdict(R,min(R,key=lambda r:r['z']),2094,2030,-3.5)

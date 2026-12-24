@@ -13,7 +13,7 @@ From the open NHL box scores (sportsdataverse team, skater and goalie box scores
 import math, re, datetime
 import numpy as np, pandas as pd
 from .teams import NHL_ABBR
-from .stories_deep import (sg, pc, ordn, rec, plural, cap, fl, nice_date, table, pick, rk_txt, poss_, surname, next_games, to_now)
+from .stories_deep import (sg, pc, ordn, rec, plural, cap, fl, nice_date, table, pick, rk_txt, poss_, surname, next_games, to_now, late_box)
 from .stories_deep import n1 as _n1
 from .lasts import r as LR, f2, seasons as LN, L as LASTS, shuffle_p, chance
 
@@ -217,6 +217,7 @@ def without_story(D, T, S, Gd, per, L, t, a, names, story, NOW, FAN):
     pid, name0, _, n_with, missed, first_missed, is_g = a
     name = names.get(pid, name0); sur = surname(name); tm = T_(D, t)
     G = T[T.team == t].sort_values("date").reset_index(drop=True)
+    if late_box(D, t, G): return None
     played = set((Gd if is_g else S)[((Gd if is_g else S).pid == pid)].gid)
     w_rows = G.iloc[: len(G) - missed]; w_rows = w_rows[w_rows.gid.isin(played)]; x_rows = G.iloc[len(G) - missed:]
     fw, fx = factors(w_rows), factors(x_rows)

@@ -1,0 +1,39 @@
+name: Check a change
+
+# When somebody changes the site's own code, this builds the page and runs the same check the update job runs before it saves.
+# A change the update job would refuse is reported within minutes, not hours later as "Update BFS failed". The data jobs' own commits don't start it.
+on:
+  push:
+    branches: [main]
+    paths: ["**.py", "**.js", "**.css", "**.html", "requirements.txt", ".github/workflows/**"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bff-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt || pip install pandas pyarrow scikit-learn scipy
+      - name: Every Python file reads
+        run: python -m compileall -q .
+      - name: Build the page and check it the way the update job does
+        run: |
+          BFS_LOCAL=1 python assemble.py
+          python check_page.py --local
+      - name: The sports data and the published stories
+        run: |
+          BFS_OUT=data python -m sports.check
+          python tests/formulas.py
+          python tests/stories.py
