@@ -115,7 +115,7 @@ def football():
     def pads(P,N):
         X=1 if P.x>0 else -1;s='Left' if X>0 else 'Right';d=(EL[s]-A[s]).normalized();r=P-A[s];t=r.dot(d)/u;x=abs(P.x)/u;z=(P.z-sy)/u;up=max(0,N.z)
         cap=sm(x,.070,.130)*sm(t,.128,.098)*sm(z,-.085,-.030)*(.50+.50*sm(N.z,-.45,.25))      # over the shoulder, thickest on top
-        belly=(.060*math.exp(-((z+.40)/.12)**2)*sm(-N.y,-.35,.75)+.020*math.exp(-((z+.42)/.10)**2)*sm(abs(N.x),.3,.9))*sm(P.z,hem+.004,hem+.05) if 'lineman' in SRC else 0
+        belly=(.056*math.exp(-((z+.35)/.13)**2)*sm(-N.y,-.35,.75)+.014*math.exp(-((z+.36)/.12)**2)*sm(abs(N.x),.3,.9))*sm(P.z,hem+.004,hem+.12) if 'lineman' in SRC else 0
         edge=math.exp(-((t-.092)/.020)**2)*sm(x,.14,.18)*sm(z,-.11,-.05)                        # its rounded edge
         plate=sm(x,.195,.150)*(.30*sm(z,-.42,-.25)+.70*sm(z,-.29,-.17))*sm(z,.045,.000)*sm(abs(N.y),.20,.60)            # chest and back
         rib=plate*.0022*math.cos(min(1,abs(x-.0)/.012)*math.pi)*(1 if x<.012 else 0)
@@ -264,7 +264,7 @@ def shorts(top,hem,a,b,mat='white',sim=True,long=1.03,bend=.10,legs=None):      
     def fn(P,N):
         X=1 if P.x>0 else -1;t=min(1,max(0,(hipz+.05*u-P.z)/(hipz+.05*u-hem)));inner=.40 if N.x*X<-.2 else 1;return (.003+a*sm(P.z,top-.01,top-.10)*(1-t)+b*t)*inner
     let_out(o,fn,14,legs=True);FLAGS['shorts']=1;hangs(o,top,hem)
-    if sim: SIMS.append(lambda:drape('pants',1.0,long,bend,.17,lambda P:np.clip((P[:,2]-top+.05)/.012,0,1),colliders(),hempin=.06))
+    if sim: SIMS.append(lambda:drape('pants',1.0,long,bend,.17,lambda P:np.clip((P[:,2]-top+.05)/.012,0,1),colliders(),hempin=.45))
     return o
 def trousers(top,a,b,hem=.085,mat='white',long=1.03):
     cut=[(V((0,0,top)),V((0,0,1)),lambda c:abs(c.x)<.27*u)]
@@ -318,6 +318,20 @@ def brim(pt,edge,half,length,droop,mat,thick=.003):      # out of the front of a
     F=[[j*n+i,j*n+i+1,(j+1)*n+i+1,(j+1)*n+i] for j in range(m-1) for i in range(n-1)];o=obj('brim',P,F,mat);apply(o,'SOLIDIFY',thickness=thick,offset=0);return o
 def chinpoint(): c,w,d,top,h=skull();q=h[(np.abs(h[:,0])<.02)&(h[:,2]<top-.200)&(h[:,2]>top-.235)];return V(q[np.argmin(q[:,1])])
 def shaft(t,a,b): return sm(t,a-.02,a+.02)*sm(t,b+.02,b-.02)
+def drop(o):      # a hockey jersey over its pads: from the fullest part of the chest it falls straight to the hem; the sleeves hang from the elbow pads, with long folds
+    P=pts(o);c=P[np.abs(P[:,0])<.17*u][:,1].mean();m=np.nonzero((np.abs(P[:,0])<.21*u)&(P[:,2]<shz-.09*u))[0];Q=P[m];y=c;D=np.stack([Q[:,0],Q[:,1]-y],1);r=np.linalg.norm(D,axis=1);an=(np.arctan2(D[:,1],D[:,0])/(2*math.pi)*48%48).astype(int)
+    for k in range(48):
+        j=np.nonzero(an==k)[0]
+        if len(j)<3: continue
+        i=j[np.argsort(-Q[j,2])];r[i]=r[i]+(np.maximum.accumulate(r[i])-r[i])*.85
+    a=np.arctan2(D[:,1],D[:,0]);low=np.clip((shz-.16*u-Q[:,2])/(.30*u),0,1);r=r+low*u*(.0050*np.sin(a*7+.6)+.0035*np.sin(a*11+2.1+Q[:,2]*9));P[m,0]=D[:,0]/np.linalg.norm(D,axis=1)*r;P[m,1]=y+D[:,1]/np.linalg.norm(D,axis=1)*r
+    w=np.ones(len(P));w[np.unique(border(o))]=.3;P=lap(P,edges(o),6,.5,w)
+    for s_,X in SD:      # folds across the forearm where the sleeve is longer than the arm
+        a,b=J[s_+'ForeArm'],J[s_+'Hand'];d=b-a;L=d.length;d=d/L
+        for i in np.nonzero(P[:,0]*X>.20*u)[0]:
+            q=V(P[i])-a;t=q.dot(d)/L
+            if -.35<t<.95: v=(q-d*q.dot(d));n=v.normalized();ph=math.atan2(n.y,n.z);P[i]+=np.array(n)*u*.0036*math.sin(t*34+1.3*math.sin(ph))*sm(t,-.35,-.1)*sm(t,.95,.75)
+    put(o,clear(P,tree_of(BODY,WEAR['pants']),np.full(len(P),.004)))
 def basketball():
     top=waist+.030*u
     shorts(top,knz+.040*u,.016*u,.058*u,long=1.005,bend=.30);belt(top-.042*u,top-.003*u,.005,'jersey')
@@ -346,14 +360,14 @@ def baseball():
     WEAR['mitt']=join('mitt',[m]+W_);RIG['mitt']='LeftHand'
 def hockey(goalie=False):
     top=waist+.05*u;k=1.35 if goalie else 1
-    shorts(top,knz+.070*u,.021*u*k,.032*u*k,sim=False)
+    shorts(top,knz+.035*u,.021*u*k,.040*u*k,sim=False)
     def thigh(P,N): X=1 if P.x>0 else -1;s_='Left' if X>0 else 'Right';t,r,d,L=limb(P,J[s_+'UpLeg'],J[s_+'Leg']);return .008*u*shaft(t/L,.12,.70)*max(0,N.x*X*.6+max(0,-N.y)*.6)
     bump(WEAR['pants'],thigh);put(WEAR['pants'],lap(pts(WEAR['pants']),edges(WEAR['pants']),5,.5))
     def pads(P,N):
         X=1 if P.x>0 else -1;s_='Left' if X>0 else 'Right';x=abs(P.x)/u;z=(P.z-shz)/u;t,r,d,L=limb(P,J[s_+'Arm'],J[s_+'ForeArm']);t/=u;cap=sm(x,.070,.130)*sm(t,.150,.090)*sm(z,-.10,-.03)*(.5+.5*sm(N.z,-.45,.25));plate=sm(x,.19,.15)*sm(z,-.34,-.18)*sm(z,.045,0)*sm(abs(N.y),.2,.6)
         e=(P-J[s_+'ForeArm']).length/u;return (.026*k*cap+.013*k*plate*(1-cap)+.012*math.exp(-(e/.07)**2))*u
     aL=(J['LeftForeArm']-J['LeftArm']).length+(J['LeftHand']-J['LeftForeArm']).length
-    jersey(aL-.045*u,hipz-(.115 if not goalie else .100)*u,lambda P,N:(.010+(.045 if goalie else .034)*sm(P.z,shz-.05*u,hipz+.05*u)+.022*sm(abs(P.x),.17*u,.28*u))*u,neckdrop=.0,long=1.02,wide=1.04,bend=.20,pads=pads,tucked=False)
+    jersey(aL-.045*u,hipz-(.115 if not goalie else .100)*u,lambda P,N:(.010+(.045 if goalie else .034)*sm(P.z,shz-.05*u,hipz+.05*u)+.022*sm(abs(P.x),.17*u,.28*u))*u,neckdrop=.0,pads=pads,tucked=False,sim=False);drop(WEAR['shirt'])
     socks(knz+.085*u,.0045,smooth=12,shin=lambda t,a:(.024*shaft(t,-.10,.82)*sm(a,1.45,.7)+.007*math.exp(-(t/.12)**2)*sm(a,1.4,.8))*u)
     gloves(.070,.0085,smooth=10,fn=lambda t,b:(.013*max(0,b)*sm(t,-.05,.0)*(.55+.45*abs(math.cos(t*math.pi/.030)))+.008*sm(t,.0,-.05))*u)
     cleats({s_:J[s_+'Foot'] for s_,_ in SD},studs=False,high=.006*u,grow=.009,top=.205)
