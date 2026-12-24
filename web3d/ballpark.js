@@ -2,6 +2,7 @@
 // with his bat and the pitcher on the mound. derby.js and baseball.js are played in it.
 import {THREE,netTexture,turfMat,glare,sky,daylight,canvasTex,noise,crowd,seatMat,clamp,lerp,setPose,swapMitt} from './core.js';
 import {FT,fence,MOUND,ZONE,BR} from './ballgame.js';
+import {handTo} from './contact.js';
 // the ground right around home plate, drawn again at eight times the detail
 const HOME=9;function plate(){return canvasTex(2048,2048,(c,w,h)=>{const s=w/HOME,X=m=>(m+HOME/2)*s,Z=m=>(m+HOME/2)*s;c.fillStyle='#8f5f41';c.fillRect(0,0,w,h);noise(c,w,h,.05,60000,'60,30,10');
  // chalk, scuffed where the batters dig in
@@ -94,12 +95,14 @@ export function hitter(S,batter){const {scene}=S;let aimP=null,on=true;const H={
  const bat=new THREE.Mesh(new THREE.LatheGeometry([[0,0],[.022,.001],[.025,.012],[.021,.022],[.0125,.034],[.012,.16],[.0135,.30],[.019,.44],[.028,.58],[.0325,.70],[.033,.80],[.031,.845],[.022,.858],[0,.862]].map(q=>new THREE.Vector2(...q)),20),new THREE.MeshPhysicalMaterial({map:woodT,roughness:.42,clearcoat:.5,clearcoatRoughness:.3}));bat.castShadow=true;scene.add(bat);
  const _q=new THREE.Quaternion(),_y=new THREE.Vector3(0,1,0),bdir=batAt(SET);
  // both hands on the handle: the barrel follows its path, drawn to the ball at contact; the wrists turn so the palms close round it
- const _hb=new THREE.Vector3(),holdBat=dt=>{if(H.bu>.02){// squared round: the bat lies level across both hands, out in front of the plate
+ const _hb=new THREE.Vector3(),_ht=new THREE.Vector3(),holdBat=dt=>{if(H.bu>.02){// squared round: the bat lies level across both hands, out in front of the plate
    const L=H.st.left,a=batter.bones[hB()].getWorldPosition(_hb),b=batter.bones[L?'LeftHandMiddle1':'RightHandMiddle1'].getWorldPosition(new THREE.Vector3()),d=b.sub(a).normalize();bdir.lerp(d.clone().applyQuaternion(batter.obj.getWorldQuaternion(_q).clone().invert()),1-Math.exp(-dt*26)).normalize();const w=bdir.clone().applyQuaternion(batter.obj.getWorldQuaternion(_q));bat.quaternion.setFromUnitVectors(_y,w);bat.position.copy(a).addScaledVector(w,-.06);return}
   const hL=batter.bones[hB()].getWorldPosition(new THREE.Vector3()),want=batAt(H.bt);batter.obj.getWorldQuaternion(_q);const inv=_q.clone().invert();
   if(H.bt<LOAD-.05){want.x+=Math.sin(S.t*2.1)*.05;want.z+=Math.cos(S.t*1.7)*.05;want.normalize()}   // the little waggle while he waits
   if(aimP){const w=Math.exp(-((H.bt/.032)**2));if(w>.01)want.lerp(aimP.clone().sub(hL).normalize().applyQuaternion(inv),w).normalize()}
   bdir.lerp(want,H.swinging?1:1-Math.exp(-dt*9)).normalize();const d=bdir.clone().applyQuaternion(_q);bat.quaternion.setFromUnitVectors(_y,d);bat.position.copy(hL).addScaledVector(d,-.055);
+   // the top hand is on the handle too, a hand's width up, all the way through (a man who finishes with one hand lets go once the ball is hit)
+   {const L=H.st.left,w=H.st.one?1-clamp((H.bt-.15)/.12,0,1):1;if(w>.01&&batter.body){handTo(batter,L?'Left':'Right',_ht.copy(hL).addScaledVector(d,.092),null,w);if(batter.afterContact)batter.afterContact()}}
   for(const [k,s_] of [['R','Right'],['L','Left']]){const a=batter.bones[s_+'Hand'].getWorldPosition(new THREE.Vector3()).sub(batter.bones[s_+'ForeArm'].getWorldPosition(new THREE.Vector3())).applyQuaternion(inv);const u=k==='R'?a.cross(bdir):bdir.clone().cross(a);if(u.lengthSq()>1e-4){u.normalize();batter.pose['up'+k]=[u.x,u.y,u.z]}}};
  return Object.assign(H,{bat,aim(p){aimP=p},hold(dt){if(on)holdBat(dt)},
   // he turns to face the pitcher and slides his top hand up the barrel. on: 0..1, y: how high he holds it

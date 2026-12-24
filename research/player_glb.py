@@ -73,10 +73,44 @@ def piece(*ns):
     P=[];F=[];w=[];n=0
     for k in ns: P.append(Q[k+'_P']*U);F.append(Q[k+'_F']+n);x=np.zeros((len(P[-1]),len(names)));x[:,[JI[q] for q in bn]]=Q[k+'_W'];w.append(x);n+=len(P[-1])
     return M_(np.vstack(P),np.vstack(F),np.vstack(w))
+def mend(m):
+    # small holes (the cut for a short sleeve can also catch the shirt beside the armpit) are sewn shut
+    s={(a,c) for t in m.F.tolist() for a,c in((t[0],t[1]),(t[1],t[2]),(t[2],t[0]))};nx={a:c for a,c in s if (c,a) not in s};seen=set()
+    for v in list(nx):
+        if v in seen: continue
+        L=[v];seen.add(v)
+        while nx.get(L[-1]) is not None and nx[L[-1]] not in seen: L.append(nx[L[-1]]);seen.add(L[-1])
+        q=m.p[L];per=np.linalg.norm(q-np.roll(q,-1,0),axis=1).sum()
+        if len(L)<3 or per>.24: continue
+        k=len(m.p);m.p=np.vstack([m.p,q.mean(0)[None]]);m.W=np.vstack([m.W,m.W[L].mean(0)[None]]);m.F=np.vstack([m.F,[[b_,a,k] for a,b_ in zip(L,L[1:]+L[:1])]]);print('  mended a hole',len(L),q.mean(0).round(2),round(float(per),3))
+    m.N=normals(m.p,m.F)
+def sleeves(m):
+    # a sleeve goes with the arm that is in it. The underside of one hangs beside the ribs, so 'the nearest part of his body' is often the wrong one: here
+    # the way along the cloth from the end of the sleeve says what is sleeve and what is shirt, and the seam lies where his own armpit and shoulder are
+    from scipy.sparse.csgraph import dijkstra
+    r=rim(m.F);n=len(m.p);I=m.F[:,[0,1,2]].ravel();K=m.F[:,[1,2,0]].ravel();A=coo_matrix((np.linalg.norm(m.p[I]-m.p[K],axis=1)+1e-6,(I,K)),shape=(n,n)).tocsr();A=A.maximum(A.T)
+    body=np.unique(tri(G['body'])[:,:,0]);done=0
+    for L in('Left','Right'):
+        sel=[i for i,q in enumerate(names) if q.startswith(L) and ('Arm' in q or 'Hand' in q)];aw=W[body][:,sel].sum(1);S_,E_=J[L+'Arm'],J[L+'ForeArm'];ax=unit(E_-S_);ln=np.linalg.norm(E_-S_);up=np.array([0,1.,0]);up=unit(up-ax*(up@ax))
+        near=cKDTree(pos[body]).query(m.p[r])[1];sg=np.sign(S_[0]);hem=r[(aw[near]>.6)&(m.p[r][:,0]*sg>0)]
+        if len(hem)<8: continue
+        ds=dijkstra(A,directed=False,indices=hem,min_only=True)
+        def where(p): v=p-S_;t=v@ax;q=v-np.outer(t,ax);return t,(q@up)/(np.linalg.norm(q,axis=1)+1e-9)
+        tb,cb=where(pos[body]);seam=(aw>.35)&(aw<.65)&(tb>-.08)&(tb<ln*.8);lo=tb[seam&(cb<-.6)];hi=tb[seam&(cb>.5)];lo=np.median(lo) if len(lo) else .09;hi=np.median(hi) if len(hi) else .0
+        th,ch=where(m.p[hem]);el=th[ch<-.3];eh=th[ch>.3];a=(np.median(el) if len(el) else np.median(th))-lo;b_=(np.median(eh) if len(eh) else np.median(th))-hi
+        t,c=where(m.p);l=np.maximum(.03,a+(b_-a)*(1+c)/2);hw=np.full(n,.07)
+        if np.median(th)>ln*1.15:      # a long sleeve: measured along the cloth itself, from the wrist to where the armpit is
+            q=m.p-(S_+ax*lo-up*.07);k0=np.argmin((q**2).sum(1));k1=np.argmin(((m.p-(S_+ax*hi+up*.09))**2).sum(1));l=ds[k0]+(ds[k1]-ds[k0])*(1+c)/2;hw=np.full(n,.06)
+        x=np.clip((ds-(l-hw))/(2*hw),0,1);f=1-x*x*(3-2*x);f[~np.isfinite(ds)]=0
+        o=[i for i in range(len(names)) if i not in sel];wa=m.W[:,sel].copy();wt=m.W[:,o].copy();bad=wa.sum(1)<.15;arm_=body[aw>.7];wa[bad]=W[arm_[cKDTree(pos[arm_]).query(m.p[bad])[1]]][:,sel];bt=wt.sum(1)<.15;tr_=body[aw<.3];wt[bt]=W[tr_[cKDTree(pos[tr_]).query(m.p[bt])[1]]][:,o]
+        side=m.p[:,0]*sg>-.02;wa/=wa.sum(1,keepdims=True)+1e-9;wt/=wt.sum(1,keepdims=True)+1e-9;Wn=np.zeros_like(m.W);Wn[:,sel]=wa*f[:,None];Wn[:,o]=wt*(1-f)[:,None];use=side&((f>0)|(m.W[:,sel].sum(1)>0));m.W[use]=Wn[use];done+=1
+        print('  sleeve',L,'armpit',round(float(a),3),'shoulder',round(float(b_),3))
+    if done: Lp=lap(n,m.F);m.W=.25*m.W+.75*(Lp@(Lp@m.W));m.W/=m.W.sum(1,keepdims=True)
 have=sorted({k[:-2] for k in Q.files if k!='FLAGS'});FL=set(Q['FLAGS'].tolist()) if 'FLAGS' in Q.files else set();two=lambda n:[n+s for s in('Left','Right')] if n+'Left' in have else [n]
 for n in('shirt','pants','belt','sock','glove','helmet','padding','mask','strap','shoe','cuff','cap','visor','blade','sleeve','pad','mitt','blocker'):
     if two(n)[0] in have:
         m=parts[n]=piece(*two(n))
+        if n=='shirt': mend(m);sleeves(m)
         if n in('shirt','pants','sock','sleeve'):      # cloth has an inside: its open edges are turned in
             e=rim(m.F);m.hem=m.p[e].copy();N=m.N[e];ix={v:len(m.p)+i for i,v in enumerate(e)};s={(a,c) for t in m.F.tolist() for a,c in((t[0],t[1]),(t[1],t[2]),(t[2],t[0]))};E=[x for x in s if (x[1],x[0]) not in s];m.p=np.vstack([m.p,m.p[e]-N*.006]);m.W=np.vstack([m.W,m.W[e]]);m.F=np.vstack([m.F,[t for a,c in E for t in([c,a,ix[a]],[c,ix[a],ix[c]])]]);m.N=normals(m.p,m.F)
 # skin that no eye can reach is left out: under cloth, more than 3 cm from its hem
@@ -88,7 +122,14 @@ for n in('shirt','pants','sock','glove','shoe','cuff'):
     if e is not None and len(e) and n in('pants','sock','shoe'):
         for o in('pants','sock','shoe'):
             if o!=n and o in parts and not (o=='pants' and 'shorts' in FL) and not (n=='pants' and 'shorts' in FL): e=e[cKDTree(parts[o].p).query(e)[0]>.016] if len(e) else e
-    far=cKDTree(e).query(pos[bi])[0]>.045 if e is not None and len(e) else np.ones(len(bi),bool);cover[bi[(d<.055)&inside&far]]=True
+    far=cKDTree(e).query(pos[bi])[0]>.045 if e is not None and len(e) else np.ones(len(bi),bool)
+    # the side of his chest is close to the end of the sleeve as the crow flies, but no eye gets there: for the trunk only the collar and the waist count
+    if n=='shirt' and e is not None and len(e):
+        aw=W[:,[i for i,q in enumerate(names) if q in('LeftArm','RightArm','LeftForeArm','RightForeArm')]].sum(1);te=e[aw[bi][cKDTree(pos[bi]).query(e)[1]]<.5];t_=aw[bi]<.45
+        if len(te): far[t_]=cKDTree(te).query(pos[bi][t_])[0]>.045
+        # and with sleeves on, the whole armpit is inside, whichever way the nearest bit of cloth happens to face
+        if len(te) and len(te)<len(e)*.9: pit=(aw[bi]<.62)&(d<.14)&(cKDTree(te).query(pos[bi])[0]>.045)&(cKDTree(e).query(pos[bi])[0]>.012)&(pos[bi][:,1]>te[:,1].min()+.045)&(pos[bi][:,1]<te[:,1].max());cover[bi[pit]]=True
+    cover[bi[(d<(.14 if n=='shirt' else .055))&inside&far]]=True
 if 'fist' in FL: cover|=W[:,[i for i,n in enumerate(names) if 'Hand' in n]].sum(1)>.5      # his hands are inside the gloves
 UVT=VT[BT[:,:,1]];hu,hv=UVT[:,:,0],UVT[:,:,1];inh=((hu>.638)&(hv>.145)&(hv<.82)).all(1);inm=((hu>.757)&(hu<.925)&(hv<.137)).all(1);sR=((hu<.078)&(hv>.546)&(hv<.634)).all(1);sL=((hu>.085)&(hu<.152)&(hv>.546)&(hv<.634)).all(1);HEADF=inh|inm|sR|sL
 def cutout(sel,uv,hide): f=BT[sel&~hide[BF].all(1)];key,inv=np.unique(f.reshape(-1,2),axis=0,return_inverse=True);return M_(pos[key[:,0]],inv.reshape(-1,3),W[key[:,0]],uv[key[:,1]],NB[key[:,0]])

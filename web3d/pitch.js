@@ -43,10 +43,10 @@ function setStep(G,dt,inp){const R=G.rs,B=G.ball,p=R.p,s=sgn(R.t);R.n+=dt;
  // waiting for the kick: yours, or his after a moment. Nobody waits for ever
  const mine=inp&&p.t===0,wait=R.n-R.n0;p.hold=wait;
  if(R.take){// he steps up to it and hits it: a third of a second from the first stride to the strike
-  R.tk??=(G.ev.push(['stepup',p.k,R.kind||'place']),R.k==='pen'?.46:.34);R.tk-=dt;const l_=H(p.x-R.x,p.z-R.z);if(l_>.42){const k=Math.min(l_-.42,(R.k==='pen'?3.2:1.6)*dt)/l_;p.x+=(R.x-p.x)*k;p.z+=(R.z-p.z)*k}if(R.tk>0)return;const f=R.take;R.take=null;take(G,f);return}
+  R.tk??=(G.ev.push(['stepup',p.k,R.kind||'place']),R.k==='pen'?.46:.34);R.tk-=dt;if(R.aim==null)R.aim=Math.atan2(R.x-p.x,R.z-p.z);round(p,R.x,R.z,R.aim,(R.k==='pen'?3.2:2.6)*dt);{const e=Math.atan2(Math.sin(R.aim-p.f),Math.cos(R.aim-p.f));p.f+=cl(e,-10*dt,10*dt);p.look=R.aim}if(R.tk>0)return;const f=R.take;R.take=null;take(G,f);return}
  if(mine&&wait<7)return;if(!mine&&wait<(R.k==='pen'?.7:.35))return;
- if(R.k==='pen'){const g=G.g[1-p.t],e=err(G,p);void g;R.kind='laces';R.take=()=>shoot(G,p,{x:(G.rnd()<.5?-1:1)*lp(1.0,1.55,cl(lvl(G,p),0,1)),y:G.rnd()<.6?.25:1.2,pw:lp(.55,.82,cl(lvl(G,p),0,1)),off:e.x*.7,offY:e.y*.5});return}
- const o=options(G,p,true)[0]||{q:G.P.find(q=>q.t===p.t&&q!==p),loft:0};R.kind=o.loft?'laces':'place';R.take=()=>pass(G,p,o.q,o.loft)}
+ if(R.k==='pen'){const g=G.g[1-p.t],e=err(G,p);void g;R.kind='laces';R.aim=Math.atan2(-R.x,goalOf(p.t)-R.z);R.take=()=>shoot(G,p,{x:(G.rnd()<.5?-1:1)*lp(1.0,1.55,cl(lvl(G,p),0,1)),y:G.rnd()<.6?.25:1.2,pw:lp(.55,.82,cl(lvl(G,p),0,1)),off:e.x*.7,offY:e.y*.5});return}
+ const o=options(G,p,true)[0]||{q:G.P.find(q=>q.t===p.t&&q!==p),loft:0};R.kind=o.loft?'laces':'place';R.aim=Math.atan2(o.q.x-R.x,o.q.z-R.z);R.take=()=>pass(G,p,o.q,o.loft)}
 function take(G,f){const p=G.rs.p,k=G.rs.k;G.phase='live';G.rs=null;G.ball.by=p;p.hold=.2;p.fixed=1;f();p.fixed=0;p.cd=.5;if(G.ball.by===p)G.ball.by=null;p.noTouch=1.1;void k}
 // you kick a dead ball by pressing the same buttons
 export const canTake=G=>G.phase==='set'&&G.rs&&G.rs.ready&&G.rs.t===0;
@@ -108,7 +108,9 @@ export function pass(G,p,q,loft=0,lead=0){const B=G.ball;if(!q||B.by!==p&&!p.fix
  const d=H(x-B.x,z-B.z);kicked(G,p);p.cd=.4;p.go=.35;p.gk=loft?'laces':'place';if(loft){const T_=.55+d*.032,vh=d/T_*(1+DRAG*d*.5);send(B,x,.35,z,vh);B.vy=(.35-B.y)/T_+G_/2*T_}else{send(B,x,.1,z,lp(9.5,14.5,cl(d/22,0,1))*(1+(p.q?p.q.pas||0:0)*.1)*(p.t?lp(.94,1.12,cl(G.D,0,1)):1))}
  void v;B.to=q;B.ass=p;B.t=0;if(p.i!=null&&p.give!==undefined&&(p.vz*sgn(p.t)>1.5||p.i===0))p.give=2.4;G.ev.push(['pass',p.k,q.k,loft]);if(p.t===0&&q.t===0&&q.i!=null&&(p.i===G.me||p.k>7))G.me=q.i;return true}
 /* he means to kick it: his leg is on its way for a moment, and then it goes. kind 'place' (the inside of the foot), 'laces' or 'curl'; a: the way he will face */
-export function strike(G,p,kind,a,f,t=.13){if(p.kq||G.ball.by!==p||p.down>0||p.stun>0)return false;p.kq={t,T:t,f,kind,a};G.ev.push(['strike',p.k,kind,t]);return true}
+// he gets round the ball, so that it lies between him and where it is to go
+function round(p,x,z,a,m){const gx=x-Math.sin(a)*.44-p.x,gz=z-Math.cos(a)*.44-p.z,l=H(gx,gz);if(l>.03){const k=Math.min(1,m/l);p.x+=gx*k;p.z+=gz*k}}
+export function strike(G,p,kind,a,f,t=.13){if(p.kq||G.ball.by!==p||p.down>0||p.stun>0)return false;t+=Math.max(0,Math.abs(Math.atan2(Math.sin(a-p.f),Math.cos(a-p.f)))-1.1)*.085;/* (a ball played behind him: he has to turn first) */p.kq={t,T:t,f,kind,a};G.ev.push(['strike',p.k,kind,t]);return true}
 // clearing it, or heading it, upfield
 const clear=(G,p,v=15)=>{const B=G.ball,s=sgn(p.t);kicked(G,p);p.cd=.4;p.go=.4;p.gk='laces';const x=cl(p.x*1.4+(p.x>0?4:-4),-PW+1,PW-1);send(B,x,1,cl(p.z+s*18,-PL+4,PL-4),v);B.to=null;G.ev.push(['clear',p.k])};
 // ---------------------------------------------------------------- winning it back
@@ -241,7 +243,7 @@ export function step(G,dt,inp=null){if(G.over)return;G.t+=dt;G.user=!!inp;const 
  if(G.phase!=='live')return;
  G.clock-=dt;if(G.clock<=0){// the whistle waits while a shot is in the air or somebody is through on goal
   const a=B.shot||B.by&&H(B.x,goalOf(B.by.t)-B.z)<13&&G.clock>-5;if(!a){G.clock=0;if(G.half>=2&&(G.s[0]!==G.s[1]||!G.gold)){end(G);return}half(G);return}}
- for(const p of G.P)if(p.kq){if(B.by!==p){p.kq=null;continue}p.kq.t-=dt;if(B.y>.38&&p.kq.t<.07)p.kq.t=.07;/* it has to come down to his foot first */if(p.kq.t<=0){const f=p.kq.f;p.kq=null;f();if(G.phase!=='live')return}}
+ for(const p of G.P)if(p.kq){if(B.by!==p){p.kq=null;continue}p.kq.t-=dt;if(Math.abs(Math.atan2(Math.sin(p.kq.a-p.f),Math.cos(p.kq.a-p.f)))>.5&&B.y<.4)round(p,B.x,B.z,p.kq.a,3.4*dt);if(B.y>.38&&p.kq.t<.07)p.kq.t=.07;/* it has to come down to his foot first */if(p.kq.t<=0){const f=p.kq.f;p.kq=null;f();if(G.phase!=='live')return}}
  for(const p of G.P){p.age+=dt;const me=inp&&p.t===0&&p.i===G.me,L=lvl(G,p),I=me?inp:think(G,p,dt),own=B.by===p;if(me)p.look=null;
   p.mt=(p.mt||0)+dt;{const run=me?!!inp.s&&p.en>(p.spr?0:.12)&&H(inp.x,inp.z)>.3:!!I.s&&H(I.x,I.z)>.5;p.spr=(run||p.run>0)&&!(p.kq||p.wind>0)?1:0;p.en=cl(p.en+(p.spr?-dt/5:dt/8.5),0,1);p.sh=own&&!(p.sk>0)&&(me?!!inp.f:p.shw>0)?1:0;p.con=me&&!own&&!!inp.f?1:0;if(p.con&&B.by&&B.by.t!==p.t)p.look=Math.atan2(B.x-p.x,B.z-p.z)}
   if(p.bite>0&&!me){I.x=p.bs?p.bx*p.bs*.8:0;I.z=p.bs?p.bz*p.bs*.8:0;I.tackle=I.slide=0}
