@@ -163,7 +163,7 @@ export function step(P,dt,inp={},di=null){if(P.phase==='pre'||P.phase==='dead')r
   if(P.carrier&&P.carrier!==q||pl.run||p.rn==='stalk'){const cr=P.carrier&&P.carrier!==q?P.carrier:P.B;let best=null,bd=9;for(const d of P.P)if(d.s==='D'&&!d.by&&d.job!=='rush'){const z=dist(d,p);if(z<bd&&d.y>cr.y-2){bd=z;best=d}}if(best){go(p,lerp(best.x,cr.x,.25),lerp(best.y,cr.y,.25),p.spd*.85,dt);if(bd<1.1&&!best.blocked){best.by=p;best.free=99;best.e=null;best.blocked=1;p.blk=best}}else go(p,p.x,p.y+3,p.spd*.7,dt);continue}
   route(p,P,t,dt)}
  for(const k of ['LT','LG','C','RG','RT']){const p=P[k];if(p.blk)block(p,P,dt);else if(pl.scr&&t>.7){go(p,P.B.x+({C:.8,LG:-1.4,RG:2.6,LT:-3,RT:4.2}[k])*P.B.out,P.yl+(P.carrier===P.B?Math.max(3,P.B.y-P.yl+3.2):2.6),p.spd*1.35,dt);for(const d of P.P)if(d.s==='D'&&!d.by&&d.pos!=='DL'&&!d.blocked&&dist(d,p)<1.7){d.by=p;d.free=99;d.e=null;d.blocked=1;p.blk=d;break}}
-  else if(p.help)go(p,p.help.x,p.help.y-1,3.5,dt);else go(p,p.x,pl.run?p.y+2:P.yl-2,2.5,dt)}
+  else if(p.help)go(p,p.k==='C'&&!pl.run?P.bx+(p.help.x-P.bx)*.35:p.help.x,p.k==='C'&&!pl.run?Math.min(p.help.y-.75,P.yl-1.6):p.help.y-1,3.5,dt);else go(p,p.x,pl.run?p.y+2:P.yl-2.4,2.5,dt)}
  // ---- the defence
  const cr=P.carrier&&(P.carrier!==q||P.scr)?P.carrier:null;
  for(const d of P.P){if(d.s!=='D')continue;if(P.wrap&&P.wrap.by.includes(d.k))continue;if(d.stun>0){d.stun-=dt;d.vx*=1-3*dt;d.vy*=1-3*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;continue}
@@ -197,7 +197,7 @@ export function step(P,dt,inp={},di=null){if(P.phase==='pre'||P.phase==='dead')r
  for(const k of ['X','Z','H','Y','B']){const p=P[k];(p.hist||(p.hist=[])).push({x:p.x,y:p.y,vx:p.vx,vy:p.vy});if(p.hist.length>60)p.hist.shift()}
  // nobody stands inside anybody else
  for(let i=0;i<P.P.length;i++)for(let j=i+1;j<P.P.length;j++){const a=P.P[i],b=P.P[j];if(a===P.carrier||b===P.carrier)continue;const dx=b.x-a.x,dy=b.y-a.y,d=hyp(dx,dy),m=a.s===b.s?.8:.62;if(d<m&&d>1e-4){const u=(m-d)*.5*(a.s!==b.s?.5:.8);a.x-=dx/d*u;a.y-=dy/d*u;b.x+=dx/d*u;b.y+=dy/d*u}}
- {const c=P.carrier;if(c&&!P.wrap&&!(c===q&&!P.scr))for(const p of P.P){if(p===c||p.out||p.s==='D'&&!held(p,t))continue;const dx=c.x-p.x,dy=c.y-p.y,d=hyp(dx,dy);if(d<.6&&d>1e-3){c.x+=dx/d*(.6-d)*.8;c.y+=dy/d*(.6-d)*.8;const v=(c.vx*dx+c.vy*dy)/d;if(v<0){c.vx-=v*dx/d*.3;c.vy-=v*dy/d*.3}}}}
+ {const c=P.carrier;if(c&&!P.wrap&&!(c===q&&!P.scr))for(const p of P.P){if(p===c||p.out||p.s==='D'&&!held(p,t))continue;const dx=c.x-p.x,dy=c.y-p.y,d=hyp(dx,dy);if(d<.65&&d>1e-3){c.x+=dx/d*(.65-d)*.8;c.y+=dy/d*(.65-d)*.8;const v=(c.vx*dx+c.vy*dy)/d;if(v<0){c.vx-=v*dx/d*.3;c.vy-=v*dy/d*.3}}}}
  // ---- tackles
  if(P.carrier&&!P.dv&&!P.wrap){const cc=P.carrier;if(!(cc===q&&pl.run))for(const d of P.P){if(d.s!=='D'||d.stun>0||held(d,t)){d.on=0;continue}const z=dist(d,cc),pk=cc===q&&!P.scr;
    d.on=!pk&&z<1.75?(d.on||0)+dt:Math.max(0,(d.on||0)-dt*2);                       // on his heels long enough, he dives and gets an ankle
@@ -222,6 +222,7 @@ const s=Math.min(1,a.t/a.T);B.x=lerp(a.x0,a.x,s);B.y=lerp(a.y0,a.y,s);B.h=lerp(2
 // a pump fake at a receiver (the one the stick points at): whoever is watching him takes a step up. Each of them only falls for it once
 function pump(P,to){const q=P.QB;let b=null,v=-9;for(const k of ['X','Z','H','Y','B']){const r=P[k];if(r.stay)continue;const d=dist(r,q)||1,s=to.x||to.y?((r.x-q.x)*to.x+(r.y-q.y)*to.y)/d:-Math.abs(r.x-q.x)/d;if(s>v){v=s;b=r}}if(!b)return;P.pcd=1.5;P.pmp=b.k;P.ev.push('pump');
  for(const d of P.P){if(d.s!=='D'||d.job==='rush'||d.bt||d.deep&&dist(d,b)>9)continue;if(d.who===b.k||d.job==='zone'&&dist(d,b)<7.5){d.bt=1;d.bk=b.k;d.bite=lerp(.55,.26,Math.min(1,P.D))}}}
+const SETS={LT:2.7,RT:2.7,LG:2.1,RG:2.1,C:1.9};
 const shed=(p,d,P)=>{if(d.by===p){d.by=null;d.free=P.t;d.beatT=P.t}p.blk=null;d.e=null};
 function block(p,P,dt){const d=p.blk,t=P.t;if(!d||d.by!==p||t>d.free||d.stun>0){if(d&&d.by===p)d.by=null;p.blk=null;return}if(d.let&&t>d.let)return shed(p,d,P);      // (a screen lets them come)
  const run=P.play.run,q=P.QB,gap=dist(p,d),cr=P.carrier&&P.carrier!==q?P.carrier:run?P.B:q,open=run||cr!==q;
@@ -231,9 +232,11 @@ function block(p,P,dt){const d=p.blk,t=P.t;if(!d||d.by!==p||t>d.free||d.stun>0){
   if(run&&gap<1.35&&!p.hitB){p.hitB=1;const v=hyp(p.vx,p.vy),k=kg(p)/kg(d),tw=((d.x-p.x)*p.vx+(d.y-p.y)*p.vy)/(gap*v||1);if(v>5.1&&k>1.28&&tw>.93&&hyp(d.vx,d.vy)<3.2){d.stun=9;d.out=1;d.by=null;p.blk=null;d.vx=p.vx*.8;d.vy=p.vy*.8;P.ko=d.k;P.ev.push('pancake');return}}
   if(gap>1.15){const s=hyp(q.x-d.x,q.y-d.y)||1;
    if(open){const tx=lerp(d.x,cr.x,.12),ty=lerp(d.y,cr.y,.1);go(p,p.pull&&t<.55?P.bx+P.dir*3.2:tx,p.pull&&t<.45?P.yl-2.2:ty,p.spd*(p.pos==='OL'?1.15:.85),dt);if(d.pos==='DL')go(d,p.x+(d.x-p.x)*.6,P.yl+.6,3,dt);else if(t>(P.play.run||0)+P.react){pursue(d,cr,P,dt);if((d.y<p.y-.9||dist(d,cr)<1.3)&&gap>1.5)shed(p,d,P)}else go(d,d.x,d.y,0,dt)}
-   else{go(d,q.x,q.y,d.spd*(d.pos==='DL'?.8:.95),dt,14);go(p,d.x+(q.x-d.x)/s*.9,d.y+(q.y-d.y)/s*.9,p.spd*(p.pos==='OL'?.9:1),dt);if(dist(d,q)<dist(p,q)-.35&&gap>1.3)shed(p,d,P)}
+   else{const ed_=d.k==='D1'||d.k==='D4',ln=d.pos==='DL'&&d.y>P.yl-1.6;/* each keeps his lane: the ends upfield and round, the tackles straight at the guard */go(d,ln?P.bx+Math.sign(d.x-P.bx)*(ed_?4.3:1.5):q.x,ln?P.yl-3.2:q.y,d.spd*(d.pos==='DL'?.8:.95),dt,14);let ty=d.y+(q.y-d.y)/s*.9,tx=d.x+(q.x-d.x)/s*.9,v=p.spd*(p.pos==='OL'?.9:1);
+    // the pocket: he does not go out to meet him. He gives ground at the snap, tackles deepest, stays on the line from his man to the passer, and sets his feet there
+    if(p.pos==='OL'&&d.y>P.yl-SETS[p.k]-.6){const y=Math.min(ty,P.yl-SETS[p.k]),u=clamp((d.y-y)/Math.max(.5,d.y-q.y),0,1);tx=d.x+(q.x-d.x)*u+(p.k==='LT'?-.35:p.k==='RT'?.35:0);ty=y;v=Math.min(v,3.5)}go(p,tx,ty,v,dt);if(dist(d,q)<dist(p,q)-.35&&gap>1.3)shed(p,d,P)}
    return}
-  const s1=hyp(lx-d.x,ly-d.y)||1,ux=(lx-d.x)/s1,uy=(ly-d.y)/s1;engage(p,d,P,clamp((d.x-p.x)*-uy+(d.y-p.y)*ux,-.4,.4))}
+  const s1=hyp(lx-d.x,ly-d.y)||1,ux=(lx-d.x)/s1,uy=(ly-d.y)/s1;engage(p,d,P,clamp((d.x-p.x)*-uy+(d.y-p.y)*ux,-.4,.4));;if(!open)d.e.t=.35/* (he had this long to look at him on the way in) */}
  const e=d.e,s=hyp(lx-d.x,ly-d.y)||1,ux=(lx-d.x)/s,uy=(ly-d.y)/s,nx=-uy,ny=ux;e.sg=nx>=0?1:-1;
  // help: another blocker close enough to have a hand on him, and on which side of him
  let help=0,hs=0;for(const h of P.P)if(h.s==='O'&&h!==p&&h.help===d&&hyp(h.x-d.x,h.y-d.y)<1.75){help=kg(h);hs=Math.sign((h.x-d.x)*nx+(h.y-d.y)*ny)||1}

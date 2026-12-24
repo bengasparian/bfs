@@ -116,7 +116,7 @@ export function contacts(list,dt=1/60){PAIRS=[];const L=list.filter(a=>a.body&&!
  // hands that go somewhere: a.reach={L:{on:him, x, y, hip, pole}, R:...} puts a palm flat on the near side of the other man
  for(const a of L)if(a._near&&a.reach){a._rw=Math.min(1,(a._rw||0)+dt*7);for(const q of ['L','R']){const T=a.reach[q];if(!T||!T.on._J||!T.on._near)continue;const o=T.on._J,sd=q==='L'?'Left':'Right',X=T.hip?o.H:o.R,b=T.hip?o.low:o.p.Spine1;dir.subVectors(a._J.p.Spine1,o.p.Spine1);dir.y=0;if(dir.lengthSq()<1e-6)continue;dir.normalize();
    // x is toward HIS left as the man who reaches sees it
-   c1.set(dir.z,0,-dir.x).multiplyScalar(-T.x).add(b).addScaledVector(X[1],T.y);c1.addScaledVector(dir,T.back?-.05:.05);outOf(T.on,c1,.006,c2);palm(a,sd,c2,dir,X[1],T.pole,ease_(a._rw))}}else if(a._rw)a._rw=0;
+   c1.set(dir.z,0,-dir.x).multiplyScalar(-T.x).add(b).addScaledVector(X[1],T.y);c1.addScaledVector(dir,T.back?-.05:.05);outOf(T.on,c1,.024,c2);palm(a,sd,c2,dir,X[1],T.pole,ease_(a._rw))}}else if(a._rw)a._rw=0;
  // then arms and legs
  for(let q=0;q<7;q++){let any=0;for(const p2 of P){const [a,b]=p2;if(p2[2]===a._v&&p2[3]===b._v)continue;/* nothing about these two has changed since they were last found clear */p2[2]=a._v;p2[3]=b._v;for(const [x,y] of [[a,b],[b,a]]){
   for(const sd of ['Left','Right']){if(!(x.hold&&x.hold.includes(sd[0])))any=Math.max(any,armOut(x,sd,y,false));any=Math.max(any,legOut(x,sd,y))}

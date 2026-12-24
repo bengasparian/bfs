@@ -10,7 +10,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 // force of the legs per kilo, quickness sideways, hands
 const MAN={OL:[1,.80,1],DL:[1,.86,1],TE:[.90,.86,.84],LB:[.88,1.08,.86],RB:[.86,1.04,.74],WR:[.80,1.10,.66],CB:[.80,1.16,.70],S:[.84,1.08,.76],QB:[.7,.9,.4]};
 // the ends are the quick ones, the tackles the strong ones; the left tackle has the best feet on the line
-const OWN={D1:[.94,1.17,1.05],D4:[.94,1.14,1.02],D2:[1.10,.94,1],D3:[1.08,.96,.98],LT:[1,1.12,1.05],RT:[1.03,1.03,1],LG:[1.05,.98,1],RG:[1.03,1.01,1],C:[1,1.02,1.04]};
+const OWN={D1:[.94,1.17,1.05],D4:[.94,1.14,1.02],D2:[1.10,1.02,1.03],D3:[1.08,1.05,1.01],LT:[1,1.12,1.05],RT:[1.03,1.03,1],LG:[1.05,.98,1],RG:[1.03,1.01,1],C:[1,1.02,1.04]};
 export const stats=(p,P)=>{const m=MAN[p.pos],o=OWN[p.k]||[1,1,1],D=Math.min(1.15,P.D),lv=p.s==='D'?1+(D-.5)*.012:1+(P.up.line||0)*.022;return {f:m[0]*o[0]*lv,q:m[1]*o[1]*lv,h:m[2]*o[2]*lv}};
 export const WIN=.60,SEE=.194;      // past his shoulder (yards); how late a blocker sees which way it goes (seconds)
 // what he means to try: a list of [when, what, which side]
