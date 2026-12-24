@@ -6,7 +6,7 @@ import {UPS} from './me.js';
 import {choose} from './modes.js';
 import * as R from './rink.js';
 import {iceOf,last} from './squad.js';
-import {handTo,edges} from './contact.js';
+import {handTo,edges,clearArm} from './contact.js';
 const {RW,RL,RC,GZ,GW,GH}=R,V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),H=Math.hypot;
 const clock=s=>`${Math.floor(Math.max(0,s)/60)}:${String(Math.floor(Math.max(0,s)%60)).padStart(2,'0')}`;
 const HOW3=['Skaters keep their speed: build it with long strides, and start your turns early.','PASS goes to the man you point at. A quick pass across the front makes the goalie move, and a goalie who is moving is beaten.','SHOOT: hold, let go in the green, and point at a corner. A short hold keeps it low, a full one goes upstairs. Shooting in the middle of a hard turn drags it wide.','The skill stick (I J K L, the right stick, or a flick on the right of the screen) handles the puck. Across him is a deke, back is a toe drag, and a second one the other way beats the man who read the first. Straight ahead chips it past him; close to the net it is a fake shot, and a goalie who goes down for it leaves the top open.','A man who leans on you long enough takes the puck. Hold SHIELD to keep your body between him and it: you skate slower, but pokes and light checks do nothing. Along the boards it is a battle.','ONE-TIMER: press SHOOT while the pass is still on its way to you, just before it arrives.','Without the puck, skate INTO the man who has it and CHECK: with speed it knocks him over, without it is a poke at the puck, and from behind it misses. Flick toward him for a big hit, but if he cuts across you, you are out of the play. Flick any other way to stop dead. Hold BLOCK to get down in the lane of a shot or a pass.','A faceoff is won by the first to move after the puck drops. Go early and you lose it.'],K3=[['← → ↑ ↓','skate'],['Space','shoot, or check'],['Shift','pass, or change man'],['I J K L','dekes, toe drag, chip, fake shot; without the puck a big hit, or a hard stop'],['Q','sprint'],['F','hold to shield the puck, or to block a shot']];
@@ -77,7 +77,7 @@ export async function start(el,done,hud,cfg){
  // ---------------------------------------------------------------- a skater's body: one leg drives out and back while the other glides under
  // him, he leans into his turns by how hard he is turning, sits back across both blades to stop, and never lets go of the stick
  const top3=V(),low3=V(),toe3=V(),BASE={Spine:[0,1,.72],Head:[0,1,.25],hR:[-.14,1.0,.30],hL:[.08,.70,.56],eR:[-1,-.35,-.5],eL:[1,-.45,-.3],gR:.9,gL:.9,RightUpLeg:[-.1,-1,.7],RightLeg:[0,-1,-.5],LeftUpLeg:[.1,-1,.7],LeftLeg:[0,-1,-.5]};
- M.forEach((a,k)=>{a.rate=15;setPose(a,BASE,1,true);a.fol=0;a.bl=[.36,.045,1.02];a.k=k;a.balance=false});
+ M.forEach((a,k)=>{a.rate=15;setPose(a,BASE,1,true);a.fol=0;a.bl=[.36,.045,1.02];a.k=k;a.balance=false;a.plant=false;/* a skate glides */});
  const loose=(a,dt)=>{const L=a.loose,s=a.st;L.v.y-=9.81*dt;s.position.addScaledVector(L.v,dt);if(s.position.y<.03){s.position.y=.03;if(L.v.y<0)L.v.y*=-.15;const k=Math.exp(-dt*1.1);L.v.x*=k;L.v.z*=k}s.quaternion.slerp(L.q,1-Math.exp(-dt*9))};
  const body=(k,dt)=>{const a=M[k],p=G.P[k],v=H(p.vx,p.vz),live=G.puck.by===p;
   if(p.down>0){const L=a.loose;if(!a.dn){a.dn=1;const q=V(p.vx,0,p.vz);a.fallDown({vel:q,mass:92,mu:.10,brace:.6,pitch:q.clone().multiplyScalar(.2).clampLength(0,2)});
@@ -86,11 +86,13 @@ export async function start(el,done,hud,cfg){
    if(L)loose(a,dt);if(a.rag){const q=a.rag.p;p.x=clamp((q[0].x+q[1].x)/2,-RW+.4,RW-.4);p.z=clamp((q[0].z+q[1].z)/2,-RL+.4,RL-.4);if(p.down<1.55){a.pose={};a.tw=0;a.getUp({rate:2.6/1.5,cut:1.05});a.dn=2}return}
    a.update(dt);const h=a.bones.Hips.getWorldPosition(_a);p.x=clamp(h.x,-RW+.4,RW-.4);p.z=clamp(h.z,-RL+.4,RL-.4);p.f=a.obj.rotation.y;return}
   if(a.dn){a.dn=0;a.loose=null;a.settle(.35);setPose(a,BASE,1);a.sp=a.ln=0;a.wu=a.fol=0}
-  const P=a.pose,push=p.push,stop=p.brk&&v>1.5?1:0;a.sp=lerp(a.sp||0,stop,Math.min(1,dt*9));a.stride+=dt*(2.2+push*3.6+Math.min(v,8)*.22);const w=Math.sin(a.stride),k_=.22+.78*push,go=clamp(v/2.5+push,0,1);
-  for(const [n,q,s] of [['Left',1,Math.max(0,w)*k_*go],['Right',-1,Math.max(0,-w)*k_*go]]){const e=s*s*(3-2*s);P[n+'UpLeg']=[q*(.11+.52*e)*(1-a.sp)+q*.16*a.sp,-1,lerp(1.0-1.28*e,.74,a.sp)];P[n+'Leg']=[q*(.03+.40*e),-1,lerp(-.80+.22*e,-.66,a.sp)]}
-  P.Spine=[-w*.07*k_*go,1,lerp(.60+.16*push,.44,a.sp)];P.Head=[0,1,.2];
+  // (he strides whenever he is going somewhere, not only while he speeds up: about one push of each leg a second, two when he digs in; he glides when
+  // he is handling the puck near a man, shooting, turning hard or covering up)
+  const calm=p.deke>0||p.sh||p.wind>0||p.bw>0||p.hx>0||p.lay||a.fol>0?.25:1;a.eff=lerp(a.eff||0,Math.max(p.push,clamp((v-1.6)/3.6,0,1)*.62*(1-clamp((Math.abs(p.lean)-.25)*2.4,0,.7)))*calm,1-Math.exp(-dt*5));const P=a.pose,push=a.eff,stop=p.brk&&v>1.5?1:0;a.sp=lerp(a.sp||0,stop,Math.min(1,dt*9));a.stride+=dt*(2.4+push*4.6);const w=Math.sin(a.stride),k_=.22+.78*push,go=clamp(v/2.5+push,0,1);
+  for(const [n,q,s] of [['Left',1,Math.max(0,w)*k_*go],['Right',-1,Math.max(0,-w)*k_*go]]){const e=s*s*(3-2*s);P[n+'UpLeg']=[q*(.11+.52*e)*(1-a.sp)+q*.16*a.sp,-1,lerp(1.0-1.28*e,.74,a.sp)];P[n+'Leg']=[q*(.03+.64*e),-1,lerp(-.80+.40*e,-.66,a.sp)]}
+  P.Spine=[w*.05*k_*go,1,lerp(.60+.16*push,.44,a.sp)];P.Head=[0,1,.2];
   // the stick: the puck rolled side to side, the wind-up, the follow-through, a poke, or just a blade on the ice in the lane
-  const d=live?Math.sin(S.t*7.2+k):0,wi=(p.wind>0||p.fw>.12)&&live||p.ot&&G.puck.to===p;a.wu=clamp((a.wu||0)+(wi?dt*4.5:-dt*6),0,1);const u=ease(a.wu),slap=H(p.x,R.goalOf(p.t)-p.z)>12;let B=[.34+d*.15*(1-u),.045,1.02-Math.abs(d)*.06],T_=[-.15,1.0,.32];
+  const d=live?Math.sin(S.t*7.2+k):0,wi=(p.wind>0||p.fw>.12)&&live||p.ot&&G.puck.to===p;a.wu=clamp((a.wu||0)+(wi?dt*4.5:-dt*6),0,1);const u=ease(a.wu),slap=H(p.x,R.goalOf(p.t)-p.z)>12;let B=[.34+d*.15*(1-u),.045,1.02-Math.abs(d)*.06],T_=[-.21,1.03,.34];
   // a deke: the head and shoulders go one way, then the puck and the hips go the other; a toe drag pulls it in to his skates first
   if(p.deke>0){const T=p.drag?.46:.38,x=1-p.deke/T,e=Math.sin(x*Math.PI),f=Math.sin(Math.min(1,x*2.2)*Math.PI)*(x<.46?1:0);B[0]+=p.ds*(.50*e-.38*f);B[2]-=(p.drag?.46:.14)*e;P.Spine=[P.Spine[0]+p.ds*(-.34*f+.30*e),1,P.Spine[2]+.10*e];T_[0]+=p.ds*.10*e}
   // the nearest man on him, and which side he is on
@@ -106,12 +108,14 @@ export async function start(el,done,hud,cfg){
   if(p.jab>0){const e=Math.sin((1-p.jab/.3)*Math.PI);B=[B[0]-.15*e,.045,B[2]+.42*e];T_[2]+=.22*e;P.Spine[2]+=.16*e}if(p.stun>.2){P.Spine=[Math.sin(S.t*14)*.16,1,.92]}
   for(let i=0;i<3;i++)a.bl[i]=lerp(a.bl[i],B[i],1-Math.exp(-dt*24));P.hR=T_;P.hL=[lerp(T_[0],a.bl[0],.36),lerp(T_[1],a.bl[1],.36),lerp(T_[2],a.bl[2],.36)];
   if(G.phase==='goal'&&G.scorer&&G.scorer.t===p.t&&G.wait<2.5){P.hR=[-.42,1.95,.12];P.hL=[.36,1.7,.3];P.Spine=[0,1,.1]}
-  a.obj.position.set(p.x+Math.cos(p.f)*w*.04*go,0,p.z-Math.sin(p.f)*w*.04*go);a.obj.rotation.set(0,p.f+(a.sp>.02?a.sp*1.15*((k&1)?1:-1):0),0);a.ln=lerp(a.ln||0,-p.lean*.62+(a.sp*.26*((k&1)?-1:1))-w*.04*go,1-Math.exp(-dt*9));a.obj.rotateZ(a.ln);
+  {const sh_=-w*.10*k_*go;/* his weight goes over the skate that glides */a.obj.position.set(p.x+Math.cos(p.f)*sh_,0,p.z-Math.sin(p.f)*sh_)};a.obj.rotation.set(0,p.f+(a.sp>.02?a.sp*1.15*((k&1)?1:-1):0),0);a.ln=lerp(a.ln||0,-p.lean*.62+(a.sp*.26*((k&1)?-1:1))+w*.05*k_*go,1-Math.exp(-dt*9));a.obj.rotateZ(a.ln);
   if(a.sp>.4&&v>2)snow(p.x,p.z,p.vx,p.vz,2);else if(Math.abs(p.lean)>.42&&v>4&&Math.random()<.5)snow(p.x,p.z,-p.vx*.2,-p.vz*.2,1);
   a.look=puck.position;a.update(dt);if(Math.abs(a.ln)>.02)edges(a)};
- const lay=k=>{const a=M[k];if(a.rag||a.dn)return;a.obj.updateMatrixWorld(true);low3.set(...a.bl);a.obj.localToWorld(low3);low3.y=Math.max(low3.y,.045);a.bones.RightHandMiddle1.getWorldPosition(top3);if(top3.distanceTo(low3)<.35)return;toe3.set(1,0,.25).applyQuaternion(a.obj.quaternion);layStick(a.st,top3,low3,toe3);
+ const lay=k=>{const a=M[k];if(a.rag||a.dn)return;a.obj.updateMatrixWorld(true);low3.set(...a.bl);a.obj.localToWorld(low3);low3.y=Math.max(low3.y,.045);a.bones.RightHandMiddle1.getWorldPosition(top3);// arms up after a goal: the stick goes up with the hand that has it
+  if(G.phase==='goal'&&G.scorer&&G.scorer.t===G.P[k].t&&G.wait<2.5&&top3.y>1.35){low3.set(-.35,.90,.42).applyQuaternion(a.obj.quaternion).multiplyScalar(1.2).add(top3)}
+  if(top3.distanceTo(low3)<.35)return;toe3.set(1,0,.25).applyQuaternion(a.obj.quaternion);layStick(a.st,top3,low3,toe3);
   // the lower hand is on the shaft, a forearm's length down from the top one
-  const one=G.phase==='goal'&&G.scorer&&G.scorer.t===G.P[k].t||a.free;if(!one){_a.subVectors(low3,top3).normalize();handTo(a,'Left',_b.copy(top3).addScaledVector(_a,.40),[.8,-.6,-.2],.96)}};
+  const one=G.phase==='goal'&&G.scorer&&G.scorer.t===G.P[k].t||a.free;if(!one){_a.subVectors(low3,top3).normalize();handTo(a,'Left',_b.copy(top3).addScaledVector(_a,.40),[1.3,-.40,-.25],.96);clearArm(a,'Left')}};
  // a goalie: square to the puck in his crouch, down in the butterfly for a low one, a glove or a blocker to where it goes
  GK.forEach(a=>{a.rate=13;setPose(a,'goalie',1,true)});const keep=(t,dt)=>{const a=GK[t],g=G.g[t],s=g.z>0?-1:1,dn=g.down>.5;if(dn!==a.dn){a.dn=dn;a.rate=dn?18:10;setPose(a,dn?'splits':'goalie',1)}const b=G.puck,yaw=Math.atan2(b.x-g.x,(b.z-g.z)*1||.01),face=s>0?0:Math.PI;let e=Math.atan2(Math.sin(yaw-face),Math.cos(yaw-face));e=clamp(e,-1.1,1.1)*.7;a.yw=lerp(a.yw||0,e,Math.min(1,dt*8));
   a.obj.position.set(g.x,0,g.z);a.obj.rotation.set(0,face+a.yw,0);a.ln=lerp(a.ln||0,clamp(-g.vx*s*.05,-.16,.16),1-Math.exp(-dt*9));a.obj.rotateZ(a.ln);const Q=a.pose,base=POSES[dn?'splits':'goalie'],bb=Math.sin(S.t*5+g.x*14)*clamp(Math.abs(g.vx),0,1);if(!dn){Q.LeftUpLeg=[.34+bb*.12,-1,.74];Q.RightUpLeg=[-.34+bb*.12,-1,.74]}Q.hL=[...base.hL];Q.hR=[...base.hR];

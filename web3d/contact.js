@@ -143,6 +143,8 @@ export function calm(list,dt){if(dt<=0)return;for(const a of list){if(!a.bones||
  for(const [a,b] of PAIRS)if(a._soft||b._soft)for(const sd of SD){handOut(a,sd,b);handOut(b,sd,a)}
  for(const a of list)if(a._soft){const L=a._calm;for(const k in L)if(a.bones[k])L[k].copy(a.bones[k].quaternion);if(a.afterContact)a.afterContact()}}
 const V_=V;
+// an arm that a game put somewhere after all of that (a hand on a stick), kept out of whoever is near
+export function clearArm(a,sd){for(const [x,y] of PAIRS)if(x===a||y===a){const o=x===a?y:x;if(!o._J||!a._J)continue;armOut(a,sd,o,false);limbs(a,o);armOut(a,sd,o,false)}}
 // how deep a man's forearms and elbows are in somebody's body
 function armIn(a,o){let m=0;const p=a._J.p,k=a.body.k;for(const sd of ['Left','Right']){for(const u of [.3,.6,1]){e3.lerpVectors(p[sd+'ForeArm'],p[sd+'Hand'],u);m=Math.max(m,outOf(o,e3,.022*k,e1))}m=Math.max(m,outOf(o,p[sd+'ForeArm'],.03,e1))}return m}
 function move(a,n,d){if(!d)return;a.obj.position.addScaledVector(n,d);a._mv=true;const J=a._J;for(const k in J.p)J.p[k].addScaledVector(n,d);J.top.addScaledVector(n,d);J.hc.addScaledVector(n,d);J.low.addScaledVector(n,d)}

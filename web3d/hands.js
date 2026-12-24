@@ -73,7 +73,7 @@ export function rig(C){const ball=C.ball;
  const finishAt=(p,b,s,dt)=>{const a=p.a,dk=p.st==='dunk',st=p.fs,u=s?s.t:9,rel=dk?.42:s?s.need:.52,M=a.mv,ph=u<rel?u/rel:1+(u-rel);
   if(!M||M.name!==p.lm){p.st='';p.tw=0;return 0}
   // the recording: from the gather to the top of his jump, then down
-  M.t=Math.max(0,M.m.key/M.m.fps+(ph<1?lerp(-.62,-.02,ph):Math.min(1.05,(ph-1)*(p.hang>0?.25:1.05))));if(u>rel+.95&&!(p.hang>0)){a.moveOut(.25);p.st='';p.tw=0;return 0}
+  M.t=Math.max(0,M.m.key/M.m.fps+(ph<1?lerp(-.62,-.02,ph):Math.min(1.05,(ph-1)*(p.hang>0?.25:1.05))));/* (the man who was filmed ran on after he landed; ours comes down on his own two feet under the rim) */if(u>rel+.25&&!(p.hang>0)){a.moveOut(.22);p.st='';p.tw=0;return 0}
   const L=clamp((a.mvPos?a.mvPos.y:1)-1.0,0,1),up=clamp((ph-.35)/.65,0,1),e=up*up*(3-2*up),dn=clamp((ph-1)/.22,0,1),bo=dk?.20*L/.7:0,base=L;p.tw=0;let hR,hL,sp_=[0,1,.10],eR=[-.8,-.3,.1],eL=[.9,-.5,.1];const R=(x,y,z)=>[x,y+base,z];
   if(!dk){if(st==='reverse'){p.tw=e*1.7*(p.x>0?-1:1);hR=ph<1?R(lerp(-.1,-.26,e),lerp(1.05,2.2,e),lerp(.34,.10,e)):R(-.28,2.15,.05);hL=R(.34,1.3,.3)}
    else if(st==='floater'){hR=ph<1?R(-.14,lerp(1.1,2.12,e),lerp(.34,.30,e)):R(-.12,2.15,.42);hL=ph<.7?R(.10,lerp(1.1,1.7,e),.32):R(.4,1.4,.2)}
