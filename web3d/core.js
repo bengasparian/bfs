@@ -358,7 +358,7 @@ export async function athlete(kit={}){
  model.updateMatrixWorld(true);const T0={},P0={},L0={};for(const n in bones){T0[n]=bones[n].getWorldQuaternion(new THREE.Quaternion());P0[n]=bones[n].getWorldPosition(new THREE.Vector3());L0[n]=bones[n].quaternion.clone()}
   // his own bones and girths, from his height and weight (frame.js)
   const FR=kit.kg?FRAME.build(model,bones,P0,T0,FRAME.frameOf(P0,kit.pattern||kit.build,180*(kit.tall||1),kit.kg,kit.fat,kit.ub)):null,legK=FR?FR.legK:1;if(FR)for(const n in FR.J)P0[n].copy(FR.J[n]);let hipOut=null;
- const frame=bones.Hips.parent;      // the hips hang from this (it carries the model's own turn and scale)
+ const frame=bones.Hips.parent;bones.Hips.__T0=T0;      // the hips hang from this (it carries the model's own turn and scale)
  // fingers: how far each hand is closed (0 flat, 1 a fist), curled about the axis that brings the fingertips to the palm
  const FING=[];for(const sd of ['Left','Right'])for(const f of ['Thumb','Index','Middle','Ring','Pinky'])for(const k of [1,2,3]){const n=sd+'Hand'+f+k,b=bones[n];if(!b)continue;const L=sd==='Left';
   const ax=f==='Thumb'?new THREE.Vector3(.75,L?.35:-.35,L?-.4:.4).normalize():new THREE.Vector3(0,0,L?-1:1);FING.push({b,sd:L?'L':'R',base:L0[n],ax:ax.applyQuaternion(T0[n].clone().invert()),a:f==='Thumb'?[.25,.5,.5][k-1]:[1.25,1.6,1.1][k-1]*(f==='Index'?.93:f==='Pinky'?1.08:1)})}

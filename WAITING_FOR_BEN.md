@@ -71,3 +71,11 @@ Tell me the phone's model and which game stuttered, and I can look at that one.
 - [ ] The "Read the story" button is white with dark text.
 - [ ] The wall behind home plate says BFS BASEBALL.
 - [ ] Controller buttons: see Pause > Controller. You can change any of them.
+
+## Optional: a second free body sculpt from blender.org
+
+What: Blender Studio's free "Human Base Meshes" bundle (public domain, CC0). blender.org does not allow automatic downloads, so I could not fetch it, and I did not try to get around that.
+
+Why: it is a second well-sculpted body to compare with the one the new players are built on. The work does not depend on it.
+
+How: open blender.org in your browser, go to Download, then Demo Files, find "Human Base Meshes" under Asset Bundles, download the zip and leave it in your Downloads folder. Then tell me it is there.
