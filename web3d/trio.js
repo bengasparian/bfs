@@ -10,7 +10,7 @@ export const SPOTS=[[-6.95,1.1],[-5.5,5.25],[0,7.8],[5.5,5.25],[6.95,1.1],[-2.9,
 const n01=x=>cl((x-48)/44,0,1.1);
 export const skill=a=>{const f=n01(a.fin),s=n01(a.sho),d=n01(a.def),v=n01(a.spd);return {sk:cl(.05+.45*f+.5*v,0,1.05),dk:cl(.05+.95*d,0,1.05),top:4.2+.9*v,rt:cl(.335-.16*d,.16,.35),shot:cl(.12+.80*s,.05,1),fin:f,sho:s,def:d,spd:v}};
 /* o: {a:[{n,no,a:{sho,fin,def,spd},h}×3] yours (the first is you), b:[×3] theirs, D: how hard, up: your upgrades, rnd, to, time} */
-export function match(o){const G={rnd:o.rnd||Math.random,up0:o.up||(()=>0),D:o.D||0,to:o.to||21,T:o.time||360,s:[0,0],turn:0,ev:[],t:0,over:false,ot:0,auto:o.auto||0,human:o.human||null,live:false,calls:0,me:0};
+export function match(o){const G={rnd:o.rnd||Math.random,up0:o.up||(()=>0),D:o.D||0,to:o.to||21,T:o.time||360,s:[0,0],turn:0,ev:[],t:0,over:false,ot:0,auto:o.auto||0,human:o.human||null,live:false,calls:0,me:0,lv:0};
  G.P=[...o.a,...o.b].map((m,i)=>({...S.body(0,0),i,t:i<3?0:1,m,k:skill(m.a),tall:1+(m.h||0)*.025,as:(i+3)%6,bx:{pts:0,reb:0,ast:0,stl:0,blk:0,deep:0,dunks:0,fga:0,fgm:0},nd:n01(m.a.fin)<.28,en:1,str:.45+.35*n01(m.a.fin)+.25*n01(m.a.def)+(m.h||0)*.16,spot:2,cut:0,scr:null,set:false,re:0,idle:0}));
  G.cov=(p,u)=>{let k=1;for(const q of G.P)if(q.t!==p.t)k*=1-S.cover(p,q,u??(S.handUp(q)||(q.hu>0?.84:false)))*(G.P[p.as]===q||q===G.B?1:.85);return 1-k};
  G.near=p=>{let b=G.B,v=-1;for(const q of G.P)if(q.t!==p.t){const c=S.cover(p,q,S.handUp(q))-(hyp(p.x-q.x,p.z-q.z)*.01);if(c>v){v=c;b=q}}return b};

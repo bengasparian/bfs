@@ -450,7 +450,7 @@ export async function athlete(kit={}){
    if(early)aimBones(ath,early,ath.mv?ease(ath.mv.w):0);else{aimBones(ath);playMove(dt)}fromSnap(dt);hands(k);feet(dt);if(ath.body)plant(dt);if(ath.look||ath._gz)ath.gaze(dt);if(ath.body&&obj.visible){obj.updateMatrixWorld(true);human(ath);selfContact(ath);if(ath._hit!==false)human(ath);remember(ath,dt)}if(ath.gear.length)syncGear(ath);if(ath.dyn&&obj.visible){if(ath._gw<.01)obj.updateMatrixWorld(true);M.swing(ath,dt)}}};
 
  // the recorded move, laid over whatever else he is doing
- const fromSnap=dt=>{const F=ath._from;if(!F)return;F.x=Math.min(1,F.x+dt/F.fade);const u=1-ease(F.x);if(u<=0){ath._from=null;return}model.updateMatrixWorld(true);const H=bones.Hips;
+ const fromSnap=dt=>{const F=ath._from;if(!F)return;F.x=Math.min(1,F.x+dt/Math.max(.001,F.fade));const u=1-ease(F.x);if(u<=0){ath._from=null;return}model.updateMatrixWorld(true);const H=bones.Hips;
   // (his hips: which way he faces turns about the upright, and only how he is tilted is blended. Blended in one piece, a man who turned round at the same
   // time was tipped over sideways on the way)
   const hq=H.getWorldQuaternion(new THREE.Quaternion()),inv=_m2.copy(T0.Hips).invert(),A_=F.r.clone().multiply(inv),B_=hq.multiply(inv),yw=q=>{_v2.set(0,0,1).applyQuaternion(q);if(_v2.x*_v2.x+_v2.z*_v2.z<.12){_v2.set(0,1,0).applyQuaternion(q);_v2.multiplyScalar(_v3.set(0,0,1).applyQuaternion(q).y>0?-1:1)}return Math.atan2(_v2.x,_v2.z)},ya=yw(A_),yb=yw(B_);let dy=ya-yb;dy=Math.atan2(Math.sin(dy),Math.cos(dy));
@@ -463,7 +463,7 @@ export async function athlete(kit={}){
   const L=Y[0].map((y,i)=>Math.min(y,Y[1][i])).sort((a,b)=>a-b),f=clamp(L[Math.floor(L.length*.06)],-.03,.10),at=(k,i)=>Y[k][m.loop?((i%(n-1))+(n-1))%(n-1):clamp(i,0,n-1)]-f,r=Math.max(2,Math.round(m.fps*.13)),dn=[0,1].map(k=>{const D=new Float32Array(n).fill(9);for(let i=0;i<n;i++){const y=at(k,i);let lo=y;for(let e=-r;e<=r;e++)lo=Math.min(lo,at(k,i+e));if(lo<.075&&y<lo+.022)D[i]=y}return D});
   const o={f,dn};M_.set(kit.build,o);return o};
  const playMove=dt=>{const V=ath.mv;if(!V)return;const m=V.m,nb=moves.bones.length;ath._fi=-1;V.t+=dt*V.rate;const end=Math.min((m.n-1)/m.fps,V.end);if(V.loop){V.t%=end;if(V.t<0)V.t+=end}else if(V.t>=end&&!V.hold)V.out=true;
-  V.w=clamp(V.w+(V.out?-1:1)*dt/V.fade,0,1);if(V.out&&V.w<=0){ath.mv=null;return}const w=ease(V.w),x=clamp(V.t,0,end)*m.fps,i=Math.min(m.n-1,Math.floor(x)),j=Math.min(m.n-1,i+1),f=x-i;ath._fi=f<.5?i:j;const W={};
+  V.w=clamp(V.w+(V.out?-1:1)*dt/Math.max(.001,V.fade),0,1);if(V.out&&V.w<=0){ath.mv=null;return}const w=ease(V.w),x=clamp(V.t,0,end)*m.fps,i=Math.min(m.n-1,Math.floor(x)),j=Math.min(m.n-1,i+1),f=x-i;ath._fi=f<.5?i:j;const W={};
   for(let b=0;b<nb;b++){const n=moves.bones[b],B=bones[n];if(!B)continue;_m1.fromArray(m.q,(i*nb+b)*4);_m2.fromArray(m.q,(j*nb+b)*4);_m1.slerp(_m2,f).normalize();const q=(W[n]=new THREE.Quaternion()).copy(_m1).multiply(T0[n]);
    const pn=B.parent.name.replace(/^mixamorig:?/,'');_m3.copy(W[pn]||T0[pn]||frame._q0||(frame._q0=frame.getWorldQuaternion(new THREE.Quaternion()).premultiply(model.getWorldQuaternion(new THREE.Quaternion()).invert()))).invert().multiply(q);if(!V.skip||!V.skip.has(n))B.quaternion.slerp(_m3,w)}
   {const lf=V.name.endsWith('_m'),K=FLICK[lf?V.name.slice(0,-2):V.name];if(K)styled(K,V.t-m.key/m.fps,lf,w)}

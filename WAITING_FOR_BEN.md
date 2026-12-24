@@ -2,17 +2,11 @@
 
 Things only you can do. Nothing here stops the rest of the site from working.
 
-## 1. Look at the new version, then say whether to publish
-**Why:** nothing from this round is on the live site. It is all on the local branch `blender-upgrade`.
+## 1. Look at the new players, then say what to change
+**Why:** you said you would tell me what needs changing. These are matters of taste, so your eye decides.
 
-1. Open PowerShell and paste this, then press Enter. Leave the window open.
-   ```powershell
-   Set-Location "$env:USERPROFILE\OneDrive\Documents\GitHub\bfs"; & "$env:USERPROFILE\.bfs-tests\venv\Scripts\python.exe" -m http.server 8790
-   ```
-2. Open http://localhost:8790/local.html in your browser.
-3. When you are done, close the PowerShell window.
-
-If you like it, tell me to publish. Until then I won't push anything.
+- [ ] Play two minutes of each game and note anything that still looks wrong: which game, and what the player was doing.
+- [ ] Look at the before and after pictures in the `before_after` folder (they are only on your computer).
 
 ## 2. Publish the database rules (after the site is published)
 **Why:** boxing and baseball online, and the slimmer records, need the current `firestore.rules`. I didn't change that file in this
@@ -71,6 +65,20 @@ Tell me the phone's model and which game stuttered, and I can look at that one.
 - [ ] The "Read the story" button is white with dark text.
 - [ ] The wall behind home plate says BFS BASEBALL.
 - [ ] Controller buttons: see Pause > Controller. You can change any of them.
+
+## 6. Check that the site's Firebase key only works from the site
+**Why:** a web page has to carry this key, so everybody can see it. That is normal, but it should be limited to your own address. I can't see that setting.
+
+1. Go to console.cloud.google.com, pick the BFS project, then **APIs & Services**, then **Credentials**.
+2. Open the browser key. Under **Application restrictions** choose **Websites**.
+3. Add `https://bengasparian.github.io/*` and `http://localhost:8790/*`, and press **Save**.
+
+## 7. Questions only you can answer
+**Why:** each one goes against something written down earlier, or is about the look of the site. Nothing breaks if you leave them.
+
+- [ ] The baseball club still counts "coins", and your rule is no points. Keep them as the club's money, or take them out?
+- [ ] The draft guide shows a "mkt" label for the public draft position. Keep it, or write "public"?
+- [ ] Some headlines come from Yahoo Sports. They are credited by name. Is that how you want it?
 
 ## Optional: a second free body sculpt from blender.org
 
