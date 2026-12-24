@@ -14,7 +14,7 @@ export const GAMES={hoops:HOOPS,oneone:[['Space','Shoot, jump',[A,RT]],['ShiftLe
  soccer:[['Space','Shoot, tackle',[B]],['ShiftLeft','Pass, change player',[A]],['KeyE','Quick cut, slide',[X,RB]],['KeyF','Shield, contain',[LT,LB]],RUN],
  football:[['Space','Snap, juke, dive',[A]],['ShiftLeft','Change the play, dive, switch',[LT,VIEW]],['KeyF','Cover the ball, strip',[LB]],RUN,['Digit1','Receiver or play 1',[X]],['Digit2','Receiver or play 2',[Y]],['Digit3','Receiver or play 3',[B]],['Digit4','Receiver or play 4',[LB]],['Digit5','Receiver or play 5',[RB]]],
  baseball:[['Space','Swing, pitch',[A,RT]],['ShiftLeft','Power swing',[X,LT]],['KeyE','Change your swing',[Y]],['KeyR','Steal, infield in',[UP]],['KeyT','How the runners go',[DOWN]],['Digit1','Pitch 1',[X]],['Digit2','Pitch 2',[Y]],['Digit3','Pitch 3',[B]],['Digit4','Pitch 4',[LB]],['Digit5','Pitch 5',[RB]]],
- boxing:[['KeyJ','Jab',[X]],['KeyK','Right hand',[Y]],['KeyL','Hook',[A]],['KeyI','Uppercut',[B]],['Space','Block, get up',[RT,RB]],['ShiftLeft','To the body (hold)',[LT,LB]]],
+ boxing:[['KeyJ','Jab',[X]],['KeyK','Right hand',[Y]],['KeyL','Hook',[A]],['KeyI','Uppercut',[B]],['Space','Block, get up',[RT]],['ShiftLeft','To the body (hold)',[LT]],['KeyF','Tie him up',[LB]],['KeyQ','Quick step',[RB]]],
  penalty:[['Space','Strike, dive',[A,RT]]],flappy:[['Space','Flap',[A,B,X,RT]]]};
 const NAMES={xbox:['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS','↑','↓','←','→'],ps:['✕','○','□','△','L1','R1','L2','R2','Create','Options','L3','R3','↑','↓','←','→']};
 const KEY='bfs_pad',read=()=>{try{const v=JSON.parse(localStorage.getItem(KEY));return v&&typeof v==='object'?v:{}}catch(e){return {}}};
@@ -92,7 +92,7 @@ const ACT={Space:'act',ShiftLeft:'act2',KeyE:'act3',KeyF:'act4',KeyJ:'p1',KeyK:'
 export function relabel(){const s=game(),U=s?s.ui:document.body;if(!on){if(hint){hint.remove();hint=null}document.querySelectorAll('[data-was]').forEach(e=>{e.innerHTML=e.dataset.was;delete e.dataset.was;e._g=null});return}
  const M=menu(s),g=s&&s.opt&&s.opt.game;let h;
  if(M)h=[[A,'Select'],...(M===document.body?[[LB,''],[RB,'Sport'],[LT,''],[RT,'Section']]:M.matches('.m3plays')?[[MENU,'Pause']]:[[B,s&&s.paused||!s?'Back':M.matches('.a3intro')?'Leave':'Pause']])].map(([i,t])=>glyph(i)+(t?`<span>${t}</span>`:'')).join('');
- else{const T=s._acts||{},done=new Set();h=mapOf(g).filter(([c])=>!c.startsWith('Digit')&&(!ACT[c]||s[ACT[c]]&&!s[ACT[c]].off)).map(([c,n,b])=>{const t=T[ACT[c]]&&!T[ACT[c]].off?T[ACT[c]].label:T[ACT[c]]?'':n.split(',')[0];if(!t||done.has(b[0]))return '';done.add(b[0]);return glyph(b[0])+`<span>${t[0]+t.slice(1).toLowerCase()}</span>`}).join('')+(s.skill?'<i class="pg rs">RS</i><span>Moves</span>':'')+glyph(MENU)+'<span>Pause</span>'}
+ else{const T=s._acts||{},done=new Set();h=mapOf(g).filter(([c])=>!c.startsWith('Digit')&&(!ACT[c]||s[ACT[c]]&&!s[ACT[c]].off)).map(([c,n,b])=>{const t=T[ACT[c]]&&!T[ACT[c]].off?T[ACT[c]].label:T[ACT[c]]?'':n.split(',')[0];if(!t||done.has(b[0]))return '';done.add(b[0]);return glyph(b[0])+`<span>${t[0]+t.slice(1).toLowerCase()}</span>`}).join('')+(s.skill?`<i class="pg rs">RS</i><span>${s.skillPad||'Moves'}</span>`:'')+glyph(MENU)+'<span>Pause</span>'}
  if(!hint||hint.parentNode!==U){hint&&hint.remove();hint=document.createElement('div');hint.className='padh';hint.setAttribute('aria-hidden','true');U.appendChild(hint)}
  said=performance.now();if(hint._h!==h+kind){hint._h=h+kind;hint.innerHTML=h}
  // numbers on the screen that stand for a key (a receiver, a play, a pitch) show the button instead

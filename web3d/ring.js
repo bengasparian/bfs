@@ -16,27 +16,40 @@ export const PUNCH={
  bodyr:{h:'R',at:.34,rec:.38,r0:.50,r1:1.04,v:8.4,m:3.0,co:.044,path:'s',bd:1,n:'right to the body'}};
 export const SLIP={l:{x:.25,y:-.07,z:.05},r:{x:-.25,y:-.07,z:.05},b:{x:0,y:-.03,z:-.24},d:{x:0,y:-.36,z:.06}},SLT=.46;      // his own frame: x to his left, z ahead
 export const man=(i,o={})=>({i,x:i?.62:-.62,z:0,vx:0,vz:0,f:i?-Math.PI/2:Math.PI/2,act:null,q:null,id:0,blk:0,want:0,slip:null,hx:0,hy:0,hz:0,ux:0,uy:0,uz:0,
- sta:1,max:1,head:1,body:1,dz:0,stun:0,cd:0,down:0,up:0,kd:0,rkd:0,last:null,lt:9,pw:o.pw||1,sp:o.sp||1,chin:o.chin||1,eng:o.eng||1,rec:o.rec||1,st:{t:0,l:0,j:0,p:0,b:0,s:0,d:0,e:0,c:0},rd:[]});
+ sta:1,max:1,head:1,body:1,dz:0,stun:0,cd:0,down:0,up:0,kd:0,rkd:0,last:null,lt:9,gt:9,pa:0,fl:0,hold:0,ds:0,qs:0,cc:0,op:0,pw:o.pw||1,sp:o.sp||1,chin:o.chin||1,eng:o.eng||1,rec:o.rec||1,st:{t:0,l:0,j:0,p:0,b:0,s:0,d:0,e:0,c:0},rd:[]});
 /* o: {D: the computer's level 0..1.1, style, a and b: what each man brings {pw, sp, chin, eng}, rounds, rnd, net: the other man is a person somewhere else} */
 export function bout(o={}){const G={D:o.D||0,rnd:o.rnd||Math.random,rounds:o.rounds||3,len:o.len||ROUND,rn:1,clock:o.len||ROUND,phase:'intro',wait:2.6,t:0,ev:[],F:[man(0,o.a),man(1,{sp:1+.09*cl((o.D||0)-.4,0,.7),pw:lp(.88,1.08,cl(o.D||0,0,1.1)),...o.b})],over:null,cards:[[],[],[]],net:o.net||null,ai:o.ai||null,style:o.style||STYLES[0],auto:o.auto||null};
  corner(G);return G}
-function corner(G){G.F.forEach((f,i)=>{f.x=i?.95:-.95;f.z=0;f.vx=f.vz=0;f.act=f.q=f.slip=null;f.blk=f.want=0;f.dz=0;f.stun=0;f.rkd=0;f.cd=0;f.f=i?-Math.PI/2:Math.PI/2;f.now={l:0,d:0,t:0,k:0};f.tx=f.x;f.tz=f.z})}
+function corner(G){G.cl=null;G.F.forEach((f,i)=>{f.x=i?.95:-.95;f.z=0;f.vx=f.vz=0;f.act=f.q=f.slip=null;f.blk=f.want=0;f.dz=0;f.stun=0;f.rkd=0;f.cd=0;f.f=i?-Math.PI/2:Math.PI/2;f.now={l:0,d:0,t:0,k:0,c:0};f.fl=f.hold=f.ds=f.qs=f.cc=f.op=0;f.gt=9;f.tx=f.x;f.tz=f.z})}
 const dist=G=>H(G.F[0].x-G.F[1].x,G.F[0].z-G.F[1].z);
 const busy=f=>f.act||f.slip||f.stun>0||f.down>0;
 // ---------------------------------------------------------------- what a man can do
-export function throwIt(G,f,k){if(G.phase!=='fight'||f.down>0||f.stun>.12)return false;if(!PUNCH[k])return false;
+/* o.hold: he keeps it loaded (the button stays down), and it goes when he lets go: more behind it, and longer to see it coming. o.beat: thrown as the
+   last hand comes home, it follows sooner and with a little more on it, up to three in a row; thrown too early it only follows */
+export function throwIt(G,f,k,o={}){if(G.phase!=='fight'||f.down>0||f.stun>.12)return false;if(G.cl){if(G.cl.i!==f.i&&G.t-(G.cl.lt||0)>.07){G.cl.lt=G.t;G.cl.br+=.17*f.pw*(.6+.4*f.sta)}return false}if(!PUNCH[k])return false;
  if(f.slip&&f.slip.t>.12&&(k==='jab'||k==='hook'||k==='cross'||k==='upper')&&f.slip.k==='d')k=PUNCH[k].h==='L'?'bodyl':'bodyr';      // from a crouch it goes downstairs
- if(f.act||f.slip&&f.slip.t<.14){f.q={k,t:.34};return true}
- const p=PUNCH[k],tired=1+.38*(1-f.sta)**1.5;f.act={k,p,t:0,at:p.at*tired/f.sp,rec:p.rec*tired/f.sp,id:++f.id,slip:f.slip?f.slip.k:null,aim:null,hit:0};f.want=0;f.st.t++;f.now.t++;f.sta=Math.max(0,f.sta-p.co/f.eng);G.ev.push(['throw',f.i,k]);return true}
+ if(f.act||f.slip&&f.slip.t<.14){const a=f.act,u=a&&a.hit&&!a.fe?(a.t-a.at)/a.rec:-1;f.q={k,t:.34,hold:o.hold,beat:u>.06&&u<.75};return true}
+ const p=PUNCH[k],tired=1+.38*(1-f.sta)**1.5;f.fl=o.beat?Math.min(3,f.fl+1):0;f.act={k,p,t:0,at:p.at*tired/f.sp*(f.fl?.87:1),rec:p.rec*tired/f.sp,id:++f.id,slip:f.slip?f.slip.k:null,aim:null,hit:0,ld:o.hold&&!G.net?1:0,lx:0,pw:1+.05*f.fl};if(f.fl>1)G.ev.push(['flow',f.i,f.fl+1]);f.want=0;f.st.t++;f.now.t++;f.sta=Math.max(0,f.sta-p.co/f.eng);G.ev.push(['throw',f.i,k]);return true}
 export function slip(G,f,k){if(G.phase!=='fight'||f.down>0||f.stun>.1||f.slip||f.act&&f.act.t<f.act.at)return false;f.slip={k,t:0};f.act=null;f.want=0;f.sta=Math.max(0,f.sta-.014/f.eng);G.ev.push(['slip',f.i,k]);return true}
-export const guard=(f,on)=>{f.want=on&&!f.act?1:0};
+// hands up. pa: he put them up on purpose, just now: a straight punch that arrives in the next fifth of a second is knocked aside, not only blocked
+export const guard=(f,on,pa=0)=>{const w=on&&!f.act?1:0;if(w&&!f.want){f.gt=0;f.pa=pa}f.want=w};
+// a quick step, on the balls of his feet: in, out, or round him
+export function dash(G,f,x,z){const l=H(x,z);if(G.phase!=='fight'||G.cl||f.ds>0||f.down>0||f.stun>.1||f.sta<.08||l<.3||f.act&&!f.act.hit)return false;f.ds=.6;f.qs=.17;f.vx=x/l*3.0*f.sp;f.vz=z/l*3.0*f.sp;f.sta=Math.max(0,f.sta-.030/f.eng);G.ev.push(['dash',f.i]);return true}
+/* tying him up: arms over his until the referee parts them. It works from close, when his punch is not already on its way; he works a hand free by
+   punching. It buys breath and a clear head, and the third in a round is a warning, the ones after that cost a point */
+export function clinch(G,f){const o=G.F[1-f.i];if(G.net||G.phase!=='fight'||f.down>0||o.down>0)return false;if(G.cl){if(G.cl.t>.35){part(G,f.i);G.ev.push(['shove',f.i])}return true}if(f.cc>0||f.act&&!f.act.hit||f.slip)return false;f.cc=1;
+ if(dist(G)>.98||o.slip||o.act&&!o.act.hit&&!o.act.fe&&o.act.t>o.act.at*.35){f.stun=Math.max(f.stun,.13);G.ev.push(['reachin',f.i]);return false}
+ G.cl={i:f.i,t:0,br:0};f.cc=4.5;for(const q of G.F){q.act=q.q=q.slip=null;q.want=0;q.vx*=.3;q.vz*=.3}f.now.c++;G.ev.push(['clinch',f.i,f.now.c]);return true}
+function part(G,w=-1){const [A,B]=G.F,dx=B.x-A.x,dz=B.z-A.z,d=H(dx,dz)||1,a=w===1?2.6:w===0?.4:1.7,b=w===0?2.6:w===1?.4:1.7;A.vx=-dx/d*a;A.vz=-dz/d*a;B.vx=dx/d*b;B.vz=dz/d*b;A.qs=B.qs=.22;G.cl=null;if(w>=0)G.F[1-w].stun=Math.max(G.F[1-w].stun,.12)}
+function held(G,dt){const C=G.cl,[A,B]=G.F,f=G.F[C.i],o=G.F[1-C.i];C.t+=dt;const dx=B.x-A.x,dz=B.z-A.z,d=H(dx,dz)||1,e=(d-.63)*Math.min(1,dt*9)/2;A.x+=dx/d*e;A.z+=dz/d*e;B.x-=dx/d*e;B.z-=dz/d*e;for(const q of G.F){q.vx*=1-3*dt;q.vz*=1-3*dt;q.sta=Math.min(q.max,q.sta+dt*(q===f?.115:.075)*q.rec);q.dz=Math.max(0,q.dz-dt*(q===f?.42:.1))}
+ if(o.i||G.auto&&G.drv0)C.br+=dt*lp(.22,.75,cl(G.D,0,1));if(C.br>=1){part(G,o.i);G.ev.push(['free',o.i])}else if(C.t>2.1){part(G);G.ev.push(['break',f.i,f.now.c]);if(f.now.c>3)G.ev.push(['point',f.i])}}
 // up off the canvas: each good try is one; he needs more of them every time he goes down
 export const needs=f=>1+f.kd+(f.head<.25?1:0);
 export function rise(G,f,ok){if(!(f.down>0)||f.up<0)return;f.up=Math.max(0,f.up+(ok?1:-.5));if(f.up>=needs(f))stand(G,f)}
 function stand(G,f){f.down=0;f.up=0;f.dz=0;f.head=Math.max(f.head,.30);f.sta=Math.max(f.sta,.55*f.max);G.ev.push(['rise',f.i,Math.floor(G.count)]);G.phase='ready';G.wait=2.7;G.riser=f.i;G.count=0}
 // ---------------------------------------------------------------- feet: he always faces the other man. Boxers step, they do not run
-function move(G,f,ax,az,dt){const m=Math.min(1,H(ax,az)),free=f.down>0||f.stun>.15?0:1,o=G.F[1-f.i],fx=Math.sin(f.f),fz=Math.cos(f.f),fw=ax*fx+az*fz,top=(fw>0?1.75:1.45)*(f.act?.45:1)*(f.slip?.4:1)*(f.blk>.5?.72:1)*(.72+.28*f.sta)*f.sp*free,wx=m>.1?ax*top:0,wz=m>.1?az*top:0,dx=wx-f.vx,dz=wz-f.vz,l=H(dx,dz),a=Math.min(l,(m>.1?11:9)*dt);if(l>1e-5){f.vx+=dx/l*a;f.vz+=dz/l*a}
- f.x+=f.vx*dt;f.z+=f.vz*dt;const want=Math.atan2(o.x-f.x,o.z-f.z);if(!(f.down>0)){const e=Math.atan2(Math.sin(want-f.f),Math.cos(want-f.f));f.f+=cl(e,-6*dt,6*dt)}
+function move(G,f,ax,az,dt){f.ds=Math.max(0,f.ds-dt);if(f.qs>0){f.qs-=dt;ax=az=0}const m=Math.min(1,H(ax,az)),free=f.down>0||f.stun>.15?0:1,o=G.F[1-f.i],fx=Math.sin(f.f),fz=Math.cos(f.f),fw=ax*fx+az*fz,top=(fw>0?1.75:1.45)*(f.act?.45:1)*(f.slip?.4:1)*(f.blk>.5?.72:1)*(.72+.28*f.sta)*f.sp*free,wx=m>.1?ax*top:0,wz=m>.1?az*top:0,dx=wx-f.vx,dz=wz-f.vz,l=H(dx,dz),a=f.qs>0?0:Math.min(l,(m>.1?11:9)*dt);if(l>1e-5){f.vx+=dx/l*a;f.vz+=dz/l*a}
+ f.x+=f.vx*dt;f.z+=f.vz*dt;const want=Math.atan2(o.x-f.x,o.z-f.z);if(!(f.down>0)){const e=Math.atan2(Math.sin(want-f.f),Math.cos(want-f.f));const tr=f.act&&!f.act.fe?1.7:f.stun>0?1.3:f.blk>.5?2.7:4.6;f.f+=cl(e,-tr*dt,tr*dt)}
  if(m>.5)f.sta=Math.max(0,f.sta-.010*dt*m/f.eng);
  // the ropes give a little and send him back
  for(const k of ['x','z'])if(Math.abs(f[k])>HALF){const s=Math.sign(f[k]);if(f['v'+k]*s>1.6)G.ev.push(['ropes',f.i]);f[k]=s*HALF;f['v'+k]*=f['v'+k]*s>0?-.25:1}}
@@ -52,14 +65,16 @@ export function land(G,a,b,act){const p=act.p,d=dist(G),c=chin(b),aim=act.aim||c
  if(r>p.r1+.05||off>.175)return {k:'miss',why:off>.175?(b.slip?'slip':'air'):'short',p};
  // what gets there: the glove, or part of it, or a cramped one
  let q=off>.085?lp(1,.38,(off-.085)/.09):1;if(r>p.r1-.06)q*=lp(1,.45,cl((r-p.r1+.06)/.11,0,1));if(r<p.r0)q*=lp(1,.5,cl((p.r0-r)/.22,0,1));
- let E=p.m*Math.max(2,v+close*.8)/P0*a.pw*q;const load=act.slip&&act.slip!=='b'?1.18:1;E*=load;
- const open=b.act&&b.act.t<b.act.at+.10||b.stun>0,ctr=!!open&&!(b.stun>0);if(ctr)E*=1.22;      // he walked onto it: he never braced
+ let E=p.m*Math.max(2,v+close*.8)/P0*a.pw*q*(act.pw||1)*(1+.36*(act.lx||0)/.3);const load=act.slip&&act.slip!=='b'?1.18:1;E*=load;
+ const open=b.act&&b.act.t<b.act.at+.10||b.stun>0||b.op>0,ctr=!!open&&!(b.stun>0);if(ctr)E*=1.22;      // he walked onto it: he never braced
  let bl=b.act||b.stun>0||b.slip||p.bd?0:p.path==='s'?.34:p.path==='r'?.26:.10;if(b.blk>.6&&!(b.slip)){bl=p.bd?.42:p.path==='s'?.84:p.path==='r'?.74:.38;if(b.sta<.15)bl*=.6}
- const T=E*(1-bl);return {k:bl>.5?'block':bl>.36?'part':q<.62?'glance':'hit',p,E,T,ctr,q,bl,mph:Math.round((v+close*.8)*2.237)}}
+ // round the side of him the gloves are in the wrong place
+ const ang=Math.abs(Math.atan2(Math.sin(Math.atan2(a.x-b.x,a.z-b.z)-b.f),Math.cos(Math.atan2(a.x-b.x,a.z-b.z)-b.f))),sd=cl((ang-.30)/.55,0,1);bl*=1-.65*sd;const pr=b.pa&&b.want&&b.gt<.19&&p.path==='s'&&!p.bd&&!b.act&&!b.slip&&sd<.5;if(pr)bl=.96;else if(act.lx>0)bl*=1-.22*act.lx/.3;
+ const T=E*(1-bl);return {k:bl>.5?'block':bl>.36?'part':q<.62?'glance':'hit',p,E,T,ctr:ctr&&!pr,q,bl,pr,sd,mph:Math.round((v+close*.8)*2.237)}}
 // ---------------------------------------------------------------- and what it does to him
 export function hurt(G,a,b,R){const p=R.p,s=p.h==='L'?1:-1,n=a.now;if(R.k==='miss'){if(R.why==='slip')b.st.e++;a.sta=Math.max(0,a.sta-p.co*.55/a.eng);return}
  const T=R.T,fx=Math.sin(a.f),fz=Math.cos(a.f);b.vx+=fx*R.E*(R.bl?.62:.85);b.vz+=fz*R.E*(R.bl?.62:.85);
- if(R.k==='block'){b.sta=Math.max(0,b.sta-R.E*.030);b.uz-=R.E*.7}else{a.st.l++;n.l++;if(p.bd)a.st.b++;else if(p.n==='jab')a.st.j++;else a.st.p++;a.st.s=Math.max(a.st.s,R.mph);a.st.d+=T;if(R.ctr)a.st.c++;n.d+=T}
+ if(R.k==='block'){if(R.pr){if(a.act)a.act.rec+=.20;a.q=null;a.op=.50;a.sta=Math.max(0,a.sta-.03);b.ev_=1;G.ev.push(['parry',b.i])}b.sta=Math.max(0,b.sta-R.E*.030);b.uz-=R.E*.7}else{a.st.l++;n.l++;if(p.bd)a.st.b++;else if(p.n==='jab')a.st.j++;else a.st.p++;a.st.s=Math.max(a.st.s,R.mph);a.st.d+=T;if(R.ctr)a.st.c++;n.d+=T}
  if(p.bd){b.body=Math.max(0,b.body-T*.052);b.max=.55+.45*b.body;b.sta=Math.max(0,b.sta-T*.055);b.uy-=T*1.3;b.uz+=T*1.1}
  else{b.head=Math.max(0,b.head-T*.042/b.chin);
   // the head moves by the momentum it takes: about 26 kg m/s at the most into six kilos of head and neck
@@ -68,12 +83,12 @@ export function hurt(G,a,b,R){const p=R.p,s=p.h==='L'?1:-1,n=a.now;if(R.k==='mis
  if(T>.62&&!p.bd){b.stun=Math.max(b.stun,cl(.10+(T-.62)*.42,0,.55));if(T>.8){b.act=null;b.q=null;b.slip=null}}
  const lim=(1.75+1.35*b.head)*b.chin,fall=!p.bd&&(b.dz>lim&&T>.5)||p.bd&&b.body<.18&&T>.75&&b.sta<.35;
  if(fall&&!(G.net&&b.i))drop(G,b,a,R)}      // (online, each device says when its own man goes down)
-export function drop(G,b,a,R){b.down=1;b.kd++;b.rkd++;b.act=b.q=b.slip=null;b.blk=b.want=0;b.up=0;b.stun=0;if(a.now)a.now.k++;G.phase='count';G.count=0;G.cs=0;G.ev.push(['down',b.i,R.p.n,R]);
+export function drop(G,b,a,R){b.down=1;b.kd++;b.rkd++;b.act=b.q=b.slip=null;b.blk=b.want=0;b.up=0;b.stun=0;G.cl=null;if(a.now)a.now.k++;G.phase='count';G.count=0;G.cs=0;G.ev.push(['down',b.i,R.p.n,R]);
  if(b.rkd>=3)stop(G,a.i,'TKO','Three knockdowns in the round')}
-function stop(G,w,how,why){if(G.over)return;G.phase='over';G.over={w,how,why,rn:G.rn,t:Math.round((G.len||ROUND)-G.clock)};G.ev.push(['over',w,how])}
+function stop(G,w,how,why){if(G.over)return;G.cl=null;G.phase='over';G.over={w,how,why,rn:G.rn,t:Math.round((G.len||ROUND)-G.clock)};G.ev.push(['over',w,how])}
 // ---------------------------------------------------------------- the cards: three judges who like slightly different things, ten points to the winner of a round
 const JUDGE=[[1,2.2,.05],[.6,3.0,.0],[1.3,1.5,.12]];
-export function score(G){const [a,b]=G.F.map(f=>f.now);JUDGE.forEach(([l,d,t],j)=>{const v=x=>x.l*l+x.d*d+x.t*t,x=v(a),y=v(b);let A=10,B=10;if(x>y)B=9;else if(y>x)A=9;A-=b.k;B-=a.k;if(b.k&&!a.k&&x<=y&&A===10)A=10;G.cards[j].push([Math.max(7,A),Math.max(7,B)])})}
+export function score(G){const [a,b]=G.F.map(f=>f.now);JUDGE.forEach(([l,d,t],j)=>{const v=x=>x.l*l+x.d*d+x.t*t,x=v(a),y=v(b);let A=10,B=10;if(x>y)B=9;else if(y>x)A=9;A-=b.k+Math.max(0,a.c-3);B-=a.k+Math.max(0,b.c-3);if(b.k&&!a.k&&x<=y&&A===10)A=10;G.cards[j].push([Math.max(6,A),Math.max(6,B)])})}
 export const totals=G=>G.cards.map(c=>c.reduce((s,r)=>[s[0]+r[0],s[1]+r[1]],[0,0]));
 function decide(G){const T=totals(G),w=[0,1].map(i=>T.filter(t=>t[i]>t[1-i]).length);const W=w[0]>w[1]?0:w[1]>w[0]?1:-1;G.phase='over';G.over={w:W,how:W<0?'Draw':Math.max(...w)===3?'Unanimous decision':w[0]&&w[1]?'Split decision':'Majority decision',cards:T,rn:G.rounds,t:G.len};G.ev.push(['over',W,G.over.how])}
 // ---------------------------------------------------------------- the computer. It sees a punch only after its reaction time, and it knows nothing you could not see
@@ -83,18 +98,18 @@ export function brain(G,f,D,S,dt){const o=G.F[1-f.i],r=G.rnd,B=f.br||(f.br={plan
  let ax=0,az=0;const fx=Math.sin(f.f),fz=Math.cos(f.f),lx=fz,lz=-fx;
  // a punch is on its way: see it, then do something about it
  const a=o.act;if(a&&a.t<a.at&&B.seen!==a.id&&a.t>=rt){B.seen=a.id;const left=a.at-a.t,near=d<a.p.r1+.12;if(near&&r()<lp(.34,.92,L)*(.6+.4*f.sta)&&!(f.act&&f.act.t<f.act.at)){const can=left>.10&&f.sta>.12;
-   if(can&&r()<lp(.15,.62,L)*S.ct*.8&&!a.p.bd){const k=a.p.path==='r'?'d':a.p.path==='u'?'b':r()<.5?(a.p.h==='L'?'r':'l'):(r()<.5?'d':'l');slip(G,f,k);B.plan=null;B.ret=r()<lp(.25,.95,L)?.20:0}else{guard(f,true);B.gd=.34;B.ret=r()<lp(.05,.55,L)*S.ct?.36:0}}}
+   if(can&&r()<lp(.15,.62,L)*S.ct*.8&&!a.p.bd){const k=a.p.path==='r'?'d':a.p.path==='u'?'b':r()<.5?(a.p.h==='L'?'r':'l'):(r()<.5?'d':'l');slip(G,f,k);B.plan=null;B.ret=r()<lp(.25,.95,L)?.20:0}else{guard(f,true,r()<L*.32);B.gd=.34;B.ret=r()<lp(.05,.55,L)*S.ct?.36:0}}}
  if(B.gd>0){B.gd-=dt;if(B.gd<=0)guard(f,false)}
  // the counter, while he is still getting his hand back
  if(B.ret>0){B.ret-=dt;if(B.ret<=0&&!f.act){const near=d<.92;B.plan=near?(r()<.5?['hook','cross']:['upper','hook']):r()<.6?['cross','hook']:['jab','cross'];B.i=0;guard(f,false);B.gd=0}}
  // hurt or tired: hands up, away from him; otherwise his own distance
- const bad=f.dz>.9||f.sta<.22,rg=bad?1.5:B.plan?PUNCH[B.plan[Math.min(B.i,B.plan.length-1)]].r1-.12:S.rg+.12*Math.sin(G.t*.9+f.i),e=d-rg,step=cl(e*4,-1,1);ax+=fx*step;az+=fz*step;
- B.turn-=dt;if(B.turn<=0){B.turn=1+r()*2.2;B.side=r()<.5?1:-1;B.go=r()<.7*S.mv?1:0}const edge=Math.max(Math.abs(f.x),Math.abs(f.z))>HALF-.5;if(L>.45&&!B.plan&&!f.act&&!f.slip&&d<1.3&&!bad&&r()<dt*(L-.35)*1.5){f.act={k:'jab',p:PUNCH.jab,t:0,at:9,rec:0,id:++f.id,fe:.13,aim:null,hit:1};G.ev.push(['feint',f.i]);B.wait=Math.min(B.wait,.20)}const cr=(edge?1:.55)*(B.go||edge?1:0)*S.mv;if(edge&&B.turn>.4){const c=-(f.x*lx+f.z*lz);B.side=Math.sign(c)||1}ax+=lx*B.side*cr;az+=lz*B.side*cr;
+ const bad=f.dz>.9||f.sta<.22;if(!G.net&&!f.act&&!(f.cc>0)&&(f.dz>1.05||f.sta<.14)&&d<.94&&f.now.c<4&&r()<dt*lp(.6,4.5,L))clinch(G,f);const rg=bad?1.5:B.plan?PUNCH[B.plan[Math.min(B.i,B.plan.length-1)]].r1-.12:S.rg+.12*Math.sin(G.t*.9+f.i),e=d-rg,step=cl(e*4,-1,1);ax+=fx*step;az+=fz*step;
+ B.turn-=dt;if(B.turn<=0){B.turn=1+r()*2.2;B.side=r()<.5?1:-1;B.go=r()<.7*S.mv?1:0}const edge=Math.max(Math.abs(f.x),Math.abs(f.z))>HALF-.5;if(L>.45&&!B.plan&&!f.act&&!f.slip&&d<1.3&&!bad&&r()<dt*(L-.35)*1.5){f.act={k:'jab',p:PUNCH.jab,t:0,at:9,rec:0,id:++f.id,fe:.13,aim:null,hit:1};G.ev.push(['feint',f.i]);B.wait=Math.min(B.wait,.20)}if(L>.3&&!(f.ds>0)&&!f.act&&!f.slip&&f.sta>.35&&r()<dt*L*(bad?1.6:edge?1.4:.45)*S.mv){const q=bad?-1:B.plan&&d>1.15?1:0;dash(G,f,q?fx*q:lx*B.side,q?fz*q:lz*B.side)}const cr=(edge?1:.55)*(B.go||edge?1:0)*S.mv;if(edge&&B.turn>.4){const c=-(f.x*lx+f.z*lz);B.side=Math.sign(c)||1}ax+=lx*B.side*cr;az+=lz*B.side*cr;
  // attack: a combination when he is in range and has the breath for it, more often at the higher levels; on a man in trouble he pours it on
  if(!B.plan){B.wait-=dt*(o.dz>1||o.stun>0?2.6:1)*(o.down>0?0:1);if(B.wait<=0&&!bad&&d<1.55){const hi=o.blk>.5||o.want,W=COMBO.map(c=>{let w=c.length===1?1.3:c.length===2?1.1:lp(.4,1.2,L);const n0=PUNCH[c[0]];if(c[0]==='jab')w*=S.jab*(d>.95?1.5:.7);else w*=S.pow*(d<1.0?1.3:.5);if(c.some(k=>PUNCH[k].bd))w*=S.bd*(hi?lp(1,2.4,L):1);if(hi&&c[0]==='upper')w*=lp(1,2,L);if(c.length>f.sta*5)w*=.2;return w});let x=r()*W.reduce((p,q)=>p+q,0),k=0;while((x-=W[k])>0&&k<W.length-1)k++;B.plan=COMBO[k];B.i=0;B.tm=1.1}
    else if(B.wait<=0&&bad)B.wait=.5}
  else{B.tm-=dt;const k=B.plan[B.i],p=PUNCH[k];if(B.tm<=0||f.stun>.15){B.plan=null;B.wait=lp(.5,.15,L)}
-  else if(!f.act&&!f.slip&&d<p.r1+(r()<.02?.05:-.02)&&d>p.r0-.14){if(throwIt(G,f,k)){B.i++;B.tm=.8;if(B.i>=B.plan.length){B.plan=null;B.wait=lp(1.45,.30,L)*(.6+r()*.9)/S.pace*(1.5-.5*f.sta)}}}}
+  else if(!f.act&&!f.slip&&d<p.r1+(r()<.02?.05:-.02)&&d>p.r0-.14){if(throwIt(G,f,k,{beat:B.i>0&&r()<.15+L*.6,hold:!G.net&&PUNCH[k].m>2&&B.i===B.plan.length-1&&r()<L*(o.blk>.5||o.stun>0?.45:.12)&&(f.hold=.10+r()*.18)>0})){B.i++;B.tm=.8;if(B.i>=B.plan.length){B.plan=null;B.wait=lp(1.45,.30,L)*(.6+r()*.9)/S.pace*(1.5-.5*f.sta)}}}}
  if(!B.plan&&!f.act&&!(B.gd>0)&&d<1.25&&(bad||r()<dt*lp(1.6,7,L)*S.gd)){guard(f,true);B.gd=.35+r()*.6}
  const m=H(ax,az);return m>1?{x:ax/m,z:az/m}:{x:ax,z:az}}
 // ---------------------------------------------------------------- one step. inp: your stick in the ring's own directions {x,z}; null: the computer drives you too
@@ -108,7 +123,8 @@ export function step(G,dt,inp){G.t+=dt;
  // he is up: the referee looks at him, then waves them on
  if(G.phase==='ready'){G.wait-=dt;const f=G.F[G.riser],o=G.F[1-G.riser];for(const q of G.F)neck(q,dt);if(!(G.net&&o.i)){const l=H(o.x-f.x,o.z-f.z)||1,k=l<1.5?1:0,x=(o.x-f.x)/l,z=(o.z-f.z)/l,w=Math.max(Math.abs(o.x),Math.abs(o.z))>HALF-.1?.8:0;move(G,o,(x+w*(f.x>o.x?1:-1)*Math.abs(z))*k,(z+w*(f.z>o.z?1:-1)*Math.abs(x))*k,dt)}const e=Math.atan2(o.x-f.x,o.z-f.z),k=Math.atan2(Math.sin(e-f.f),Math.cos(e-f.f));f.f+=cl(k,-3*dt,3*dt);if(G.wait<=0){G.phase='fight';G.ev.push(['box'])}return}
  // the fight
- G.clock-=dt;const [A,B]=G.F;
+ G.clock-=dt;const [A,B]=G.F;G.drv0=inp===null;for(const f of G.F){f.gt+=dt;f.cc=Math.max(0,f.cc-dt);f.op=Math.max(0,f.op-dt)}
+ if(G.cl){held(G,dt);for(const f of G.F){neck(f,dt);f.blk=Math.max(0,f.blk-dt*6);const o=G.F[1-f.i],e=Math.atan2(o.x-f.x,o.z-f.z),k=Math.atan2(Math.sin(e-f.f),Math.cos(e-f.f));f.f+=cl(k,-5*dt,5*dt);f.x=cl(f.x+f.vx*dt,-HALF,HALF);f.z=cl(f.z+f.vz*dt,-HALF,HALF)}if(G.clock<=0){G.cl=null;endRound(G)}return}
  const M=[inp===null?brain(G,A,G.auto?G.auto.D:.6,G.auto?G.auto.S:STYLES[0],dt):inp||{x:0,z:0},G.net?null:brain(G,B,G.D,G.style,dt)];
  for(const f of G.F){const i=f.i,far=G.net&&i;
   if(!far){move(G,f,M[i].x,M[i].z,dt);if(f.q){f.q.t-=dt;if(f.q.t<=0)f.q=null}
@@ -116,11 +132,11 @@ export function step(G,dt,inp){G.t+=dt;
    const rg=(f.act?0:f.blk>.5?.055:.105)*f.rec*(1-.35*Math.min(1,H(f.vx,f.vz)));f.sta=Math.min(f.max,f.sta+rg*dt)}
   else{f.tx=(f.tx??f.x)+f.vx*dt;f.tz=(f.tz??f.z)+f.vz*dt;const k=1-Math.exp(-dt*16);f.x+=(f.tx-f.x)*k;f.z+=(f.tz-f.z)*k;const e=Math.atan2(G.F[0].x-f.x,G.F[0].z-f.z);f.f=e}
   if(f.slip){f.slip.t+=dt;if(f.slip.t>=SLT)f.slip=null}neck(f,dt);
-  const a=f.act;if(a&&a.fe){a.t+=dt;if(a.t>a.fe)f.act=null}else if(a){const o=G.F[1-i];a.t+=dt;if(!a.aim&&a.t>=a.at*.52)a.aim=chin(o);      // from here the glove is committed to a spot
+  const a=f.act;if(a&&a.fe){a.t+=dt;if(a.t>a.fe)f.act=null}else if(a){const o=G.F[1-i];if(a.ld&&!a.hit){if(f.hold>0&&a.lx<.3&&a.t>=a.at*.40){a.lx+=dt;a.t-=dt;f.sta=Math.max(0,f.sta-dt*.10)}if(f.hold<9)f.hold=Math.max(0,f.hold-dt)}a.t+=dt;if(!a.aim&&a.t>=a.at*.52)a.aim=chin(o);      // from here the glove is committed to a spot
    if(!a.hit&&a.t>=a.at){a.hit=1;if(far){/* his punch: judged here, on the man it is aimed at */const R=land(G,f,o,a);hurt(G,f,o,R);G.ev.push(['hit',i,a.k,R]);if(G.net.tell)G.net.tell(a.id,R)}
     else{if(!G.net){const R=land(G,f,o,a);hurt(G,f,o,R);G.ev.push(['hit',i,a.k,R])}}f.last=a.k;f.lt=0}
-   const chain=f.q&&PUNCH[f.q.k].h!==a.p.h?.42:.80;if(f.act===a){if(f.q&&a.hit&&a.t>=a.at+a.rec*chain){const k=f.q.k;f.q=null;f.act=null;throwIt(G,f,k)}else if(a.t>=a.at+a.rec)f.act=null}}
-  else if(f.q&&!f.slip&&!far){const k=f.q.k;f.q=null;throwIt(G,f,k)}
+   const chain=f.q&&PUNCH[f.q.k].h!==a.p.h?.42:.80;if(f.act===a){if(f.q&&a.hit&&a.t>=a.at+a.rec*chain){const {k,beat,hold}=f.q;f.q=null;f.act=null;throwIt(G,f,k,{beat,hold})}else if(a.t>=a.at+a.rec)f.act=null}}
+  else if(f.q&&!f.slip&&!far){const {k,hold}=f.q;f.q=null;throwIt(G,f,k,{hold})}
   if(G.phase!=='fight')break}
  // two bodies cannot be in one place
  const dx=B.x-A.x,dz=B.z-A.z,d=H(dx,dz)||.01;if(d<BODY){const k=(BODY-d)/2,nx=dx/d,nz=dz/d;A.x-=nx*k*(G.net?0:1)+nx*(G.net?2*k:0);A.z-=nz*k*(G.net?0:1)+nz*(G.net?2*k:0);if(!G.net){B.x+=nx*k;B.z+=nz*k}const v=(B.vx-A.vx)*nx+(B.vz-A.vz)*nz;if(v<0){A.vx+=nx*v*.5;A.vz+=nz*v*.5;B.vx-=nx*v*.5;B.vz-=nz*v*.5}for(const f of G.F){f.x=cl(f.x,-HALF,HALF);f.z=cl(f.z,-HALF,HALF)}}
