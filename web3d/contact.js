@@ -2,13 +2,15 @@
 // other, and then the players are kept out of one another: chests push apart, arms and legs slide round what they meet, and a man who
 // lands on another comes to rest on top of him. The sizes were measured off the models themselves (padded, in uniform).
 import * as THREE from 'three';
+import {joints as human} from './joints.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),V=()=>new THREE.Vector3();
 // half the width of the body, how far it goes in front of the spine and behind it (the hips, then the chest), the head, the arms and the legs
 const SIZE={football:{h:[.182,.150,.118],c:[.205,.166,.146],hd:.158,hy:.10,ar:.050,fa:.040,th:.105,sh:.062},hockey:{h:[.205,.168,.150],c:[.212,.174,.152],hd:.140,hy:.10,ar:.058,fa:.052,th:.120,sh:.075},baseball:{h:[.178,.145,.106],c:[.200,.142,.118],hd:.120,hy:.10,ar:.045,fa:.038,th:.100,sh:.058},basketball:{h:[.180,.138,.112],c:[.196,.130,.114],hd:.100,hy:.09,ar:.040,fa:.034,th:.098,sh:.056},boxing:{h:[.178,.138,.112],c:[.196,.128,.114],hd:.100,hy:.09,ar:.044,fa:.042,th:.104,sh:.058,gl:.072}};
 SIZE.goalie=SIZE.hockey;SIZE.pitcher=SIZE.baseball;SIZE.soccer=SIZE.keeper=SIZE.basketball;SIZE.football_far=SIZE.football;
 const JN=['Hips','Spine1','Neck','Head','LeftArm','LeftForeArm','LeftHand','LeftHandMiddle1','RightArm','RightForeArm','RightHand','RightHandMiddle1','LeftUpLeg','LeftLeg','LeftFoot','LeftToeBase','RightUpLeg','RightLeg','RightFoot','RightToeBase'];
 const _p=V(),_d=V(),_u=V(),_c=V(),_o=V(),_n=V(),_q=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_q3=new THREE.Quaternion(),_f=V(),_t=V();
-export function bodyOf(ath,sport,b={}){const s=SIZE[sport]||SIZE.basketball,w=b.weight||0,m=((b.muscle??.5)-.5)*.06;const f=(q,k)=>[q[0]*(1+w*.20+m),q[1]*(1+w*k+m),q[2]*(1+w*.12+m)];ath.body={...s,h:f(s.h,.42),c:f(s.c,.18),k:b.tall||1};return ath}
+export function bodyOf(ath,sport,b={}){if(ath.own&&ath.own.size){ath.body={...ath.own.size,k:b.tall||1};return ath}      // (a man on his own body was measured in what he wears: research/player_glb.py)
+ const s=SIZE[sport]||SIZE.basketball,w=b.weight||0,m=((b.muscle??.5)-.5)*.06;const f=(q,k)=>[q[0]*(1+w*.20+m),q[1]*(1+w*k+m),q[2]*(1+w*.12+m)];ath.body={...s,h:f(s.h,.42),c:f(s.c,.18),k:b.tall||1};return ath}
 // where everything is now
 function read(a){const J=a._J||(a._J={p:{},R:[V(),V(),V()],H:[V(),V(),V()]});for(const n of JN){const b=a.bones[n];if(b)(J.p[n]||(J.p[n]=V())).setFromMatrixPosition(b.matrixWorld)}
  for(const [n,X] of [['Spine1',J.R],['Hips',J.H]]){a.bones[n].matrixWorld.decompose(_p,_q,_d);_q.multiply(_q2.copy(a.T0[n]).invert());X[0].set(1,0,0).applyQuaternion(_q);X[1].set(0,1,0).applyQuaternion(_q);X[2].set(0,0,1).applyQuaternion(_q)}
@@ -23,7 +25,7 @@ const s1=V(),s2=V(),s3=V(),near1=V(),near2=V();
 export function nearest(p1,q1,p2,q2){s1.subVectors(q1,p1);s2.subVectors(q2,p2);s3.subVectors(p1,p2);const a=s1.dot(s1),e=s2.dot(s2),f=s2.dot(s3),c=s1.dot(s3),b=s1.dot(s2),dn=a*e-b*b;let s=dn>1e-9?clamp((b*f-c*e)/dn,0,1):0,t=(b*s+f)/e;if(t<0){t=0;s=clamp(-c/a,0,1)}else if(t>1){t=1;s=clamp((b-c)/a,0,1)}near1.copy(p1).addScaledVector(s1,s);near2.copy(p2).addScaledVector(s2,t);return near1.distanceTo(near2)}
 // turn a bone about its joint so that what is at from goes toward to
 function swing(a,bone,from,to){const b=a.bones[bone],P=a._J.p[bone];_f.subVectors(from,P);_t.subVectors(to,P);if(_f.lengthSq()<1e-5||_t.lengthSq()<1e-5)return;_q3.setFromUnitVectors(_f.normalize(),_t.normalize());b.getWorldQuaternion(_q);_q.premultiply(_q3);b.parent.getWorldQuaternion(_q2);b.quaternion.copy(_q2.invert().multiply(_q));b.updateMatrixWorld(true);
- const sd=bone.startsWith('Left')?'Left':'Right';for(const n of /Leg/.test(bone)?['UpLeg','Leg','Foot','ToeBase']:['Arm','ForeArm','Hand','HandMiddle1'])a._J.p[sd+n].setFromMatrixPosition(a.bones[sd+n].matrixWorld);a._hit=true;a._v=(a._v||0)+1}
+ const sd=bone.startsWith('Left')?'Left':'Right';for(const n of /Leg/.test(bone)?['UpLeg','Leg','Foot','ToeBase']:['Arm','ForeArm','Hand','HandMiddle1'])a._J.p[sd+n].setFromMatrixPosition(a.bones[sd+n].matrixWorld);a._hit=a._turned=true;a._v=(a._v||0)+1}
 const ease_=x=>x*x*(3-2*x),k1=V(),k2=V(),k3=V(),k4=V();
 // two-bone arm: the wrist to a point in the world, w of the way there, the elbow out the way it should point
 export function ik(a,sd,to,pole=null,w=1){const J=a._J.p,A=J[sd+'Arm'],E=J[sd+'ForeArm'],W=J[sd+'Hand'],la=A.distanceTo(E),lb=E.distanceTo(W);k1.lerpVectors(W,to,w).sub(A);const d=clamp(k1.length(),Math.abs(la-lb)+.02,la+lb-.004);k1.normalize();const R=a._J.R,o=sd==='Left'?1:-1;k2.copy(R[0]).multiplyScalar(o*(pole?pole[0]:.6)).addScaledVector(R[1],pole?pole[1]:-1).addScaledVector(R[2],pole?pole[2]:-.1);k2.addScaledVector(k1,-k2.dot(k1)).normalize();const ca=(la*la+d*d-lb*lb)/(2*la*d),sa=Math.sqrt(Math.max(0,1-ca*ca));k3.copy(A).addScaledVector(k1,la*ca).addScaledVector(k2,la*sa);k4.copy(A).addScaledVector(k1,d);if(w<1)k3.lerp(E,(1-w)*.5);swing(a,sd+'Arm',E,k3);swing(a,sd+'ForeArm',W,k4)}
@@ -54,7 +56,7 @@ const c1=V(),c2=V(),dir=V();
 function part(a,ba,A0,A1,b,bb,B0,B1,min,wa=.5,side=null){const l=nearest(A0,A1,B0,B1);if(l>=min)return 0;c1.copy(near1);c2.copy(near2);dir.subVectors(c1,c2);if(l<.012){if(side)dir.copy(side);else dir.crossVectors(s1,s2)}if(dir.lengthSq()<1e-9)dir.set(0,1,0);dir.normalize();const g=min-l;
  if(wa>0)swing(a,ba,c1,e1.copy(c1).addScaledVector(dir,g*wa));if(wa<1)swing(b,bb,c2,e1.copy(c2).addScaledVector(dir,-g*(1-wa)));return g}
 // a man and his own limbs
-export function selfContact(a){if(!a.body||a.noContact||window.__noContact)return 0;const J=read(a),p=J.p,S=a.body,k=S.k;let mx=0;
+export function selfContact(a){a._hit=false;if(!a.body||a.noContact||window.__noContact)return 0;const J=read(a),p=J.p,S=a.body,k=S.k;let mx=0;
  for(let q=0;q<2;q++){let m=0;for(const sd of ['Left','Right'])m=Math.max(m,armOut(a,sd,a,true));
   // his forearms, unless he is holding something with both hands; then each hand and forearm against his thighs
   if(!a.twoHands){m=Math.max(m,part(a,'LeftForeArm',p.LeftForeArm,p.LeftHand,a,'RightForeArm',p.RightForeArm,p.RightHand,(S.fa*2-.004)*k,.5,J.R[2]));if(S.gl)m=Math.max(m,part(a,'LeftForeArm',p.LeftHand,p.LeftHandMiddle1,a,'RightForeArm',p.RightHand,p.RightHandMiddle1,(S.gl*2-.012)*k,.5,J.R[0]))}
@@ -100,7 +102,9 @@ export function contacts(list,dt=1/60){const L=list.filter(a=>a.body&&!a.noConta
   for(const a of L)if(a._near&&a._hit)for(const sd of ['Left','Right'])armOut(a,sd,a,true);mx=Math.max(mx,any);if(any<.006)break}
  // an arm that is still caught between two bodies: the men give each other that much more room
  for(let q=0;q<2;q++){let any=0;for(const [a,b] of P){if(a.down||b.down||a.rag||b.rag)continue;const g=Math.min(.08,Math.max(armIn(a,b),armIn(b,a)));if(g<.008)continue;any=1;dir.subVectors(a._J.p.Spine1,b._J.p.Spine1).setY(0);if(dir.lengthSq()<1e-6)dir.set(1,0,0);dir.normalize();const wa=a.fix?0:b.fix?1:.5;move(a,dir,g*wa);move(b,dir,-g*(1-wa));a._mv=b._mv=false;a.obj.updateMatrixWorld(true);b.obj.updateMatrixWorld(true);a._hit=b._hit=true}if(!any)break}
- for(const a of L)if(a._hit&&a.afterContact)a.afterContact();return mx}
+ for(const a of L)if(a._hit&&a.afterContact){if(a._turned)human(a);a.afterContact()}return mx}
+// whoever had an arm or a leg put somewhere since his joints were last looked at (a glove on a chin, a hand on a stick)
+export const settle=list=>{for(const a of list)if(a._turned&&a.obj.visible){a.obj.updateMatrixWorld(true);human(a);if(a.afterContact)a.afterContact()}};
 // how deep a man's forearms and elbows are in somebody's body
 function armIn(a,o){let m=0;const p=a._J.p,k=a.body.k;for(const sd of ['Left','Right']){for(const u of [.3,.6,1]){e3.lerpVectors(p[sd+'ForeArm'],p[sd+'Hand'],u);m=Math.max(m,outOf(o,e3,.022*k,e1))}m=Math.max(m,outOf(o,p[sd+'ForeArm'],.03,e1))}return m}
 function move(a,n,d){if(!d)return;a.obj.position.addScaledVector(n,d);a._mv=true;const J=a._J;for(const k in J.p)J.p[k].addScaledVector(n,d);J.top.addScaledVector(n,d);J.hc.addScaledVector(n,d);J.low.addScaledVector(n,d)}

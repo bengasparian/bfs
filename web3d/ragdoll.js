@@ -2,6 +2,7 @@
 // weight each part of a body really has (de Leva's segment masses), joined by bones that cannot stretch and joints that only bend the way
 // they bend, moved by gravity, by whatever hit him and by the ground's friction. He is not limp: muscle tone pulls him toward a brace,
 // so he tucks and gets his arms out. Two men in a tackle are solved together, so momentum decides who goes where.
+import {joints as human} from './joints.js';
 import * as THREE from 'three';
 const V=()=>new THREE.Vector3(),clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),G=9.81;
 const PT=['LeftUpLeg','RightUpLeg','Spine1','Neck','Head','LeftArm','RightArm','LeftForeArm','RightForeArm','LeftHand','RightHand','LeftLeg','RightLeg','LeftFoot','RightFoot','LeftToeBase','RightToeBase'];
@@ -101,6 +102,6 @@ const ORD=['Hips','Spine','Spine1','Spine2','Neck','Head','LeftShoulder','LeftAr
 export function pose(R){const a=R.ath,p=R.p,W={};frames(R);a_.addVectors(p[0],p[1]).multiplyScalar(.5);a.obj.position.set(a_.x,R.floor,a_.z);a.obj.rotation.set(0,a.obj.rotation.y,0);a.model.position.set(0,a.lift||0,0);a.model.rotation.set(0,0,0);a.obj.updateMatrixWorld(true);
  for(const n of ORD){const b=a.bones[n];if(!b)continue;W[n]=R.base[n].clone().multiply(R.C[n]);const pn=b.parent.name.replace(/^mixamorig:?/,'');if(W[pn])q1.copy(W[pn]);else b.parent.getWorldQuaternion(q1);b.quaternion.copy(q1.invert().multiply(W[n]))}
  // the hips sit where the two hip joints say
- const H=a.bones.Hips;H.updateMatrixWorld(true);c_.setFromMatrixPosition(a.bones.LeftUpLeg.matrixWorld).add(d_.setFromMatrixPosition(a.bones.RightUpLeg.matrixWorld)).multiplyScalar(.5);b_.addVectors(p[0],p[1]).multiplyScalar(.5).sub(c_);H.getWorldPosition(c_).add(b_);H.parent.worldToLocal(c_);H.position.copy(c_);a.obj.updateMatrixWorld(true)}
+ const H=a.bones.Hips;H.updateMatrixWorld(true);c_.setFromMatrixPosition(a.bones.LeftUpLeg.matrixWorld).add(d_.setFromMatrixPosition(a.bones.RightUpLeg.matrixWorld)).multiplyScalar(.5);b_.addVectors(p[0],p[1]).multiplyScalar(.5).sub(c_);H.getWorldPosition(c_).add(b_);H.parent.worldToLocal(c_);H.position.copy(c_);a.obj.updateMatrixWorld(true);human(a)}
 // for the tests: stretch of the bones (share of length) and how far anything is under the ground (metres)
 export const faults=R=>{let s=0,u=0;RIGID.forEach(([i,j],q)=>{s=Math.max(s,Math.abs(R.p[i].distanceTo(R.p[j])/R.L[q]-1))});R.p.forEach((x,i)=>{u=Math.max(u,R.floor+RAD[i]*R.size*.6-x.y)});return {stretch:s,under:u,t:R.t,still:R.still}};

@@ -73,17 +73,18 @@ def piece(*ns):
     P=[];F=[];w=[];n=0
     for k in ns: P.append(Q[k+'_P']*U);F.append(Q[k+'_F']+n);x=np.zeros((len(P[-1]),len(names)));x[:,[JI[q] for q in bn]]=Q[k+'_W'];w.append(x);n+=len(P[-1])
     return M_(np.vstack(P),np.vstack(F),np.vstack(w))
-have=sorted({k[:-2] for k in Q.files});two=lambda n:[n+s for s in('Left','Right')] if n+'Left' in have else [n]
-for n in('shirt','pants','belt','sock','glove','helmet','padding','mask','strap','shoe','cuff','cap','visor','blade','sleeve','pad'):
+have=sorted({k[:-2] for k in Q.files if k!='FLAGS'});FL=set(Q['FLAGS'].tolist()) if 'FLAGS' in Q.files else set();two=lambda n:[n+s for s in('Left','Right')] if n+'Left' in have else [n]
+for n in('shirt','pants','belt','sock','glove','helmet','padding','mask','strap','shoe','cuff','cap','visor','blade','sleeve','pad','mitt','blocker'):
     if two(n)[0] in have:
         m=parts[n]=piece(*two(n))
         if n in('shirt','pants','sock','sleeve'):      # cloth has an inside: its open edges are turned in
             e=rim(m.F);m.hem=m.p[e].copy();N=m.N[e];ix={v:len(m.p)+i for i,v in enumerate(e)};s={(a,c) for t in m.F.tolist() for a,c in((t[0],t[1]),(t[1],t[2]),(t[2],t[0]))};E=[x for x in s if (x[1],x[0]) not in s];m.p=np.vstack([m.p,m.p[e]-N*.006]);m.W=np.vstack([m.W,m.W[e]]);m.F=np.vstack([m.F,[t for a,c in E for t in([c,a,ix[a]],[c,ix[a],ix[c]])]]);m.N=normals(m.p,m.F)
 # skin that no eye can reach is left out: under cloth, more than 3 cm from its hem
 BT=tri(G['body']);BF=BT[:,:,0];NB=normals(pos,BF);cover=np.zeros(h.n,bool);bi=np.unique(BF)
-for n in('shirt','pants','sock','glove','shoe'):
-    if n not in parts: continue
+for n in('shirt','pants','sock','glove','shoe','cuff'):
+    if n not in parts or (n=='glove' and 'bare' in FL): continue      # (a goalkeeper's gloves are worn by one man of eleven)
     m=parts[n];d,i=cKDTree(m.p).query(pos[bi]);inside=((m.p[i]-pos[bi])*m.N[i]).sum(1)>-.001;e=m.hem if m.hem is not None else m.p[rim(m.F)] if len(rim(m.F)) else None;far=cKDTree(e).query(pos[bi])[0]>.045 if e is not None and len(e) else np.ones(len(bi),bool);cover[bi[(d<.055)&inside&far]]=True
+if 'fist' in FL: cover|=W[:,[i for i,n in enumerate(names) if 'Hand' in n]].sum(1)>.5      # his hands are inside the gloves
 UVT=VT[BT[:,:,1]];hu,hv=UVT[:,:,0],UVT[:,:,1];inh=((hu>.638)&(hv>.145)&(hv<.82)).all(1);inm=((hu>.757)&(hu<.925)&(hv<.137)).all(1);sR=((hu<.078)&(hv>.546)&(hv<.634)).all(1);sL=((hu>.085)&(hu<.152)&(hv>.546)&(hv<.634)).all(1);HEADF=inh|inm|sR|sL
 def cutout(sel,uv,hide): f=BT[sel&~hide[BF].all(1)];key,inv=np.unique(f.reshape(-1,2),axis=0,return_inverse=True);return M_(pos[key[:,0]],inv.reshape(-1,3),W[key[:,0]],uv[key[:,1]],NB[key[:,0]])
 HV=np.stack([(VT[:,0]*2048-1280)/768,((1-VT[:,1])*2048-320)/1536],1)
@@ -153,7 +154,27 @@ for a in js['animations']:
                 x=np.c_[o,np.ones(len(o))]@Wp.T;x[:,:3]=(x[:,:3]-[0,0,0])*leg;x[:,1]+=T['Hips'][1]-D0['Hips'][1]*leg;o=(x@np.linalg.inv(Wp).T)[:,:3]
             sm.append({'input':put(acc(s['input']).ravel().astype('f4'),5126,'SCALAR',True),'output':put(o.astype('f4'),5126,'VEC4' if k['path']=='rotation' else 'VEC3'),'interpolation':'LINEAR'});ch.append({'sampler':len(sm)-1,'target':dict(k)})
     an.append({'name':a['name'],'channels':ch,'samplers':sm})
-nodes[js['scenes'][0]['nodes'][0]]['extras']={'player':1,'hair':[round(float(x),5) for x in(HS,*HD)],'high':round(float(H),4),'leg':round(float(leg),4),'ankle':round(float(J['LeftFoot'][1]-min(0,parts['shoe'].p[:,1].min() if 'shoe' in parts else 0)),4),'head':[round(float(x),4) for x in J['Head']],'eyes':[round(float(x),4) for x in(EC[0]+EC[1])/2]}
+# how thick he is, in what he wears, for the games' contact (web3d/contact.js): half the width, the front and the back of the hips and of the chest,
+# the head with its helmet, the limbs. In metres, for the man of 1.80 m
+def girths():
+    P=[];Wd=[]
+    for n,m in parts.items():
+        if n in('eye','lash','teeth','blade','pad','blocker','mitt','mask','visor','strap','cap'): continue
+        P.append(m.p);Wd.append(m.W)
+    P=np.vstack(P);D=np.array(names)[np.vstack(Wd).argmax(1)];pc=lambda x,q:round(float(np.percentile(x,q)),4);on=lambda *n:np.isin(D,n);o={}
+    def trunk(m,a,b):
+        q=P[m];t=np.clip((q[:,1]-a[1])/(b[1]-a[1]),0,1)[:,None];r=q-(a+(b-a)*t);f=r[:,2]>0;mid=np.abs(r[:,0])<.07;return [pc(np.abs(q[:,0]),93),pc(r[f&mid][:,2],80),pc(-r[~f&mid][:,2],80)]
+    o['h']=trunk(on('Hips','Spine','LeftUpLegUp','RightUpLegUp')&(P[:,1]>J['LeftUpLeg'][1]-.03)&(P[:,1]<J['Spine1'][1]),J['Hips'],J['Spine1']);o['c']=trunk(on('Spine1','Spine2','LeftShoulder','RightShoulder')&(P[:,1]>J['Spine1'][1])&(P[:,1]<J['LeftArm'][1]+.02)&(np.abs(P[:,0])<abs(J['LeftArm'][0])+.03),J['Spine1'],J['Neck'])
+    def tube(ns,a,b,t0,t1):
+        r=[]
+        for L in('Left','Right'):
+            q=P[on(*[L+n for n in ns])];A=J[L+a];d=J[L+b]-A;t=(q-A)@d/(d@d);k=(t>t0)&(t<t1);r+=list(np.linalg.norm(q[k]-A-np.outer(t[k],d),axis=1))
+        return pc(r,72)
+    o['ar']=tube(('Arm','ArmUp'),'Arm','ForeArm',.45,.95);o['fa']=tube(('ForeArm','ForeArmLow'),'ForeArm','Hand',.15,.9);o['th']=tube(('UpLeg','UpLegUp'),'UpLeg','Leg',.35,.9);o['sh']=tube(('Leg',),'Leg','Foot',.10,.85)
+    q=P[on('Head')];q=q[q[:,1]>J['Head'][1]+.02];y=(q[:,1].max()+J['Head'][1]+.02)/2;o['hy']=round(float(y-J['Head'][1]),4);o['hd']=pc(np.linalg.norm(q-[0,y,(q[:,2].max()+q[:,2].min())/2],axis=1),60)
+    if 'fist' in FL: q=np.vstack([parts['glove'].p]);q=q[q[:,0]>0];o['gl']=pc(np.linalg.norm(q-q.mean(0),axis=1),62)
+    print('  thick:',o);return o
+nodes[js['scenes'][0]['nodes'][0]]['extras']={'player':1,'size':girths(),'hair':[round(float(x),5) for x in(HS,*HD)],'high':round(float(H),4),'leg':round(float(leg),4),'ankle':round(float(J['LeftFoot'][1]-min(0,parts['shoe'].p[:,1].min() if 'shoe' in parts else 0)),4),'head':[round(float(x),4) for x in J['Head']],'eyes':[round(float(x),4) for x in(EC[0]+EC[1])/2]}
 O={'asset':{'version':'2.0','generator':'BFS player builder. Body: MakeHuman, CC0 1.0'},'scene':0,'scenes':js['scenes'],'nodes':nodes,'meshes':meshes,'materials':mats,'skins':[sk],'animations':an,'accessors':ac,'bufferViews':bv,'buffers':[{'byteLength':len(nb)}]}
 nb.extend(b'\0'*((-len(nb))%4));O['buffers'][0]['byteLength']=len(nb);s=json.dumps(O,separators=(',',':')).encode();s+=b' '*((-len(s))%4)
 open(OUT,'wb').write(struct.pack('<III',0x46546C67,2,28+len(s)+len(nb))+struct.pack('<I4s',len(s),b'JSON')+s+struct.pack('<I4s',len(nb),b'BIN\0')+bytes(nb));print(KIND,'legs',round(leg,3),'of the donor;',len(names),'joints; bytes',28+len(s)+len(nb))

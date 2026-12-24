@@ -11,7 +11,7 @@ import {built as shaders} from './built.js';
 import * as PAD from './pad.js';
 import {pausing} from './pause.js';
 export {weld};
-import {bodyOf,selfContact,contacts,overlap,ballIn} from './contact.js';
+import {settle,bodyOf,selfContact,contacts,overlap,ballIn} from './contact.js';
 import {ragdoll,remember,step as fallStep,faults} from './ragdoll.js';
 import * as THREE from 'three';
 import {GLTFLoader} from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
@@ -21,6 +21,7 @@ import {Lens} from './lens.js';
 import * as M from './cloth.js';
 import * as FRAME from './frame.js';
 import {twist} from './twist.js';
+import {joints as human} from './joints.js';
 import * as FACE from './faces.js';
 import {broadcast} from './hud.js';
 import {crowd,seatMat,turfMat,blades,floorMat,mirror,surroundings,glare,nightSky,hour,sky,daylight,soccerBall,netTexture} from './venue.js';
@@ -264,7 +265,7 @@ export async function stage(el,opt={}){const notes=NOTES=new Map();
  let shN=1,frames=0;const QY=quality(S,{pipe,low,fix:window.__bfs3dQ,gl:renderer.getContext(),apply:q=>{pr=Math.max(.4,Math.min(window.devicePixelRatio||1,FULL?1.75:low?1.6:1.5)*q.res);renderer.setPixelRatio(pr);HALF=q.cpu>0&&!!S.warm;if(lens)lens.on={ao:q.ao,dof:q.dof,bloom:q.bloom};
   shN=q.sh;S._mirOn=FULL&&!!q.mir;scene.traverse(o=>{const k=o.userData.thin;if(k)o.geometry.instanceCount=Math.round(k*q.crowd)});fit()}});S.q=QY;
   if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;S.opt=opt;pausing(S,{kb,ac,get sound(){return !MUTE},hush:on=>{HUSH=on;if(AC&&AC.state!=='closed')on?AC.suspend():AC.resume()}});CREW.clear();GEN++;S.clipping=()=>{const o=overlap([...CREW]);if(S.ballIs&&S.ballIs[0].visible)o.ball=ballIn([...CREW],S.ballIs[0].position,S.ballIs[1]);return o};S.hover=()=>[...CREW].filter(a=>a.obj.parent&&a.obj.visible&&!a.rag).map(a=>({y:a.sole(true),mv:a.mv?a.mv.name:'',at:a.obj.position.toArray(),a}));   // how far each man's lower sole is off the ground, for the tests
- S.tick=()=>ticks.forEach(p=>p.tick());S.apart=dt=>{const C=[...CREW],R=C.filter(a=>a.rag&&a.obj.parent);if(R.length){fallStep(R.map(a=>a.rag),dt,C.filter(a=>!a.rag&&a.obj.visible&&a._near));for(const a of R)selfContact(a)}if(!window.__noContact){if(S.warm)warmUp(C,dt);contacts(C,dt);if(S.warm)for(const a of C)if(a._bs){a._of.subVectors(a.obj.position,a._bs).setY(0);if(a._of.lengthSq()>.36)a._of.setLength(.6);a._af.copy(a.obj.position)}}for(const a of R){a.afterContact();if(a.dyn)M.swing(a,dt)}};S.faults=()=>[...CREW].filter(a=>a.rag).map(a=>faults(a.rag));   // one 3D game at a time; the play page stops it through this
+ S.tick=()=>ticks.forEach(p=>p.tick());S.apart=dt=>{const C=[...CREW],R=C.filter(a=>a.rag&&a.obj.parent);if(R.length){fallStep(R.map(a=>a.rag),dt,C.filter(a=>!a.rag&&a.obj.visible&&a._near));for(const a of R)selfContact(a)}if(!window.__noContact){if(S.warm)warmUp(C,dt);contacts(C,dt);if(S.warm)for(const a of C)if(a._bs){a._of.subVectors(a.obj.position,a._bs).setY(0);if(a._of.lengthSq()>.36)a._of.setLength(.6);a._af.copy(a.obj.position)}}settle(C);for(const a of R){a.afterContact();if(a.dyn)M.swing(a,dt)}};S.faults=()=>[...CREW].filter(a=>a.rag).map(a=>faults(a.rag));   // one 3D game at a time; the play page stops it through this
  let last=performance.now(),busy=0,built=0,primes=0,primedAt=0;let shown=false,up_t=0;renderer.domElement.style.opacity=0;   // nothing shows until the camera has been put somewhere
  const loop=now=>{if(!S.alive)return;const raw=Math.max(0,(now-last)/1000);last=now;/* (never below 0: a frame's own time can lie a little before the moment the loading ended) */let dt=Math.min(.05,raw);
   // the first thing, once a game has put everything in place: every shader is built side by side, away from the game, and every picture sent
@@ -444,7 +445,7 @@ export async function athlete(kit={}){
     ath.pose[side+'Arm']=[ua.x,ua.y,ua.z];ath.pose[side+'ForeArm']=[uf.x,uf.y,uf.z]}
    // a held bat (or stick) can follow the pose's own direction for it, blended like everything else
    if(ath.pose.bat){const w=_a.set(...ath.pose.bat).normalize();if(!ath.batDir)ath.batDir=w.clone();else ath.batDir.lerp(w,k).normalize()}
-   if(early)aimBones(ath,early,ath.mv?ease(ath.mv.w):0);else{aimBones(ath);playMove(dt)}fromSnap(dt);hands(k);feet(dt);if(ath.look||ath._gz)ath.gaze(dt);if(ath.body&&obj.visible){obj.updateMatrixWorld(true);selfContact(ath);remember(ath,dt)}if(ath.gear.length)syncGear(ath);if(ath.dyn&&obj.visible){if(ath._gw<.01)obj.updateMatrixWorld(true);M.swing(ath,dt)}}};
+   if(early)aimBones(ath,early,ath.mv?ease(ath.mv.w):0);else{aimBones(ath);playMove(dt)}fromSnap(dt);hands(k);feet(dt);if(ath.look||ath._gz)ath.gaze(dt);if(ath.body&&obj.visible){obj.updateMatrixWorld(true);human(ath);selfContact(ath);if(ath._hit!==false)human(ath);remember(ath,dt)}if(ath.gear.length)syncGear(ath);if(ath.dyn&&obj.visible){if(ath._gw<.01)obj.updateMatrixWorld(true);M.swing(ath,dt)}}};
 
  // the recorded move, laid over whatever else he is doing
  const fromSnap=dt=>{const F=ath._from;if(!F)return;F.x=Math.min(1,F.x+dt/F.fade);const u=1-ease(F.x);if(u<=0){ath._from=null;return}model.updateMatrixWorld(true);const H=bones.Hips;frame.getWorldQuaternion(_m1).invert().multiply(F.r);
@@ -583,8 +584,8 @@ export function kit(sport,col,trim,num='',name='',b={}){const live={},Y=b.me||{}
  else if(sport==='keeper')Object.assign(m,{pants:cloth('pants',K,col),sock:cloth('sock',col,K),sleeve:cloth('sleeve',col,K),glove:cloth('glove',W,col),shoe:M.shoeMat('#23262b',W,K)});
  else if(sport==='football')Object.assign(m,{pants:cloth('pants','#dfe2e6',col,W),sock:cloth('sock',col,W),belt:cloth('belt',K),shoe:M.cleatMat(Y.shoe||K,Y.shoe===K||!Y.shoe?W:col,'#d9dcdf'),helmet:M.shellMat(col,trim,W),mask:M.steelMat(Y.mask||'#aeb4bb'),strap:M.plainMat(W),padding:M.plainMat('#17191d',.9),glove:cloth('glove',Y.grip||K,Y.grip?K:'#24272d')});
  else if(sport==='baseball'||sport==='pitcher')Object.assign(m,{pants:cloth('pants','#e3e5e6',col),sock:cloth('sock',col),belt:cloth('belt',K),shoe:M.shoeMat(Y.shoe||K,Y.shoe?col:W,'#2a2c30')},sport==='baseball'?{helmet:M.shellMat(col,trim,W,3)}:{cap:cloth('cap',col,col,W,{tex:numTex('BFS','',fill,edge,null),back:0,front:0}),mitt:M.leatherMat('#7a4524','#d9b27c')});
- else if(sport==='boxing')Object.assign(m,{shirt:null,pants:cloth('pants',col,trim),sock:cloth('sock',W),belt:cloth('belt',col,trim,W,{tex:canvasTex(1024,190,(c,w,h)=>{c.clearRect(0,0,w,h);c.font='800 165px "Barlow Condensed",Impact,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle=trim;c.fillText(String(name||'BFS').toUpperCase().slice(0,12),w/2,h/2+8,w*.96)}),back:0,front:0}),shoe:M.shoeMat(Y.shoe||(lum(col)<.5?W:K),col,'#2a2c30',true),skin:Object.assign(m.skin,{side:THREE.DoubleSide}),glove:M.gloveMat(b.glove||'#b3121d',live),cuff:M.cuffMat('#e9e9e6',b.glove||'#b3121d')});
- else if(sport==='hockey')Object.assign(m,{pants:cloth('pants',K,trim),sock:cloth('sock',col),glove:cloth('glove',col,W),shoe:M.shoeMat(K,'#3a3d42','#1a1b1d',true),blade:M.steelMat(),helmet:M.shellMat(col,trim,W,1),strap:M.plainMat(W),visor:M.visorMat()});
+ else if(sport==='boxing')Object.assign(m,{shirt:null,pants:cloth('pants',col,trim),sock:cloth('sock',W),belt:cloth('belt',col,trim,W,{tex:canvasTex(1024,190,(c,w,h)=>{c.clearRect(0,0,w,h);c.font='800 165px "Barlow Condensed",Impact,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle=trim;c.fillText(String(name||'BFS').toUpperCase().slice(0,12),w/2,h/2+8,w*.96)}),back:0,front:0}),shoe:M.shoeMat(Y.shoe||K,lum(col)<.08?W:col,'#2a2c30',true),skin:Object.assign(m.skin,{side:THREE.DoubleSide}),glove:M.gloveMat(b.glove||'#b3121d',live),cuff:M.cuffMat('#e9e9e6',b.glove||'#b3121d')});
+ else if(sport==='hockey')Object.assign(m,{pants:cloth('pants',K,trim),sock:cloth('sock',col),glove:cloth('glove',col,W),shoe:M.shoeMat(K,'#3a3d42','#1a1b1d',true),blade:M.steelMat(),helmet:M.shellMat(col,trim,W,1),strap:M.plainMat('#22252a'),visor:M.visorMat(),padding:M.plainMat('#101216',.9)});
  else if(sport==='goalie')Object.assign(m,{pants:cloth('pants',K,trim),sock:cloth('sock',W,col),glove:cloth('glove',col,W),shoe:M.shoeMat(K,'#3a3d42','#1a1b1d',true),blade:M.steelMat(),helmet:M.shellMat(W,col,trim,2),mask:M.steelMat('#cfd4da'),pad:M.padMat('#e9ebec',col),blocker:M.padMat('#e9ebec',col),mitt:M.leatherMat('#2a2320',col)});
  else Object.assign(m,{pants:cloth('pants',K),sock:cloth('sock',W),shoe:M.shoeMat(W,col,W)});
  const plain={skin:who.t,head:who.t,sock:sport==='basketball'||sport==='boxing'?W:sport==='goalie'||sport==='football'&&0?W:col,shoe:Y.shoe||(/football|baseball|pitcher|hockey|goalie/.test(sport)?K:W),strap:W,mask:Y.mask||'#aeb4bb',blade:'#c8ccd2',glove:sport==='boxing'?b.glove||'#b3121d':col,cuff:'#e9e9e6',belt:sport==='boxing'?col:K,sleeve:col};

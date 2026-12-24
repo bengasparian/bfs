@@ -9,7 +9,7 @@ import {prune,dedup,weld,simplifyPrimitive,resample,quantize} from '@gltf-transf
 import {MeshoptEncoder,MeshoptDecoder,MeshoptSimplifier} from 'meshoptimizer';
 await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready,MeshoptSimplifier.ready]);
 const BUDGET={skin:99999,head:99999,lash:9999,teeth:9999,shirt:11500,pants:4500,sock:1300,shoe:5200,glove:3000,sleeve:1500,eye:280,belt:400,helmet:4200,cap:2600,mitt:3000,mask:2600,strap:500,blade:800,visor:400,pad:3200,blocker:700};
-if(process.argv[2].includes('players'))Object.assign(BUDGET,{shirt:8500,pants:7000,sock:1400,glove:4600,helmet:4000,padding:1000,mask:2600,shoe:5200});
+if(process.argv[2].includes('players'))Object.assign(BUDGET,{shirt:8500,pants:7000,sock:1400,glove:4600,helmet:4000,padding:1000,mask:2600,shoe:6000,pad:4200,blocker:900,mitt:3600,glove:4600,cuff:1200,cap:1800,blade:500,sleeve:2400});
 const [,,src,dst,share='1']=process.argv;if(share<1)Object.assign(BUDGET,{skin:8000,head:9000});
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder});
 const d=await io.read(src);const tris=p=>p.getIndices().getCount()/3,all=()=>d.getRoot().listMeshes().flatMap(m=>m.listPrimitives()).reduce((a,p)=>a+tris(p),0),before=all();
