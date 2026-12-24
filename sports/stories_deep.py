@@ -754,7 +754,8 @@ def diagnosis_story(sport, D, T, P, per, L, t, ADV, FAN, story, NOW, mode):
             v = "there's something to ask about, but don't fire anyone over it. " + (f"Blown leads and close losses look like bad coaching, yet over {LN('nbax') or 11} NBA seasons they hardly carried over from the first half to the second (correlations of {f2(LR('nbax', 'blown'))} and {f2(LR('nbax', 'close'))}). If they were mostly the coach, they'd keep happening." if LR("nbax", "blown") is not None else "Some of it is luck.")
         elif flags:
             hab = " and ".join({"tov": "turnovers", "fouls": "fouling"}[x[0]] for x in flags if x[0] in ("tov", "fouls"))
-            v = f"a partial case. {cap(hab)} {'are habits' if ' and ' in hab else 'is a habit'} a staff owns, but {'they don' if ' and ' in hab else 'it doesn'}'t explain a record like this on {'their' if ' and ' in hab else 'its'} own; the bigger problems are elsewhere."
+            many = ' and ' in hab or hab.endswith('s')
+            v = f"a partial case. {cap(hab)} {'are habits' if ' and ' in hab else 'are a habit' if many else 'is a habit'} a staff owns, but {'they don' if many else 'it doesn'}'t explain a record like this on {'their' if many else 'its'} own; the bigger problems are elsewhere."
         else:
             v = "nothing here points at them. On these numbers it's about the players and the shots."
     else:

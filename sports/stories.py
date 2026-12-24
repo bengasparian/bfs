@@ -463,6 +463,7 @@ def close_by(sport, u): return f"{CLOSE[sport]} {u} or fewer" if CLOSE[sport] > 
 
 MEND = [   # sentences older stories were published with that were wrong or said nothing (found reading every kind of story on December 23, 2026)
     (("streak", "skid"), None, r"\b1 (goal|run) or fewer", r"one \1"),
+    (("deep",), None, r"Turnovers is a habit a staff owns, but it doesn't explain a record like this on its own", "Turnovers are a habit a staff owns, but they don't explain a record like this on their own"),
     (("news",), None, r" He hasn't missed a game this season\.", ""),
     (("calib",), None, r"(is (?:2\.[6-9]|[3-9]\.\d) standard errors [^;]+); with (\d+) games that can still be chance\.", r"\1. With \2 games, chance alone almost never misses by that much."),
     (("calib",), None, r"^\*\*Verdict: mostly right, with one band off\.\*\*(?= The \S+ band is (?:2\.[6-9]|[3-9]\.\d) standard)", "**Verdict: off in at least one place.**"),
