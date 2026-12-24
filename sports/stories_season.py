@@ -199,6 +199,17 @@ def movers(sport, D, story, NOW):
     return story(key, sport, "season", title, "The teams that have climbed and slipped the most in BFS Power over the last two weeks.", blocks, teams=up + dn)
 
 # ------------------------------------------------------------------ awards
+def track(fr, p):
+    """how often a leader this sure, this far into a season, went on to win: every award together, seasons the model hadn't seen (awards_model.json, cal_test)"""
+    from .awards_live import MODEL
+    C = MODEL.get("cal_test") or {}
+    if not C or fr is None or p is None: return ""
+    k = min(C, key=lambda x: abs(float(x) - fr)); q = min(C[k], key=lambda b: abs(b[0] - p))
+    if abs(q[0] - p) > .12: return ""
+    when = {"0.25": "a quarter of the way in", "0.5": "halfway through", "0.75": "three quarters of the way in", "1.0": "at the end of the season"}.get(k)
+    return f" One award is a small sample, so here is the same check on all of them together: leaders BFS gave about {q[0] * 100:.0f}% {when} won {q[1] * 100:.0f}% of the time ({q[2]} races)." if when else ""
+
+
 def awards(sport, LD, story, NOW):
     A = [a for a in (LD or {}).get("awards") or [] if len(a.get("rows") or []) >= 4 and all(r.get("line") and r.get("n") and r.get("tm") for r in a["rows"][:5])]
     A = [a for a in A if not a.get("final") and not ran(f"{sport}-awards-{a['k']}", NOW.date(), 4)]
@@ -210,14 +221,15 @@ def awards(sport, LD, story, NOW):
     case = f" What sets this case apart: {', '.join(why[:2])}." if why else ""
     if a.get("final"): return None
     if ch:
-        mood = "It would take a collapse to lose it from here." if gap > .5 else "There is daylight behind, but not enough to relax." if gap > .2 else "Nobody has run away with it."
+        early = (a.get("fr") or 1) < .6
+        mood = ("That's a big lead for this early, and there's plenty of season left to lose it in." if early else "It would take a collapse to lose it from here.") if gap > .5 else "There is daylight behind, but not enough to relax." if gap > .2 else "Nobody has run away with it."
         lede = pick(key, f"**{R[0]['n']}** ({R[0]['tm']}) has a {dv} chance to win {name}, by BFS's numbers. {mood} The season so far: {R[0].get('line', '')}.",
                     f"Right now {name} belongs to **{R[0]['n']}** ({R[0]['tm']}), at {dv}. {mood} The line: {R[0].get('line', '')}.",
                     f"BFS makes **{R[0]['n']}** ({R[0]['tm']}) the {name} favorite at {dv}. {mood} The numbers: {R[0].get('line', '')}.") + case
         rest = " ".join(f"**{r['n']}** ({r['tm']}) is at {r['dv']}: {r.get('line', '')}." for r in R[1:4])
         mv = [r for r in a["rows"][:6] if len(r.get("h") or []) > 2]; mv = sorted(mv, key=lambda r: -abs(r["h"][-1][1] - r["h"][-3][1]))[:1]
         extra = [{"p": f"The biggest mover lately is **{r['n']}**, from {r['h'][-3][1] * 100:.0f}% to {r['h'][-1][1] * 100:.0f}%."} for r in mv if abs(r["h"][-1][1] - r["h"][-3][1]) >= .05]
-        blocks = [{"p": lede}, {"p": rest}, *extra, {"p": f"Where the odds come from: BFS learned from every past vote it has data for which numbers separate a winner from the field. {a.get('acc') or ''}"}]
+        blocks = [{"p": lede}, {"p": rest}, *extra, {"p": f"Where the odds come from: BFS learned from every past vote it has data for which numbers separate a winner from the field. {a.get('acc') or ''}" + track(a.get("fr"), R[0]["p"])}]
     else:
         lede = f"**{R[0]['n']}** ({R[0]['tm']}) leads the {name} race with {R[0].get('dv')}. {R[0].get('line', '')}."
         blocks = [{"p": lede}, {"p": "Chasing: " + "; ".join(f"**{r['n']}** ({r['tm']}), {r.get('dv')}" for r in R[1:5]) + "."}]

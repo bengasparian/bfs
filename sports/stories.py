@@ -257,9 +257,9 @@ def streak_story(sport, D, BX, t, hot):
     if ps:
         blocks.append({"p": f"Before each game BFS gave its own win chance. Added up, it expected **{exp:.1f} {'wins' if hot else 'losses'}** in these {k} games. "
                             f"The chance of {'winning' if hot else 'losing'} all {k}, from those numbers, was **{pct(chance, 1 if chance >= .01 else 2)}**. "
-                            + (f"{close} of the {k} {'was' if close == 1 else 'were'} decided by {CLOSE[sport]} {u if CLOSE[sport] > 1 else u[:-1]} or fewer: close games swing on bounces, "
+                            + (f"{close} of the {k} {'was' if close == 1 else 'were'} decided by {close_by(sport, u)}: close games swing on bounces, "
                                f"so they say less about a team than blowouts do." if close else
-                               f"Not one was close ({CLOSE[sport]} {u if CLOSE[sport] > 1 else u[:-1]} or fewer), so it wasn't decided by a bounce here or there.")})
+                               f"Not one was close ({close_by(sport, u)}), so it wasn't decided by a bounce here or there.")})
     # chart: every game's margin this season, the streak highlighted
     blocks.append({"chart": {"type": "bars", "title": f"{nm(D, t)}: margin in every game this season", "y": f"{u} (won by +, lost by −)",
                              "bars": [{"x": day(g["t"]).strftime("%b %-d"), "v": g["m"], "hi": i >= len(G) - k, "tip": f"{'vs' if g['home'] else 'at'} {nm(D, g['opp'])} {int(g['ms'])}-{int(g['ts'])}"} for i, g in enumerate(G)],
@@ -379,7 +379,7 @@ def luck_story(sport, D):
     def why(t):
         w_, l_ = close_rec(t)
         if w_ + l_ < 3: return ""
-        return f" {the(sport).capitalize()}{nm(D, t)} {'is' if sport in ('ncaam', 'ncaaf') else 'are'} {w_}-{l_} in games decided by {CLOSE[sport]} {u if CLOSE[sport] > 1 else u[:-1]} or fewer" + (
+        return f" {the(sport).capitalize()}{nm(D, t)} {'is' if sport in ('ncaam', 'ncaaf') else 'are'} {w_}-{l_} in games decided by {close_by(sport, u)}" + (
             ", which is where most of it comes from." if (w_ - l_) * resid[t] > 0 and abs(w_ - l_) >= abs(resid[t]) else ", so close games alone don't explain it; a few lopsided results are bending the margin." )
     blocks.append({"p": "Luckiest so far: " + "; ".join(line(t) for t in lucky) + "." + why(lucky[0])})
     blocks.append({"p": "Unluckiest so far: " + "; ".join(line(t) for t in unlucky) + "." + why(unlucky[0])})
@@ -458,7 +458,11 @@ def _how_it_happened(sport, D, BX, g, w, l):
 
 EVEN = {"nhl": .15, "mlb": .15}      # a run of opponents this close to average is an average schedule (points a game elsewhere: half a point)
 
+def close_by(sport, u): return f"{CLOSE[sport]} {u} or fewer" if CLOSE[sport] > 1 else f"one {u[:-1]}"      # "one goal", not "1 goal or fewer"
+
+
 MEND = [   # sentences older stories were published with that were wrong or said nothing (found reading every kind of story on December 23, 2026)
+    (("streak", "skid"), None, r"\b1 (goal|run) or fewer", r"one \1"),
     (("news",), None, r" He hasn't missed a game this season\.", ""),
     (("calib",), None, r"(is (?:2\.[6-9]|[3-9]\.\d) standard errors [^;]+); with (\d+) games that can still be chance\.", r"\1. With \2 games, chance alone almost never misses by that much."),
     (("calib",), None, r"^\*\*Verdict: mostly right, with one band off\.\*\*(?= The \S+ band is (?:2\.[6-9]|[3-9]\.\d) standard)", "**Verdict: off in at least one place.**"),

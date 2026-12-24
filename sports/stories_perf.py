@@ -251,7 +251,7 @@ def nhl_stories(story, now, recent_days=3):
                                 f"({sea.points.mean():.2f} points a game)."})
         T = {"hat": [f"Hat trick: {name} scores {int(r.goals)}", f"{name} fills the net with {int(r.goals)} goals", f"Hats on the ice for {name}"],
              "pts": [f"{name}'s {int(r.points)}-point night", f"{int(r.points)} points: {name} runs the show"]}[k]
-        st = story(sid, "nhl", "perf", pick(sid, *T), f"{int(r.goals)} G, {int(r.assists)} A. {('Only ' + format(c, ',') + ' ' + what + ' since ' + since + '.' if c <= 200 else f'It happens about once in every {int((HS_.t >= 10).sum()) // c:,} skater games.') if c > 1 else 'Nobody else has done it since ' + since + '.'}", blocks, **({"player": pl} if pl else {}))
+        st = story(sid, "nhl", "perf", pick(sid, *T), f"{int(r.goals)} G, {int(r.assists)} A. {('Only ' + format(c, ',') + ' ' + what + ' since ' + since + '.' if c <= 200 else f'It happens about once in every {round((HS_.t >= 10).sum() / c):,} skater games.') if c > 1 else 'Nobody else has done it since ' + since + '.'}", blocks, **({"player": pl} if pl else {}))
         st["score"] = sc; st["day"] = str(r.day); out.append(st)
     # goalies: a 45-save win, or a shutout on 35+ shots
     for r in g[(g.day >= cut)].itertuples():

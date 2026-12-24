@@ -8,6 +8,7 @@ team, rest and the season series, and how often underdogs like this one have act
 import datetime
 import numpy as np, pandas as pd
 from .games import T0, ET
+from .model import bend
 from .stories_more import pick
 
 UNIT = {"nba": "points", "wnba": "points", "nhl": "goals", "mlb": "runs", "ncaam": "points", "ncaaf": "points", "nfl": "points"}
@@ -132,6 +133,23 @@ def key_players(sport, D, S_, F, ADV):
     return line, [("out", miss), ("day-to-day", [p["n"] for p in sorted(doubt, key=lambda p: -(p.get("fp_s") or 0))[:3]])]
 
 
+def beyond(D, g, sport, tot, H, A, fav):
+    """the rating gap turned into a chance, and what moved the final number away from it (said when they are five points or more apart)"""
+    M = D.get("model") or {}
+    if not M.get("s"): return ""
+    q = 1 / (1 + float(np.exp(-bend(M["s"] * tot, M.get("bend"))))); p = g["p"]
+    if abs(p - q) < .05: return ""
+    more = ["how good each roster has been (player by player)" + (", tonight's starting pitchers" if sport == "mlb" else "")] if M.get("ro") else []
+    if (sport == "ncaaf" and g.get("line")) or (sport == "nfl" and g.get("spread") is not None): more.append("the betting line")
+    if g.get("out") and sport == "nhl": more.append("who's missing")
+    if any(M.get("c") or []): more.append("each team's rest")
+    if not more: return ""
+    S0 = H if q >= .5 else A; qf = max(q, 1 - q); same = (q >= .5) == (p >= .5)
+    head = f" By itself, that gap would make {S0.name} a {pc(qf)} favorite." if qf >= .515 else " By itself, that gap would make this close to a coin flip."
+    end = (f"which {'lifts' if max(p, 1 - p) > qf else 'pulls'} it {'to' if max(p, 1 - p) > qf else 'back to'} {pc(max(p, 1 - p))}." if same or qf < .515 else f"and that turns it around: {fav.name} at {pc(max(p, 1 - p))}.")
+    return head + f" The final number also counts {more[0] if len(more) == 1 else ' and '.join(more) if len(more) == 2 else ', '.join(more[:-1]) + ' and ' + more[-1]}, " + end
+
+
 # ------------------------------------------------------------------------------------------------ the preview
 def preview(sport, D, story, BX=None, four=None, F=None, ADV=None):
     T = D["teams"]; big = sport in ("nfl", "ncaaf")
@@ -176,11 +194,13 @@ def preview(sport, D, story, BX=None, four=None, F=None, ADV=None):
     B.append({"h": "Where the edge comes from"})
     leader = H if gap >= 0 else A; U = lambda x: f"{n1(abs(x), d2)} {u}"
     t1 = f"On {PLACE[sport]}, BFS would make {leader.name} about {U(gap)} better." if abs(gap) >= .5 * 10 ** (1 - d2) else f"On {PLACE[sport]}, BFS would call this even."
-    if neu: t1 += " This one is at a neutral site, so that's the whole edge."
+    if neu: t1 += " This one is at a neutral site, so nobody gets a home edge."
     elif h_: t1 += f" {MOTIVE[sport]} is worth about {U(h_) if d2 > 1 or f"{h_:.1f}"[-1] != "0" else f"{h_:.0f} " + (u if round(h_) != 1 else u.rstrip("s"))} to {H.name}, " + (f"which takes it to {U(tot)}." if gap >= .5 * 10 ** (1 - d2) else "and that's the edge." if abs(gap) < .5 * 10 ** (1 - d2) else f"which trims it to {U(tot)}." if tot < 0 else "which is enough to flip it.")
     ko = g.get("out") or {}; koA, koH = ko.get("a") or [], ko.get("h") or []
     if koA or koH: t1 += " The chance also counts who's newly missing: " + "; ".join(f"{S_.name} without {names(L[:4])}" for S_, L in ((A, koA), (H, koH)) if L) + ". (Players who have been out a while are already reflected in the rating.)"
-    if (tot > 0) != (g["p"] > .5) and abs(g["p"] - .5) > .01: t1 += f" With {'injuries and rest' if koA or koH else 'rest'} counted, {fav.name} {fav.v('comes', 'come')} out ahead."
+    why = beyond(D, g, sport, tot, H, A, fav)
+    if why: t1 += why
+    elif (tot > 0) != (g["p"] > .5) and abs(g["p"] - .5) > .01: t1 += f" With {'injuries and rest' if koA or koH else 'rest'} counted, {fav.name} {fav.v('comes', 'come')} out ahead."
     B.append({"p": t1})
     hist = [(S_, S_.m.get("hist") or []) for S_ in (A, H)]
     if all(len(x) >= 4 for _, x in hist):

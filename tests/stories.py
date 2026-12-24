@@ -19,6 +19,16 @@ ok('a playoff game does not hold it back',not late_box({'games':[GG(D1),GG(D1+1,
 ok('another team is not held back',not late_box({'games':[GG(D1),GG(D1+1)]},'9',BX))
 OLD={'id':'t','sport':'nhl','kind':'regress','title':'','dek':'','blocks':[{'p':'The fitted line is: second-half margin = +0.06 + **0.52** × first-half margin. At 0.52, a team that was +10 goals a game early is expected to be about +5.2 later: it keeps'}]}
 S.mend(OLD);ok('no hockey team is ten goals better a game','+1 goal a game early is expected to be about +0.58 later: it keeps' in OLD['blocks'][0]['p'],OLD['blocks'][0]['p'])
+# a preview whose chance isn't what its rating gap alone gives says so, and names what moved it; an early award lead isn't called safe
+from sports.stories_preview import beyond
+class Sd:
+    def __init__(s,n): s.name=n
+SA,NY=Sd('the Spurs'),Sd('the Knicks'); MO=lambda **k:{'model':{'s':.1867,'c':[.16,.04],**k}}
+v=beyond(MO(ro={}),{'p':.464},'nba',-3.43,NY,SA,SA);ok('no roster rating, not named','roster' not in v and "each team's rest" in v,v)
+v=beyond(MO(ro={'out':1}),{'p':.464},'nba',-3.43,NY,SA,SA);ok('the gap is turned into a chance','a 65% favorite' in v and 'back to 54%' in v and 'player by player' in v,v)
+v=beyond({'model':{'s':.1482,'c':[.23]}},{'p':.251,'spread':-7.5},'nfl',-5.6,NY,SA,SA);ok('football names the betting line','the betting line' in v and 'lifts it to 75%' in v,v)
+ok('a chance the gap explains needs no more',beyond(MO(ro={'out':1}),{'p':.36},'nba',-3.43,NY,SA,SA)=='')
+v=SE.track(.37,.88);ok('an award lead comes with its record','won 72% of the time' in v,v);ok('one goal is written out',S.close_by('nhl','goals')=='one goal' and S.close_by('nba','points')=='5 points or fewer')
 # a forecast that misses by almost four standard errors is not chance, one that misses by two can be; every group that is off is named
 row=lambda lo,p,y,n:{'lo':lo,'hi':lo+.1,'p':p,'y':y,'n':n,'z':(y-p)/(p*(1-p)/n)**.5}
 R=[row(.5,.549,.517,315),row(.6,.647,.589,358),row(.7,.75,.671,444),row(.8,.854,.841,521)];v=X._calib_verdict(R,min(R,key=lambda r:r['z']),2094,2030,-3.5)

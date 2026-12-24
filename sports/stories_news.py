@@ -319,7 +319,7 @@ def write(sport, pid, heads, D, story, NOW, S_):
                 d = w["e"] - x["e"]
                 bl.append({"p": f"The offense has averaged {w['e']:+.3f} expected points added (EPA) per play with him and {x['e']:+.3f} without, "
                                 + (f"a drop of {abs(d):.3f} a play when he sits, roughly {abs(d) * 62:.1f} points over a typical 62-play game." if d > 0 else
-                                   (f"so it has been a little better without him, by {abs(d):.3f} a play." if abs(d) >= .02 else "so there has been next to no difference.") if d <= 0 else "")})
+                                   (f"so it has been {'better' if abs(d) >= .05 else 'a little better'} without him, by {abs(d):.3f} a play." + (f" That's {x['g']} games, so some of it may be the opponents." if x["g"] < 6 and abs(d) >= .05 and x["g"] >= 4 else "") if abs(d) >= .02 else "so there has been next to no difference.") if d <= 0 else "")})
             if sp_.get("share"):
                 bl.append({"p": sp_["share"]})
             txt = ""
