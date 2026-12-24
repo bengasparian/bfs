@@ -64,7 +64,12 @@ export function step(rags,dt,others=[]){if(!rags.length)return;const n=Math.max(
   for(let q=0;q<4;q++){if(q<3)for(let i=0;i<rags.length;i++)for(let j=i+1;j<rags.length;j++)bump(rags[i],rags[j]);for(const R of rags){RIGID.forEach(([i,j],b)=>push(R,i,j,R.L[b]));if(q<3)ground(R)}}
   for(const R of rags){let e=0,m=0;for(const i in R.on)m+=1/R.w[i];const f=m?R.mu*G*h*Math.min(5,R.mass/m):0;R.p.forEach((x,i)=>{const v=R.v[i].subVectors(x,R.o[i]).divideScalar(h).clampLength(0,14);if(R.on[i]&&f){const l=Math.hypot(v.x,v.z);if(l>1e-6){const k=Math.max(0,1-f/l);v.x*=k;v.z*=k}}e+=v.lengthSq()});R.still=e<.5?R.still+h:0}
   law(rags,h)}
- for(const R of rags)pose(R)}
+ for(const R of rags)pose(R);if(rags.length>1)for(const R of rags)lay(R,rags)}
+// a hand that has hold of a man lies along him: it bends at the wrist where it would otherwise go straight on into his leg or his side
+const w0=V(),tip=V(),dir=V(),dr=V(),HB=[['LeftHand','LeftForeArm',7,9],['RightHand','RightForeArm',8,10]];
+function lay(R,rags){const a=R.ath,L=.15*R.size;for(const [hn,fn,e,w] of HB){const H=a.bones[hn],A=a.bones[fn];if(!H||!A)continue;w0.setFromMatrixPosition(H.matrixWorld);dir.subVectors(w0,tip.setFromMatrixPosition(A.matrixWorld)).normalize();dr.copy(dir);let hit=0;
+  for(let q=0;q<4;q++)for(const O of rags){if(O===R)continue;const b=O.ath.body;for(const [c,d,r0] of PARTS){if(c===7||c===8)continue;const r=(c===0&&d===11||c===1&&d===12)&&b&&b.th?b.th*1.12:r0*O.size;for(const at of [1,.55]){tip.copy(w0).addScaledVector(dir,L*at);const l=c===d?tip.distanceTo(n2.copy(O.p[c])):tip.distanceTo(onto(tip,O.p[c],O.p[d],n2)),m=r+.018-l;if(m<=0||l<1e-4)continue;hit=1;tip.addScaledVector(n1.subVectors(tip,n2).divideScalar(l),m);dir.subVectors(tip,w0).normalize()}}}
+  if(!hit)continue;const an=dr.angleTo(dir);if(an<.02)continue;q1.setFromUnitVectors(dr,dir);if(an>1.3)q1.slerp(q2.identity(),1-1.3/an);H.getWorldQuaternion(q2);q1.multiply(q2);A.getWorldQuaternion(q2);H.quaternion.copy(q2.invert().multiply(q1));H.updateMatrixWorld(true)}}
 // the law of the thing: after a hit nobody gains energy. What the solver would add by pulling bodies apart is taken out again, and a body's
 // own tissue soaks up its tumbling (the speed of its parts about its centre)
 const cv=V();

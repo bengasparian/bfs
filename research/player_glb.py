@@ -275,6 +275,13 @@ def girths():
     def trunk(m,a,b):
         q=P[m];t=np.clip((q[:,1]-a[1])/(b[1]-a[1]),0,1)[:,None];r=q-(a+(b-a)*t);f=r[:,2]>0;mid=np.abs(r[:,0])<.07;return [pc(np.abs(q[:,0]),93),pc(r[f&mid][:,2],80),pc(-r[~f&mid][:,2],80)]
     o['h']=trunk(on('Hips','Spine','LeftUpLegUp','RightUpLegUp')&(P[:,1]>J['LeftUpLeg'][1]-.03)&(P[:,1]<J['Spine1'][1]),J['Hips'],J['Spine1']);o['c']=trunk(on('Spine1','Spine2','LeftShoulder','RightShoulder')&(P[:,1]>J['Spine1'][1])&(P[:,1]<J['LeftArm'][1]+.02)&(np.abs(P[:,0])<abs(J['LeftArm'][0])+.03),J['Spine1'],J['Neck'])
+    # how far he comes out in front, at five heights up the hips and five up the chest: a belly or a pad is not a flat board (web3d/contact.js)
+    def front(m,a,b):
+        q=P[m];d=b-a;t=((q-a)@d)/(d@d);r=q-a-np.outer(np.clip(t,0,1),d);w_=np.linspace(0,1,5);v=[]
+        for x in w_:
+            k=(np.abs(t-x)<.16)&(np.abs(r[:,0])<.09)&(r[:,2]>0);v.append(pc(r[k][:,2],93) if k.sum()>8 else None)
+        g=[i for i,x in enumerate(v) if x is not None];return [round(float(np.interp(i,g,[v[j] for j in g])),4) for i in range(5)]
+    tk=on('Hips','Spine','Spine1','Spine2','LeftShoulder','RightShoulder','LeftUpLegUp','RightUpLegUp');o['hf']=front(tk,J['Hips']-[0,.05,0],J['Spine1']);o['cf']=front(tk,J['Spine1'],J['Spine1']+(J['Neck']-J['Spine1'])*.72)
     def tube(ns,a,b,t0,t1):
         r=[]
         for L in('Left','Right'):

@@ -1,10 +1,9 @@
 # Handoff: the site-wide recheck and the second to seventh rounds (December 24, 2026)
 
-> **Where it stands: the sixth round is finished on this computer and is NOT published.** Players and gear were rebuilt after the owner's photos, every game got deeper
-> moves, controls and contact, and the freezes are gone. It is all on the local branch `blender-upgrade`; nothing was pushed, no workflow was run and nothing changed in
-> Firebase. The owner looks at it first (WAITING_FOR_BEN.md says how) and says when to publish. The fifth round is on that branch too and is not live either.
+> **Where it stands: the seventh round (the players started over) is finished on the branch `blender-upgrade`.** The owner said on December 24, 2026 to publish once the new
+> players are done and the full check passes, and to leave the live site alone otherwise. @@STATE@@
 >
-> **Moves, controls and contact, every game (done on this branch, not published).** `S.skill` (right stick, I J K L, or a flick on the right of the screen),
+> **Moves, controls and contact, every game (sixth round).** `S.skill` (right stick, I J K L, or a flick on the right of the screen),
 > `S.sprint` (Q, right trigger, thumb past the ring), `S.energy` and `act4` (F) live in `core.js` and `pad.js`; each game's rules decide what they do and what they cost.
 > - Basketball (`trio.js`, `hands.js`; `oneone.js` for one on one): post-ups, charges, euro steps, chained moves, lunges, bumps.
 > - Football (`gridiron.js`): tackles by weight and speed, stiff arm, truck, spin, dead leg, pump fakes, slides, swim moves, strips and fumbles.
@@ -91,6 +90,22 @@ and fix every error it finds.
   - *Found by three outside reviews and fixed, each with a test*: a three on three game never ended when its last shot was in the air at 0:00; a pump fake
     close to a defender broke off halfway; men who had been knocked down slid back to where they fell; things that were due in a second happened in a paused game.
 
+- **Seventh round** (December 24, 2026). The owner played the games and said the players still did not look or move like people, so bodies, joints, gear and contact were
+  thrown out and made again.
+  - *Bodies*: ten builds from a MakeHuman sculpt (CC0), each shaped until it measures what the ANSUR II survey of real people says for that height and weight. Uniforms are cut,
+    draped and fitted on that body in Blender. Hair is grown lock by lock.
+  - *Joints* (`web3d/joints.js`): elbows and knees are hinges, every joint stops where a person's does, and this has the last word over recordings, poses and contact.
+  - *Contact* (`web3d/contact.js`): one system for every limb against every limb. `tests/mesh.py` measures the surfaces that are drawn, not stand-in shapes.
+  - *Football*: blocks are strength, feet and hands, not a timer; checked against real pass rush rates (`tests/line_sim.mjs`). The other team's levels now rise.
+  - *Basketball*: the ball is gathered before a shot, shots leave the floor, dunks have hands on the rim, cuts instead of skids.
+  - *Boxing*: a punch stops on the man; heads and bodies give way.
+  - *Baseball*: the batter stands in the box and swings with two hands, the catcher catches, the bat falls, runners run through first, low dives, the ball is drawn larger far away.
+  - *Hockey and soccer*: shots leave the blade or the boot, sticks stay in the hand, keepers save with their hands, men get up as they were recorded doing it.
+  - *Found in the last check*: `research/player_glb.py` cut skin that showed (elbows, throat): it now puts back whatever a straight line out of the skin says can be seen, and stops if
+    it cannot. Sleeve ends go with the arm. The goalie's pads stand clear of his thighs. One library clip (79_91: throw1, sling) had knees that bent forwards, which wrung the
+    hips: `research/moves_knees.py` (`--check`). A planted foot bends its knee the way the knee already bends (`plant` in `core.js`): the pitcher used to slip off the rubber.
+  - *Known and not fixed*: @@LEFT@@
+
 ## Speed, measured
 Frames a second on average, in the slowest 1% of frames, and the longest single frame (thousandths of a second; 17 is perfect). December 23, 2026, after the new
 players, moves and the freeze fixes, counted from the first second of play, 15 seconds a game. The laptop is the real one (Intel Iris Xe); the phone is simulated on it
@@ -134,7 +149,7 @@ to that file the owner has to publish it again: Firebase console > Firestore Dat
 This needs a session that runs on the owner's computer, not in the cloud. What to know before starting:
 - **Cloth**: `blender --background --factory-startup --python-exit-code 1 --python research/cloth_blender.py -- <sport> <in.glb> <out.glb>`. Always start from
   the models as they were before the folds (commit 1f75ab3): pressing a pressed model doubles them. `research/glb_edit.py` reads and writes the compressed files.
-- **After adding or changing a recorded move** run `python research/moves_ground.py` (server on 8790); `--check` says whether anything floats.
+- **After adding or changing a recorded move** run `python research/moves_knees.py`, then `python research/moves_ground.py` (server on 8790); `--check` says whether anything floats.
 - **Players** (seventh round, from scratch): `research/player_body.py` (a MakeHuman sculpt shaped until it measures what ANSUR II says for that height and weight) ->
   `player_gear.py` (in Blender: the uniform is cut, draped and fitted on that body) -> `player_glb.py` -> `body_compress.mjs` -> `assets3d/pro_<sport or build>.glb`. Hair:
   `research/hair_build.py`, then `faces_pack.mjs`. `athlete_build.py` and `web3d/frame.js` only serve the older bodies (`pro_base.glb`).
@@ -171,6 +186,7 @@ python3 tests/stick.py; python3 tests/bat_aim.py   # the thumb stick, and the ba
 python3 tests/rules.py; python3 tests/online.py    # the database rules and two members playing each other, in Google's emulator
 python3 tests/covers.py                  # retakes the pictures on the game cards
 node tests/bounce_sim.mjs                # bounce, roll, slide and flight of every ball against measured ones
+python3 research/moves_knees.py --check; python3 research/moves_ground.py --check    # the recordings: knees bend one way, feet on the ground
 node tests/line_sim.mjs 1500              # blocks against real football's rates, and nobody held by a man who has gone elsewhere
 python3 tests/mesh.py 40                 # the drawn bodies themselves, every game: how deep any part of one is in another, or in himself
 node tests/clock_sim.mjs                 # the same match on five screens ends the same way, and drawing never moves anybody

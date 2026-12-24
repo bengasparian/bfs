@@ -11,7 +11,7 @@ import {built as shaders} from './built.js';
 import * as PAD from './pad.js';
 import {pausing} from './pause.js';
 export {weld};
-import {settle,bodyOf,selfContact,contacts,overlap,ballIn,legTo,readNow,calm} from './contact.js';
+import {settle,bodyOf,selfContact,contacts,overlap,ballIn,legTo,readNow,calm,empty} from './contact.js';
 import {ragdoll,remember,step as fallStep,faults} from './ragdoll.js';
 import * as THREE from 'three';
 import {GLTFLoader} from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
@@ -188,7 +188,7 @@ export async function stage(el,opt={}){const notes=NOTES=new Map();
    if(best){cam.position.copy(best.pos);cam.lookAt(best.look);cam.fov=best.fv;cam.updateProjectionMatrix();S._fov=best.fv}else{cam.fov=fov0;cam.updateProjectionMatrix();S._fov=null}S._look=best?best.look:null;return best},
   confetti(p,n=120,cols=['#ff4fd8','#22d3ee','#facc15','#ffffff']){if(CALM())return;for(let i=0;i<n&&conf.length<600;i++){const m=new THREE.Mesh(cgeo,new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide}));m.material.userData.lamp=1;m.position.copy(p);scene.add(m);
    conf.push({m,v:new THREE.Vector3(rand(-3,3),rand(2,7),rand(-3,3)),r:new THREE.Vector3(rand(-9,9),rand(-9,9),rand(-9,9)),l:rand(1.6,2.6)})}},
-  stop(){if(!S.alive)return;S.alive=false;later.length=0;if(window.__bfs3dCur===S){CREW.clear();GEN++}S._unpause&&S._unpause();if(window.__bfs3dCur===S)window.__bfs3dCur=null;ro.disconnect();S._unkey();try{if(lens)lens.dispose();if(S._mir)S._mir.dispose&&S._mir.dispose();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose()});renderer.dispose();renderer.forceContextLoss()}catch(e){}forgetNotes(notes);wrap.remove()},
+  stop(){if(!S.alive)return;S.alive=false;later.length=0;if(window.__bfs3dCur===S){CREW.clear();GEN++;empty()}S._unpause&&S._unpause();if(window.__bfs3dCur===S)window.__bfs3dCur=null;ro.disconnect();S._unkey();try{if(lens)lens.dispose();if(S._mir)S._mir.dispose&&S._mir.dispose();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose()});renderer.dispose();renderer.forceContextLoss()}catch(e){}forgetNotes(notes);wrap.remove()},
   intro(o){return new Promise(res=>{const C=career(o.id);S._first=!C.plays&&!window.__bfs3dAuto;if(window.__bfs3dAuto){res(o.level||1);return}
    const d=document.createElement('div');d.className='a3intro';const start=clamp(C.last||1,1,5);const line=k=>o.ramp?o.ramp[k-1]:'Every level is open. Each one is harder than the last.';
    // the same start screen as the games with ways to play (web3d/modes.js): levels and Play on one side, how to play on the other
@@ -484,6 +484,7 @@ export async function athlete(kit={}){
     _q.setFromAxisAngle(ax,a);_pq.premultiply(_q);B.parent.getWorldQuaternion(_q2);B.quaternion.copy(_q2.invert().multiply(_pq));B.updateMatrixWorld(true)}}};
  // the feet: whichever is lowest stands flat on the ground, the other hangs as it will, and his whole body is set so that nothing sinks or floats
  const _an=PL?PL.ankle*1.80/PL.high:.086,SOLE=[[0,-_an,-.075],[0,-_an,.10],[0,.006-_an,.185]];ath.gy=0;
+ ath.open=(s,w)=>{if(!ath.small)for(const F of FING)if(F.sd===s){F.b.quaternion.slerp(F.base,w);F.b.updateMatrixWorld(true)}};      // the fingers straighten (a hand laid on somebody)
  const feet=dt=>{const mv=ath.mv?ath.mv.w:0,w=ath.ground===false||ath.pose.ground===false?0:Math.max(ath.tw,mv);ath._gw=(ath._gw||0)+(w-(ath._gw||0))*Math.min(1,dt*14);if(ath._gw<.01&&Math.abs(ath.obj.quaternion.x)+Math.abs(ath.obj.quaternion.z)>.05)return;ath.obj.updateMatrixWorld(true);ath.obj.getWorldQuaternion(_ow);
   const an=['Left','Right'].map(s=>ath.obj.worldToLocal(bones[s+'Foot'].getWorldPosition(new THREE.Vector3())).y),lo=Math.min(...an);let mn=9;
   ['Left','Right'].forEach((s,i)=>{const F=bones[s+'Foot'],flat=(1-clamp((an[i]-lo-.03)/.09,0,1))*ath._gw*(mv>.5?.6:1);F.getWorldQuaternion(_pq);
