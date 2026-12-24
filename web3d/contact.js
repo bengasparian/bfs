@@ -17,7 +17,7 @@ function read(a){const J=a._J||(a._J={p:{},R:[V(),V(),V()],H:[V(),V(),V()]});for
  J.top=(J.top||V()).lerpVectors(J.p.Spine1,J.p.Neck,.72);J.hc=(J.hc||V()).copy(J.p.Head).addScaledVector(_t.subVectors(J.p.Head,J.p.Neck).normalize(),a.body.hy*a.body.k);J.low=(J.low||V()).copy(J.p.Hips).addScaledVector(J.H[1],-.05);return J}
 // a point (with a thickness r) pushed out of a body's hips, chest or head. Gives back how far it had to go
 function outOf(a,p,r,o){const J=a._J,S=a.body,k=S.k;let dep=0;o.copy(p);const m=J.p.Spine1,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,far=(1.05+r)*k;if(dx*dx+dy*dy+dz*dz>far*far)return 0;   // (nothing of his trunk or head is further from his spine than this)
- for(let i=0;i<2;i++){const A=i?J.p.Spine1:J.low,B=i?J.top:J.p.Spine1,X=i?J.R:J.H,q=i?S.c:S.h;_u.subVectors(B,A);const L=_u.length();_u.divideScalar(L);const t=_d.subVectors(o,A).dot(_u),tc=clamp(t,0,L);_c.copy(A).addScaledVector(_u,tc);_d.subVectors(o,_c);const x=_d.dot(X[0]),z=_d.dot(X[2]),y=t-tc,a_=q[0]*k+r,b_=(z>0?q[1]:q[2])*k+r,s=Math.sqrt((x/a_)**2+(z/b_)**2+(y/(r+.03))**2);
+ for(let i=0;i<2;i++){const A=i?J.p.Spine1:J.low,B=i?J.top:J.p.Spine1,X=i?J.R:J.H,q=i?S.c:S.h;_u.subVectors(B,A);const L=_u.length();_u.divideScalar(L);const t=_d.subVectors(o,A).dot(_u),tc=clamp(t,0,L);_c.copy(A).addScaledVector(_u,tc);_d.subVectors(o,_c);const x=_d.dot(X[0]),z=_d.dot(X[2]),y=t-tc,a_=q[0]*k+r,b_=(z>0?q[1]:q[2])*k+r,s=Math.cbrt(Math.abs(x/a_)**3+Math.abs(z/b_)**3+Math.abs(y/(r+.05))**3);/* a rounded box, as a chest is, not an egg */
   if(s<1){if(s<.05){_o.copy(_c).addScaledVector(X[2],b_)}else _o.copy(_c).addScaledVector(X[0],x/s).addScaledVector(X[2],z/s).addScaledVector(_u,y/s);dep=Math.max(dep,_o.distanceTo(o));o.copy(_o)}}
  _d.subVectors(o,J.hc);const h=S.hd*k+r,l=_d.length();if(l<h){if(l<.01)_d.copy(J.R[2]);else _d.divideScalar(l);dep=Math.max(dep,h-l);o.copy(J.hc).addScaledVector(_d,h)}return dep}
 // nearest points of two segments
@@ -64,6 +64,22 @@ export function selfContact(a){a._hit=false;if(!a.body||a.noContact||window.__no
   // his knees, shins and feet pass each other, they do not cross through
   m=Math.max(m,part(a,'LeftUpLeg',p.LeftLeg,p.LeftFoot,a,'RightUpLeg',p.RightLeg,p.RightFoot,S.sh*1.75*k,.5,J.H[0]));m=Math.max(m,part(a,'LeftUpLeg',p.LeftFoot,p.LeftToeBase,a,'RightUpLeg',p.RightFoot,p.RightToeBase,.088*k,.5,J.H[0]));mx=Math.max(mx,m);if(m<.006)break}return mx}
 const c0_={Left:V(),Right:V()};function c0(A,B,l){return c0_[l].lerpVectors(A,B,.42)}   // the thigh from below the hip joint
+// every limb of one man against every limb of the other. A limb: the joint that turns, from, to, how thick, how much it gives way (hands and forearms
+// go round shoulders, thighs and shins; two alike share it)
+const LB=[['ForeArm','ForeArm','Hand','fa',3],['ForeArm','Hand','HandMiddle1','hn',4],['Arm','Arm','ForeArm','ar',1],['','Arm','ForeArm','sp',0],['UpLeg','UpLeg','Leg','th',.5],['Leg','Leg','Foot','sh',1.5],['Leg','Foot','ToeBase','ft',2]];
+const LA=[],LC=[];for(let i=0;i<14;i++){LA.push({A:V(),B:V(),m:V()});LC.push({A:V(),B:V(),m:V()})}
+const lay=(a,L)=>{const p=a._J.p,k=a.body.k;for(let q=0;q<14;q++){const sd=q<7?'Left':'Right',d=LB[q%7],o=L[q],A=p[sd+d[1]],B=p[sd+d[2]];o.A.copy(A);o.B.copy(B);if(d[3]==='sp')o.B.lerpVectors(A,B,.22);else if(d[3]==='th')o.A.lerpVectors(A,B,.38);else if(d[3]==='hn'&&!a.body.gl)o.B.addScaledVector(_t.subVectors(B,A),.75);else if(d[3]==='ar')o.A.lerpVectors(A,B,.25);
+  o.r=(d[3]==='hn'&&a.body.gl?a.body.gl-.012:a.body[d[3]]??{sp:a.body.ar*1.5,hn:.030,ft:.046}[d[3]])*k;o.b=d[0]?sd+d[0]:'';o.up=d[3]==='fa'?sd+'Arm':d[3]==='sh'?sd+'UpLeg':'';o.w=d[4]*(d[3]==='fa'||d[3]==='hn'?a.hold&&a.hold.includes(sd[0])?.001:1:1);o.m.lerpVectors(o.A,o.B,.5);o.h=o.A.distanceTo(o.B)/2+o.r}};
+function limbs(a,b){let any=0;lay(a,LA);lay(b,LC);for(let i=0;i<14;i++)for(let j=0;j<14;j++){let x=LA[i],y=LC[j];if(!x.b&&!y.b||x.w+y.w<=1.5)continue;const R=x.h+y.h;if(x.m.distanceToSquared(y.m)>R*R)continue;const l=nearest(x.A,x.B,y.A,y.B),min=x.r+y.r-.004;if(l>=min-.003)continue;
+  c1.copy(near1);c2.copy(near2);dir.subVectors(c1,c2);if(l<.012)dir.subVectors(a._J.p.Spine1,b._J.p.Spine1).setY(0);if(dir.lengthSq()<1e-9)dir.set(0,1,0);dir.normalize();const g=Math.min(min-l,.09),wa=x.b?y.b?Math.abs(x.w-y.w)<.6?.5:x.w>y.w?1:0:1:0;any=Math.max(any,min-l);
+  // close to the elbow or the knee the whole limb moves, further out it turns at the hinge
+  if(wa>0){const root=x.up&&c1.distanceTo(x.A)<x.h*.55;swing(a,root?x.up:x.b,c1,e1.copy(c1).addScaledVector(dir,g*wa))}if(wa<1){const root=y.up&&c2.distanceTo(y.A)<y.h*.55;swing(b,root?y.up:y.b,c2,e1.copy(c2).addScaledVector(dir,-g*(1-wa)))}
+  if(wa>0)lay(a,LA);if(wa<1)lay(b,LC)}return any}
+// a palm laid flat on somebody: the fingers up and a little out, the wrist off him, the elbow behind it
+const mA=new THREE.Matrix4(),mB=new THREE.Matrix4(),pf=V(),pn=V(),px_=V();
+function palm(a,sd,at,n,up,pole,w){pf.copy(up).addScaledVector(n,-up.dot(n)).normalize();h2.copy(at).addScaledVector(n,.040).addScaledVector(pf,-.075);ik(a,sd,h2,pole,w);const B=a.bones[sd+'Hand'],s=sd==='Left'?1:-1;pf.addScaledVector(n,.12).normalize();pn.copy(n).negate().addScaledVector(pf,n.dot(pf)).normalize();px_.crossVectors(pf,pn);mA.makeBasis(pf,pn,px_);pf.set(s,0,0);pn.set(0,-1,0);px_.crossVectors(pf,pn);mB.makeBasis(pf,pn,px_);_q.setFromRotationMatrix(mA.multiply(mB.transpose())).multiply(a.T0[sd+'Hand']);
+ B.getWorldQuaternion(_q2);_q2.slerp(_q,w);B.parent.getWorldQuaternion(_q3);B.quaternion.copy(_q3.invert().multiply(_q2));B.updateMatrixWorld(true);a._J.p[sd+'HandMiddle1'].setFromMatrixPosition(a.bones[sd+'HandMiddle1'].matrixWorld);a._hit=a._turned=true}
+const h2=V();
 // how thick a body is in a direction
 const thick=(a,X,q,n)=>{const x=n.dot(X[0]),z=n.dot(X[2]);return Math.sqrt((q[0]*x)**2+((z>0?q[1]:q[2])*z)**2)*a.body.k};
 const LT=(a)=>a.down?1:0;
@@ -89,19 +105,16 @@ export function contacts(list,dt=1/60){const L=list.filter(a=>a.body&&!a.noConta
  // hands that go somewhere: a.reach={L:{on:him, x, y, hip, pole}, R:...} puts a palm flat on the near side of the other man
  for(const a of L)if(a._near&&a.reach){a._rw=Math.min(1,(a._rw||0)+dt*7);for(const q of ['L','R']){const T=a.reach[q];if(!T||!T.on._J||!T.on._near)continue;const o=T.on._J,sd=q==='L'?'Left':'Right',X=T.hip?o.H:o.R,b=T.hip?o.low:o.p.Spine1;dir.subVectors(a._J.p.Spine1,o.p.Spine1);dir.y=0;if(dir.lengthSq()<1e-6)continue;dir.normalize();
    // x is toward HIS left as the man who reaches sees it
-   c1.set(dir.z,0,-dir.x).multiplyScalar(-T.x).add(b).addScaledVector(X[1],T.y);c1.addScaledVector(dir,T.back?-.05:.05);outOf(T.on,c1,.034,c2);ik(a,sd,c2,T.pole,ease_(a._rw))}}else if(a._rw)a._rw=0;
+   c1.set(dir.z,0,-dir.x).multiplyScalar(-T.x).add(b).addScaledVector(X[1],T.y);c1.addScaledVector(dir,T.back?-.05:.05);outOf(T.on,c1,.006,c2);palm(a,sd,c2,dir,X[1],T.pole,ease_(a._rw))}}else if(a._rw)a._rw=0;
  // then arms and legs
  for(let q=0;q<7;q++){let any=0;for(const p2 of P){const [a,b]=p2;if(p2[2]===a._v&&p2[3]===b._v)continue;/* nothing about these two has changed since they were last found clear */p2[2]=a._v;p2[3]=b._v;for(const [x,y] of [[a,b],[b,a]]){
   for(const sd of ['Left','Right']){if(!(x.hold&&x.hold.includes(sd[0])))any=Math.max(any,armOut(x,sd,y,false));any=Math.max(any,legOut(x,sd,y))}
-  if(x===a)for(const m of ['Left','Right'])for(const n of ['Left','Right']){const p=a._J.p,r=b._J.p,ha=a.hold&&a.hold.includes(m[0])?0:b.hold&&b.hold.includes(n[0])?1:.5;
-   part(a,m+'ForeArm',p[m+'ForeArm'],p[m+'Hand'],b,n+'ForeArm',r[n+'ForeArm'],r[n+'Hand'],a.body.fa+b.body.fa,ha);
-   if(a.body.gl||b.body.gl){const ga=a.body.gl||.045,gb=b.body.gl||.045;part(a,m+'ForeArm',p[m+'Hand'],p[m+'HandMiddle1'],b,n+'ForeArm',r[n+'Hand'],r[n+'HandMiddle1'],ga+gb-.006,ha);part(a,m+'ForeArm',p[m+'Hand'],p[m+'HandMiddle1'],b,n+'ForeArm',r[n+'ForeArm'],r[n+'Hand'],ga+b.body.fa,ha);part(b,n+'ForeArm',r[n+'Hand'],r[n+'HandMiddle1'],a,m+'ForeArm',p[m+'ForeArm'],p[m+'Hand'],gb+a.body.fa,1-ha)}
-   part(a,m+'UpLeg',c0(p[m+'UpLeg'],p[m+'Leg'],'Left'),p[m+'Leg'],b,n+'UpLeg',c0(r[n+'UpLeg'],r[n+'Leg'],'Right'),r[n+'Leg'],(a.body.th+b.body.th)*.85,.5);
-   part(a,m+'Leg',p[m+'Leg'],p[m+'Foot'],b,n+'Leg',r[n+'Leg'],r[n+'Foot'],a.body.sh+b.body.sh,.5);
-   part(a,m+'ForeArm',p[m+'ForeArm'],p[m+'Hand'],b,n+'UpLeg',c0(r[n+'UpLeg'],r[n+'Leg'],'Right'),r[n+'Leg'],a.body.fa+b.body.th*.9,1);part(b,n+'ForeArm',r[n+'ForeArm'],r[n+'Hand'],a,m+'UpLeg',c0(p[m+'UpLeg'],p[m+'Leg'],'Left'),p[m+'Leg'],b.body.fa+a.body.th*.9,1)}}}
+  if(x===a)any=Math.max(any,limbs(a,b))}}
   for(const a of L)if(a._near&&a._hit)for(const sd of ['Left','Right'])armOut(a,sd,a,true);mx=Math.max(mx,any);if(any<.006)break}
  // an arm that is still caught between two bodies: the men give each other that much more room
  for(let q=0;q<2;q++){let any=0;for(const [a,b] of P){if(a.down||b.down||a.rag||b.rag)continue;const g=Math.min(.08,Math.max(armIn(a,b),armIn(b,a)));if(g<.008)continue;any=1;dir.subVectors(a._J.p.Spine1,b._J.p.Spine1).setY(0);if(dir.lengthSq()<1e-6)dir.set(1,0,0);dir.normalize();const wa=a.fix?0:b.fix?1:.5;move(a,dir,g*wa);move(b,dir,-g*(1-wa));a._mv=b._mv=false;a.obj.updateMatrixWorld(true);b.obj.updateMatrixWorld(true);a._hit=b._hit=true}if(!any)break}
+ // the joints have the word before the last: what a wrist or an elbow would not do is taken back, and then hands and feet come out of the bodies once more
+ for(let q=0;q<2;q++){for(const a of L)if(a._near&&a._turned)human(a),read(a);for(const [a,b] of P)for(const [x,y] of [[a,b],[b,a]])for(const sd of ['Left','Right']){armOut(x,sd,y,false);legOut(x,sd,y)}}
  for(const a of L)if(a._hit&&a.afterContact){if(a._turned)human(a);a.afterContact()}return mx}
 // whoever had an arm or a leg put somewhere since his joints were last looked at (a glove on a chin, a hand on a stick)
 export const settle=list=>{for(const a of list)if(a._turned&&a.obj.visible){a.obj.updateMatrixWorld(true);human(a);if(a.afterContact)a.afterContact()}};

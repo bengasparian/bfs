@@ -143,7 +143,7 @@ def football():
     WEAR['belt']=t=band(p,top-.034*u,top-.004*u,.0055,MT['black']);x=pts(t);x[:,2]+=.010*np.clip((x[:,2]-top+.014)/.010,0,1);put(t,x)
     for s,X in(('Left',1),('Right',-1)):
         d=(AN[s]-KN[s]).normalized();e=(J[s+'Hand']-EL[s]).normalized()
-        WEAR['sock'+s]=wrap('sock',[BODY],[(KN[s]+d*.115*u,-d),(V((0,0,0)),V((-X,0,0)))],voxel=.006,smooth=6,gap=.0022,mat=MT['white'],keep=lambda c,X=X,s=s:c.x*X>0 and .088*u<c.z<KN[s].z and (c-AN[s]).length<.6)      # (what is inside the shoe is left out)
+        WEAR['sock'+s]=wrap('sock',[BODY],[(KN[s]+d*.045*u,-d),(V((0,0,0)),V((-X,0,0)))],voxel=.006,smooth=6,gap=.0020,mat=MT['white'],keep=lambda c,X=X,s=s:c.x*X>0 and .088*u<c.z<KN[s].z and (c-AN[s]).length<.6)      # (what is inside the shoe is left out)
         WEAR['glove'+s]=wrap('glove',[BODY],[(J[s+'Hand']-e*.045*u,-e)],voxel=.0032,smooth=4,gap=.0020,mat=MT['black'],keep=lambda c,s=s,e=e:(c-J[s+'Hand']).dot(e)>-.05*u and (c-J[s+'Hand']).length<.27*u)
     helmet();cleats(AN)
 def tube(name,P,r,mat,closed=False,flat=1.):

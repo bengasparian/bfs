@@ -83,7 +83,12 @@ for n in('shirt','pants','belt','sock','glove','helmet','padding','mask','strap'
 BT=tri(G['body']);BF=BT[:,:,0];NB=normals(pos,BF);cover=np.zeros(h.n,bool);bi=np.unique(BF)
 for n in('shirt','pants','sock','glove','shoe','cuff'):
     if n not in parts or (n=='glove' and 'bare' in FL): continue      # (a goalkeeper's gloves are worn by one man of eleven)
-    m=parts[n];d,i=cKDTree(m.p).query(pos[bi]);inside=((m.p[i]-pos[bi])*m.N[i]).sum(1)>-.001;e=m.hem if m.hem is not None else m.p[rim(m.F)] if len(rim(m.F)) else None;far=cKDTree(e).query(pos[bi])[0]>.045 if e is not None and len(e) else np.ones(len(bi),bool);cover[bi[(d<.055)&inside&far]]=True
+    m=parts[n];d,i=cKDTree(m.p).query(pos[bi]);inside=((m.p[i]-pos[bi])*m.N[i]).sum(1)>-.001;e=m.hem if m.hem is not None else m.p[rim(m.F)] if len(rim(m.F)) else None
+    # a hem that lies over or under the next piece (trousers over socks, socks in shoes) shows no skin
+    if e is not None and len(e) and n in('pants','sock','shoe'):
+        for o in('pants','sock','shoe'):
+            if o!=n and o in parts and not (o=='pants' and 'shorts' in FL) and not (n=='pants' and 'shorts' in FL): e=e[cKDTree(parts[o].p).query(e)[0]>.016] if len(e) else e
+    far=cKDTree(e).query(pos[bi])[0]>.045 if e is not None and len(e) else np.ones(len(bi),bool);cover[bi[(d<.055)&inside&far]]=True
 if 'fist' in FL: cover|=W[:,[i for i,n in enumerate(names) if 'Hand' in n]].sum(1)>.5      # his hands are inside the gloves
 UVT=VT[BT[:,:,1]];hu,hv=UVT[:,:,0],UVT[:,:,1];inh=((hu>.638)&(hv>.145)&(hv<.82)).all(1);inm=((hu>.757)&(hu<.925)&(hv<.137)).all(1);sR=((hu<.078)&(hv>.546)&(hv<.634)).all(1);sL=((hu>.085)&(hu<.152)&(hv>.546)&(hv<.634)).all(1);HEADF=inh|inm|sR|sL
 def cutout(sel,uv,hide): f=BT[sel&~hide[BF].all(1)];key,inv=np.unique(f.reshape(-1,2),axis=0,return_inverse=True);return M_(pos[key[:,0]],inv.reshape(-1,3),W[key[:,0]],uv[key[:,1]],NB[key[:,0]])
@@ -171,6 +176,9 @@ def girths():
             q=P[on(*[L+n for n in ns])];A=J[L+a];d=J[L+b]-A;t=(q-A)@d/(d@d);k=(t>t0)&(t<t1);r+=list(np.linalg.norm(q[k]-A-np.outer(t[k],d),axis=1))
         return pc(r,72)
     o['ar']=tube(('Arm','ArmUp'),'Arm','ForeArm',.45,.95);o['fa']=tube(('ForeArm','ForeArmLow'),'ForeArm','Hand',.15,.9);o['th']=tube(('UpLeg','UpLegUp'),'UpLeg','Leg',.35,.9);o['sh']=tube(('Leg',),'Leg','Foot',.10,.85)
+    r=[]      # the shoulder with its pad, round the joint; the hand; the foot in its shoe
+    for L in('Left','Right'): q=P[on(L+'Arm',L+'ArmUp',L+'Shoulder')];A=J[L+'Arm'];d=J[L+'ForeArm']-A;d/=np.linalg.norm(d);t=(q-A)@d;r+=list(np.linalg.norm(q-A,axis=1)[(t>-.03)&(t<.10)])
+    o['sp']=pc(r,72);o['hn']=.030;o['ft']=.046
     q=P[on('Head')];q=q[q[:,1]>J['Head'][1]+.02];y=(q[:,1].max()+J['Head'][1]+.02)/2;o['hy']=round(float(y-J['Head'][1]),4);o['hd']=pc(np.linalg.norm(q-[0,y,(q[:,2].max()+q[:,2].min())/2],axis=1),60)
     if 'fist' in FL: q=np.vstack([parts['glove'].p]);q=q[q[:,0]>0];o['gl']=pc(np.linalg.norm(q-q.mean(0),axis=1),62)
     print('  thick:',o);return o
