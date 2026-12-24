@@ -39,7 +39,8 @@ def main():
             try: p.wait_for_selector(".onme", timeout=15000)
             except Exception: p.screenshot(path=f"{OUT}/on_fail.png"); print(p.evaluate("JSON.stringify({u:ACC.user,t:ACC.needTerms,m:PROF.me,v:ACC.view,e:ACC.err,o:BFSONLINE.O,h:document.getElementById('hubbody').innerText.slice(0,200)})"), ERR); raise SystemExit(1)
         # friends: ask by name, say yes
-        A.fill("#onan", "Bob"); A.click(".onaf .btn"); A.wait_for_timeout(1200); C.evaluate("BFSONLINE.O.t=0;BFS.refresh()"); C.wait_for_selector("[data-ony]", timeout=9000); C.screenshot(path=f"{OUT}/on_request.png"); C.click("[data-ony]"); C.wait_for_selector("[data-onch]", timeout=9000); print("friends ok")
+        A.fill("#onan", "Bob"); A.evaluate("document.querySelector('.onaf').scrollIntoView({block:'center',behavior:'instant'})"); A.click(".onaf .btn");      # in the middle of the screen, clear of the header and the bottom bar (the page glides, and a click on the way lands on one of them)
+        A.wait_for_timeout(1200); C.evaluate("BFSONLINE.O.t=0;BFS.refresh()"); C.wait_for_selector("[data-ony]", timeout=9000); C.screenshot(path=f"{OUT}/on_request.png"); C.click("[data-ony]"); C.wait_for_selector("[data-onch]", timeout=9000); print("friends ok")
         for g in GAMES:
             t = time.time(); A.evaluate("BFSONLINE.O.t=0"); 
             A.evaluate("g=>BFSONLINE.quick(g)", g)
