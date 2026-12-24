@@ -170,6 +170,7 @@ python3 tests/audit.py                   # the site's records, margins, tables a
 python3 tests/stick.py; python3 tests/bat_aim.py   # the thumb stick, and the bat going where you point
 python3 tests/rules.py; python3 tests/online.py    # the database rules and two members playing each other, in Google's emulator
 python3 tests/covers.py                  # retakes the pictures on the game cards
+node tests/bounce_sim.mjs                # bounce, roll, slide and flight of every ball against measured ones
 node tests/line_sim.mjs 1500              # blocks against real football's rates, and nobody held by a man who has gone elsewhere
 python3 tests/mesh.py 40                 # the drawn bodies themselves, every game: how deep any part of one is in another, or in himself
 node tests/clock_sim.mjs                 # the same match on five screens ends the same way, and drawing never moves anybody

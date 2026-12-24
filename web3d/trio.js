@@ -63,7 +63,7 @@ function loose(G,b,own=null,shotBy=null,blk=0){G.mode='loose';G.b=b;G.own=own;G.
 export const lands=(b,h)=>{const g=9.81,d=b.vy*b.vy+2*g*(b.y-h),t=d<0?0:(b.vy+Math.sqrt(d))/g;return {t,x:b.x+b.vx*t,z:b.z+b.vz*t}};
 export const jumpY=p=>{if(p.air<0)return 0;const J=cl(p.air/.70,0,1);return .52*4*J*(1-J)};
 const top_=p=>2.28*p.tall+jumpY(p);
-function chase(G,dt,inp){const b=G.b;G.lt+=dt;for(let k=0,h=dt/2;k<2;k++){b.vy-=9.81*h;b.x+=b.vx*h;b.y+=b.vy*h;b.z+=b.vz*h;if(b.y<.12){b.y=.12;if(b.vy<0){if(b.vy<-1)G.ev.push(['bounce']);b.vy*=-.66;b.vx*=.80;b.vz*=.80}}if(b.z<-.38+.12&&b.vz<0&&Math.abs(b.x)<.92&&b.y>2.9&&b.y<4){b.z=-.26;b.vz*=-.6}}
+function chase(G,dt,inp){const b=G.b;G.lt+=dt;for(let k=0,h=dt/2;k<2;k++){b.vy-=9.81*h;b.x+=b.vx*h;b.y+=b.vy*h;b.z+=b.vz*h;if(b.y<.12){b.y=.12;if(b.vy<0){if(b.vy<-1)G.ev.push(['bounce']);b.vy*=-.76;b.vx*=.80;b.vz*=.80}}if(b.z<-.38+.12&&b.vz<0&&Math.abs(b.x)<.92&&b.y>2.9&&b.y<4){b.z=-.26;b.vz*=-.6}}
  if(b.y<1.85)for(const p of G.P){const dx=b.x-p.x,dz=b.z-p.z,d=hyp(dx,dz)||.01;if(d<.30){const nx=dx/d,nz=dz/d,vn=b.vx*nx+b.vz*nz;b.x=p.x+nx*.30;b.z=p.z+nz*.30;if(vn<0){b.vx-=1.5*vn*nx;b.vz-=1.5*vn*nz}}}
  if(Math.abs(b.x)>7.95||b.z<-1.35||b.z>11.6){const t=G.own??(G.last!=null?1-G.last:1-(G.by??G.turn));G.ev.push(['out',t]);checkBall(G,t);return}
  const hi=lands(b,2.45),lo=lands(b,.9),at=hi.t>.05?hi:lo;G.land=at;

@@ -72,7 +72,7 @@ const y=.6+r*.75,z=-3.4-r*.95;const b=new THREE.Mesh(new THREE.BoxGeometry(26,.7
  const step=(h,b)=>{b.v.y-=G*h;b.p.addScaledVector(b.v,h);b.maxY=Math.max(b.maxY,b.p.y);
   for(const r of rimPts){const d=b.p.clone().sub(r),l=d.length();if(l<BALL_R+.01){const nrm=d.divideScalar(l||1);const vn=b.v.dot(nrm);if(vn<0){b.v.addScaledVector(nrm,-(1.55-GM.up('touch')*.03)*vn);b.v.multiplyScalar(.82-GM.up('touch')*.012)}b.p.copy(r).addScaledVector(nrm,BALL_R+.011);if(!b.touched)b.touched='rim';SND.rim()}}
   if(b.p.z-BALL_R<BOARD_Z&&b.v.z<0&&Math.abs(b.p.x)<.915&&b.p.y>RIM_H-.1&&b.p.y<RIM_H+.99){b.p.z=BOARD_Z+BALL_R;b.v.z*=-.62;b.v.x*=.9;if(!b.touched)b.touched='glass';SND.thud()}
-  if(b.p.y<BALL_R){b.p.y=BALL_R;b.v.y*=-.68;b.v.x*=.85;b.v.z*=.85}
+  if(b.p.y<BALL_R){b.p.y=BALL_R;b.v.y*=-.76;b.v.x*=.85;b.v.z*=.85}
   if(!b.made&&b.prevY>RIM_H&&b.p.y<=RIM_H&&b.v.y<0&&Math.hypot(b.p.x,b.p.z)<RIM_R-BALL_R*.55+GM.up('touch')*.006){b.made=true;swish=1}
   b.prevY=b.p.y};
  S.focus=()=>camera.position.length()+1.5;S.pads([]);
