@@ -185,6 +185,7 @@ This needs a session that runs on the owner's computer, not in the cloud. What t
 ## Checks
 ```
 BFS_LOCAL=1 python3 assemble.py          # writes local.html from the current sources
+python3 check_page.py --local            # the same check the update job runs: if this fails, the site stops updating after a push
 python3 -m http.server 8790 &            # from the repo root; the tests below use it
 mkdir -p /tmp/bfs_tests                  # where screenshots go (tests need Python Playwright with Chromium)
 python3 tests/crawl.py                   # every page at two sizes: script errors, NaN, overflow, empty pages

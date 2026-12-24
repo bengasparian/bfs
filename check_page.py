@@ -3,6 +3,7 @@
 
   python check_page.py          check index.html (data job): placeholders filled, data readable, enough players,
                                 script free of syntax errors (node --check, preinstalled on GitHub's runners)
+  python check_page.py --local  the same check on local.html, the page built on your own computer: run it before publishing
   python check_page.py --json   check the small saved files: live.json, news.json, lines.json, calls_history.json, articles.json, ext.json
 
 Anything that fails is put back to the last saved version (git checkout), so the published site never breaks.
@@ -31,8 +32,7 @@ def check_json():
     print('live files OK' if not bad else f'{bad} file(s) restored')
     return 0                                       # the score job always continues; restored files simply are not changed
 
-def check_page():
-    f = 'index.html'
+def check_page(f='index.html'):
     if not os.path.exists(f): print('no index.html built this run; nothing to check'); return 0
     h = open(f, encoding='utf-8').read()
     try:
@@ -46,11 +46,12 @@ def check_page():
         for k in ('asof', 'sched', 'dvp', 'model'):
             if k not in D: raise ValueError(f'data is missing "{k}"')
         # every script of the page: the BFS sports pages, the main script, the community
-        files = re.findall(r'<script src="(bfs-[a-z]+\.[0-9a-f]{10}\.js)"></script>', h) + re.findall(r'<link rel="stylesheet" href="(bfs\.[0-9a-f]{10}\.css)">', h)
-        lost = [x for x in files if not os.path.exists(x)]
-        if lost or len(files) != 5: raise ValueError(f'the page needs 4 scripts and 1 style file; it names {files}, missing {lost}')
+        # (Ask BFS's question model is loaded later, when somebody asks something: the page only names it)
+        files = re.findall(r'<script src="(bfs-[a-z]+\.[0-9a-f]{10}\.js)"></script>', h) + re.findall(r'BFSBRAINSRC="(bfs-brain\.[0-9a-f]{10}\.js)"', h) + re.findall(r'<link rel="stylesheet" href="(bfs\.[0-9a-f]{10}\.css)">', h)
+        lost = [x for x in files if not os.path.exists(x)]; kinds = sorted({x.split('.')[0] for x in files})
+        if lost: raise ValueError(f'the page names files that do not exist: {lost}')
+        if kinds != ['bfs', 'bfs-brain', 'bfs-main', 'bfs-social', 'bfs-sports']: raise ValueError(f'the page should name the style file and the sports, main, social and brain scripts; it names {files}')
         scripts = [open(x, encoding='utf-8').read() for x in files if x.endswith('.js')]
-        if len(scripts) < 3: raise ValueError(f'expected the sports, main and community scripts, found {len(scripts)}')
         node = shutil.which('node')
         if node:
             for k, js in enumerate(scripts):
@@ -61,9 +62,11 @@ def check_page():
                     raise ValueError(f'script {k + 1} syntax error: ' + msg[:200])
         else: print('node not found; skipped the script syntax check')
     except Exception as e:
-        restore(f, e); return 1
+        if f == 'index.html': restore(f, e)
+        else: print(f'CHECK FAILED for {f}: {e}')
+        return 1
     print(f'page OK: {n} players, {len(h) // 1024} KB')
     return 0
 
 if __name__ == '__main__':
-    sys.exit(check_json() if '--json' in sys.argv else check_page())
+    sys.exit(check_json() if '--json' in sys.argv else check_page('local.html' if '--local' in sys.argv else 'index.html'))
