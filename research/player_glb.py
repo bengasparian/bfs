@@ -202,7 +202,13 @@ def cutout(sel,uv,hide): f=BT[sel&~hide[BF].all(1)];key,inv=np.unique(f.reshape(
 HV=np.stack([(VT[:,0]*2048-1280)/768,((1-VT[:,1])*2048-320)/1536],1)
 for u0,v0,w_,h_,x_ in((.757,.011,.169,.127,2),(.011,.546,.068,.089,110),(.085,.546,.068,.089,170)):
     m=(VT[:,0]>=u0-1e-6)&(VT[:,0]<=u0+w_)&(VT[:,1]>=v0)&(VT[:,1]<=v0+h_);HV[m]=np.stack([(x_+2+(VT[m,0]-u0)/w_*(96 if x_<9 else 50))/768,(1476+(1-(VT[m,1]-v0)/h_)*56)/1536],1)
-AR=HEADF&(W[BF][:,:,JI['Head']]+W[BF][:,:,JI['Neck']]<.01).all(2) if False else HEADF&(np.abs(pos[BF][:,:,0]).min(1)>.3);parts['skin']=cutout(~HEADF|AR,VT*[1,-1]+[0,1],cover);hd=cutout(HEADF,HV,np.zeros(h.n,bool));hd.F=hd.F[np.abs(hd.p[hd.F][:,:,0]).min(1)<=.3];hd.id=True;parts['head']=hd
+LEGF=np.zeros(len(BF),bool)
+if 'pants' in parts and 'shorts' not in FL and 'shirt' in parts:      # what is left of his skin between the belt and the knees could only ever show as a tear in his trousers: it is cloth, not skin
+    q=parts['pants'];hp=W[:,[i for i,n in enumerate(names) if n=='Hips' or 'UpLeg' in n]].sum(1);hy=J['LeftLeg'][1]+.06;f=(~cover[BF].all(1))&(hp[BF]>.5).all(1)&(pos[BF][:,:,1]>hy).all(1)&~HEADF
+    if f.any():
+        ix,inv=np.unique(BF[f].ravel(),return_inverse=True);j=cKDTree(q.p).query(pos[ix])[1];n0=len(q.p);print('  skin under his trousers made cloth:',int(f.sum()),'triangles')
+        q.p=np.vstack([q.p,(pos-NB*np.maximum(deep,.009)[:,None])[ix]]);q.F=np.vstack([q.F,inv.reshape(-1,3)+n0]);q.W=np.vstack([q.W,q.W[j]]);q.uv=None if q.uv is None else np.vstack([q.uv,q.uv[j]]);q.N=np.vstack([q.N,q.N[j]]);q.patch=(n0,j);LEGF=f
+AR=HEADF&(W[BF][:,:,JI['Head']]+W[BF][:,:,JI['Neck']]<.01).all(2) if False else HEADF&(np.abs(pos[BF][:,:,0]).min(1)>.3);parts['skin']=cutout((~HEADF|AR)&~LEGF,VT*[1,-1]+[0,1],cover);hd=cutout(HEADF,HV,np.zeros(h.n,bool));hd.F=hd.F[np.abs(hd.p[hd.F][:,:,0]).min(1)<=.3];hd.id=True;parts['head']=hd
 one=np.zeros(len(names));one[JI['Head']]=1;P=[];F=[];uv=[];n0=0;EC=[]
 for g in('helper-l-eye','helper-r-eye'):
     ix=np.unique([i for f in G[g] for i,_ in f]);l={v:k for k,v in enumerate(ix)};q=pos[ix];c=(q.max(0)+q.min(0))/2;r=np.ptp(q[:,1])/2;EC.append(c);P.append(q);F.append(np.vectorize(l.get)(tri(G[g])[:,:,0])+n0);n0+=len(ix);uv.append((q-c)[:,:2]/r*.5+.5)
@@ -220,6 +226,7 @@ def sky():
         for _ in range(2): a=.5*a+.5*(l@a)
         m.ao=a
 sky()
+if hasattr(parts.get('pants'),'patch'): n0,j=parts['pants'].patch;a=parts['pants'].ao;a[n0:]=np.maximum(a[j],np.median(a))      # (as light as the cloth round it: shaded as the hidden place it is, it shows as a dark hole)
 # ------------------------------------------------------------------ write it
 nb=bytearray();ac=[];bv=[]
 def put(a,ct,ty,mm=False,norm=False,tgt=None):
