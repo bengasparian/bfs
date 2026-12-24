@@ -110,19 +110,21 @@ have=sorted({k[:-2] for k in Q.files if k!='FLAGS'});FL=set(Q['FLAGS'].tolist())
 for n in('shirt','pants','belt','sock','glove','helmet','padding','mask','strap','shoe','cuff','cap','visor','blade','sleeve','pad','mitt','blocker'):
     if two(n)[0] in have:
         m=parts[n]=piece(*two(n))
-        if n=='shirt': mend(m);sleeves(m)
+        if n in('shirt','pants','belt'): mend(m)
+        if n=='shirt': sleeves(m)
         if n in('shirt','pants','sock','sleeve'):      # cloth has an inside: its open edges are turned in
             e=rim(m.F);m.hem=m.p[e].copy();N=m.N[e];ix={v:len(m.p)+i for i,v in enumerate(e)};s={(a,c) for t in m.F.tolist() for a,c in((t[0],t[1]),(t[1],t[2]),(t[2],t[0]))};E=[x for x in s if (x[1],x[0]) not in s];m.p=np.vstack([m.p,m.p[e]-N*.006]);m.W=np.vstack([m.W,m.W[e]]);m.F=np.vstack([m.F,[t for a,c in E for t in([c,a,ix[a]],[c,ix[a],ix[c]])]]);m.N=normals(m.p,m.F)
-# skin that no eye can reach is left out: under cloth, more than 3 cm from its hem
-BT=tri(G['body']);BF=BT[:,:,0];NB=normals(pos,BF);cover=np.zeros(h.n,bool);bi=np.unique(BF)
+# skin that no eye can reach is left out: under cloth, well up from its hem (a sleeve or the leg of a pair of shorts rides up as he moves), and what is
+# left of it under there lies a little deeper than it does on him, so it cannot come through the cloth when he bends
+UPH=.09;deep=np.zeros(h.n);BT=tri(G['body']);BF=BT[:,:,0];NB=normals(pos,BF);cover=np.zeros(h.n,bool);bi=np.unique(BF)
 for n in('shirt','pants','sock','glove','shoe','cuff'):
     if n not in parts or (n=='glove' and 'bare' in FL): continue      # (a goalkeeper's gloves are worn by one man of eleven)
-    m=parts[n];d,i=cKDTree(m.p).query(pos[bi]);inside=((m.p[i]-pos[bi])*m.N[i]).sum(1)>-.001;e=m.hem if m.hem is not None else m.p[rim(m.F)] if len(rim(m.F)) else None
+    m=parts[n];d,i=cKDTree(m.p).query(pos[bi]);inside=((m.p[i]-pos[bi])*m.N[i]).sum(1)>-.001;e=m.hem if m.hem is not None else m.p[rim(m.F)] if len(rim(m.F)) else None;e0=e
     # a hem that lies over or under the next piece (trousers over socks, socks in shoes) shows no skin
     if e is not None and len(e) and n in('pants','sock','shoe'):
         for o in('pants','sock','shoe'):
             if o!=n and o in parts and not (o=='pants' and 'shorts' in FL) and not (n=='pants' and 'shorts' in FL): e=e[cKDTree(parts[o].p).query(e)[0]>.016] if len(e) else e
-    far=cKDTree(e).query(pos[bi])[0]>.045 if e is not None and len(e) else np.ones(len(bi),bool)
+    far=cKDTree(e).query(pos[bi])[0]>(UPH if n=='pants' or n=='shirt' else .045) if e is not None and len(e) else np.ones(len(bi),bool)
     # the side of his chest is close to the end of the sleeve as the crow flies, but no eye gets there: for the trunk only the collar and the waist count
     if n=='shirt' and e is not None and len(e):
         aw=W[:,[i for i,q in enumerate(names) if q in('LeftArm','RightArm','LeftForeArm','RightForeArm')]].sum(1);te=e[aw[bi][cKDTree(pos[bi]).query(e)[1]]<.5];t_=aw[bi]<.45
@@ -130,9 +132,11 @@ for n in('shirt','pants','sock','glove','shoe','cuff'):
         # and with sleeves on, the whole armpit is inside, whichever way the nearest bit of cloth happens to face
         if len(te) and len(te)<len(e)*.9: pit=(aw[bi]<.62)&(d<.14)&(cKDTree(te).query(pos[bi])[0]>.045)&(cKDTree(e).query(pos[bi])[0]>.012)&(pos[bi][:,1]>te[:,1].min()+.045)&(pos[bi][:,1]<te[:,1].max());cover[bi[pit]]=True
     cover[bi[(d<(.14 if n=='shirt' else .055))&inside&far]]=True
+    if e is not None and len(e): t=np.clip((cKDTree(e).query(pos[bi])[0]-.012)/.035,0,1)*(d<.05)*((m.p[i]-pos[bi])*m.N[i]).sum(1).__gt__(-.006);deep[bi]=np.maximum(deep[bi],t*(.010 if n=='shirt' else .007))
+    if n=='shoe' and e0 is not None and len(e0): cover|=(W[:,[i for i,q in enumerate(names) if 'Foot' in q or 'Toe' in q]].sum(1)>.5)&(pos[:,1]<np.percentile(e0[:,1],10)-.012)      # (nothing of his foot shows below the collar of his shoe)
 if 'fist' in FL: cover|=W[:,[i for i,n in enumerate(names) if 'Hand' in n]].sum(1)>.5      # his hands are inside the gloves
 UVT=VT[BT[:,:,1]];hu,hv=UVT[:,:,0],UVT[:,:,1];inh=((hu>.638)&(hv>.145)&(hv<.82)).all(1);inm=((hu>.757)&(hu<.925)&(hv<.137)).all(1);sR=((hu<.078)&(hv>.546)&(hv<.634)).all(1);sL=((hu>.085)&(hu<.152)&(hv>.546)&(hv<.634)).all(1);HEADF=inh|inm|sR|sL
-def cutout(sel,uv,hide): f=BT[sel&~hide[BF].all(1)];key,inv=np.unique(f.reshape(-1,2),axis=0,return_inverse=True);return M_(pos[key[:,0]],inv.reshape(-1,3),W[key[:,0]],uv[key[:,1]],NB[key[:,0]])
+def cutout(sel,uv,hide): f=BT[sel&~hide[BF].all(1)];key,inv=np.unique(f.reshape(-1,2),axis=0,return_inverse=True);return M_((pos-NB*deep[:,None])[key[:,0]],inv.reshape(-1,3),W[key[:,0]],uv[key[:,1]],NB[key[:,0]])
 HV=np.stack([(VT[:,0]*2048-1280)/768,((1-VT[:,1])*2048-320)/1536],1)
 for u0,v0,w_,h_,x_ in((.757,.011,.169,.127,2),(.011,.546,.068,.089,110),(.085,.546,.068,.089,170)):
     m=(VT[:,0]>=u0-1e-6)&(VT[:,0]<=u0+w_)&(VT[:,1]>=v0)&(VT[:,1]<=v0+h_);HV[m]=np.stack([(x_+2+(VT[m,0]-u0)/w_*(96 if x_<9 else 50))/768,(1476+(1-(VT[m,1]-v0)/h_)*56)/1536],1)

@@ -213,6 +213,8 @@ export async function stage(el,opt={}){const notes=NOTES=new Map();
  // frame really drew it (the lens and the camera's step back included), so a marker sits exactly under the pointer
  const VP=new THREE.Matrix4(),IV=new THREE.Matrix4();let drawn=false;const vp=()=>{if(!drawn){camera.updateMatrixWorld();VP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);IV.copy(VP).invert()}};
  S._drawn=()=>{VP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);IV.copy(VP).invert();drawn=true};S.cut=()=>{drawn=false};
+  // everybody is somewhere else now (a new possession, a faceoff): a cut through black, as on television, never men who jump across the floor
+  S.blink=()=>{S.cut();if(window.__bfs3dFast)return;let d=S._dip;if(!d){d=S._dip=document.createElement('div');d.style.cssText='position:absolute;inset:0;background:#05080d;opacity:0;pointer-events:none;z-index:0';ui.prepend(d)}d.style.transition='none';d.style.opacity=1;void d.offsetWidth;S.after(()=>{d.style.transition='opacity .30s ease-out';d.style.opacity=0},80)};
  S.screen=v=>{vp();const p=v.clone().applyMatrix4(VP),w=cv.clientWidth,h=cv.clientHeight;return {x:(p.x+1)/2*w,y:(1-p.y)/2*h,w,h}};
  S.onWall=(p,z=0)=>{vp();const x=p.x/p.w*2-1,y=1-p.y/p.h*2,a=new THREE.Vector3(x,y,-1).applyMatrix4(IV),b=new THREE.Vector3(x,y,1).applyMatrix4(IV),k=(z-a.z)/(b.z-a.z);return a.lerp(b,k)};
  S.cursor=c=>{cv.style.cursor=c||''};
@@ -502,7 +504,7 @@ export async function athlete(kit={}){
    if(F.st>=0){F.st+=dt/.24;if(F.st>=1){F.st=-1;F.e.set(0,0,0)}else{F.e.multiplyScalar(Math.max(0,1-dt/.24/(1-F.st+dt/.24)));up=Math.sin(F.st*Math.PI)*.055*K}F.on=false}
    else if(!c)F.on=false;
    else if(!F.on){F.on=true;F.p.copy(_w).add(F.e)}
-   if(F.on){F.e.subVectors(F.p,_w);F.e.y=0;const l=F.e.length();if(l>(run?.24:.13)*K){if(run||l>.4)F.on=false;else if(o_.st<0){F.st=0;F.on=false}else if(l>.22*K)F.p.lerp(_w,.2)}}
+   if(F.on){F.e.subVectors(F.p,_w);F.e.y=0;const l=F.e.length();if(l>(run?.24:.13)*K){if(run&&!(ath.mv&&!ath.mv.loop&&ath.mv.root===0)||l>.4)F.on=false;/* (a move played on the spot while he is pushed across: he steps, he does not skate) */else if(o_.st<0){F.st=0;F.on=false}else if(l>.22*K)F.p.lerp(_w,.2)}}
    if(!F.on&&F.st<0)F.e.multiplyScalar(Math.exp(-dt*16));
    F.d=(F.d||0)+(dn-(F.d||0))*(1-Math.exp(-dt*(c?45:22)));up+=F.d;F.y=y+F.d;F.c=c;F.up=up;if(F.e.lengthSq()>2e-5||Math.abs(up)>.002)need=true}
   if(!need)return;obj.updateMatrixWorld(true);readNow(ath);_fw.set(0,.05,1).applyQuaternion(_ow);for(const s of ['Left','Right']){const F=FT[s];if(F.e.lengthSq()<=2e-5&&Math.abs(F.up)<=.002)continue;const B=bones[s+'Foot'];B.getWorldQuaternion(_m3);_to.setFromMatrixPosition(B.matrixWorld).add(F.e);_to.y+=F.up;legTo(ath,s,_to,_fw);B.parent.getWorldQuaternion(_q2);B.quaternion.copy(_q2.invert().multiply(_m3));B.updateMatrixWorld(true)}};
@@ -613,6 +615,7 @@ export function kit(sport,col,trim,num='',name='',b={}){const live={},Y=b.me||{}
  else if(sport==='goalie')Object.assign(m,{pants:cloth('pants',K,trim),sock:cloth('sock',W,col),glove:cloth('glove',col,W),shoe:M.shoeMat(K,'#3a3d42','#1a1b1d',true),blade:M.steelMat(),helmet:M.shellMat(W,col,trim,2),mask:M.steelMat('#cfd4da'),pad:M.padMat('#e9ebec',col),blocker:M.padMat('#e9ebec',col),mitt:M.leatherMat('#2a2320',col)});
  else Object.assign(m,{pants:cloth('pants',K),sock:cloth('sock',W),shoe:M.shoeMat(W,col,W)});
  const plain={skin:who.t,head:who.t,sock:sport==='basketball'||sport==='boxing'?W:sport==='goalie'||sport==='football'&&0?W:col,shoe:Y.shoe||(/football|baseball|pitcher|hockey|goalie/.test(sport)?K:W),strap:W,mask:Y.mask||'#aeb4bb',blade:'#c8ccd2',glove:sport==='boxing'?b.glove||'#b3121d':col,cuff:'#e9e9e6',belt:sport==='boxing'?col:K,sleeve:col};
+ for(const p of ['pants','shirt'])if(m[p]){m[p].side=THREE.DoubleSide;m[p].shadowSide=THREE.BackSide}/* (where cloth folds between the legs its inside shows, not a hole) */
  for(const p in m)if(m[p])m[p].userData.far=m[p].userData.main||plain[p];
  M.dress(null);return {mats:m,dyn,live,wet,gaze,man:{is:[FACE.MEN.indexOf(man),FACE.MEN.indexOf(kin),mixd],cards:FACE.CUTS.includes(cut)&&(bare||cut!=='buzz')?cut:null,hc},mitt:sport==='pitcher'||sport==='goalie',lift:/hockey|goalie/.test(sport)?.047:0}}
 // how each sport builds a man: muscle, weight round the middle, neck and shoulders, limbs; a little different for everybody
