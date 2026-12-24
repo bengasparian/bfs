@@ -25,6 +25,12 @@ export async function play({S,scene,camera,GM,me,ball,fans,hud,step,physics}){S.
  const letGo=()=>{if(!meterOn)return;meterOn=false;const v=chg.stop();if(!g.shot||g.shot.done)return;const x=.9+(v-.9)/(help?1.35:1),q=R.release(g,x);if(!q)return;if(g.shot.kind!=='dunk')S.read([['Timing',q.tier==='perfect'?'Excellent':q.tier==='good'?(q.e<0?'Slightly early':'Slightly late'):q.e<0?'Early':'Late',q.tier==='perfect'||q.tier==='good'?'good':'bad'],['Coverage',`${q.c>.6?'Smothered':q.c>.3?'Contested':q.c>.1?'Open':'Wide open'} ${Math.round(q.c*100)}%`,q.c>.6?'bad':q.c>.3?'ok':'good'],['Distance',`${Math.round((g.shot.d||0)*3.281)} ft`]],{title:'Shot',bar:q.e/.2});S.grade(g.shot.block?'BLOCKED':q.tier==='perfect'?(g.shot.kind==='dunk'?'SLAM':'EXCELLENT RELEASE'):q.tier==='good'?(q.e<0?'SLIGHTLY EARLY':'SLIGHTLY LATE'):q.e<0?'EARLY':'LATE',q.tier,q.c>.6?'Smothered':q.c>.3?'Contested':'Wide open')};
  S.act={down(){if(!g||g.res||phase!=='live')return;if(g.turn===0){if(R.shoot(g,g.A,g.B)){up(P[0]);if(g.shot.kind!=='dunk'){meterOn=true;chg.start();zones()}}}else if(R.jump(g.B))SND.tone(180,.05,.05)},up(){if(meterOn)letGo()}};
  S.act2={down(){if(!g||g.res||phase!=='live')return;if(g.turn===1){R.reach(g);return}const x=axis.x,y=axis.y;if(y<-.5&&Math.abs(x)<.6)R.stepBack(g,g.A);else if(Math.abs(x)+Math.abs(y)<.3){if(R.fake(g,g.A,g.B)){P[0].fk=.36}}else if(y>.6&&Math.abs(x)<.55)R.spin(g,g.A,g.B,-g.hand,0);else if(Math.abs(x)>.3&&Math.sign(x)===g.hand)R.hesi(g,g.A,g.B,0);else R.crossOver(g,g.A,g.B,Math.abs(x)>.3?Math.sign(x):-g.hand,0)}};
+ // the skill stick: the way he flicks it. One into the next has to be a different one, and it takes breath; on defence it is a quick slide across him
+ let br=1,lm='',lmT=-9,ch=0,ld=0;S.skill=(x,y)=>{if(!g||g.res||phase!=='live'||g.shot)return;const s=Math.abs(x)>.38?Math.sign(x):0;
+  if(g.turn===1){if(s&&S.t-ld>.6&&br>.12&&!(g.B.stun>0)&&!(g.B.air>=0)){ld=S.t;br-=.12;g.B.vx=s*5.6;g.B.vz*=.5;SND.tone(170,.05,.04);S.haptic(8)}else if(!s&&y<-.4)R.reach(g);return}
+  const w=y<-.38?'back':s?(s===g.hand?'hesi':'cross'):y>.5?'spin':'fake';if(g.A.busy>.07)return;if(g.cd>0){if(w===lm||br<.16||S.t-lmT<.24)return;g.cd=0;br-=.14;ch++}else ch=0;
+  const ok=w==='back'?R.stepBack(g,g.A):w==='hesi'?R.hesi(g,g.A,g.B,0):w==='cross'?R.crossOver(g,g.A,g.B,s,0):w==='spin'?R.spin(g,g.A,g.B,-g.hand,0):R.fake(g,g.A,g.B);if(!ok)return;if(w==='fake')P[0].fk=.36;lm=w;lmT=S.t;S.haptic(10);if(ch)S.pop(`COMBO x${ch+1}`,_a.set(g.A.x,2.1,g.A.z).clone(),'good')};
+ const breathe=dt=>{br=clamp(br+dt/9,0,1);S.energy(g&&!g.res&&phase==='live'?br:null)};
  S.pads([{a:'act',label:'SHOOT'},{a:'act2',label:'CROSS'}]);S.stick(true);
  S.onDown=()=>{if(!S.touch)S.act.down()};S.onUp=()=>{if(!S.touch)S.act.up()};S.onMove=()=>{};
  // ---------------------------------------------------------------- the ball in the air
@@ -47,7 +53,7 @@ export async function play({S,scene,camera,GM,me,ball,fans,hud,step,physics}){S.
  // ---------------------------------------------------------------- bodies: legs from the recorded run, the rest posed by what he is doing
  const RG=rig({g:()=>g,ball,fly:()=>fly,shot:()=>g.shot,legs:p=>[P[1-p.s].a],style:(p,q)=>p.s?({set:['set','set2','set2','set','pull2'][k],pull:['pull','pull','pull2','pull','pull2'][k]})[q]||q:q==='pull'?'pull2':q}),{man,carry,up}=RG,_w=V(0,0,0),_l=V(0,0,0),_r=V(0,0,0);
  S.focus=()=>camP.length()+1.6;
- const CK=fixed(1/120);const frame=(dt,t)=>{if(!g)return;const ax=S.axis();axis={x:clamp(ax.x,-1,1),y:clamp(ax.y,-1,1)};
+ const CK=fixed(1/120);const frame=(dt,t)=>{if(!g)return;const ax=S.axis();axis={x:clamp(ax.x,-1,1),y:clamp(ax.y,-1,1)};breathe(dt);
   if(window.__bfs3dAuto&&phase==='live')bot(dt);
   if(phase==='live'){CK.run(dt,h=>{if(!g.res)R.step(g,h,axis)},()=>[g.A,g.B]);
    if(g.ev.length){for(const e of g.ev){if(e==='spun'){S.pop('SPIN MOVE',V(g.B.x,2.1,g.B.z),'gold');fans.cheer(.4)}else if(e==='ankles'){S.pop('ANKLES!',V(g.B.x,2.1,g.B.z),'gold');fans.cheer(.6);SND.cheer(.4)}else if(e==='sitting')S.pop('HE IS SITTING ON IT',V(g.B.x,2.2,g.B.z),'bad');else if(e==='cross')SND.tone(140,.05,.05);else if(e==='up'&&g.turn===1)up(P[1]);else if(e==='let')launch()}g.ev.length=0}

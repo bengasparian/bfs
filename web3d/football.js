@@ -120,10 +120,10 @@ export async function start(el,done,hud,cfg){
  S.stick(false);S.onDown=p=>{if(phase==='fg')fgTap();else if(phase==='pre'&&!(FULL&&side))snap()};
  const steer=()=>{const a=S.axis();if(holdK&&holdK.x==null&&(a.x||a.y)){lead[0]=clamp(lead[0]+a.x*.14,-3.5,3.5);lead[1]=clamp(lead[1]+a.y*.14,-3.5,4.5);return {x:0,y:0}}return a};
  // ---------------------------------------------------------------- the routes, chalked on the grass
- const RG=new THREE.Group();scene.add(RG);let fade=0;const wipe=()=>{RG.children.slice().forEach(m=>{m.geometry.dispose();m.material.dispose();RG.remove(m)})};
+ const RG=new THREE.Group();scene.add(RG);let fade=0;const wipe=()=>{RG.children.slice().forEach(m=>{m.geometry.dispose();RG.remove(m)})},INK={};   // (INK: one material a colour, kept: thrown away, its shader would be built again before every play)
  const chalk=(pts,col)=>{const v=[],w=.11;const add=(a,b,wa,wb)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l;v.push(a[0]+nx*wa,0,a[1]+nz*wa,b[0]+nx*wb,0,b[1]+nz*wb,a[0]-nx*wa,0,a[1]-nz*wa,b[0]+nx*wb,0,b[1]+nz*wb,b[0]-nx*wb,0,b[1]-nz*wb,a[0]-nx*wa,0,a[1]-nz*wa)};
   for(let i=1;i<pts.length;i++)add(pts[i-1],pts[i],w,w);const n=pts.length,a=pts[n-2],b=pts[n-1],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;add(b,[b[0]+(b[0]-a[0])/l*.75,b[1]+(b[1]-a[1])/l*.75],.36,0);
-  const m=new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(v,3)),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.8,side:THREE.DoubleSide,depthWrite:false}));m.position.y=.022;m.renderOrder=2;RG.add(m)};
+  const m=new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(v,3)),INK[col]??=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.8,side:THREE.DoubleSide,depthWrite:false}));m.position.y=.022;m.renderOrder=2;RG.add(m)};
  const routes=P=>{wipe();fade=0;if(P.play.run){const h=P.dir*P.play.hole;chalk([[P.B.x,P.B.y],[P.bx+h,P.yl+1],[P.bx+h*1.15,P.yl+9]].map(q=>[X(q[0]),Z(q[1])]),COL.B);return}
   for(const k of REC){const p=P[k];if(p.stay||!p.route.p.length)continue;const g={...p},L=[[p.x,p.y]];for(let t=0;t<3.4;t+=.1){const a=G.ahead(P,k,t);if(!L.length||Math.hypot(a.x-L[L.length-1][0],a.y-L[L.length-1][1])>.7)L.push([a.x,a.y])}if(L.length>1)chalk(L.map(q=>[X(q[0]),Z(q[1])]),COL[k])}};
  // ---------------------------------------------------------------- how everybody stands and moves

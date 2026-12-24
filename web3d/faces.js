@@ -17,11 +17,15 @@ export const MEN=[
 // ------------------------------------------------------------------ pictures
 const tex=(t,srgb)=>{t.flipY=false;t.anisotropy=8;if(srgb)t.colorSpace=THREE.SRGBColorSpace;return t};
 const colour=n=>keep('c'+n,()=>tex(new THREE.TextureLoader().load(at(`skin/${n}.webp`))));
-// a sheet of grey pictures, put back together as the four numbers of one: pick says which tile goes into which
-function sheet(name,cols,rows,pick,scale=1){return keep('s'+name+pick,()=>{const t=new THREE.DataTexture(new Uint8Array([128,128,255,0]),1,1);t.needsUpdate=true;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
- t.ready=keep('i'+name,()=>fetch(at(`skin/${name}.webp`)).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()}).then(b=>createImageBitmap(b,{colorSpaceConversion:'none'}))).then(im=>{const w=Math.round(im.width/cols*scale),h=Math.round(im.height/rows*scale),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true}),o=new Uint8Array(w*h*4);
-  pick.forEach((k,ch)=>{if(k<0){for(let i=ch;i<o.length;i+=4)o[i]=255;return}x.drawImage(im,k%cols*im.width/cols,Math.floor(k/cols)*im.height/rows,im.width/cols,im.height/rows,0,0,w,h);const d=x.getImageData(0,0,w,h).data;for(let i=0;i<o.length;i+=4)o[i+ch]=d[i]});
-  t.dispose();t.image={data:o,width:w,height:h};t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.anisotropy=8;t.needsUpdate=true}).catch(()=>{});return t})}
+// a sheet of grey pictures, put back together as the four numbers of one: pick says which tile goes into which. It is done on a thread of its own,
+// because a new man walking up to bat would otherwise stop the game for a tenth of a second
+const unpack=async(im,cols,rows,pick,scale)=>{const w=Math.round(im.width/cols*scale),h=Math.round(im.height/rows*scale),c=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(w,h):Object.assign(document.createElement('canvas'),{width:w,height:h}),x=c.getContext('2d',{willReadFrequently:true}),o=new Uint8Array(w*h*4);
+ pick.forEach((k,ch)=>{if(k<0){for(let i=ch;i<o.length;i+=4)o[i]=255;return}x.drawImage(im,k%cols*im.width/cols,Math.floor(k/cols)*im.height/rows,im.width/cols,im.height/rows,0,0,w,h);const d=x.getImageData(0,0,w,h).data;for(let i=0;i<o.length;i+=4)o[i+ch]=d[i]});return {data:o,width:w,height:h}};
+const pic=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()}).then(b=>createImageBitmap(b,{colorSpaceConversion:'none'}));
+const thread=()=>keep('thread',()=>{try{if(typeof OffscreenCanvas==='undefined')return null;const w=new Worker(URL.createObjectURL(new Blob([`const pic=${pic},unpack=${unpack};onmessage=async e=>{const [n,u,...a]=e.data;try{const r=await unpack(await pic(u),...a);postMessage([n,r],[r.data.buffer])}catch(x){postMessage([n,null])}}`],{type:'text/javascript'}))),W={};let n=0,dead=false;
+ const all=()=>{dead=true;for(const k in W){W[k](null);delete W[k]}};w.onmessage=e=>{const [k,r]=e.data;W[k]&&W[k](r);delete W[k]};w.onerror=all;return a=>dead?Promise.resolve(null):new Promise(ok=>{W[++n]=ok;w.postMessage([n,...a])})}catch(e){return null}});
+function sheet(name,cols,rows,pick,scale=1){return keep('s'+name+pick,()=>{const t=new THREE.DataTexture(new Uint8Array([128,128,255,0]),1,1);t.needsUpdate=true;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;const u=at(`skin/${name}.webp`),a=[cols,rows,pick,scale],T=thread();
+ t.ready=(T?T([u,...a]):Promise.resolve(null)).then(r=>r||keep('i'+name,()=>pic(u)).then(im=>unpack(im,...a))).then(r=>{t.dispose();t.image=r;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.anisotropy=8;t.needsUpdate=true}).catch(()=>{});return t})}
 const Q=low?.5:1,headD=()=>sheet('head_detail',2,2,[0,1,2,3],Q),bodyD=()=>sheet('body_detail',2,1,[0,1,-1,-1],Q),grow=b=>sheet('head_masks',3,2,[0,1,2,3+b],1);
 export const bodyMaps=dark=>({uCol:{value:colour(dark?'body_dk':'body_lt')},uDet:{value:bodyD()}});
 // what the shaders of the head and the body share: surface directions from the baked picture, and skin that lets light through

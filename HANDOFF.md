@@ -5,13 +5,17 @@
 > was pushed, no workflow was run and nothing changed in Firebase. The owner looks at it first (WAITING_FOR_BEN.md says how) and says when to publish.
 > The fifth round is on that branch too and is not live either.
 >
-> **Paused on December 23 at the usage limit; do not restart until the owner says so.** The owner asked for far more advanced animations, controls and
-> player contact in every game. Done: all players and gear rebuilt, and basketball (three on three) has a skill stick (`S.skill`, `S.rs`, `S.sprint`,
-> `S.energy` in core.js), post-ups, charges, euro steps, combos, lunges, hands up, bumps and stamina (trio.js, hands.js, halfcourt.js).
-> Not checked in basketball: touch flicks and the BODY button, a real controller, charges and combos in the 3D game, speed. In trio_sim 82 v 82 at D .3 went from
-> 57% to 37% wins for side one (30 to 60 games, so it may be noise): run it with more games. Not started: football, hockey, soccer, boxing, baseball.
-> After that: hitches (boxing 217 ms, football 150 ms), phone speed again, every check in this file, before and after of all players, then wait for the owner.
-> Tools: `~/.bfs-tests/session-tools/hoopmoves.py`, `hoopmoves2.py` (new moves, photographed) and `allrun.py` (every game starts).
+> **Moves, controls and contact, every game (done on this branch, not published).** `S.skill` (right stick, I J K L, or a flick on the right of the screen),
+> `S.sprint` (Q, right trigger, thumb past the ring), `S.energy` and `act4` (F) live in `core.js` and `pad.js`; each game's rules decide what they do and what they cost.
+> - Basketball (`trio.js`, `hands.js`; `oneone.js` for one on one): post-ups, charges, euro steps, chained moves, lunges, bumps.
+> - Football (`gridiron.js`): tackles by weight and speed, stiff arm, truck, spin, dead leg, pump fakes, slides, swim moves, strips and fumbles.
+> - Hockey (`rink.js`): checks that have to be lined up, dekes, toe drags, shielding, board battles, one-timers, fake shots, blocks.
+> - Soccer (`pitch.js`): cuts, stepovers, roulettes, drag backs, nutmegs, hops over a slide, shielding, shoulder battles, contain, give and go, fakes, chips, curlers.
+> - Boxing (`ring.js`): loaded punches, flow (timed combinations), parries, quick steps and angles, clinches and shoves. Off online: loading and clinches.
+> - Baseball (`ballgame.js` works a play out again when somebody changes his mind: `to`, `sent`, `hook`, `boost`): send and hold runners, choose the throw, diving stops,
+>   hook slides, bunts, checked swings, pickoffs, runners who steal on you. Off online: everything but bunts and checked swings.
+> - The recorded dive was the wrong way round (feet first) in football, soccer and baseball, and baseball's fielders never showed it. Both fixed (`add=169` in `research/moves_sports.py`).
+> Tools: `~/.bfs-tests/session-tools/*moves*.py` photograph every new move in the real game; `usim.ps1` runs a simulation for four kinds of player at once.
 
 The job: recheck the whole site, make it more accurate, improve formulas where testing supports it, remove code that isn't
 needed, make the articles better and more human, make the games' models, graphics and mechanics better, then run a full check
@@ -159,6 +163,7 @@ python3 tests/covers.py                  # retakes the pictures on the game card
 node tests/clock_sim.mjs                 # the same match on five screens ends the same way, and drawing never moves anybody
 python3 tests/moments.py                 # the last shot at 0:00, pauses, other windows, a controller pulled out, less motion
 python3 tests/pad.py; python3 tests/pad.py --ps    # every game and page with a pretend controller
+python3 tests/moves.py                   # the skill moves and the body button in every game: keys, touch and a pretend controller
 python3 tests/bodies.py                  # every body in every game, picture by picture: jumps, sinking, floating
 python3 tests/ob3d.py; python3 tests/speed.py      # the 3D on the pages, and what a page costs on a slow phone
 python3 tests/formulas.py; python3 tests/stories.py   # the shown numbers against the raw games, every stored story read for known mistakes

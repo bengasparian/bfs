@@ -44,8 +44,8 @@ const CALM=()=>{try{return matchMedia('(prefers-reduced-motion:reduce)').matches
 let AC=null,MUTE=false,HUSH=false;try{MUTE=localStorage.getItem('bfs3dmute')==='1'}catch(e){}
 const ac=()=>{if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(HUSH)return null;/* (paused: a cheer that was on its way stays quiet) */if(AC&&AC.state==='suspended')AC.resume();return AC};
 function env(g,t0,a,d,v){g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v,t0+a);g.gain.exponentialRampToValueAtTime(.0001,t0+a+d)}
-function tone(f,d=.15,v=.2,type='sine',f2){const A=ac();if(!A||MUTE)return;const o=A.createOscillator(),g=A.createGain(),t=A.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);env(g,t,.005,d,v);o.connect(g).connect(A.destination);o.start(t);o.stop(t+d+.05)}
-function hiss(d=.4,v=.2,lo=400,hi=3000,a=.02){const A=ac();if(!A||MUTE)return;const n=Math.floor(A.sampleRate*(d+a)),b=A.createBuffer(1,n,A.sampleRate),x=b.getChannelData(0);for(let i=0;i<n;i++)x[i]=Math.random()*2-1;
+function tone(f,d=.15,v=.2,type='sine',f2){const A=MUTE?null:ac();if(!A)return;const o=A.createOscillator(),g=A.createGain(),t=A.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);env(g,t,.005,d,v);o.connect(g).connect(A.destination);o.start(t);o.stop(t+d+.05)}
+function hiss(d=.4,v=.2,lo=400,hi=3000,a=.02){const A=MUTE?null:ac();if(!A)return;const n=Math.floor(A.sampleRate*(d+a)),b=A.createBuffer(1,n,A.sampleRate),x=b.getChannelData(0);for(let i=0;i<n;i++)x[i]=Math.random()*2-1;
  const s=A.createBufferSource();s.buffer=b;const f=A.createBiquadFilter();f.type='bandpass';f.frequency.value=(lo+hi)/2;f.Q.value=(lo+hi)/2/(hi-lo);const g=A.createGain(),t=A.currentTime;env(g,t,a,d,v);s.connect(f).connect(g).connect(A.destination);s.start(t)}
 export const SND={init:ac,tone,
  cheer:(x=1)=>{hiss(1.6*x+.4,.16*x,500,2600,.25);setTimeout(()=>hiss(1.2*x,.1*x,900,4000,.2),200)},
@@ -263,7 +263,7 @@ export async function stage(el,opt={}){const notes=NOTES=new Map();
   shN=q.sh;S._mirOn=FULL&&!!q.mir;scene.traverse(o=>{const k=o.userData.thin;if(k)o.geometry.instanceCount=Math.round(k*q.crowd)});fit()}});S.q=QY;
   if(window.__bfs3dCur&&window.__bfs3dCur!==S)window.__bfs3dCur.stop();window.__bfs3dCur=S;S.opt=opt;pausing(S,{kb,ac,get sound(){return !MUTE},hush:on=>{HUSH=on;if(AC&&AC.state!=='closed')on?AC.suspend():AC.resume()}});CREW.clear();GEN++;S.clipping=()=>{const o=overlap([...CREW]);if(S.ballIs&&S.ballIs[0].visible)o.ball=ballIn([...CREW],S.ballIs[0].position,S.ballIs[1]);return o};S.hover=()=>[...CREW].filter(a=>a.obj.parent&&a.obj.visible&&!a.rag).map(a=>({y:a.sole(true),mv:a.mv?a.mv.name:'',at:a.obj.position.toArray(),a}));   // how far each man's lower sole is off the ground, for the tests
  S.tick=()=>ticks.forEach(p=>p.tick());S.apart=dt=>{const C=[...CREW],R=C.filter(a=>a.rag&&a.obj.parent);if(R.length){fallStep(R.map(a=>a.rag),dt,C.filter(a=>!a.rag&&a.obj.visible&&a._near));for(const a of R)selfContact(a)}if(!window.__noContact){if(S.warm)warmUp(C,dt);contacts(C,dt);if(S.warm)for(const a of C)if(a._bs){a._of.subVectors(a.obj.position,a._bs).setY(0);if(a._of.lengthSq()>.36)a._of.setLength(.6);a._af.copy(a.obj.position)}}for(const a of R){a.afterContact();if(a.dyn)M.swing(a,dt)}};S.faults=()=>[...CREW].filter(a=>a.rag).map(a=>faults(a.rag));   // one 3D game at a time; the play page stops it through this
- let last=performance.now(),busy=0,built=0;let shown=false,up_t=0;renderer.domElement.style.opacity=0;   // nothing shows until the camera has been put somewhere
+ let last=performance.now(),busy=0,built=0,primes=0,primedAt=0;let shown=false,up_t=0;renderer.domElement.style.opacity=0;   // nothing shows until the camera has been put somewhere
  const loop=now=>{if(!S.alive)return;const raw=(now-last)/1000;last=now;let dt=Math.min(.05,raw);
   // the first thing, once a game has put everything in place: every shader is built side by side, away from the game, and every picture sent
   // to the graphics chip, so nothing has to stop for it later. The game waits behind its curtain until that is done
@@ -280,6 +280,7 @@ export async function stage(el,opt={}){const notes=NOTES=new Map();
   ticks.forEach(p=>p.tick());
   try{S.onFrame&&S.onFrame(dt,S.t);S.apart(dt)}catch(err){console.error(err)}
   late.forEach(p=>p.tick());
+  if(S.onFrame&&primed!==scene.children.length&&(primed<0||!shown||S.t-primedAt>2&&primes<3)){primes++;primedAt=S.t;prime()}
   if(!shown&&(S.onFrame||ui.querySelector('.a3intro'))&&(up_t+=Math.min(.05,raw))>(S.onFrame?.32:.9)){shown=true;QY.tune(()=>{renderer.shadowMap.needsUpdate=true;paint(0)},()=>{const g=renderer.getContext();g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,_px)});last=performance.now();   // (once everybody has moved out of the pose he was modelled in)
    renderer.domElement.style.transition='opacity .25s';renderer.domElement.style.opacity=1}
   for(let i=conf.length-1;i>=0;i--){const c=conf[i];c.l-=dt;c.v.y-=6*dt;c.v.multiplyScalar(1-dt*.8);c.m.position.addScaledVector(c.v,dt);c.m.rotation.x+=c.r.x*dt;c.m.rotation.y+=c.r.y*dt;if(c.l<=0||c.m.position.y<0){scene.remove(c.m);c.m.material.dispose();conf.splice(i,1)}}
@@ -299,8 +300,12 @@ export async function stage(el,opt={}){const notes=NOTES=new Map();
   if(window.__bfs3dFast&&frames%20){requestAnimationFrame(loop);return}
   renderer.shadowMap.needsUpdate=frames%shN===0;paint(dt);S._drawn();if(sv)camera.position.copy(sv);if(dolly0)camera.position.copy(dolly0);
   busy=(performance.now()-t0)/1000;requestAnimationFrame(loop)};
+ // everything in the scene drawn once, seen or not, with its shadow, before it is needed: a shader or a picture that is only sent when its owner
+ // first comes into view stops the game for a tenth of a second. The real picture is drawn over it in the same frame
+ let primed=-1;const prime=()=>{const n=scene.children.length;if(primed===n)return;primed=n;const V=[],lamp=o=>{let y=false;o.traverse(q=>{if(q.isLight)y=true});return y};scene.traverse(o=>{if(o.isLight||o.isCamera||!o.visible&&lamp(o))return;V.push([o,o.visible,o.frustumCulled]);o.visible=true;o.frustumCulled=false});
+  try{renderer.shadowMap.needsUpdate=true;const f=S.focus;S.focus=null;paint(0);S.focus=f}catch(e){console.warn(e)}for(const [o,v,c] of V){o.visible=v;o.frustumCulled=c}};
  const _px=new Uint8Array(4),paint=S.paint=dt=>{if(S._mir){if(S._mirOn&&frames%2===0)S._mir.render();S._mir.on.value=S._mirOn?1:0}if(FULL){const f=S.focus?S.focus()||0:0,F=f>0?f:400;foc=foc?lerp(foc,F,Math.min(1,dt*4)):F;lens.focus=foc>300?0:foc;lens.render()}else renderer.render(scene,camera)};
- const ready=async()=>{try{camera.updateMatrixWorld();const spare=new THREE.Mesh(cgeo,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));spare.visible=false;add0(spare);/* (confetti) */const T=new Set();scene.traverse(o=>{for(const m of o.material?[].concat(o.material):[]){for(const k in m)if(m[k]&&m[k].isTexture)T.add(m[k]);const U=m.uniforms||m.userData.uni;for(const k in U||{})if(U[k]&&U[k].value&&U[k].value.isTexture)T.add(U[k].value)}});
+ const ready=async()=>{if(!MUTE)ac();/* (starting the sound takes a tenth of a second: here, not at the first whistle) */try{camera.updateMatrixWorld();const spare=new THREE.Mesh(cgeo,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));spare.visible=false;add0(spare);/* (confetti) */const T=new Set();scene.traverse(o=>{for(const m of o.material?[].concat(o.material):[]){if(!m)continue;for(const k in m)if(m[k]&&m[k].isTexture)T.add(m[k]);const U=m.uniforms||m.userData&&m.userData.uni;for(const k in U||{})if(U[k]&&U[k].value&&U[k].value.isTexture)T.add(U[k].value)}});
   await Promise.race([Promise.all([...T].map(t=>t.ready)),new Promise(r=>setTimeout(r,6000))]);const rt=renderer.getRenderTarget();if(lens)renderer.setRenderTarget(lens.main);const go=shaders(renderer,scene,camera,()=>S.alive);renderer.setRenderTarget(rt);await Promise.race([go,new Promise(r=>setTimeout(r,25000))]);
   for(const t of T)if(!t.isRenderTargetTexture&&t.image&&(t.image.data||t.image.width))renderer.initTexture(t)}catch(e){console.warn(e)}};
  fit();requestAnimationFrame(loop);return S}
@@ -388,8 +393,10 @@ export async function athlete(kit={}){
    model.rotation.x=M.x;model.rotation.z=M.z},
   // eyes on the ball: his head and neck turn to ath.look (a point in the world) as far as a neck goes
   gaze(dt){const L=ath.look,G=ath._gz||(ath._gz={y:0,p:0});const H=bones.Head,N=bones.Neck;if(!H||!N)return;let y=0,p=0;if(L){H.getWorldPosition(_v1);_v1.subVectors(L,_v1);const d=Math.hypot(_v1.x,_v1.z);if(d>.3){y=Math.atan2(_v1.x,_v1.z)-obj.rotation.y;y=Math.atan2(Math.sin(y),Math.cos(y));y=Math.abs(y)>2.3?0:clamp(y,-1.15,1.15);p=clamp(Math.atan2(_v1.y,d),-.6,.7)}}
-   const k=1-Math.exp(-dt*9);G.ty=y;G.y+=(y-G.y)*k;G.p+=(p-G.p)*k;if(Math.abs(G.y)+Math.abs(G.p)<.01)return;obj.getWorldQuaternion(_ow);const rt=_v2.set(1,0,0).applyQuaternion(_ow);
-   for(const [B,f] of [[N,.4],[H,.6]]){B.getWorldQuaternion(_pq);_q.setFromAxisAngle(_up,G.y*f);_q2.setFromAxisAngle(_v3.copy(rt),-G.p*f);_pq.premultiply(_q2).premultiply(_q);B.parent.getWorldQuaternion(_q2);B.quaternion.copy(_q2.invert().multiply(_pq));B.updateMatrixWorld(true)}},
+   const k=1-Math.exp(-dt*9);G.ty=y;G.y+=(y-G.y)*k;G.p+=(p-G.p)*k;if(Math.abs(G.y)+Math.abs(G.p)<.01){if(ath._gb)for(const g of ath._gb)g.on=false;return}const GB=ath._gb||(ath._gb=[N,H].map(b=>({b,on:false,was:new THREE.Quaternion(),to:new THREE.Quaternion()})));let gi=0;obj.getWorldQuaternion(_ow);const rt=_v2.set(1,0,0).applyQuaternion(_ow);
+   for(const [B,f] of [[N,.4],[H,.6]]){const g=GB[gi++];g.was.copy(B.quaternion);g.on=true;B.getWorldQuaternion(_pq);_q.setFromAxisAngle(_up,G.y*f);_q2.setFromAxisAngle(_v3.copy(rt),-G.p*f);_pq.premultiply(_q2).premultiply(_q);B.parent.getWorldQuaternion(_q2);B.quaternion.copy(_q2.invert().multiply(_pq));g.to.copy(B.quaternion);B.updateMatrixWorld(true)}
+   // no neck bends further than this off the chest, whatever the recording and the look add up to
+   const C=bones.Spine2||bones.Spine1;if(C){_v1.set(0,1,0).applyQuaternion(H.getWorldQuaternion(_pq));_v2.set(0,1,0).applyQuaternion(C.getWorldQuaternion(_q));const w=_v1.angleTo(_v2);if(w>1.1){_v3.crossVectors(_v1,_v2).normalize();_pq.premultiply(_q2.setFromAxisAngle(_v3,w-1.1));H.parent.getWorldQuaternion(_q2);H.quaternion.copy(_q2.invert().multiply(_pq));GB[1].to.copy(H.quaternion);H.updateMatrixWorld(true)}}},
   // physics takes him: knocked down, tackled, knocked out (web3d/ragdoll.js). rise() gives him back to the recordings
   fallDown(o={}){if(ath.rag)return ath.rag;ath.pose={};ath.cur={};ath.tw=0;ath._gw=0;return ragdoll(ath,o)},
   up(){ath.rag=null;ath._was=ath._is=null;ath._from=null},
@@ -401,7 +408,7 @@ export async function athlete(kit={}){
   // (when the processor is what is slow, a man who is only a speck moves his limbs on every second frame, in games that put everybody down
   // afresh each frame: his place on the field is still right on every one)
   update(dt){if(HALF&&ath.small&&!ath.rag&&ath._n>=3){ath._owed=(ath._owed||0)+dt;if(ath._odd=!ath._odd)return;dt=ath._owed}ath._owed=0;posing(true);try{ath._step(dt)}finally{posing(false)}},
-  _step(dt){if(ath.alive&&obj.visible&&!ath.small){ath.alive(dt);ath.warm(dt)}if(ath.rag)return;ath.lean(dt);mixer.update(dt);
+  _step(dt){if(ath.alive&&obj.visible&&!ath.small){ath.alive(dt);ath.warm(dt)}if(ath.rag)return;ath.lean(dt);if(ath._gb)for(const g of ath._gb)if(g.on&&g.b.quaternion.equals(g.to))g.b.quaternion.copy(g.was);/* (the turn of his head comes off first: a recording that stands still does not write his neck again, and the turns would add up) */mixer.update(dt);
    // poses blend in and out smoothly (about a tenth of a second), so every move reads as motion, not a snap
    // (his first three frames go straight there: he is never drawn easing out of the arms-wide stance the model is built in)
     const fresh=ath._n<3,k=fresh?1:1-Math.exp(-dt*(ath.rate||16));if(fresh){ath._n++;if(ath.mv&&!ath._from)ath.mv.w=1}ath.drop+=(ath.tdrop-ath.drop)*k;model.position.y=ath.lift-ath.drop;
