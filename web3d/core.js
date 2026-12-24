@@ -19,6 +19,7 @@ import {MeshoptDecoder} from '../vendor/three/examples/jsm/libs/meshopt_decoder.
 import * as SkeletonUtils from '../vendor/three/examples/jsm/utils/SkeletonUtils.js';
 import {Lens} from './lens.js';
 import * as M from './cloth.js';
+import * as FRAME from './frame.js';
 import * as FACE from './faces.js';
 import {broadcast} from './hud.js';
 import {crowd,seatMat,turfMat,blades,floorMat,mirror,surroundings,glare,nightSky,hour,sky,daylight,soccerBall,netTexture} from './venue.js';
@@ -355,12 +356,14 @@ export async function athlete(kit={}){
  const bones={};model.traverse(n=>{if(n.isBone)bones[n.name.replace(/^mixamorig:?/,'')]=n});
  // the T-pose: every bone's turn and place in his own frame, before anything moves him
  model.updateMatrixWorld(true);const T0={},P0={},L0={};for(const n in bones){T0[n]=bones[n].getWorldQuaternion(new THREE.Quaternion());P0[n]=bones[n].getWorldPosition(new THREE.Vector3());L0[n]=bones[n].quaternion.clone()}
+  // his own bones and girths, from his height and weight (frame.js)
+  const FR=kit.kg?FRAME.build(model,bones,P0,T0,FRAME.frameOf(P0,kit.pattern||kit.build,180*(kit.tall||1),kit.kg,kit.fat,kit.ub)):null,legK=FR?FR.legK:1;if(FR)for(const n in FR.J)P0[n].copy(FR.J[n]);let hipOut=null;
  const frame=bones.Hips.parent;      // the hips hang from this (it carries the model's own turn and scale)
  // fingers: how far each hand is closed (0 flat, 1 a fist), curled about the axis that brings the fingertips to the palm
  const FING=[];for(const sd of ['Left','Right'])for(const f of ['Thumb','Index','Middle','Ring','Pinky'])for(const k of [1,2,3]){const n=sd+'Hand'+f+k,b=bones[n];if(!b)continue;const L=sd==='Left';
   const ax=f==='Thumb'?new THREE.Vector3(.75,L?.35:-.35,L?-.4:.4).normalize():new THREE.Vector3(0,0,L?-1:1);FING.push({b,sd:L?'L':'R',base:L0[n],ax:ax.applyQuaternion(T0[n].clone().invert()),a:f==='Thumb'?[.25,.5,.5][k-1]:[1.25,1.6,1.1][k-1]*(f==='Index'?.93:f==='Pinky'?1.08:1)})}
  const mixer=new THREE.AnimationMixer(model);const acts={};for(const c of g.animations)acts[c.name]=mixer.clipAction(c);let cur=null;
- const ath={_n:0,_odd:!!(odd++&1),obj,model,bones,dyn:kit.dyn,live:kit.live,mixer,parts,T0,pose:{},cur:{},w:0,tw:0,drop:0,tdrop:0,gear:[],lift:kit.lift||0,grip:{L:.22,R:.22},_grip:{L:.22,R:.22},
+ const ath={_n:0,_odd:!!(odd++&1),obj,model,bones,dyn:kit.dyn,live:kit.live,mixer,parts,T0,pose:{},cur:{},w:0,tw:0,drop:0,tdrop:0,gear:[],frame_:FR,lift:kit.lift||0,grip:{L:.22,R:.22},_grip:{L:.22,R:.22},
   // play a recorded move. o.at: where in it to start (seconds before its key moment: the release, the contact, the strike), o.rate:
   // speed, o.hold: stay on the last frame, o.root: how much of his travel to keep (0..1), o.fade: seconds to blend in
   move(name,o={}){const m=getMove(name);if(!m){ath.mv=null;return false}if(ath.mv&&ath.mv.w>.5&&!o.cut&&!o.snap)ath.snap(o.fade??.15);if(o.snap)o.cut=true;ath.mv={m,name,skip:o.skip==='arms'?ARMS:o.skip||null,t:(o.at??-m.key/m.fps)+m.key/m.fps,rate:o.rate??1,w:ath.mv?ath.mv.w:0,fade:o.fade??.15,hold:o.hold,root:o.root??1,end:(o.end??1e9)+m.key/m.fps,out:false};if(o.cut||ath._from)ath.mv.w=1;return true},
@@ -408,7 +411,7 @@ export async function athlete(kit={}){
   // (when the processor is what is slow, a man who is only a speck moves his limbs on every second frame, in games that put everybody down
   // afresh each frame: his place on the field is still right on every one)
   update(dt){if(HALF&&ath.small&&!ath.rag&&ath._n>=3){ath._owed=(ath._owed||0)+dt;if(ath._odd=!ath._odd)return;dt=ath._owed}ath._owed=0;posing(true);try{ath._step(dt)}finally{posing(false)}},
-  _step(dt){if(ath.alive&&obj.visible&&!ath.small){ath.alive(dt);ath.warm(dt)}if(ath.rag)return;ath.lean(dt);if(ath._gb)for(const g of ath._gb)if(g.on&&g.b.quaternion.equals(g.to))g.b.quaternion.copy(g.was);/* (the turn of his head comes off first: a recording that stands still does not write his neck again, and the turns would add up) */mixer.update(dt);
+  _step(dt){if(ath.alive&&obj.visible&&!ath.small){ath.alive(dt);ath.warm(dt)}if(ath.rag)return;ath.lean(dt);if(ath._gb)for(const g of ath._gb)if(g.on&&g.b.quaternion.equals(g.to))g.b.quaternion.copy(g.was);/* (the turn of his head comes off first: a recording that stands still does not write his neck again, and the turns would add up) */mixer.update(dt);if(FR){const H=bones.Hips.position;/* the clips were made for one length of leg: his hips ride as high as his own legs hold them */if(!hipOut||!H.equals(hipOut)){H.copy(frame.worldToLocal(model.localToWorld(model.worldToLocal(frame.localToWorld(_v1.copy(H))).multiplyScalar(legK))));(hipOut||(hipOut=new THREE.Vector3())).copy(H)}}
    // poses blend in and out smoothly (about a tenth of a second), so every move reads as motion, not a snap
    // (his first three frames go straight there: he is never drawn easing out of the arms-wide stance the model is built in)
     const fresh=ath._n<3,k=fresh?1:1-Math.exp(-dt*(ath.rate||16));if(fresh){ath._n++;if(ath.mv&&!ath._from)ath.mv.w=1}ath.drop+=(ath.tdrop-ath.drop)*k;model.position.y=ath.lift-ath.drop;
@@ -450,7 +453,7 @@ export async function athlete(kit={}){
    const pn=B.parent.name.replace(/^mixamorig:?/,'');_m3.copy(W[pn]||T0[pn]||frame._q0||(frame._q0=frame.getWorldQuaternion(new THREE.Quaternion()).premultiply(model.getWorldQuaternion(new THREE.Quaternion()).invert()))).invert().multiply(q);if(!V.skip||!V.skip.has(n))B.quaternion.slerp(_m3,w)}
   {const lf=V.name.endsWith('_m'),K=FLICK[lf?V.name.slice(0,-2):V.name];if(K)styled(K,V.t-m.key/m.fps,lf,w)}
   if(ath.styles){const lf=V.name.endsWith('_m'),L=ath.styles[lf?V.name.slice(0,-2):V.name];if(L)styled(L,V.t-m.key/m.fps,lf,w)}
-  const h=k=>lerp(m.h[i*3+k],m.h[j*3+k],f);_v1.set(h(0)*V.root,h(1),h(2)*V.root);ath.mvPos=_v1.clone();model.updateMatrixWorld(true);model.localToWorld(_v1);frame.worldToLocal(_v1);bones.Hips.position.lerp(_v1,w);
+  const h=k=>lerp(m.h[i*3+k],m.h[j*3+k],f);_v1.set(h(0)*V.root*legK,h(1)*legK,h(2)*V.root*legK);ath.mvPos=_v1.clone();model.updateMatrixWorld(true);model.localToWorld(_v1);frame.worldToLocal(_v1);bones.Hips.position.lerp(_v1,w);
   if(!V.keepDrop)model.position.y=lerp(model.position.y,ath.lift,w);model.updateMatrixWorld(true)};
  // one man's own way of doing a recorded move: [bone, the axis it is turned about (his own frame), how far at a moment (seconds from the
  // key one)], turned the other way round for a left-hander
@@ -611,4 +614,4 @@ export const leave=a=>CREW.delete(a),crewSize=()=>CREW.size;
 export function forget(a){CREW.delete(a);if(!a||!a.obj)return;a.obj.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.geometry&&o.geometry.dispose();for(const m of [].concat(o.material||[]))m.dispose&&m.dispose()}})}
 // the same man in another shirt: football's two sides change ends without loading anybody again
 export function recolor(a,sport,col,trim,num='',name=''){a.kits??={};const k=a.kits[col+trim+num+name]??=kit(sport,col,trim,num,name,a.build_||{}).mats;for(const p of ['shirt','pants','sock','belt','helmet','glove'])if(a.parts[p]&&k[p]&&!(p==='glove'&&!/hockey|goalie|keeper/.test(sport)))a.parts[p].material=k[p];a.tint&&a.tint()}
-export function player(sport,col,trim,num='',name='',build,body){const gen=GEN;const b=shape(sport,body),k=kit(sport,col,trim,num,name,b);return athlete({...k,moves:MOVES[sport],build:build||BUILD[sport]||'base',tall:b.tall}).then(a=>{a.build_=b;a.headK=sport==='basketball'?.93:/boxing|soccer/.test(sport)?.95:.965;a.bones.Head.scale.setScalar(a.headK);/* tall trained men: about eight heads high */if(sport==='basketball')a.grip={L:.40,R:.40};/* loose hands curl */bodyOf(a,sport,b);a.afterContact=()=>{if(a.gear.length)syncGear(a)};if(gen===GEN)CREW.add(a);return a})}
+export function player(sport,col,trim,num='',name='',build,body){const gen=GEN;const b=shape(sport,body),k=kit(sport,col,trim,num,name,b);const pat=build||BUILD[sport]||'base';return athlete({...k,moves:MOVES[sport],build:pat,tall:b.tall,ub:b,fat:b.fat,kg:b.kg||(FRAME.KG[pat.replace('_far','')]||FRAME.KG.base)(180*(b.tall||1)),pattern:pat.replace('_far','')}).then(a=>{a.build_=b;a.headK=a.frame_?a.frame_.G.head:.965;a.bones.Head.scale.setScalar(a.headK);/* a head hardly grows with the man: on a tall one it is small */if(sport==='basketball')a.grip={L:.40,R:.40};/* loose hands curl */bodyOf(a,sport,b);a.afterContact=()=>{if(a.gear.length)syncGear(a)};if(gen===GEN)CREW.add(a);return a})}

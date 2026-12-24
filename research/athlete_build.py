@@ -41,7 +41,7 @@ def mix(pat):
     for m,mw in (('maxmuscle',mus),('averagemuscle',1-mus)):
         for w,ww in (('averageweight',1-abs(wt)),('maxweight' if wt>0 else 'minweight',abs(wt))): out=out+mw*ww*target(pat%(m,w))
     return out
-base=V0+mix('universal-'+SEX+'-young-%s-%s')+.6*mix('proportions/'+SEX+'-young-%s-%s-idealproportions')
+base=V0+mix('universal-'+SEX+'-young-%s-%s')      # (no 'ideal proportions': they gave every man a model's wide shoulders. How wide and how long each man is comes from measured people, web3d/frame.js)
 ETH=['african','asian','caucasian'];eth=[target(e+'-'+SEX+'-young') for e in ETH];mean=sum(eth)/3;base=base+mean
 body=sorted({i for f in G['body'] for i,_ in f});lo=base[body][:,1].min();S=1.80/(base[body][:,1].max()-lo)
 to_m=lambda v:(v-[0,lo,0])*S
@@ -58,7 +58,7 @@ NH=len(FC.HEADS)
 TR={'basketball':(.40,.55,.55,.35,.45,.35,.55,.15),'soccer':(.25,.55,.25,.10,.15,.55,.65,.25),'football':(.45,.35,.40,.22,.35,.30,.45,.25),'hockey':(.35,.35,.40,.30,.40,.65,.45,.45),'baseball':(.35,.25,.45,.35,.50,.45,.45,.30),
  'goalie':(.25,.25,.30,.20,.30,.60,.40,.35),'boxing':(.50,.80,.60,.45,.50,.35,.50,.15),'base':(.25,.35,.30,.20,.30,.35,.45,.15)}.get(SPORT)
 if TR:
-    ch,st_,sh_,ua,fa,th_,ca,se=TR;ex=[('torso/torso-muscle-pectoral-incr',ch),('torso/torso-muscle-dorsi-incr',ch*.8),('torso/torso-vshape-incr',ch*.7),('stomach/stomach-tone-incr',st_),('buttocks/buttocks-volume-incr',se)]
+    ch,st_,sh_,ua,fa,th_,ca,se=TR;ex=[('torso/torso-muscle-pectoral-incr',ch),('torso/torso-muscle-dorsi-incr',ch*.8),('stomach/stomach-tone-incr',st_),('buttocks/buttocks-volume-incr',se)]
     for s in 'lr': ex+=[(f'armslegs/{s}-upperarm-shoulder-muscle-incr',sh_),(f'armslegs/{s}-upperarm-muscle-incr',ua),(f'armslegs/{s}-lowerarm-muscle-incr',fa),(f'armslegs/{s}-upperleg-muscle-incr',th_),(f'armslegs/{s}-lowerleg-muscle-incr',ca)]
     src=src+sum(w*tgt(n) for n,w in ex)*S
 if not FAN: morph=[(sum(w*tgt(n) for n,w in FC.recipe(h))-mean)*S for h in FC.HEADS]+[sum(w*tgt(n) for n,w in m.items())*S for m in FC.MOODS.values()];ETH=list(FC.HEADS)+list(FC.MOODS)
