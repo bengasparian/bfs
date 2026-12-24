@@ -186,11 +186,17 @@ Physics: `contact.js` gives every player a solid body, so limbs stay out of his 
 what they push; `ragdoll.js` makes tackles and falls out of masses, joints and gravity; `flight.js` flies the ball and the puck with drag, spin
 and bounce. Punches in `ring.js` start from the speeds and forces measured on Olympic boxers (Walilko, Viano and Bir, British Journal
 of Sports Medicine, 2005). Recorded movements for each sport are in `assets3d/moves_*.json`, cut from the CMU recordings by
-`research/moves_sports.py` and set on the ground by `research/moves_ground.py`; uniforms and bodies come from `research/athlete_build.py`, and the
+`research/moves_sports.py` and set on the ground by `research/moves_ground.py`; bodies and uniforms come from `research/player_body.py` and
+`player_gear.py`, and the
 folds in the cloth from a real cloth simulation in Blender (`research/cloth_blender.py`). No foot or knee is ever under the ground: `S.hover()` on a
 running game says how far every player's lower sole is off it, as `S.clipping()` does for bodies.
 
-**Players.** Fourteen men with photographed skin, eyes, brows, lashes, real hair and moving faces (`faces.js`, art from MakeHuman, packed by
+**Bodies.** Ten men, one for each kind of player: receiver, lineman, guard, center, lightweight, heavyweight, hitter, skater, goalie and soccer player. Each starts from a
+MakeHuman sculpt that `research/player_body.py` shapes until it measures what a man of that height and weight measures in the US Army's ANSUR II survey (athletes a little
+leaner at the waist). `player_gear.py` cuts and drapes his uniform on him in Blender, `player_glb.py` and `body_compress.mjs` pack him into `assets3d/pro_*.glb`. Joints
+only bend as far as a man's do (`joints.js`), and shoulders, hips and forearms twist little by little along the limb.
+
+**Faces.** Fourteen men with photographed skin, eyes, brows, lashes, hair and moving faces (`faces.js`, art from MakeHuman, packed by
 `research/faces.py`, `skin_maps.py`, `hair_build.py` and `faces_pack.mjs`). The people in the stands are drawn from the same men
 (`research/crowd_bake.py`). Outdoor games are played by day, at dusk or under the lights.
 
@@ -260,7 +266,8 @@ every body. HANDOFF.md lists every check.
 | [Tesseract.js](https://github.com/naptha/tesseract.js) 6.0.1 | reading league screenshots in the browser | Apache 2.0 |
 | BFS's AI: [GLM-4.7-Flash](https://huggingface.co/zai-org) (MIT) on Cloudflare Workers AI, or [WebLLM](https://github.com/mlc-ai/web-llm) + Qwen3.5 on the visitor's device | Ask BFS | Apache 2.0 models |
 | [Google Fonts](https://fonts.google.com) | the page's typefaces | open font licenses |
-| [MakeHuman](https://static.makehumancommunity.org/about/license.html) | the bodies, faces, skin, hair, brows and lashes of the players in the 3D games (`research/athlete_build.py` dresses them); the expressions use Mika Suominen's face units | CC0 1.0 |
+| [MakeHuman](https://static.makehumancommunity.org/about/license.html) | the bodies, faces, skin, brows and lashes of the players in the 3D games (`research/player_body.py` shapes them, `player_gear.py` dresses them; the hair is BFS's own); the expressions use Mika Suominen's face units | CC0 1.0 |
+| [ANSUR II](https://tools.openlab.psu.edu/publicData/), the US Army's 2012 body survey | how long and how wide the players' bodies are for their height and weight (`web3d/frame_data.js`) | public data of the US government |
 | [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) | many of the players' movements (`research/mocap.py`, `moves_build.py`) | The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. BVH conversion by B. Hahne (cgspeed.com) |
 | [Mixamo](https://www.mixamo.com/) | the players' skeleton and their idle, walk and run | free to use in projects |
 | [three.js](https://threejs.org/) | draws the 3D games | MIT |

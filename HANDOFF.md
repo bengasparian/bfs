@@ -1,4 +1,4 @@
-# Handoff: the site-wide recheck and the second to sixth rounds (December 23, 2026)
+# Handoff: the site-wide recheck and the second to seventh rounds (December 24, 2026)
 
 > **Where it stands: the sixth round is finished on this computer and is NOT published.** Players and gear were rebuilt after the owner's photos, every game got deeper
 > moves, controls and contact, and the freezes are gone. It is all on the local branch `blender-upgrade`; nothing was pushed, no workflow was run and nothing changed in
@@ -135,7 +135,10 @@ This needs a session that runs on the owner's computer, not in the cloud. What t
 - **Cloth**: `blender --background --factory-startup --python-exit-code 1 --python research/cloth_blender.py -- <sport> <in.glb> <out.glb>`. Always start from
   the models as they were before the folds (commit 1f75ab3): pressing a pressed model doubles them. `research/glb_edit.py` reads and writes the compressed files.
 - **After adding or changing a recorded move** run `python research/moves_ground.py` (server on 8790); `--check` says whether anything floats.
-- **Models** are in `assets3d/*.glb` (bodies, uniforms, gear, heads). `research/athlete_build.py` makes the bodies and uniforms from MakeHuman; a Blender
+- **Players** (seventh round, from scratch): `research/player_body.py` (a MakeHuman sculpt shaped until it measures what ANSUR II says for that height and weight) ->
+  `player_gear.py` (in Blender: the uniform is cut, draped and fitted on that body) -> `player_glb.py` -> `body_compress.mjs` -> `assets3d/pro_<sport or build>.glb`. Hair:
+  `research/hair_build.py`, then `faces_pack.mjs`. `athlete_build.py` and `web3d/frame.js` only serve the older bodies (`pro_base.glb`).
+- **Models** are in `assets3d/*.glb` (bodies, uniforms, gear, heads). A Blender
   export can replace a file as long as the skeleton's bone names, the mesh names and the scale (metres, feet at y = 0) stay the same. Keep files
   small: a phone downloads them.
 - **Movement** is in `assets3d/moves_*.json`, cut from the CMU recordings by `research/moves_sports.py`. New clips made or cleaned in Blender have to be
@@ -167,6 +170,8 @@ python3 tests/audit.py                   # the site's records, margins, tables a
 python3 tests/stick.py; python3 tests/bat_aim.py   # the thumb stick, and the bat going where you point
 python3 tests/rules.py; python3 tests/online.py    # the database rules and two members playing each other, in Google's emulator
 python3 tests/covers.py                  # retakes the pictures on the game cards
+node tests/line_sim.mjs 1500              # blocks against real football's rates, and nobody held by a man who has gone elsewhere
+python3 tests/mesh.py 40                 # the drawn bodies themselves, every game: how deep any part of one is in another, or in himself
 node tests/clock_sim.mjs                 # the same match on five screens ends the same way, and drawing never moves anybody
 python3 tests/moments.py                 # the last shot at 0:00, pauses, other windows, a controller pulled out, less motion
 python3 tests/pad.py; python3 tests/pad.py --ps    # every game and page with a pretend controller
