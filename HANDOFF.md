@@ -1,7 +1,8 @@
 # Handoff: the site-wide recheck and the second to seventh rounds (December 24, 2026)
 
 > **Where it stands: the seventh round (the players started over) is finished on the branch `blender-upgrade`.** The owner said on December 24, 2026 to publish once the new
-> players are done and the full check passes, and to leave the live site alone otherwise. @@STATE@@
+> players are done and the full check passes, and to leave the live site alone otherwise. The check
+> passed (106 of 106, plus the tests in "Checks" that play every game and measure every body), and it was merged into `main` and published on December 24, 2026.
 >
 > **Moves, controls and contact, every game (sixth round).** `S.skill` (right stick, I J K L, or a flick on the right of the screen),
 > `S.sprint` (Q, right trigger, thumb past the ring), `S.energy` and `act4` (F) live in `core.js` and `pad.js`; each game's rules decide what they do and what they cost.
@@ -116,19 +117,26 @@ and fix every error it finds.
     baseball's catcher and umpire are only drawn after contact when you bat; UFC has a trophy because there is no belt.
 
 ## Speed, measured
-Frames a second on average, in the slowest 1% of frames, and the longest single frame (thousandths of a second; 17 is perfect). December 23, 2026, after the new
-players, moves and the freeze fixes, counted from the first second of play, 15 seconds a game. The laptop is the real one (Intel Iris Xe); the phone is simulated on it
-(processor slowed four times), not a real one.
+Frames a second on average, in the slowest 1% of frames, and the longest single frame (thousandths of a second; 17 is perfect). December 24, 2026, on the published version,
+counted from the first second of play, 20 seconds a game. The laptop is the real one (Intel Iris Xe); the phone is simulated on it (processor slowed four times), not a real one.
 
-| Game | Laptop (real) | Laptop before the fixes | Phone (simulated) | Phone before the fixes |
-|---|---|---|---|---|
-| Basketball | 60 / 60 / 17 | 60 / 60 / 17 | 60 / 38 / 33 | 35 / 7 / 200 |
-| One on one | 60 / 60 / 17 | not measured | not measured | not measured |
-| Football | 60 / 34 / 67 | 59 / 24 / 150 | 52 / 25 / 67 | 33 / 4 / 317 |
-| Baseball | 60 / 60 / 17 | 60 / 34 / 100 | 59 / 26 / 83 | 59 / 17 / 133 |
-| Hockey | 60 / 60 / 17 | 60 / 38 / 100 | 60 / 45 / 33 | 60 / 60 |
-| Soccer | 60 / 60 / 17 | 60 / 60 / 17 | 55 / 30 / 34 | 59 / 30 |
-| Boxing | 60 / 60 / 17 | 56 / 9 / 217 | 59 / 30 / 150 | 58 / 16 / 183 |
+| Game | Laptop (real) | Phone (simulated) |
+|---|---|---|
+| Basketball | 60 / 60 / 17 | 57 / 30 / 33 |
+| One on one | 60 / 60 / 17 | 60 / 60 / 17 |
+| Football | 60 / 38 / 100 | 38 / 18 / 67 |
+| Baseball | 60 / 55 / 33 | 56 / 24 / 83 |
+| Hockey | 60 / 60 / 17 | 59 / 30 / 33 |
+| Soccer | 60 / 60 / 17 | 59 / 30 / 33 |
+| Boxing | 60 / 60 / 17 | 58 / 30 / 33 |
+
+Pages, on a simulated slow phone (processor slowed four times, 4 megabits), the version before this round against this one, both sent compressed the way GitHub does: the home page's
+top story is there after 2.7 seconds (was 4.4), NFL 2.7 (was 3.9), games 2.5 (was 2.6); 1.35 MB for the home page (was 1.79); the page no longer jumps (0.01, was 1.17).
+The first words are as fast as before (1.9 seconds).
+
+**Never send a shape to the graphics chip again while a game runs.** Ropes, nets and ball trails did, and the chip stopped for up to half a second (boxing: 12 times in 160 seconds; the version
+before this round up to 1.2 seconds). Taking turns between four buffers made it worse. They now bend in the vertex shader from a few numbers (`gives`, `netGives`, `tail` in `core.js`). The
+basketball net still sends its shape and was measured clean (0 in 120 seconds).
 
 What froze the picture, and what stops it now (`core.js`, `faces.js`, `built.js`): the first sound started the sound system in the middle of play (now behind the
 curtain); things that came into view for the first time had their shaders built then (`prime` draws everything once before the game shows); a new batter's face was unpacked

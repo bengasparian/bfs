@@ -67,5 +67,5 @@ for sp in ('ncaam','nba'):
 ok('a day late',behind('12-0',(13,0,0),(12,0,0)));ok('nothing new',not behind('12-0',(12,0,0),(12,0,0)));ok('a different result',not behind('12-1',(13,0,0),(12,0,0)));ok('two days late is not trusted',not behind('11-0',(13,0,0),(12,0,0)))
 ok('a vacated win stays vacated',not behind('9-4',(10,4,0),(9,4,0),odd=True) and not behind('9-4',(10,4,0),(10,3,0)))
 g=lambda i,d,a,b:[i,d,'A','B',a,b,.5,0,0];prev=lambda w,l:{'season':1,'asof':100.,'teams':{'A':{'gp':w+l},'B':{'gp':3}},'games':[g('1',10,1,0),g('2',20,1,0),g('3',30,1,0),g('4',99.5,1,0)]}
-ok('a record that was short before is remembered',odd_records(prev(2,0),1)=={'A'});ok('one that was only late is not',odd_records(prev(3,0),1)==set());ok('last season is not used',odd_records(prev(2,0),2)==set())
+ok('a record that was short before is remembered',odd_records(prev(2,0),1)=={'A'});ok('one that was only late is not',odd_records(prev(3,0),1)==set());p2=prev(3,0);p2['games'][3][1]=98.3;ok('nor one a day and a half late',odd_records(p2,1)==set());ok('last season is not used',odd_records(prev(2,0),2)==set())
 print('ALL OK' if not bad else f'{bad} BAD');sys.exit(bool(bad))
