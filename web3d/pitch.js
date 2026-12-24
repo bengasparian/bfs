@@ -91,7 +91,7 @@ function ball(G,dt,idle){const B=G.ball,n=Math.max(1,Math.ceil(dt/.004)),h=dt/n;
 function out(G){const B=G.ball;if(Math.abs(B.z)>PL+BR&&B.net==null){const s=Math.sign(B.z),d=s<0?1:0;/* the side that defends there */G.ev.push(['out','end']);if(B.last===d){const x=Math.sign(B.x||1)*(PW-.25);restart(G,'corner',1-d,x,s*(PL-.25))}else{keeper(G,G.g[d])}return true}
  if(Math.abs(B.x)>PW+BR){G.ev.push(['out','side']);restart(G,'side',1-B.last,Math.sign(B.x)*(PW-.02),cl(B.z,-PL+1,PL-1));return true}return false}
 // a goal kick: the keeper has it in his hands and rolls it out
-function keeper(G,g){dead(G);const B=G.ball,s=goalOf(g.t)>0?1:-1;g.hold=.01;g.gk=1;B.held=g;B.last=g.t;g.dv=0;g.down=0;void s;G.ev.push(['goalkick',g.t])}
+function keeper(G,g){dead(G);const B=G.ball,s=goalOf(g.t)>0?1:-1;g.hold=.01;g.low=0;g.gk=1;B.held=g;B.last=g.t;g.dv=0;g.down=0;void s;G.ev.push(['goalkick',g.t])}
 // the ball meets a body it was not meant for: it comes off him
 function bodies(G){const B=G.ball,v=H(B.vx,B.vz);if(v<7||B.y>1.78)return false;for(const p of G.P){if(p===B.lk&&B.t<.35||p===B.to&&!B.shot||p.down>0&&B.y>.5)continue;const dx=B.x-p.x,dz=B.z-p.z,d=H(dx,dz);if(d>(B.shot?p.con?.52:.40:.30))continue;const nx=dx/(d||1),nz=dz/(d||1),vn=B.vx*nx+B.vz*nz;if(vn>=0)continue;
   if(!B.shot&&v<13)continue;   // he can take that one down
@@ -201,8 +201,8 @@ function think(G,p,dt){const B=G.ball,s=sgn(p.t),gz=goalOf(p.t),L=lvl(G,p),c=B.b
 function tend(G,g,dt,pen){const B=G.ball,s=Math.sign(-goalOf(g.t)),z0=s*PL;g.cd=Math.max(0,g.cd-dt);g.was=Math.max(0,(g.was||0)-dt);if(g.fk>0){g.fk-=dt;g.vx*=1-5*dt;g.vz*=1-5*dt;g.x+=g.vx*dt;g.z+=g.vz*dt;if(!g.see&&!(g.hold>0)&&!(g.down>0))return}
  if(g.down>0){g.down-=dt;g.vx*=1-4*dt;g.vz*=1-4*dt;g.x+=g.vx*dt;g.z+=g.vz*dt;if(g.down<=.35)g.dv=Math.max(0,g.dv-dt*3);if(!(g.hold>0))return}
  if(g.hold>0){// it is in his hands: he looks up, then plays it to the man who is freest
-  g.hold+=dt;B.x=g.x+Math.sin(g.f)*.32;B.z=g.z+Math.cos(g.f)*.32;B.y=1.1;B.vx=B.vy=B.vz=0;const w=G.user&&g.t===0?4:1.1+(g.gk?.5:0);const tx=0,tz=z0-s*2.6,dx=tx-g.x,dz=tz-g.z,d=H(dx,dz);g.vx=d>.2?dx/d*Math.min(2.6,d*2):0;g.vz=d>.2?dz/d*Math.min(2.6,d*2):0;if(g.hold<.5)g.vx=g.vz=0;g.x+=g.vx*dt;g.z+=g.vz*dt;turn(g,s>0?Math.PI:0,dt);
-  if(g.hold>.9&&(g.want||g.hold>w)){const o=g.want||options(G,{t:g.t,z:g.z,x:g.x},true)[0];release(G,g,o.q,o.loft||(H(o.q.x-g.x,o.q.z-g.z)>15?1:0))}return}
+  g.hold+=dt;g.dv=Math.max(0,g.dv-dt*3);B.x=g.x+Math.sin(g.f)*.32;B.z=g.z+Math.cos(g.f)*.32;B.y=1.1;B.vx=B.vy=B.vz=0;const w=G.user&&g.t===0?4:1.1+(g.gk?.5:0);const tx=0,tz=z0-s*2.6,dx=tx-g.x,dz=tz-g.z,d=H(dx,dz);g.vx=d>.2?dx/d*Math.min(2.6,d*2):0;g.vz=d>.2?dz/d*Math.min(2.6,d*2):0;if(g.hold<.5)g.vx=g.vz=0;g.x+=g.vx*dt;g.z+=g.vz*dt;turn(g,s>0?Math.PI:0,dt);
+  if(g.hold>.9+(g.low||0)&&(g.want||g.hold>w+(g.low||0))){const o=g.want||options(G,{t:g.t,z:g.z,x:g.x},true)[0];release(G,g,o.q,o.loft||(H(o.q.x-g.x,o.q.z-g.z)>15?1:0))}return}
  let tx,tz,sp=g.sp;const bx=B.x,bz=B.z,d=Math.max(.5,H(bx,z0-bz)),t_=g.see;
  if(t_&&!pen||t_&&pen){t_.t+=dt;const dx=t_.x-g.x;if(t_.t>g.rt&&Math.abs(t_.x)<GW/2+.7&&t_.y<GH+.6){// it is on its way: across, and down or up to it
     const need=Math.abs(dx)-.42;g.ds=Math.sign(dx);g.dy=cl(t_.y,.2,2.2);if(need>0&&t_.T-t_.t<.62){g.dv=Math.min(1,Math.max(g.dv,.02)+dt*g.dsp*.82*Math.min(1,need*4));if(g.dv>=Math.min(1,need/1.30)-.02)g.dv=Math.min(g.dv,Math.max(.05,Math.min(1,need/1.30)))}g.vx=cl(dx*8,-1,1)*Math.min(2.5,g.sp*.55);g.x+=g.vx*dt}if(t_.t>t_.T+.12||B.by){g.see=null;if(g.dv>.2){g.down=.95;g.vx=g.ds*1.2}else g.dv=0}g.vz=0;return}
@@ -214,7 +214,7 @@ function tend(G,g,dt,pen){const B=G.ball,s=Math.sign(-goalOf(g.t)),z0=s*PL;g.cd=
  // at his feet: he goes down on the ball if it has got away from the man
  if(G.phase==='live'&&g.cd<=0&&inBox(g.t,B.x,B.z)&&B.y<1.9&&!B.held){const q=H(B.x-g.x,B.z-g.z),c=B.by;if(!c&&!B.shot&&q<.85&&H(B.vx,B.vz)<19||c&&c.t!==g.t&&q<1.0&&!(c.sk>0)&&H(B.x-c.x,B.z-c.z)>.34){if(c){c.cd=.5;c.stun=.25;g.down=.9;g.dv=.4;g.ds=Math.sign(B.x-g.x)||1;g.dy=.2}hold(G,g)}else if(c&&c.t!==g.t&&q<1.05&&c.sk>0)g.cd=.8}}
 const turn=(g,w,dt)=>{const e=Math.atan2(Math.sin(w-g.f),Math.cos(w-g.f));g.f+=cl(e,-6*dt,6*dt)};
-function hold(G,g){const B=G.ball;B.by=null;B.held=g;B.shot=null;B.to=null;B.last=g.t;g.hold=.01;g.see=null;g.gk=0;g.want=null;G.ev.push(['held',g.t])}
+function hold(G,g){const B=G.ball;B.by=null;B.held=g;B.shot=null;B.to=null;B.last=g.t;g.hold=.01;g.low=g.dv>.2?1.35:0;/* (he has to get up first) */g.see=null;g.gk=0;g.want=null;G.ev.push(['held',g.t])}
 function release(G,g,q,loft){const B=G.ball;g.hold=0;g.want=null;g.cd=1.2;g.down=0;B.y=loft?1.8:.35;B.held=g;pass(G,g,q,loft);B.held=null;B.lk=null;B.last=g.t;g.go=.4;g.gk=0;g.out=loft?'kick':'roll'}
 export const keeperPass=(G,q,loft)=>{const g=G.g[0];if(!(g.hold>0)||!q)return false;g.want={q,loft};return true};
 // can he get something in the way of it, there and then

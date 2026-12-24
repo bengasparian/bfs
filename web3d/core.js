@@ -320,6 +320,15 @@ const _dv=new THREE.Vector3(),_tq=new THREE.Quaternion(),_up=new THREE.Vector3(0
 
 // each sport's athlete, in his uniform and gear (research/athlete_build.py): the parts are named and dressed below
 const GLB={};const loadGLB=(b='base')=>GLB[b]||(GLB[b]=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(`../assets3d/pro_${b}.glb`,import.meta.url).href).catch(()=>b==='base'?Promise.reject(new Error('no athlete model')):loadGLB('base')));
+// sliding feet first, the way it is done: down on the seat and one hip, the lower leg folded under the other knee, the top leg out in front with the toes up,
+// leaning back on one hand. t: seconds since he went down, up: 0 to 1 as he comes up over the folded leg. x, z: where his hips are
+const SL_D={Spine:[.10,.74,-.66],Head:[.02,1,-.02],RightUpLeg:[-.10,.10,1],RightLeg:[.02,-.12,1],RightFoot:[-.05,.75,.62],LeftUpLeg:[.52,.05,.84],LeftLeg:[-.92,-.01,-.36]},SL_H={hL:[.42,-.13,-.40],hR:[-.52,.62,-.02]},
+ SL_U={Spine:[0,1,.50],Head:[0,1,.12],RightUpLeg:[-.14,-.10,1],RightLeg:[0,-1,-.05],RightFoot:[0,-.1,1],LeftUpLeg:[.16,-1,.16],LeftLeg:[-.05,-.35,-1]},SL_L=['Left','Right'].flatMap(s=>[[s+'Foot',.07],[s+'ToeBase',.03],[s+'Leg',.06],[s+'UpLeg',.105],[s+'ForeArm',.045],[s+'Hand',.035]]);
+export function slideFeet(a,{x,y=0,z,yaw,t,up=0,dt}){const e=u=>{u=Math.min(1,Math.max(0,u));return u*u*(3-2*u)},an=.92*e(t/.24)*(1-e(up)),c=Math.cos(an),s=Math.sin(an),k=e((up-.12)/.6),L=(v,o=0)=>[v[0],v[1]*c-v[2]*s+o,v[1]*s+v[2]*c],P={ground:false,gL:.05,gR:.25,eL:[1,-.1,-.6],eR:[-1,-.3,-.4]};
+ for(const n in SL_D)P[n]=L(SL_D[n].map((v,i)=>v+(SL_U[n][i]-v)*k));for(const n in SL_H)P[n]=L(SL_H[n].map((v,i)=>v+([n==='hL'?.34:-.24,-.02,.34][i]-v)*k),.95);a.balance=false;a.ground=false;a.rate=t<.3?20:14;setPose(a,P,1);
+ const O=a.obj,h=.95*s;O.position.set(x+Math.sin(yaw)*h,y,z+Math.cos(yaw)*h);O.rotation.set(0,yaw,0);O.rotateX(-an);a.update(dt);O.updateMatrixWorld(true);let lo=9;for(const [n,q] of SL_L)if(a.bones[n])lo=Math.min(lo,a.bones[n].getWorldPosition(SL_V).y-q);O.position.y+=y-lo;O.updateMatrixWorld(true)}
+const SL_V=new THREE.Vector3();
+export function slideOver(a,yaw){a.ground=true;a.obj.rotation.set(0,yaw,0);a.settle&&a.settle(.28)}
 export const BUILD={football:'football',basketball:'basketball',soccer:'soccer',keeper:'soccer',hockey:'hockey',goalie:'goalie',baseball:'baseball',pitcher:'baseball',boxing:'boxing'};
 // which bone each bone points at (a segment's direction runs from the bone to this child)
 const CHILD={Hips:'Spine',Spine:'Spine1',Spine1:'Spine2',Spine2:'Neck',Neck:'Head',Head:'HeadTop_End',
@@ -412,7 +421,7 @@ export async function athlete(kit={}){
   // up off the floor, recorded: over his hands if he went down on his front, sitting up first if he is on his back. The recording is laid
   // exactly where he lies. o.rate: how quickly, o.cut: seconds of lying there to leave out. Gives back how long it takes; then settle()
   getUp(o={}){if(!ath.rag&&!o.any)return 0;obj.updateMatrixWorld(true);const H=bones.Hips,hp=H.getWorldPosition(new THREE.Vector3()),nk=bones.Neck.getWorldPosition(new THREE.Vector3()).sub(hp),fr=_v3.set(0,0,1).applyQuaternion(_m1.copy(T0.Spine1).invert()).applyQuaternion(bones.Spine1.getWorldQuaternion(_m2)),n=fr.y>0?'upb':'upf',m=getMove(n);ath.snap(o.fade??.4);const F=ath._from;ath.rag=null;ath._was=ath._is=null;ath._mo=null;model.rotation.x=model.rotation.z=0;if(!m)return 0;
-   const cut=o.cut??.5,at=cut-m.key/m.fps,rate=o.rate||1;obj.position.set(0,0,0);obj.rotation.set(0,0,0);obj.updateMatrixWorld(true);const h=ath.at(n,at,'Hips'),k=ath.at(n,at,'Neck').sub(h),yaw=Math.atan2(nk.x,nk.z)-Math.atan2(k.x,k.z);obj.rotation.y=yaw;h.applyAxisAngle(_up,yaw);obj.position.set(hp.x-h.x,0,hp.z-h.z);ath.move(n,{at,rate,hold:true,cut:true});ath._from=F;return ((m.n-1)/m.fps-cut)/rate},
+   const cut=o.cut??.5,at=cut-m.key/m.fps,rate=o.rate||1;obj.position.set(0,0,0);obj.rotation.set(0,0,0);obj.updateMatrixWorld(true);const h=ath.at(n,at,'Hips'),k=ath.at(n,at,'Neck').sub(h),yaw=Math.atan2(nk.x,nk.z)-Math.atan2(k.x,k.z);obj.rotation.y=yaw;h.applyAxisAngle(_up,yaw);obj.position.set(hp.x-h.x,0,hp.z-h.z);ath.move(n,{at,rate,hold:true,cut:true});F.up=true;ath._from=F;return ((m.n-1)/m.fps-cut)/rate},
   // (when the processor is what is slow, a man who is only a speck moves his limbs on every second frame, in games that put everybody down
   // afresh each frame: his place on the field is still right on every one)
   update(dt){if(HALF&&ath.small&&!ath.rag&&ath._n>=3){ath._owed=(ath._owed||0)+dt;if(ath._odd=!ath._odd)return;dt=ath._owed}ath._owed=0;posing(true);try{ath._step(dt)}finally{posing(false)}},
@@ -455,7 +464,8 @@ export async function athlete(kit={}){
   // time was tipped over sideways on the way)
   const hq=H.getWorldQuaternion(new THREE.Quaternion()),inv=_m2.copy(T0.Hips).invert(),A_=F.r.clone().multiply(inv),B_=hq.multiply(inv),yw=q=>{_v2.set(0,0,1).applyQuaternion(q);if(_v2.x*_v2.x+_v2.z*_v2.z<.12){_v2.set(0,1,0).applyQuaternion(q);_v2.multiplyScalar(_v3.set(0,0,1).applyQuaternion(q).y>0?-1:1)}return Math.atan2(_v2.x,_v2.z)},ya=yw(A_),yb=yw(B_);let dy=ya-yb;dy=Math.atan2(Math.sin(dy),Math.cos(dy));
   A_.premultiply(_m3.setFromAxisAngle(_up,-ya));B_.premultiply(_m3.setFromAxisAngle(_up,-yb)).slerp(A_,u).premultiply(_m3.setFromAxisAngle(_up,yb+dy*u)).multiply(T0.Hips);frame.getWorldQuaternion(_m1).invert().multiply(B_);
-  moves.bones.forEach((n,b)=>{if(F.q[b]){if(n==='Hips')H.quaternion.copy(_m1);else bones[n].quaternion.slerp(F.q[b],u)}});H.position.lerp(frame.worldToLocal(_v1.copy(F.h)),u);model.updateMatrixWorld(true)};
+  const ul=F.up?1-ease(Math.min(1,F.x*2.4)):u;/* (getting up, his legs come under him before his hips rise: the other way round a straight leg pushes him into the air) */
+   moves.bones.forEach((n,b)=>{if(F.q[b]){if(n==='Hips')H.quaternion.copy(_m1);else bones[n].quaternion.slerp(F.q[b],F.up&&/Leg|Foot|Toe/.test(n)?ul:u)}});H.position.lerp(frame.worldToLocal(_v1.copy(F.h)),u);model.updateMatrixWorld(true)};
  // where the floor of a recording is for this man: the man who was filmed had other legs, so the lowest his own soles would come is worked out from the
  // turns of the hips, thighs, shins and feet in every frame, and that is laid on the ground
  // and the frames in which each foot bears his weight are found (the bottom of every swing), with how far it is off the floor there
@@ -495,7 +505,9 @@ export async function athlete(kit={}){
    if(!mv)mn=Math.min(mn,ath.obj.worldToLocal(bones[s+'Leg'].getWorldPosition(_v1)).y-(ath.kneeR||.058))});
   // in a jump (a recorded one leaves the ground by itself) he is only ever lifted out of the floor, never pulled down to it
   // and a foot or a knee under the ground comes out of it at once, whatever he is doing
-  const need=ath.lift-mn;ath.gy=need>0?need:mv>.5?0:need*ath._gw;model.position.y+=ath.gy;ath.obj.updateMatrixWorld(true)};
+  let need=ath.lift-mn;const G=ath._from;if(G&&G.up&&need>0)need*=ease(G.x)**2;ath.gy=need>0?need:mv>.5?0:need*ath._gw;model.position.y+=ath.gy;ath.obj.updateMatrixWorld(true);
+   // on his way up from the ground a foot that would be under it bends the knee, it does not push him into the air
+   if(G&&G.up)for(const s of ['Left','Right']){const F=bones[s+'Foot'];F.getWorldQuaternion(_m3);F.getWorldPosition(_to);let y=9;for(const o of SOLE)y=Math.min(y,_v1.set(...o).applyQuaternion(_m2.copy(T0[s+'Foot']).invert()).applyQuaternion(_m3).y+_to.y);y-=ath.obj.position.y+ath.lift;if(y>-.004)continue;_to.y-=y;bones[s+'Leg'].getWorldPosition(_fw);const A=bones[s+'UpLeg'].getWorldPosition(new THREE.Vector3());_fw.sub(A.add(_to).multiplyScalar(.5));if(_fw.lengthSq()<.002)_fw.set(0,0,1).applyQuaternion(_ow);readNow(ath);legTo(ath,s,_to,_fw.normalize())}};
  // a foot that is on the ground stays where it is until it is lifted. In a stride the leg is reached or drawn in for as long as the foot bears his
  // weight; a man who stands and turns or drifts takes a step, one foot at a time, instead of gliding
  const FT={Left:{on:false,p:new THREE.Vector3(),e:new THREE.Vector3(),st:-1},Right:{on:false,p:new THREE.Vector3(),e:new THREE.Vector3(),st:-1}},_w=new THREE.Vector3(),_to=new THREE.Vector3(),_fw=new THREE.Vector3();ath.feet=FT;

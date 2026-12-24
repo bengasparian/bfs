@@ -51,11 +51,14 @@ export function play(F,run,D,o={}){const outs=o.outs||0,S=spots({dp:run[1]&&outs
  if(F.hr)return walk(4);
  // the first fielder who can get to it. The catcher leaves the plate only for soft ones in front of it
  let best=null;for(const pos of POS){const g=glove(D[pos]??50),s=S[pos],n=F.P.length;const re=g.react+(pos==='P'?.26:0)+(/F$/.test(pos)?.12:T_.ir);
-  for(let i=Math.round(re/DT);i<=n+220;i++){const t=i*DT;if(best&&t>=best.t)break;const p=F.P[Math.min(i,n-1)],h=p[1],air=F.land==null||t<=F.land;if(h>(/F$/.test(pos)?2.75:2.5))continue;const d=dist(s,[p[0],p[2]]);
-   const top=g.v*(/F$/.test(pos)?T_.ov:T_.iv);if(pos==='C'&&d>9)continue;const bo=o.boost&&o.boost.pos===pos?o.boost.r:0;const need=Math.max(0,d-g.reach-bo-(air&&h<1?.35:.15));const run_=t-re;if(run_<=0)continue;const can=run_<.5?top*run_*run_:top*(run_-.25);if(can>=need){best={pos,t,p,air,dive:need>can-.55&&d>3||bo>0,d};break}}}
+  for(let i=Math.round(re/DT);i<=n+220;i++){const t=i*DT;if(best&&t>=(best.t0??best.t))break;const p=F.P[Math.min(i,n-1)],h=p[1],air=F.land==null||t<=F.land;if(h>(/F$/.test(pos)?2.75:2.5))continue;const d=dist(s,[p[0],p[2]]);
+   const top=g.v*(/F$/.test(pos)?T_.ov:T_.iv);if(pos==='C'&&d>9)continue;const bo=o.boost&&o.boost.pos===pos?o.boost.r:0;const need=Math.max(0,d-g.reach-bo-(air&&h<1?.35:.15));const run_=t-re;if(run_<=0)continue;const can=run_<.5?top*run_*run_:top*(run_-.25);if(can>=need){best={pos,t,p,air,slow:need>can-.55&&d>3||bo>0,d,t0:t};best.dive=bo>0||d-can>.85&&d>3;
+     // a ball on the ground that he can only just touch now, but that comes to him in the next moment, he waits for on his feet
+     if(!air&&best.dive&&!bo)for(let j=i+1;j<=i+14&&j*DT<=n*DT;j++){const q=F.P[Math.min(j,n-1)],e=dist(s,[q[0],q[2]]),r2=j*DT-re,c2=r2<.5?top*r2*r2:top*(r2-.25);if(e-c2<=.80&&q[1]<1.6){best.t=j*DT;best.p=q;best.d=e;best.dive=false;break}}
+     break}}}
  if(F.rule&&!(best&&best.air))return walk(2);                                                          // it bounced over the fence: two bases for everyone
  if(!best){const p=F.P[F.P.length-1];best={pos:'CF',t:F.P.length*DT+2,p,air:false,d:20}}
- const f=best;res.fielder=f.pos;res.tf=f.t;res.dive=f.dive;res.spot=[f.p[0],f.p[2]];res.catch=f.air;const g=glove(D[f.pos]??50),of=/F$/.test(f.pos)||Math.hypot(...res.spot)>46;const tr=of?T_.ot:f.dive?1.25:.78;
+ const f=best;res.fielder=f.pos;res.tf=f.t;res.dive=f.dive;res.spot=[f.p[0],f.p[2]];res.catch=f.air;const g=glove(D[f.pos]??50),of=/F$/.test(f.pos)||Math.hypot(...res.spot)>46;const tr=(of?T_.ot:f.slow?1.25:.78)-(f.t-(f.t0??f.t));
  const here=res.spot,thr=b=>f.t+tr+dist(here,BASE[b%4])/g.arm*(1+dist(here,BASE[b%4])*.0021)+(dist(here,BASE[b%4])>62?.55:0);   // a long throw goes through the cutoff man
  for(const r of R)if(r&&r.k)r.lead=3.4;
  if(F.foul&&!f.air){res.kind='FOUL';for(const r of R)if(r)res.end[r.k]=r.k;res.dur=Math.min(1.8,F.P.length*DT);res.fielder=null;return res}

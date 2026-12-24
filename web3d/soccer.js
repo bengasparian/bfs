@@ -2,7 +2,7 @@
 // SHOOT, PASS, SHIELD and the skill stick with the ball, TACKLE, SWITCH, SLIDE and CONTAIN without it. On a wide screen the camera is up in the main stand, the way
 // soccer is on television; on an upright phone it is behind your own goal.
 import {clock as fixed} from './clock.js';
-import {THREE,stage,setPose,crowd,seatMat,turfMat,hour,sky,daylight,glare,soccerBall,netTexture,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,clubMan} from './core.js';
+import {THREE,stage,setPose,slideFeet,slideOver,crowd,seatMat,turfMat,hour,sky,daylight,glare,soccerBall,netTexture,canvasTex,noise,SND,clamp,lerp,ease,rand,myMan,clubMan} from './core.js';
 import {UPS} from './me.js';
 import {choose} from './modes.js';
 import * as R from './pitch.js';
@@ -104,9 +104,11 @@ export async function start(el,done,hud,cfg){
   if(p.down>0&&p.trip){if(!a.dn){a.dn=1;a.kk=null;a.y=0;const q=V(p.vx,0,p.vz);a.fallDown({vel:q,mass:76,mu:.5,brace:.6,pitch:q.clone().multiplyScalar(.24).clampLength(0,2.2)})}
    if(a.rag){lie(p,a);if(p.down<1.7){a.pose={};a.tw=0;a.up_=a.getUp({rate:2.6/1.62,cut:1.05});a.dn=2}return}a.update(dt);const h=a.bones.Hips.getWorldPosition(_a);p.x=h.x;p.z=h.z;p.f=a.obj.rotation.y;return}
   if(a.dn){a.dn=0;a.settle(.3);a.yaw=a.obj.rotation.y;p.f=a.yaw;p.trip=0}
-  const s=Math.sin(p.f),c=Math.cos(p.f),fw=p.vx*s+p.vz*c,lt=p.vx*c-p.vz*s;let y=0,ox=0,oz=0;a.balance=true;
+  if(a.sl_&&!(p.down>0)){a.sl_=0;slideOver(a,a.yaw);setPose(a,REST,1)}
+   const s=Math.sin(p.f),c=Math.cos(p.f),fw=p.vx*s+p.vz*c,lt=p.vx*c-p.vz*s;let y=0,ox=0,oz=0;a.balance=true;
   if(p.down>0){// a slide: down on his hip with the leg out, then up over his knee
-   const u=1.35-p.down;a.kk=null;stop(a,.10);a.play('idle',.1);a.balance=false;a.rate=u<.75?18:11;setPose(a,u<.82?SLIDE:RISE,1);if(u<.6)a.dust=1}
+   const u=1.35-p.down;a.kk=null;stop(a,.10);a.play('idle',.1);a.yaw+=clamp(wrap(p.f-a.yaw),-12*dt,12*dt);a.ox*=Math.exp(-dt*9);a.oz*=Math.exp(-dt*9);if(u<.6)a.dust=1;a.sl_=1;slideFeet(a,{x:p.x+a.ox,z:p.z+a.oz,yaw:a.yaw,t:u,up:(u-.72)/.60,dt});return}
+
   else if(a.kk){const K=a.kk;K.t+=dt*(K.t<0?1:1.1);if(p.kq)K.t=-p.kq.t;if(!a.mv||a.mv.name!==K.n)a.kk=null;else if(K.t<-.02&&!p.kq&&!(p.wind>0)&&G.phase==='live'&&B.by!==p){a.kk=null;stop(a,.18)}else{a.mv.t=a.mv.m.key/a.mv.m.fps+K.t;setPose(a,{},0);
     // his standing foot goes down beside the ball: he is moved the last half step the recording needs
     const h=kickAt(a,K.n);if(K.t<=.02&&!B.shot&&(B.by===p||G.phase==='set')){/* (only while it is still at his feet: once it has gone he does not go after it) */const wx=B.x-(p.x+h.x*c+h.z*s),wz=B.z-(p.z-h.x*s+h.z*c),l=H(wx,wz)||1,m=Math.min(l,.34),r=1.9*dt,ex=wx/l*m-K.x,ez=wz/l*m-K.z,e=H(ex,ez)||1;if(!K.s){K.s=1;K.x=wx/l*m;K.z=wz/l*m}else{K.x+=ex/e*Math.min(e,r);K.z+=ez/e*Math.min(e,r)}}
@@ -140,9 +142,9 @@ export async function start(el,done,hud,cfg){
  const keep=(t,dt)=>{const a=GK[t],g=G.g[t],O=a.obj,B=G.ball,c=Math.cos(g.f),s=Math.sin(g.f),v=H(g.vx,g.vz),far=g.dv>.16;a.look=ball.position;a.balance=false;
   if(far&&!a.dive)a.dive={t:0,tx:g.see?g.see.x:g.x+g.ds*1.2,ty:g.see?clamp(g.see.y,.12,2.3):g.dy,T:Math.max(.16,g.see?g.see.T-g.see.t:.35),hx:O.position.x,x0:g.x,z0:g.z,sd:g.ds*(Math.cos(a.yaw)>0?1:-1),f:a.yaw,y:g.dy,w:g.ds};const d=a.dive;
   if(d){// full stretch: he pushes off the near foot, goes out flat with both hands to the ball, lands on his side, slides, gets up
-   d.t+=dt;const ph=g.down>0||G.phase!=='live'&&g.dv<.1?1:0;if(ph&&d.l==null)d.l=0;if(d.l!=null)d.l+=dt;
+   d.t+=dt;const ph=g.down>0||G.phase!=='live'&&g.dv<.1||d.t>d.T+.05?1:0;/* (nobody hangs in the air: once he has been where the ball was, he comes down) */if(ph&&d.l==null)d.l=0;if(d.l!=null)d.l+=dt;
    // up again the way a man gets up: over his hands and a knee, recorded
-   if(d.l>.42&&!d.up&&!(g.dv>.2&&G.phase==='live'&&!(g.down>0))){const n=a.getUp({any:1,rate:1.7,cut:.78,fade:.36});if(n){d.up=n;a.pose={};a.tw=0;a.balance=false}}
+   if(d.l>.42&&!d.up&&!(g.dv>.2&&G.phase==='live'&&!(g.down>0)&&!(g.hold>0))){const n=a.getUp({any:1,rate:1.7,cut:.78,fade:.36});if(n){d.up=n;a.pose={};a.tw=0;a.balance=false}}
    if(d.up){d.up-=dt;a.update(dt);const h=a.bones.Hips.getWorldPosition(_a);if(d.up<=0||g.go>0){a.dive=null;a.ground=true;a.settle&&a.settle(.3);a.yaw=O.rotation.y;a.ox=h.x-g.x;a.oz=h.z-g.z;a.sink=0;setPose(a,g.hold>0?HOLD:SET,1)}return}
    const reach=Math.max(g.dv,d.m||0);d.m=reach;const u=ease(clamp(d.t/(d.T*.96),0,1)),fall=d.l!=null?ease(clamp(d.l/.26,0,1)):0,up=d.l!=null?ease(clamp((d.l-.62)/.62,0,1)):0;
    const y=clamp(d.ty,.2,2.1),nd=Math.max(.12,(d.tx-d.x0)*d.w),a1=lerp(1.40,.80,clamp((y-.3)/1.6,0,1)),/* a low one near him: down on his side with his legs kicked away, not a reach past his own knees */a0=lerp(a1,Math.min(a1,Math.asin(Math.min(1,nd/1.04))),clamp((y-.7)/.6,0,1)),an=lerp(lerp(a0*u,1.56,fall),0,up),side=d.sd,out=lerp((d.hx-d.x0)*d.w,Math.max(-.60,nd-Math.sin(a0)*1.04),u),hy=lerp(lerp(.90,clamp(y-Math.cos(a0)*1.04,.26,1.25),u),.21,fall*fall),gx=d.x0;
