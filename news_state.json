@@ -10,6 +10,24 @@
    "spec": 1,
    "h": "Mason Rudolph Could Miss the Rest of the Season"
   },
+  "00-0034844": {
+   "n": 99,
+   "d": "2026-12-23T21:28:40+00:00",
+   "s": "CBS Sports",
+   "hi": null,
+   "k": "season",
+   "spec": 0,
+   "h": "Eagles' Saquon Barkley out for season as injury-plagued year comes to disappointing end"
+  },
+  "00-0038041": {
+   "n": 99,
+   "d": "2026-12-23T17:54:33+00:00",
+   "s": "RotoBaller",
+   "hi": null,
+   "k": "season",
+   "spec": 0,
+   "h": "Jake Ferguson to Miss Rest of Season After Knee Surgery"
+  },
   "00-0038996": {
    "n": 4,
    "d": "2026-12-16T22:06:27+00:00",
@@ -18,6 +36,15 @@
    "k": "ir",
    "spec": 0,
    "h": ""
+  },
+  "00-0039361": {
+   "n": 4,
+   "d": "2026-12-23T18:30:17+00:00",
+   "s": "RotoBaller",
+   "hi": null,
+   "k": "ir",
+   "spec": 0,
+   "h": "Bucky Irving Absent From Practice on Wednesday, Not Placed on IR"
   },
   "00-0039398": {
    "n": 99,
@@ -47,7 +74,26 @@
    "h": ""
   }
  },
- "gs": {},
+ "gs": {
+  "00-0031381": {
+   "s": "Out",
+   "d": "2026-12-23T23:52:28+00:00",
+   "src": "CBS Sports",
+   "wk": 16
+  },
+  "00-0034844": {
+   "s": "Out",
+   "d": "2026-12-23T21:17:50+00:00",
+   "src": "Pro Football Talk",
+   "wk": 16
+  },
+  "00-0039746": {
+   "s": "Out",
+   "d": "2026-12-23T23:16:16+00:00",
+   "src": "RotoBaller",
+   "wk": 16
+  }
+ },
  "qs": {
   "ARI": {
    "pid": "00-0041561",
@@ -75,8 +121,8 @@
   },
   "PIT": {
    "pid": "00-0040203",
-   "d": "2026-12-21T20:30:34+00:00",
-   "src": "Pro Football Talk",
+   "d": "2026-12-23T18:15:25+00:00",
+   "src": "RotoBaller",
    "wk": 16
   }
  }
