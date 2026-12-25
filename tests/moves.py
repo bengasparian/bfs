@@ -3,6 +3,7 @@
 import sys,os
 from concurrent.futures import ThreadPoolExecutor
 from playwright.sync_api import sync_playwright
+from slow import slow,WORKERS
 ARG=[a for a in sys.argv[1:] if not a.startswith('--')];GAMES=ARG or ['hoops','one','football','hockey','soccer','boxing','baseball'];S='window.__bfs3dCur'
 PADS="""(()=>{const P=[null,null,null,null];navigator.getGamepads=()=>P;window.PADS={plug(){P[0]={index:0,id:'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)',connected:true,mapping:'standard',timestamp:0,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,touched:false,value:0}))};const e=new Event('gamepadconnected');e.gamepad=P[0];dispatchEvent(e)},
  b(k,v){P[0].buttons[k]={pressed:v>.5,touched:v>0,value:v}},r(x,y){P[0].axes[2]=x;P[0].axes[3]=-y}}})()"""
@@ -19,7 +20,7 @@ def run(a):
     g,how=a;t=T[g];R=[];er=[]
     def ok(n,v):R.append((n,bool(v)))
     with sync_playwright() as p:
-        b=p.chromium.launch(args=['--use-angle=d3d11','--ignore-gpu-blocklist'] if os.name=='nt' else []);cx=b.new_context(viewport={'width':390,'height':844} if how=='touch' else {'width':1280,'height':720},has_touch=how=='touch',is_mobile=how=='touch');pg=cx.new_page();pg.on('pageerror',lambda e:er.append(str(e)[:240]));pg.add_init_script(PADS)
+        b=p.chromium.launch(args=['--use-angle=d3d11','--ignore-gpu-blocklist'] if os.name=='nt' else []);cx=b.new_context(viewport={'width':390,'height':844} if how=='touch' else {'width':1280,'height':720},has_touch=how=='touch',is_mobile=how=='touch');pg=slow(cx.new_page());pg.on('pageerror',lambda e:er.append(str(e)[:240]));pg.add_init_script(PADS)
         pg.route('**/*',lambda r:r.continue_() if '127.0.0.1' in r.request.url else r.abort());G=S+t['G'];cd=cx.new_cdp_session(pg)
         def until(js,ms=20000):
             try:pg.wait_for_function('(()=>{const G='+G+';return '+js+'})()',timeout=ms);return True
@@ -69,7 +70,7 @@ def run(a):
     return g,how,R,er
 if __name__=='__main__':
     bad=0
-    with ThreadPoolExecutor(4) as ex:
+    with ThreadPoolExecutor(WORKERS or 4) as ex:
         for g,how,R,er in ex.map(run,[(g,h) for g in GAMES for h in ('keys','touch','pad')]):
             w=[n for n,v in R if not v];bad+=len(w);print(f'{"BAD" if w else "OK "}  {g:9s} {how:5s}',', '.join(w) if w else f'{len(R)} checks',er[:2] if er else '')
     print('ALL OK' if not bad else f'{bad} BAD');sys.exit(1 if bad else 0)

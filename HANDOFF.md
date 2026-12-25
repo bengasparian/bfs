@@ -184,6 +184,7 @@ BFS_LOCAL=1 python3 assemble.py          # writes local.html from the current so
 python3 check_page.py --local            # the same check the update job runs: if this fails, the site stops updating after a push
 # .github/workflows/check.yml ("Check a change") runs that check, the data check, tests/formulas.py and tests/stories.py on GitHub after every push that changes code
 python3 -m http.server 8790 &            # from the repo root; the tests below use it
+# on a computer without a graphics chip the games run at about a fifth of their speed: SLOW=5 WORKERS=1 before pad.py, moves.py and moments.py makes them wait in game time (tests/slow.py)
 mkdir -p /tmp/bfs_tests                  # where screenshots go (tests need Python Playwright with Chromium)
 python3 tests/crawl.py                   # every page at two sizes: script errors, NaN, overflow, empty pages
 python3 tests/mobile.py; python3 tests/site.py

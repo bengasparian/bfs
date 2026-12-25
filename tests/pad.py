@@ -4,6 +4,7 @@
 import sys,os
 from concurrent.futures import ThreadPoolExecutor
 from playwright.sync_api import sync_playwright
+from slow import slow,WORKERS
 PS='--ps' in sys.argv;ARG=[a for a in sys.argv[1:] if not a.startswith('--')]
 GAMES=ARG or ['hoops','hockey','soccer','football','bat','mound','boxing','flappy','site'];OUT=os.environ.get('BFS_SHOTS','/tmp/bfs_tests');os.makedirs(OUT,exist_ok=True)
 FAKE="""(()=>{const mk=(index,id)=>({index,id,connected:true,mapping:'standard',timestamp:0,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,touched:false,value:0})),buzz:0,vibrationActuator:{type:'dual-rumble',playEffect(){P[index].buzz++;return Promise.resolve('complete')}}});
@@ -12,7 +13,7 @@ FAKE="""(()=>{const mk=(index,id)=>({index,id,connected:true,mapping:'standard',
 A,B,X,Y,LB,RB,LT,RT,VIEW,MENU=range(10);S='window.__bfs3dCur'
 def run(g):
     with sync_playwright() as p:
-        b=p.chromium.launch(args=['--use-angle=d3d11','--ignore-gpu-blocklist'] if os.name=='nt' else []);cx=b.new_context(viewport={'width':1280,'height':720});cx.set_default_timeout(90000);pg=cx.new_page();er=[];pg.on('pageerror',lambda e:er.append(str(e)+' '+' '.join((e.stack or '').split('\n')[1:3])[:260]));pg.add_init_script(FAKE)
+        b=p.chromium.launch(args=['--use-angle=d3d11','--ignore-gpu-blocklist'] if os.name=='nt' else []);cx=b.new_context(viewport={'width':1280,'height':720});cx.set_default_timeout(90000);pg=slow(cx.new_page());er=[];pg.on('pageerror',lambda e:er.append(str(e)+' '+' '.join((e.stack or '').split('\n')[1:3])[:260]));pg.add_init_script(FAKE)
         # (the address with a refused sign-in service is left out: nothing here needs the internet)
         pg.route('**/*',lambda r:r.continue_() if '127.0.0.1' in r.request.url else r.abort());R=[]
         def ok(n,v):R.append((n,bool(v)))
@@ -54,8 +55,8 @@ def game(pg,g,ok,tap,hold,off,until,er):
         ok('A passes',got);got=False;shoot=B if g=='soccer' else X
         for _ in range(5):
             if not until(f"{G}.phase=='live'"):continue
-            give(-12 if g=='soccer' else -18);n=pg.evaluate(f"{G}.sh[0]");hold(shoot);pg.wait_for_timeout(350);off(shoot)
-            if until(f"{G}.sh[0]>{n}",5000):got=True;break
+            give(-12 if g=='soccer' else -18);n=pg.evaluate(f"{G}.sh[0]");hold(shoot);until(f"{S}.lastCharge&&{S}.lastCharge.on&&{S}.lastCharge.value>=.55",4000);off(shoot)      # (let go in the green: held too long, a shot goes wide, as it should)
+            if until(f"{G}.sh[0]>{n}||{G}.{B_}.shot",5000):got=True;break
         ok('the shoot button shoots',got)
     elif g=='hoops':
         until(f"{G}.turn===0&&!{G}.clear&&{G}.live&&!{G}.shot&&{G}.mode!='loose'",120000);hold(A);until(f"{S}.lastCharge.on&&{S}.lastCharge.value>=.6",8000);pg.screenshot(path=f'{OUT}/pad_{g}.png');off(A);ok('A shoots',until(f"{G}.shot||{G}.mode==='shot'||document.querySelector('.a3grade.show')",8000))
@@ -119,7 +120,7 @@ def site(pg,ok,tap,until):
         tap(A)
     ok('and leaves it',until("!document.querySelector('#pgame')",5000))
 if __name__=='__main__':
-    with ThreadPoolExecutor(3) as ex:D=list(ex.map(run,GAMES))
+    with ThreadPoolExecutor(WORKERS or 3) as ex:D=list(ex.map(run,GAMES))
     bad=0
     for g,R,er in D:
         f=[n for n,v in R if not v];bad+=bool(f);print('BAD' if f else 'OK ',g,f'{len(R)-len(f)} of {len(R)}',f or '',er[:3] or '',flush=True)

@@ -9,7 +9,7 @@ def say(ok,*a):
     global bad;bad+=not ok;print('OK ' if ok else 'BAD',*a,flush=True)
 def page(b,dev):
     cx=b.new_context(**({'viewport':{'width':1000,'height':600}} if dev=='desk' else {'viewport':{'width':390,'height':760},'has_touch':True,'is_mobile':True}),service_workers='block');pg=cx.new_page();er=[]
-    pg.on('pageerror',lambda e:er.append(str(e)[:200]));pg.on('console',lambda m:er.append(m.text[:200]) if m.type=='error' and 'net::' not in m.text and 'Failed to load' not in m.text else None);pg.route(re.compile(r'https?://[^/]*espn\.'),lambda r:r.abort());return cx,pg,er
+    pg.on('pageerror',lambda e:er.append(str(e)[:200]));pg.on('console',lambda m:er.append(m.text[:200]) if m.type=='error' and 'net::' not in m.text and 'Failed to load' not in m.text else None);pg.route('**/*',lambda r:r.continue_() if '127.0.0.1' in r.request.url or not r.request.url.startswith('http') else r.abort());return cx,pg,er
 def go(pg,g):
     pg.goto('http://127.0.0.1:8790/local.html');pg.wait_for_function('window.BFSPLAY&&window.BFSARC');pg.wait_for_timeout(300);pg.evaluate(f"BFSPLAY.openGame('{g}')")
 with sync_playwright() as p:

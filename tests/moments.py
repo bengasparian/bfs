@@ -5,6 +5,7 @@
 import sys,os
 from concurrent.futures import ThreadPoolExecutor
 from playwright.sync_api import sync_playwright
+from slow import slow,WORKERS
 HOST='http://127.0.0.1:8790';URL=HOST+'/tests/game.html?';S='window.__bfs3dCur'
 FAKE=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'pad.py'),encoding='utf-8').read().split('FAKE="""')[1].split('"""')[0].replace('%s','Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)')
 def go(pg,q):
@@ -62,7 +63,7 @@ def quality(pg,ok):
 T=dict(buzzer=buzzer,pause=pause,fake=fake,blur=blur,plug=plug,late=late,calm=calm,quality=quality)
 def run(n):
     with sync_playwright() as p:
-        b=p.chromium.launch(args=['--use-angle=d3d11','--ignore-gpu-blocklist'] if os.name=='nt' else []);cx=b.new_context(viewport={'width':1100,'height':680});cx.set_default_timeout(60000);pg=cx.new_page();er=[];R=[]
+        b=p.chromium.launch(args=['--use-angle=d3d11','--ignore-gpu-blocklist'] if os.name=='nt' else []);cx=b.new_context(viewport={'width':1100,'height':680});cx.set_default_timeout(60000);pg=slow(cx.new_page());er=[];R=[]
         if n!='quality':pg.on('pageerror',lambda e:er.append(str(e)[:260]))
         # (the address with a refused sign-in service is left out: nothing here needs the internet)
         pg.route('**/*',lambda r:r.continue_() if '127.0.0.1' in r.request.url else r.abort())
@@ -71,7 +72,7 @@ def run(n):
         b.close();return n,R,er
 if __name__=='__main__':
     bad=0
-    with ThreadPoolExecutor(3) as ex:
+    with ThreadPoolExecutor(WORKERS or 3) as ex:
         for n,R,er in ex.map(run,sys.argv[1:] or list(T)):
             print(n,'·',T[n].__doc__);bad+=bool(er)
             for t,v in R:print('  ','OK ' if v else 'BAD',t);bad+=not v
