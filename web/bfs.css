@@ -1448,3 +1448,6 @@ button.ofr.pk{width:100%;border:1px solid rgba(255,255,255,.13);border-radius:10
 .bxui .a3call{top:calc(10px + env(safe-area-inset-top));padding:0 24%}.bxui .a3call b{font-size:clamp(1.5rem,4.2vw,3rem)}.bxui .a3call small{margin-top:3px;font-size:.88rem}
 @media (orientation:portrait) and (max-width:899px){.bxui .a3call{top:calc(104px + env(safe-area-inset-top));padding:0 12px}.bxui .a3call b{font-size:2.1rem}}
 @media (orientation:landscape) and (max-height:520px){.bxui .a3psb{top:8px}.bxui .a3call b{font-size:1.7rem}.bxui .a3call small{font-size:.76rem}}
+
+/* the tool row above a table on a phone: the long button takes a row, the short ones share the next */
+@media(max-width:640px){.bxtools:has(.bxmore) .ghost{flex:1 1 0;min-width:0;font-size:.82rem;padding-left:8px;padding-right:8px}.bxtools .ghost.bxmore{flex:1 0 100%}}
