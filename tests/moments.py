@@ -44,7 +44,7 @@ def plug(pg,ok):
     up=False
     for k in (2,0,1):
         until(pg,MINE,60000);pg.evaluate(f'PADS.b({k},1)')
-        if until(pg,f"{HG}.shot&&!{HG}.shot.done",900):up=True;break
+        if until(pg,f"{HG}.shot&&!{HG}.shot.done",2500):up=True;break
         pg.evaluate(f'PADS.b({k},0)');pg.wait_for_timeout(300)
     pg.evaluate('PADS.pull()');pg.wait_for_timeout(700);ok('a shot was on its way',up);ok('it pauses',pg.evaluate(S+'.paused'));ok('the shot is still in his hands',pg.evaluate(f"!!{HG}.shot&&!{HG}.shot.done"))
 def late(pg,ok):

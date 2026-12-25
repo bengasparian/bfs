@@ -1,7 +1,7 @@
 # The 3D pictures on the site's pages: round things stay round, one canvas at most, nothing is drawn under a story or a game, a slow phone and
 # somebody who asked for less motion get the still picture, a number that is rolling never leaves a wrong score behind, and nothing is lost
 # when the graphics chip is taken away.
-#   ob3d.py    needs local.html on port 8790
+#   ob3d.py    needs local.html on port 8790 (the page is told the computer has 8 cores: with 4 or fewer it keeps the still picture, on purpose)
 import sys,os
 from playwright.sync_api import sync_playwright
 U='http://127.0.0.1:8790/local.html';bad=0
@@ -11,7 +11,7 @@ ON="[document.querySelectorAll('.hob.live').length,document.querySelectorAll('.h
 with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-angle=d3d11','--ignore-gpu-blocklist'] if os.name=='nt' else [])
     def page(**k):
-        cx=b.new_context(viewport=k.pop('viewport',{'width':1400,'height':900}),service_workers='block',**k);pg=cx.new_page();pg.er=[];pg.on('pageerror',lambda e:pg.er.append(str(e)[:200]));pg.route('**/*',lambda r:r.continue_() if '127.0.0.1' in r.request.url else r.abort());return pg
+        cx=b.new_context(viewport=k.pop('viewport',{'width':1400,'height':900}),service_workers='block',**k);cx.add_init_script("Object.defineProperty(navigator,'hardwareConcurrency',{get:()=>8})");pg=cx.new_page();pg.er=[];pg.on('pageerror',lambda e:pg.er.append(str(e)[:200]));pg.route('**/*',lambda r:r.continue_() if '127.0.0.1' in r.request.url else r.abort());return pg
     pg=page()
     for h in ('#s/nba','#s/nfl','#s/nfl/scores','#s/nhl','#s/play/me'):
         pg.goto(U+h);pg.reload()
