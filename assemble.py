@@ -116,7 +116,7 @@ for _k in ("brain", "kb"):
     except Exception as e: print(f"{_k}.json could not be read:", e)
 FILES = {"css": ("bfs", css),
          "brain": ("bfs-brain", "window.BFSBRAIN=" + json.dumps(brain, separators=(",", ":")) + ";"),
-         "sports": ("bfs-sports", read(("bfs_charts", "bfs_core", "bfs_views", "bfs_fantasy", "bfs_soccer", "bfs_news", "bfs_player", "bfs_ranks", "bfs_sim", "bfs_tools", "bfs_ui"))),
+         "sports": ("bfs-sports", read(("bfs_charts", "bfs_core", "bfs_views", "bfs_fantasy", "bfs_soccer", "bfs_news", "bfs_live", "bfs_player", "bfs_ranks", "bfs_accuracy", "bfs_sim", "bfs_tools", "bfs_ui"))),
          "main": ("bfs-main", m.group(1)),
          "quiz": ("bfs-quiz", read(("bfs_quiz",)))}      # after the main script: it builds on it
 NAME = {}

@@ -866,3 +866,15 @@ td.prb{font-weight:800;color:var(--c-start)}
 
 /* the tool row above a table on a phone: the long button takes a row, the short ones share the next */
 @media(max-width:640px){.bxtools:has(.bxmore) .ghost{flex:1 1 0;min-width:0;font-size:.82rem;padding-left:8px;padding-right:8px}.bxtools .ghost.bxmore{flex:1 0 100%}}
+/* the Live Desk: finals and reports as they happen */
+.ndesk{margin:0 0 16px;padding:12px 14px}.ldh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.ldh h3{margin:0;display:flex;align-items:center;gap:8px}
+.lddot{width:9px;height:9px;border-radius:50%;background:#e5484d;animation:ldp 1.8s infinite}@keyframes ldp{50%{opacity:.35}}
+.ldg{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:2px 18px;margin-top:8px}
+.ldr{display:grid;grid-template-columns:34px 34px 1fr;gap:10px;align-items:center;padding:8px 4px;border-top:1px solid var(--line);color:inherit;text-decoration:none;min-width:0}.ldr:hover{background:var(--bg2)}
+.ldr time{font-size:.8rem;color:var(--mute);font-variant-numeric:tabular-nums}.ldr small{color:var(--mute);display:block}.ldr>span>b{line-height:1.25;overflow-wrap:anywhere}
+.ldi{width:34px;height:34px;display:grid;place-items:center}.ldi img{width:34px;height:34px;object-fit:cover;border-radius:6px}.ldi .tl,.ldi img.tl{object-fit:contain}
+.ldb{color:#e5484d}.ldr.new{animation:ldn 2.4s}@keyframes ldn{0%{background:color-mix(in srgb,var(--acc) 30%,transparent)}}.ldm{margin-top:10px}
+.wimg{width:100%;max-height:380px;object-fit:cover;border-radius:12px;margin:6px 0}.wpl{margin:10px 0}.wpl .bph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+@media (prefers-reduced-motion:reduce){.lddot,.ldr.new{animation:none}}
+/* the How Accurate page: numbers at 75% or better */
+.acok{color:#5ee0a0;font-weight:800}@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .acok{color:#0b7a43}}:root[data-theme="light"] .acok{color:#0b7a43}

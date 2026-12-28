@@ -16,7 +16,7 @@ F_ = os.path.join(HERE, "best_season.json"); REF = json.load(open(F_)) if os.pat
 SPEC = {
     "nfl": {"QB": ("quarterback", ["QB"], {"epa": .55, "td": .25, "yds": .1, "rate/": .1}), "WR": ("wide receiver", ["WR"], {"cy": .45, "epa": .3, "ctd": .15, "rec": .1}),
             "TE": ("tight end", ["TE"], {"cy": .45, "epa": .3, "ctd": .15, "rec": .1}), "RB": ("running back", ["RB", "HB", "FB"], {"scr": .55, "td": .25, "epa": .2})},
-    "nba": {"P": ("player", None, {"gs/": .5, "pts/": .25, "pm/": .25})}, "wnba": {"P": ("player", None, {"gs/": .5, "pts/": .25, "pm/": .25})}, "ncaam": {"P": ("player", None, {"gs/": .5, "pts/": .25, "pm/": .25})},
+    "nba": {"P": ("NBA", None, {"gs/": .5, "pts/": .25, "pm/": .25})}, "wnba": {"P": ("WNBA", None, {"gs/": .5, "pts/": .25, "pm/": .25})}, "ncaam": {"P": ("college", None, {"gs/": .5, "pts/": .25, "pm/": .25})},
     "nhl": {"F": ("forward", ["C", "L", "R", "LW", "RW", "F", "W"], {"pts": .65, "g": .25, "pm": .1}), "D": ("defenseman", ["D"], {"pts": .7, "g": .1, "pm": .2}), "G": ("goalie", ["G"], {"gsaa": .8, "w": .2})},
     "mlb": {"B": ("hitter", "bat", {"war": .7, "hr": .15, "bat": .15}), "P": ("pitcher", "pit", {"war": .8, "pk": .2})},
     "ncaaf": {"QB": ("quarterback", ["QB"], {"yds": .4, "td": .6}), "RB": ("running back", ["RB", "TB", "FB", "HB"], {"scr": .6, "td": .4}), "WR": ("receiver", ["WR", "TE"], {"cy": .7, "ctd": .3})}}

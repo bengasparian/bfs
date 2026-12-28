@@ -17,6 +17,7 @@ LEAGUE = {"nfl": "NFL", "nba": "NBA", "nhl": "NHL", "mlb": "MLB", "ncaam": "coll
 TOPICS = [   # (topic, pattern over the cluster's headlines), first match wins
     ("retirement", re.compile(r"\bretir\w*|walk(?:s|ing)? away|clos\w* (?:a|the) chapter|hang(?:s|ing)? (?:it|them) up|step(?:s|ping)? away from (?:the game|football|basketball|hockey|baseball)", re.I)),
     ("trade", re.compile(r"\btrad(?:e|ed|es|ing)\b|trade (?:request|rumou?rs?|talks?|market|block|deadline)|\bdeal\b.*\bto\b|swap|acquir\w*", re.I)),
+    ("dispute", re.compile(r"\b(?:won't|will not|refuses to|never) play (?:for|again)|\bdone with\b|wants? out\b|trade request|requests? (?:a )?trade|not (?:with|at) the team|sent home|benched for", re.I)),
     ("suspension", re.compile(r"\bsuspend\w*|suspension|banned|disciplin\w*", re.I)),
     ("discipline", re.compile(r"\bfined?\b|\bfines\b|stripped|forfeit\w*|guilty|circumvent\w*|investigat\w*|violat\w*|penalt(?:y|ies)|penalized|tamper\w*|sanction\w*", re.I)),
     ("contract", re.compile(r"\bcontract|extension|re-?sign\w*|\bsigns?\b|free agen\w*|holdout|hold out|salary|max deal", re.I)),
@@ -129,9 +130,12 @@ def team_clusters(items, now, days=10):
 
 
 def topic_of(heads):
-    txt = " | ".join(h["h"] for h in heads)
-    for name, rx in TOPICS:   # a retirement or a suspension is the story the moment one outlet reports it; the rest need two mentions
-        if len(rx.findall(txt)) >= (1 if name in ("retirement", "suspension") else 2): return name
+    """what the story is about now: the last three days of headlines decide when they settle it, the whole window when they don't"""
+    new = max(h["d"] for h in heads)[:10]; cut = (datetime.date.fromisoformat(new) - datetime.timedelta(days=2)).isoformat()
+    for L in ([h for h in heads if h["d"] >= cut], heads):
+        txt = " | ".join(h["h"] for h in L)
+        for name, rx in TOPICS:   # a retirement or a suspension is the story the moment one outlet reports it; the rest need two mentions
+            if len(rx.findall(txt)) >= (1 if name in ("retirement", "suspension") else 2): return name
     return "news"
 
 
@@ -249,6 +253,9 @@ def write(sport, pid, heads, D, story, NOW, S_):
     name = who["n"]; sur = surname(name)
     topic = topic_of(heads)
     if topic == "news": return None          # game coverage and box-score notes aren't a news story
+    # only the headlines that name him and are about this count, as "stories about his health" and in the timeline
+    rx_ = dict(TOPICS)[topic]; heads = [h for h in heads if rx_.search(h["h"]) and re.search(rf"\b{re.escape(sur)}\b", h["h"], re.I)]
+    if len(heads) < 3 or len({h["s"] for h in heads}) < 2 or heads[-1]["d"] < (NOW - datetime.timedelta(hours=60)).isoformat(): return None
     t = team_key(D, who.get("t")); tm = (D["teams"][t] if t else None)
     team = f"the {tm['n']}" if tm else (who.get("t") or "his team")
     srcs = sorted({h["s"] for h in heads})
@@ -256,15 +263,15 @@ def write(sport, pid, heads, D, story, NOW, S_):
     spec = [h for h in heads if SPEC.search(h["h"]) and h not in done]; firm = [h for h in heads if h in done or FIRM.search(h["h"]) and not SPEC.search(h["h"])]
     sid = f"news-{sport}-{pid}-{topic}"
     bl = []
-    what = {"retirement": "his future in the game", "trade": "the trade that sent him to a new team" if done else "trade talk", "discipline": "a league ruling", "suspension": "a suspension", "contract": "his contract",
+    what = {"retirement": "his future in the game", "trade": "the trade that sent him to a new team" if done else "trade talk", "discipline": "a league ruling", "suspension": "a suspension", "contract": "his contract", "dispute": "where he stands with his team",
             "injury": "his health", "return": "his return", "news": "a run of reports"}[topic]
-    span = day_of(heads[0]["d"]) + ("" if day_of(heads[0]["d"]) == day_of(heads[-1]["d"]) else f" and {day_of(heads[-1]['d'])}")
     lg = ("the " + LEAGUE[sport]) if sport in ("nfl", "nba", "nhl") else LEAGUE[sport]
-    n_, o_ = len(heads), len(srcs); when = f"{'between' if ' and ' in span else 'on'} {span}"; outs = ", ".join(srcs[:-1]) + " and " + srcs[-1] if o_ > 1 else srcs[0]
-    bl.append({"p": pick(sid + "l", f"{poss(name)} name keeps coming up in {lg}. {when[0].upper() + when[1:]}, {outs} ran {n_} stories between them about {what}. ",
-                         f"There have been {n_} stories about {name} and {what} {when}, from {outs}. ",
-                         f"{name} is in the news, and the subject is {what}: {n_} stories {when}, from {outs}. ")
-                    + "Here they are in order, each linked to the outlet that ran it, followed by what is actually settled and what the numbers say about the player."})
+    n_, o_ = len(heads), len(srcs); outs = ", ".join(srcs[:-1]) + " and " + srcs[-1] if o_ > 1 else srcs[0]
+    last = heads[-1]; nd = (datetime.date.fromisoformat(last["d"][:10]) - datetime.date.fromisoformat(heads[0]["d"][:10])).days + 1
+    q = esc_q(last["h"]).rstrip("."); q = q + ("" if q[-1] in "?!" else ".")
+    bl.append({"p": f"The newest report on **{name}** is from {last['s']}, on {day_of(last['d'])}: \u201c{q}\u201d "
+                    + (f"It's the latest of {n_} stories in {nd} days about {what}, from {outs}." if nd > 1 else f"{outs} ran {n_} stories about {what} that day.")
+                    + " Here is what has been reported, what is settled, and what it changes."})
     bl.append({"h": "The latest"})
     bl.append({"news": [item(heads[-1])]})
     # the timeline: the outlets' own headlines, credited and linked
@@ -330,7 +337,7 @@ def write(sport, pid, heads, D, story, NOW, S_):
             bl.append({"p": f"Next up: {'vs' if home else 'at'} the {D['teams'].get(o, {}).get('s', o)}" + (f", where BFS gives them a {round(100 * pw)}% chance." if pw is not None else ".")})
     # fantasy
     mates = [m_ for m_ in who.get("mates") or [] if (m_.get("proj") or m_.get("fp"))]
-    away = topic in ("injury", "suspension", "retirement", "return")      # only an absence hands his work to someone else
+    away = topic in ("injury", "suspension", "retirement", "return", "dispute")      # only an absence hands his work to someone else
     if not away: mates = []
     if (who.get("rk") or mates) and not (topic == "discipline" and (who.get("own") or 0) < 10):
         bl.append({"h": "The fantasy fallout"})
@@ -343,7 +350,8 @@ def write(sport, pid, heads, D, story, NOW, S_):
             bl.append({"p": (f"He ranks {who['rk']}" + ("th" if 10 <= (who['rk'] or 0) % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get((who['rk'] or 0) % 10, "th")) + f" at his position ({who.get('pos')}) in BFS's fantasy rankings and is rostered in {round(who.get('own') or 0)}% of ESPN leagues. " if who.get("rk") else "")
                             + ("If he misses time, the teammates at his position in line for more work are " + "; ".join(f"{m_['n']} ({m_.get('fp', 0):.1f} {unit_})" for m_ in sorted(mates, key=lambda m_: -(m_.get('fp') or 0))[:3]) + "." if mates else "")})
     bl.append({"h": "What we don't know yet"})
-    unk = {"retirement": f"Whether {sur} has formally told the team or the league, whether this is final, and whether he'll play again this season. ",
+    unk = {"dispute": f"Whether {sur} and {team} patch it up, and if they don't, whether the team trades him, releases him or keeps him under contract. ",
+           "retirement": f"Whether {sur} has formally told the team or the league, whether this is final, and whether he'll play again this season. ",
            "discipline": "Whether the team asks for a review, and what the ruling changes for the roster and future drafts.",
            "trade": (f"How {sur} fits, and how many minutes and shots he keeps once the new rotation settles. The first few games after a trade say very little: roles usually take weeks to sort out." if done else "Which teams are actually talking, what the price would be, and whether a deal happens at all. Most trade talk never becomes a trade."),
            "contract": {"nfl": "How much is guaranteed. The headline value of an NFL deal is rarely what gets paid; the guarantee and the first-year cap number tell you what the team really committed to.",
@@ -357,7 +365,7 @@ def write(sport, pid, heads, D, story, NOW, S_):
     bl.append({"p": unk})
     bl.append({"p": "This page updates as new reports come in. The headlines belong to the outlets that ran them; the numbers are BFS's."})
     title = {"retirement": f"{name} and the retirement question: everything we know", "trade": f"The {name} trade: everything we know" if done else f"{name} trade talk: everything we know", "discipline": f"The {name} ruling: what we know and what it means",
-             "suspension": f"{poss(name)} suspension: what we know and what it means", "contract": f"{poss(name)} contract: what we know",
+             "suspension": f"{poss(name)} suspension: what we know and what it means", "contract": f"{poss(name)} contract: what we know", "dispute": f"{name} and {team}: where things stand",
              "injury": f"{poss(name)} injury: what we know and what it means", "return": f"{poss(name)} return: what we know", "news": f"The {name} story: everything we know"}[topic]
     dek = f"{len(heads)} reports from {len(srcs)} outlet{'s' if len(srcs) > 1 else ''}, in order and linked. What's settled, what isn't, and what the numbers say about {name}{'' if name.endswith('.') else '.'}"
     s = story(sid, sport, "news", title, dek, bl, team=t, topic=topic,
@@ -469,8 +477,8 @@ def write_team(sport, t, heads, D, story, NOW):
     hired = [h for h in heads if re.search(r"\bhire[sd]?|hiring|names? .{0,40}coach", h["h"], re.I)]
     spec = [h for h in heads if SPEC.search(h["h"])]; firm = [h for h in heads if FIRM.search(h["h"]) and not SPEC.search(h["h"])]
     team = f"the {tm['n']}"; Team = "The " + tm["n"]
-    span = day_of(heads[0]["d"]) + ("" if day_of(heads[0]["d"]) == day_of(heads[-1]["d"]) else f" and {day_of(heads[-1]['d'])}")
     what = "a coaching change" if fired or hired else "their coaching situation"
+    span = day_of(heads[0]["d"]) + ("" if day_of(heads[0]["d"]) == day_of(heads[-1]["d"]) else f" and {day_of(heads[-1]['d'])}")
     bl = [{"p": f"{Team} have been in the news{' between' if ' and ' in span else ' on'} {span} over {what}: {len(heads)} reports from {len(srcs)} outlets ({', '.join(srcs)}). "
                 "Below is every report in order, linked to the original, then what's confirmed and, from BFS's own numbers, how good this team really is and what the rest of the season looks like."}]
     bl.append({"h": "The latest"}); bl.append({"news": [item(heads[-1])]})
@@ -516,7 +524,7 @@ def write_team(sport, t, heads, D, story, NOW):
 
 
 def news_stories(load, story, NOW, S_, old):
-    """at most two new news explainers per league a day; one already written keeps its id and is updated as new reports arrive"""
+    """at most six new news explainers per league a day; one already written keeps its id and is updated as new reports arrive"""
     try: A = json.load(open(os.path.join(OUT, "news_archive.json")))
     except Exception: return []
     global SEASON
@@ -532,7 +540,7 @@ def news_stories(load, story, NOW, S_, old):
         for pid, heads in C.items():
             srcs = {h["s"] for h in heads}; recent = [h for h in heads if h["d"] >= (NOW - datetime.timedelta(hours=60)).isoformat()]
             if len(heads) < 3 or len(srcs) < 2 or not recent: continue
-            big = 10 if topic_of(heads) in ("retirement", "trade", "suspension") else 0     # the rarer, bigger stories go first
+            big = 10 if topic_of(heads) in ("retirement", "trade", "suspension", "dispute") else 0     # the rarer, bigger stories go first
             cands.append((big + len(recent) * 2 + len(heads) + len(srcs), pid, heads))
         for t, heads in team_clusters(items, NOW).items():
             srcs = {h["s"] for h in heads}; recent = [h for h in heads if h["d"] >= (NOW - datetime.timedelta(hours=60)).isoformat()]
@@ -541,12 +549,12 @@ def news_stories(load, story, NOW, S_, old):
         cands.sort(key=lambda c: -c[0])
         made_today = sum(1 for s in old if s.get("sport") == sport and s.get("kind") == "news" and age(s) < 1)
         existing = {s["id"] for s in old if s.get("kind") == "news"}
-        for sc, pid, heads in cands[:6]:
+        for sc, pid, heads in cands[:12]:
             try: s = write_team(sport, pid[5:], heads, D, story, NOW) if pid.startswith("team:") else write(sport, pid, heads, D, story, NOW, S_)
             except Exception:
                 import traceback; traceback.print_exc(); s = None
             if not s: continue
             if s["id"] in existing: out.append(s); continue        # keep an existing explainer current
-            if made_today >= 2: continue
+            if made_today >= 6: continue          # (busy days, like a trade deadline, have more)
             out.append(s); made_today += 1
     return out

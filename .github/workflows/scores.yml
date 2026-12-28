@@ -52,7 +52,7 @@ jobs:
           if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
           git commit -m "Scores update $(date -u +%H:%M)"
           for i in 1 2 3; do
-            if git pull --rebase --autostash && git push; then exit 0; fi
+            if git pull --rebase --autostash -X theirs && git push; then exit 0; fi
             echo "Save attempt $i did not go through; retrying"; sleep $((i*10))
           done
           echo "Could not save this time; the next run will catch up"; exit 0

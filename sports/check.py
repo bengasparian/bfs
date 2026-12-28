@@ -128,7 +128,7 @@ def mma(D):
     assert len(D["divisions"]) >= 8 and len(D["p4p"]) >= 10
     for e in D["upcoming"] + D["recent"]:
         for b in e["bouts"]: assert b["p"] is None or 0 < b["p"] < 1
-    t = D["model"]["test"]["BFS Elo"]; assert t["bouts"] > 500 and t["picked"] > .5
+    t = D["model"]["test"]["BFS without a line"]; assert t["bouts"] > 500 and t["picked"] > .5
 
 
 def boxing(D):
@@ -187,13 +187,21 @@ def pg(D):
         assert g["n"] and g["t"] and all(t in T for t in g["t"]), f"grid {g['n']}"
         assert len(g["t"]) == len(set(g["t"])), f"grid dup team {g['n']}"
 
+def accuracy(D):
+    assert len(D["picks"]) == 9 and len(D["awards"]) == 7 and len(D["odds"]) >= 5 and len(D["players"]) == 8
+    for x in D["picks"]: assert .5 < x["all"] < .95 and x["strong"] >= .745 and x["sn"] > 100 and x["n"] > x["sn"], x["s"]
+    for x in D["awards"]: assert 0 <= x["end"] <= x["top3"] <= x["n"], x["s"]
+
+
 CHECKS = {**{f"pg_{s}": pg for s in ("nfl", "nba", "nhl", "mlb")},**{s: (lambda D, s=s: team_sport(D, s)) for s in ("nba", "nhl", "mlb", "ncaam", "ncaaf", "nfl", "wnba")},
           **{f"{s}_fantasy": (lambda D, s=s: fantasy(D, s)) for s in ("nba", "nhl", "mlb")},
           **{s: (lambda D, s=s: soccer(D, s)) for s in ("epl", "laliga", "bund", "seriea", "ligue1", "mls")},
           **{f"adv_{s}": adv for s in ("nba", "wnba", "nfl", "nhl")}, **{f"pr_{s}": (lambda D, s=s: pranks(D, s)) for s in ("nba", "wnba", "ncaam", "nhl", "mlb", "nfl", "ncaaf", "epl")},
-          "mma": mma, "boxing": boxing, "stories": stories, "leaders": leaders, "trivia": trivia}
+          "mma": mma, "boxing": boxing, "stories": stories, "leaders": leaders, "trivia": trivia, "accuracy": accuracy}
+
 
 for name, fn in CHECKS.items():
+    if sys.argv[1:] and name not in sys.argv[1:]: continue          # (python -m sports.check stories: just that file)
     f = os.path.join(OUT, f"{name}.json")
     if not os.path.exists(f): print(f"{name}: not built"); continue
     try:

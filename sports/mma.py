@@ -1,16 +1,18 @@
 """BFS MMA: UFC fighter ratings, division rankings, upcoming cards with BFS win chances, recent results.
 
-Data: ESPN's public UFC scoreboards (every event since 2010, one request per year; finished years are cached).
+Data: ESPN's public UFC scoreboards (every event since 2010, one request per year; finished years are cached), and ESPN's fighter
+pages (birthday, reach, height) and betting lines for the fights coming up.
 Rating: an Elo rating for every fighter, built bout by bout in date order (a fighter's first UFC bout starts at 1500):
     expected = 1 / (1 + 10^(-(R_a - R_b) / 400))
     R_a += K * m * (result - expected),  m = finish bonus for a KO/TKO or submission win (judges' decisions m = 1),
-    K is larger for a fighter's first few UFC bouts (new fighters are less known), shrinking as they fight more.
-K, the finish bonus and the newcomer boost are chosen on 2014-2020 bouts only and scored on 2021 onward (never used
-to choose them), against two simple baselines: a coin flip and "the fighter with the better UFC record so far wins".
-The win chance shown is P = 1 / (1 + 10^(-s * (R_a - R_b) / 400)) with s fit on the training bouts.
+    K is larger for a fighter's first few UFC bouts.
+Win chance: 1 / (1 + e^-z). Without a betting line z adds up the rating gap, UFC experience, recent stoppage losses, last three results,
+time off, a first UFC bout, age (and years past 33), reach and height. With a line z starts from the line's own chance and adds age, the
+one thing that made the line better in testing. research/ufc_bt.py fits both and tests them on ten years of fights, each year predicted from
+earlier ones only (sports/ufc_model.json); a Strong Pick is a fight where BFS gives somebody MODEL["strong"] or more.
     python -m sports.mma
 """
-import os, sys, json, math, time, datetime
+import os, json, math, re, time, datetime
 import numpy as np
 from . import sources as S
 
@@ -18,6 +20,8 @@ OUT = os.environ.get("BFS_OUT", "data")
 CACHE = os.environ.get("BFS_CACHE", ".cache/sdv")
 FIRST = 2010
 URL = S.SITE + "mma/{lg}/scoreboard?dates={y}&limit=1000"
+CORE = "https://sports.core.api.espn.com/v2/sports/mma/leagues/ufc/"
+F_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ufc_model.json"); MODEL = json.load(open(F_)) if os.path.exists(F_) else {}
 
 
 def parse_year(d):
@@ -46,7 +50,7 @@ def parse_year(d):
             method = None
             if res in (0.0, 1.0):
                 method = "DEC" if (a["judged"] or b["judged"]) else "FIN"
-            bouts.append({"eid": ev["id"], "ev": ev["name"], "date": c.get("date") or e.get("date"), "k": k, "wc": (c.get("type") or {}).get("abbreviation"),
+            bouts.append({"eid": ev["id"], "cid": str(c.get("id")), "ev": ev["name"], "date": c.get("date") or e.get("date"), "k": k, "wc": (c.get("type") or {}).get("abbreviation"),
                           "rounds": ((c.get("format") or {}).get("regulation") or {}).get("periods"), "rnd": st.get("period"), "clock": st.get("displayClock"),
                           "done": done, "res": res, "method": method, "a": a, "b": b})
     return events, bouts
@@ -81,30 +85,69 @@ def fetch(lg="ufc"):
     return E, out
 
 
-def wl(rec):
-    try:
-        p = [int(x) for x in str(rec).split("-")[:3]]
-        return p[0], p[1]
-    except Exception:
-        return None, None
+def day(d): return datetime.date.fromisoformat(d[:10])
 
 
-def run_elo(bouts, K, fin, newk, upto=None):
-    """Elo over finished bouts in order; returns pre-bout gaps (a minus b), ratings, fights, history"""
-    R = {}; N = {}; X = []; H = {}
+def walk(bouts, bio, K, fin, newk):
+    """bouts in date order -> (what was known before each one, ratings, UFC bouts, rating history). A row holds a minus b for every number"""
+    R, N, H, L, rows = {}, {}, {}, {}, []
     for b in bouts:
-        if upto is not None and (b["date"] or "") >= upto: break
-        a, c = b["a"]["id"], b["b"]["id"]
-        ra, rc = R.get(a, 1500.0), R.get(c, 1500.0)
-        X.append(ra - rc)
+        a, c = b["a"]["id"], b["b"]["id"]; d = day(b["date"]); ra, rc = R.get(a, 1500.0), R.get(c, 1500.0); na, nc = N.get(a, 0), N.get(c, 0)
+        def one(f, n):
+            h = L.get(f, [])[-3:]; x = bio.get(f) or {}; age = (d - day(x["dob"])).days / 365.25 if x.get("dob") else None
+            return {"exp": math.log1p(n), "ko": sum(1 for _, w, stop in h if w == 0 and stop), "w3": sum(w for _, w, _ in h) / len(h) - .5 if h else 0, "off": min((d - h[-1][0]).days, 900) / 365 if h else .6, "new": float(n == 0)}, age, x
+        (fa, ga, xa), (fc, gc, xc) = one(a, na), one(c, nc); r = {"elo": (ra - rc) / 100, **{k: fa[k] - fc[k] for k in fa}}
+        r["age"] = max(-15., min(15., gc - ga)) if ga and gc else 0.0; r["old"] = max(0, gc - 33) - max(0, ga - 33) if ga and gc else 0.0      # younger is better, and more so past 33
+        for k in ("reach", "ht"): r[k] = max(-4., min(4., (xa[k] - xc[k]) / 5)) if xa.get(k) and xc.get(k) else 0.0
+        rows.append(r)
         if not b["done"] or b["res"] is None: continue
-        e = 1 / (1 + 10 ** (-(ra - rc) / 400))
-        m = fin if b["method"] == "FIN" else 1.0
-        ka = K * (1 + newk / (1 + N.get(a, 0))); kc = K * (1 + newk / (1 + N.get(c, 0)))
-        R[a] = ra + ka * m * (b["res"] - e); R[c] = rc - kc * m * (b["res"] - e)
-        N[a] = N.get(a, 0) + 1; N[c] = N.get(c, 0) + 1
-        for f in (a, c): H.setdefault(f, []).append((b["date"][:10], round(R[f], 1)))
-    return np.array(X), R, N, H
+        e = 1 / (1 + 10 ** (-(ra - rc) / 400)); stop = b["method"] == "FIN"; m = fin if stop else 1.0
+        R[a] = ra + K * (1 + newk / (1 + na)) * m * (b["res"] - e); R[c] = rc - K * (1 + newk / (1 + nc)) * m * (b["res"] - e); N[a] = na + 1; N[c] = nc + 1
+        for f, w in ((a, b["res"]), (c, 1 - b["res"])): H.setdefault(f, []).append((b["date"][:10], round(R[f], 1))); L.setdefault(f, []).append((d, w, stop))
+    return rows, R, N, H
+
+
+def chance(r, line=None):
+    """line: the betting line's own chance for fighter a, the bookmaker's cut taken out"""
+    W = MODEL["line"] if line else MODEL["own"]; z = sum(w * r[k] for k, w in W.items() if k != "lm") + (W["lm"] * math.log(line / (1 - line)) if line else 0)
+    return 1 / (1 + math.exp(-z))
+
+
+def devig(a, b):
+    """American odds on both fighters -> fighter a's chance"""
+    p = lambda o: -o / (100 - o) if o < 0 else 100 / (o + 100); return p(a) / (p(a) + p(b))
+
+
+def moneylines(x):
+    """{fighter id: American odds} from one of ESPN's betting entries"""
+    o = {}
+    for v in x.values() if isinstance(x, dict) else []:
+        if not isinstance(v, dict): continue
+        m = v.get("moneyLine"); i = re.search(r"athletes/(\d+)", str((v.get("athlete") or {}).get("$ref") or "")); i = i.group(1) if i else str((v.get("athlete") or {}).get("id") or "")
+        if i and isinstance(m, (int, float)) and abs(m) >= 100: o[i] = float(m)
+    return o
+
+
+def lines(up):
+    """the first full betting line ESPN lists for each coming fight"""
+    out = {}
+    for b in up:
+        try:
+            for x in S.get_json(f"{CORE}events/{b['eid']}/competitions/{b['cid']}/odds", timeout=20).get("items") or []:
+                m = moneylines(x); a, c = b["a"]["id"], b["b"]["id"]
+                if a in m and c in m: out[b["eid"], a, c] = devig(m[a], m[c]); break
+        except Exception: continue                                               # no line yet
+    return out
+
+
+def bios(ids, bio):
+    """birthday, reach and height (cm) of the fighters on the coming cards, asked for once"""
+    for i in ids:
+        if (bio.get(i) or {}).get("dob"): continue
+        try:
+            d = S.get_json(f"{CORE}athletes/{i}", timeout=20); n = lambda k: round(float(d[k]) * 2.54, 1) if d.get(k) else None
+            bio[i] = {k: v for k, v in (("dob", str(d.get("dateOfBirth") or "")[:10] or None), ("reach", n("reach")), ("ht", n("height"))) if v}
+        except Exception as e: S.STATS["fail"].append(f"fighter {i}: {e}")
 
 
 def scores(p, y):
@@ -112,50 +155,23 @@ def scores(p, y):
     return {"logloss": round(float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))), 4), "picked": round(float(np.mean((p > .5) == (y == 1))), 4), "bouts": int(len(y))}
 
 
-def tune(bouts):
-    """choose K, finish bonus and newcomer boost on 2014-2020; score 2021 onward"""
-    done = [b for b in bouts if b["done"]]
-    yrs = np.array([int((b["date"] or "0000")[:4]) for b in done])
-    y = np.array([b["res"] if b["res"] is not None else np.nan for b in done])
-    ok = ~np.isnan(y) & (y != 0.5)
-    tr = ok & (yrs >= 2014) & (yrs <= 2020); te = ok & (yrs >= 2021)
-    best = None
-    for K in (24, 32, 40, 60, 80, 100, 130):
-        for fin in (1.0, 1.25, 1.5):
-            for newk in (0.0, 1.0, 2.0):
-                X, *_ = run_elo(done, K, fin, newk)
-                for s in (0.6, 0.8, 1.0, 1.2):
-                    p = 1 / (1 + 10 ** (-s * X[tr] / 400))
-                    l = scores(p, y[tr])["logloss"]
-                    if best is None or l < best[0]: best = (l, K, fin, newk, s)
-    _, K, fin, newk, s = best
-    X, *_ = run_elo(done, K, fin, newk)
-    p = 1 / (1 + 10 ** (-s * X / 400))
-    # baseline: the fighter with the better UFC record so far (wins minus losses in earlier UFC bouts) is picked; ties 50%.
-    # (ESPN's scoreboards list each fighter's record as it is today, even for old events, so that record would leak the
-    # future into the test; this baseline uses only bouts before each one.)
-    rec = {}; rb = []
-    for b in done:
-        a_, c_ = b["a"]["id"], b["b"]["id"]
-        da = rec.get(a_, 0) - rec.get(c_, 0)
-        rb.append(.5 + .1 * np.sign(da))
-        if b["res"] in (0.0, 1.0):
-            w = a_ if b["res"] == 1.0 else c_; l = c_ if w == a_ else a_
-            rec[w] = rec.get(w, 0) + 1; rec[l] = rec.get(l, 0) - 1
-    rb = np.array(rb)
-    test = {"BFS Elo": scores(p[te], y[te]), "Better UFC record so far": scores(rb[te], y[te]), "Coin flip": scores(np.full(te.sum(), .5), y[te])}
-    return {"K": K, "fin": fin, "newk": newk, "s": s, "train": [2014, 2020], "test_from": 2021, "test": test}
-
-
 def build():
     t0 = time.time()
     E, B = fetch("ufc")
     if not B: raise RuntimeError("no UFC data")
-    P = tune(B)
-    done = [b for b in B if b["done"]]
-    X, R, N, H = run_elo(done, P["K"], P["fin"], P["newk"])
-    prob = lambda ra, rb: 1 / (1 + 10 ** (-P["s"] * (ra - rb) / 400))
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.timezone.utc); path = os.path.join(OUT, "mma.json"); was = json.load(open(path)) if os.path.exists(path) else {}
+    bio = {i: {k: x[k] for k in ("dob", "reach", "ht") if x.get(k)} for i, x in (was.get("fighters") or {}).items()}; key = lambda b: f"{b['eid']}|{b['a']['id']}|{b['b']['id']}"
+    done = [b for b in B if b["done"]]; soon = [b for b in B if not b["done"] and (b["date"] or "") >= (now - datetime.timedelta(days=1)).isoformat()]; near = [b for b in soon if b["date"] < (now + datetime.timedelta(days=45)).isoformat()]
+    if not S.OFFLINE: bios(sorted({x["id"] for b in near for x in (b["a"], b["b"])}), bio)
+    LN = {} if S.OFFLINE else lines(near); X, R, N, H = walk(done + soon, bio, MODEL["K"], MODEL["fin"], MODEL["newk"])
+    # the chance BFS gave before a fight is kept: afterwards only a fight BFS never saw coming is worked out from what was known then
+    log = {k: v for k, v in (was.get("log") or {}).items()}; pre = {}
+    for b, x in zip(done + soon, X):
+        ln = LN.get((b["eid"], b["a"]["id"], b["b"]["id"])); k = key(b)
+        if b["done"] and k in log: pre[k] = log[k]
+        elif not b["done"] and not ln and (log.get(k) or [0, 0])[1]: pre[k] = log[k]                    # the line was there on an earlier run
+        else: pre[k] = [round(min(max(chance(x, ln), .001), .999), 3), int(bool(ln))]
+    log = {key(b): pre[key(b)] for b in done + soon if (b["date"] or "")[:4] >= str(now.year)}
     # fighters: latest name, record, division, last bout, streak
     F = {}
     for i, b in enumerate(done):
@@ -180,15 +196,12 @@ def build():
     p4p = [d["id"] for d in sorted((d for d in F.values() if d["active"] and d["n_ufc"] >= 4), key=lambda x: -x["elo"])[:25]]
     keep = set(p4p) | {i for v in divisions.values() for i in v}
     # events: upcoming (with BFS odds) and recent (with the odds BFS gave before each bout)
-    pre = {}
-    for b, x in zip(done, X): pre[(b["eid"], b["a"]["id"], b["b"]["id"])] = float(1 / (1 + 10 ** (-P["s"] * x / 400)))
     evs = {}
     for b in B:
         evs.setdefault(b["eid"], {"id": b["eid"], "name": b["ev"], "date": b["date"], "bouts": []})
         e = evs[b["eid"]]; e["date"] = min(e["date"] or b["date"], b["date"] or e["date"])
-        ra, rb = R.get(b["a"]["id"], 1500.0), R.get(b["b"]["id"], 1500.0)
-        p = pre.get((b["eid"], b["a"]["id"], b["b"]["id"])) if b["done"] else prob(ra, rb)
-        e["bouts"].append({"a": b["a"]["id"], "b": b["b"]["id"], "wc": b["wc"], "p": round(min(max(p, .001), .999), 3) if p is not None else None, "res": b["res"], "m": b["method"],
+        p, ln = pre.get(key(b)) or (None, 0)
+        e["bouts"].append({"a": b["a"]["id"], "b": b["b"]["id"], "wc": b["wc"], "p": p, **({"ln": 1} if ln else {}), **({"strong": 1} if p is not None and max(p, 1 - p) >= MODEL["strong"] else {}), "res": b["res"], "m": b["method"],
                            "rnd": b["rnd"] if b["done"] else None, "clock": b["clock"] if b["done"] else None, "rounds": b["rounds"], "done": b["done"]})
         for side in ("a", "b"):
             f = b[side]; keep.add(f["id"])
@@ -203,15 +216,15 @@ def build():
     used = {x for e in up + recent for b in e["bouts"] for x in (b["a"], b["b"])} | keep
     yr = str(now.year)
     this = [b for b in done if (b["date"] or "")[:4] == yr and b["res"] in (0.0, 1.0)]
-    py = [pre[(b["eid"], b["a"]["id"], b["b"]["id"])] for b in this]; yy = [b["res"] for b in this]
-    out = {"sport": "mma", "label": "UFC", "at": now.isoformat(timespec="minutes"), "model": P,
+    py = [pre[key(b)][0] for b in this]; yy = [b["res"] for b in this]
+    out = {"sport": "mma", "label": "UFC", "at": now.isoformat(timespec="minutes"), "model": {k: MODEL[k] for k in ("K", "fin", "newk", "strong", "test")}, "log": log,
            "year": {"year": now.year, **(scores(py, yy) if this else {})},
            "fighters": {i: F[i] for i in used if i in F}, "divisions": divisions, "p4p": p4p, "upcoming": up, "recent": recent,
            "src": {"bouts": len(done), "fail": S.STATS["fail"][-3:]}}
-    os.makedirs(OUT, exist_ok=True)
-    S.dump(out, os.path.join(OUT, "mma.json"))
+    for i, x in out["fighters"].items(): x.update(bio.get(i) or {})
+    os.makedirs(OUT, exist_ok=True); S.dump(out, path)
     print(f"mma: {len(done)} finished UFC bouts, {len(F)} fighters, {len(divisions)} divisions, {len(up)} upcoming events; "
-          f"test {P['test']} [{time.time()-t0:.1f}s]", flush=True)
+          f"{len(LN)} betting lines, {sum(1 for x in bio.values() if x.get('dob'))} birthdays [{time.time()-t0:.1f}s]", flush=True)
     return out
 
 

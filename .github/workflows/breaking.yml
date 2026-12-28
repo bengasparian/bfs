@@ -1,0 +1,47 @@
+name: Breaking news
+
+# About every ten minutes: read the headlines and, when several outlets report the same thing, write the story. Saves only when a story is new or
+# says something new. Its own queue, so it never holds up (or pushes out) the hourly jobs; if one of them saves first, it starts over on top of that.
+on:
+  schedule:
+    - cron: "8,18,28,38,48,58 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bfs-breaking
+  cancel-in-progress: false
+
+jobs:
+  breaking:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -q pandas pyarrow
+      - name: Read the news, write what is new, save
+        env:
+          BFF_NEWS_LINKS: ${{ vars.BFF_NEWS_LINKS }}
+        run: |
+          git config user.name "bfs-data-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3; do
+            python -m sports.breaking | tee run.log
+            if [ "$(tail -1 run.log)" != "save" ]; then exit 0; fi
+            python check_page.py --json
+            python -m sports.check stories
+            git add news.json articles.json data/news_archive.json data/stories.json data/stories_head.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -qm "Breaking news $(date -u +%F-%H%M)"
+            if git push; then exit 0; fi
+            echo "Another job saved first: starting over on top of it"
+            git fetch -q origin "$GITHUB_REF_NAME" && git reset -q --hard FETCH_HEAD
+          done

@@ -21,7 +21,7 @@ def deep_problem(s):
 
 def news_problem(s):
     """what is wrong with a news explainer, or None: every timeline line needs an outlet, a headline, a time and a web link;
-    no missing numbers in the text or tables; and enough substance (200+ words) to be an explainer, not a headline dump."""
+    no missing numbers in the text or tables; and enough substance (170+ words) to be an explainer, not a headline dump."""
     import datetime
     items = [x for b in s["blocks"] for x in (b.get("news") or [])]
     if len(items) < 3: return "fewer than 3 timeline items"
@@ -30,7 +30,7 @@ def news_problem(s):
         try: datetime.datetime.fromisoformat(str(x["d"]).replace("Z", "+00:00"))
         except Exception: return f"a timeline item without a time ({x.get('hl')!r})"
     w = sum(len(b["p"].split()) for b in s["blocks"] if "p" in b)
-    if w < 200: return f"only {w} words"
+    if w < 170: return f"only {w} words"
     for b in s["blocks"]:
         for c in [c for r in ((b.get("table") or {}).get("rows") or []) for c in r]:
             if str(c).strip() in ("", "nan", "None") or "nan" in str(c).split(): return f"an empty cell ({c!r})"

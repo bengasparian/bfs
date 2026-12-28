@@ -442,6 +442,8 @@ def build(lg, ES, today):
     tg = np.array([x[1] for x in games]) if games else np.zeros(0)
     acc = {"all": scores3(PW, OW), "d7": scores3(PW[tg > tnow - 7], OW[tg > tnow - 7]) if len(tg) else {"n": 0},
            "d30": scores3(PW[tg > tnow - 30], OW[tg > tnow - 30]) if len(tg) else {"n": 0}}
+    STR = PRM["strong"] if L["eu"] else None      # Strong Picks (research/soccer_strong.py): tested on the big five leagues, so not used in MLS
+    if STR and len(PW) and (PW.max(1) >= STR["at"]).any(): acc["strong"] = scores3(PW[PW.max(1) >= STR["at"]], OW[PW.max(1) >= STR["at"]])
     # ---- table: results this season (league games), ESPN's official points where it has them
     rec = {t: {"w": 0, "d": 0, "l": 0, "gf": 0, "ga": 0, "res": []} for t in ranked}
     for r in cs[~cs.post].itertuples():
@@ -507,11 +509,11 @@ def build(lg, ES, today):
         pr = p3(r.home, r.away, bool(r.neutral))
         nxt.append({"id": r.id, "t": r1(r.t, 3), "h": r.home, "a": r.away, "pH": r1(pr[0], 3), "pD": r1(pr[1], 3), "pA": r1(pr[2], 3),
                     "neu": int(bool(r.neutral)), "date": r.date, "state": getattr(r, "state", None) or "pre", "detail": getattr(r, "detail", None),
-                    "tv": getattr(r, "tv", None) or None, "venue": getattr(r, "venue", None) or None, "post": int(bool(r.post))})
+                    "tv": getattr(r, "tv", None) or None, "venue": getattr(r, "venue", None) or None, "post": int(bool(r.post)), **({"strong": 1} if STR and max(pr) >= STR["at"] else {})})
     rest_out = [[r1(t, 3) if t is not None else None, h, a] for (t, h, a) in sorted(rest, key=lambda x: (x[0] is None, x[0] or 0))]
     out = {"sport": lg, "label": L["n"], "short": L["s"], "unit": "goals", "soccer": 1, "season": season, "slabel": slabel(lg, season),
            "state": "in" if in_season else "off", "at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes"), "asof": r1(asof, 3),
-           "model": {"s": sc, "c": c_, "hfa": r1(hfa_g, 3), "w": {"a": a_, "b": b_}, "rp": p, "elo": ep, "test": PRM.get("test"), "mls": not L["eu"], "trust": tr_},
+           "model": {"s": sc, "c": c_, "hfa": r1(hfa_g, 3), "w": {"a": a_, "b": b_}, "rp": p, "elo": ep, "test": PRM.get("test"), "mls": not L["eu"], "trust": tr_, "strong": STR},
            "rules": {"top": L["top"], "rel": L["rel"], "po": L["po"], "playoff": L.get("playoff", 0)},
            "teams": TT, "order": order, "games": games, "next": nxt, "rest": rest_out, "acc": acc, "sim": {"n": SIMS if sim else 0},
            "src": {"espn_matches": src["espn"], "openfootball_seasons": src["openfootball"], "openfootball_matches": src["of_rows"],

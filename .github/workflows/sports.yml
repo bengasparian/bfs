@@ -88,6 +88,9 @@ jobs:
         id: trivia
         continue-on-error: true
         run: python -m sports.trivia
+      - name: Test results of every formula, for the How Accurate page
+        continue-on-error: true
+        run: python -m sports.accuracy
       - name: Check every file (a file that fails goes back to its last good version)
         run: python -m sports.check
       - name: Save
@@ -98,7 +101,7 @@ jobs:
           if git diff --cached --quiet; then echo "No changes to save"; exit 0; fi
           git commit -m "Sports data $(date -u +%F-%H%M)"
           for i in 1 2 3; do
-            if git pull --rebase --autostash && git push; then exit 0; fi
+            if git pull --rebase --autostash -X theirs && git push; then exit 0; fi
             echo "Save attempt $i did not go through; retrying"; sleep $((i*15))
           done
           exit 1

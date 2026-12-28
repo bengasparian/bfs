@@ -499,8 +499,18 @@ def _side(s):
             if isinstance(x, dict) and isinstance(x.get("p"), str): x["p"] = re.sub(r"A (\d+)% underdog should win about \d+ times in 100 tries", r"A \1% underdog should win about \1 times in 100 tries", x["p"])
 
 
+_CNT = [re.compile(p, re.S) for p in (r"^(?P<n>[^.]+?)(?:'s|') name keeps coming up in .+? stories between them about (?P<w>.+?)\. .+",
+        r"^There have been \d+ stories about (?P<n>.+?) and (?P<w>.+?) (?:between|on) (?=[A-Z]).+", r"^(?P<n>.+?) is in the news, and the subject is (?P<w>.+?): \d+ stories .+",
+        r"^(?P<n>.+?) has been in the .{2,6} news .+? reports? about (?P<w>.+?) from \d+ outlets.+")]
+
+
 def mend(s):
     _side(s)
+    # before December 28, 2026 a news story counted every headline that named the player as being about its subject
+    if s["kind"] == "news":
+        for x in s["blocks"][:1]:
+            m = next((m for m in (r.match(x.get("p") or "") for r in _CNT) if m), None)
+            if m: x["p"] = f"These are the reports that named **{m['n']}** while {m['w']} was in the news, in order and each linked to the outlet that ran it. After them: what is settled, and what the numbers say."
     for kinds, sport, a, b in MEND:
         if s["kind"] not in kinds or sport not in (None, s["sport"]): continue
         for x in s["blocks"]:
@@ -609,7 +619,7 @@ def mma_stories(M):
         bs = [b for b in e["bouts"] if b.get("p") is not None][:12]
         if not bs: continue
         main = bs[0]; A, B = Fi.get(main["a"], {}), Fi.get(main["b"], {})
-        fav = max(bs, key=lambda b: abs(b["p"] - .5))
+        fav = max(bs, key=lambda b: abs(b["p"] - .5)); sure = [b for b in bs if b.get("strong")]
         tight = min(bs, key=lambda b: abs(b["p"] - .5))
         nmf = lambda i: Fi.get(i, {}).get("n", "?")
         rows = [{"k": f"{nmf(b['a'])} vs {nmf(b['b'])}", "v": b["p"], "wc": b.get("wc")} for b in bs]
@@ -618,7 +628,8 @@ def mma_stories(M):
                   {"chart": {"type": "fight", "title": "BFS win chance for the first-named fighter, every bout", "rows": rows}},
                   {"p": f"Biggest favorite on the card: {nmf(fav['a']) if fav['p'] >= .5 else nmf(fav['b'])} at {pct(max(fav['p'], 1 - fav['p']), 0)}. "
                         f"Closest call: {nmf(tight['a'])} vs {nmf(tight['b'])}, {pct(tight['p'], 0)}-{pct(1 - tight['p'], 0)}. "
-                        f"The ratings are built only from UFC results, so a fighter new to the UFC starts at an average 1500 and moves quickly with each bout."}]
+                        "The chances weigh each fighter's rating, age and size, his last few results, and the betting line once there is one."}]
+        if sure: blocks.append({"p": f"Strong Picks: {', '.join(nmf(b['a'] if b['p'] > .5 else b['b']) for b in sure)}. Over ten years of UFC fights, picks this sure were right {pct(M['model']['test']['strong'][0] / M['model']['test']['strong'][1], 0)} of the time."})
         out.append(story(f"mma-preview-{e['id']}", "mma", "preview", f"{e['name']}: BFS picks for every fight", "Win chances from BFS's UFC ratings.", blocks, event=e["id"]))
     for e in M.get("recent", [])[:1]:
         bs = [b for b in e["bouts"] if b.get("p") is not None and b.get("res") in (0.0, 1.0)]
@@ -628,7 +639,7 @@ def mma_stories(M):
         nmf = lambda i: Fi.get(i, {}).get("n", "?")
         def W(b): return (nmf(b["a"]), nmf(b["b"]), b["p"]) if b["res"] == 1.0 else (nmf(b["b"]), nmf(b["a"]), 1 - b["p"])
         txt = "; ".join(f"**{w}** beat {l} as a {pct(p, 0)} pick" + (" (finish)" if b["m"] == "FIN" else " (decision)") for b in ups for (w, l, p) in [W(b)] if p < .5)
-        blocks = [{"p": f"BFS picked **{right} of {len(bs)}** bouts right at {e['name']}, each pick made before the event from earlier UFC results only."
+        blocks = [{"p": f"BFS picked **{right} of {len(bs)}** bouts right at {e['name']}, each pick made before the event."
                         + (f" The upsets: {txt}." if txt else " No underdog won.")},
                   {"chart": {"type": "fight", "title": "Pre-fight BFS chance for the winner", "rows": [{"k": f"{W(b)[0]} def. {W(b)[1]}", "v": W(b)[2]} for b in bs]}}]
         out.append(story(f"mma-recap-{e['id']}", "mma", "recap", f"{e['name']} recap: how the BFS picks did", f"{right} of {len(bs)} right.", blocks, event=e["id"]))
@@ -783,6 +794,15 @@ def build():
             elif room > 0: new.append(s); room -= 1
     except Exception as e:
         import traceback; traceback.print_exc(); S.STATS["fail"].append(f"perf stories: {e}")
+    # a record in reach, or the best season in years (sports/stories_chase.py)
+    try:
+        from .stories_chase import chase_stories
+        def load_c(n):
+            try: return json.load(open(os.path.join(OUT, f"{n}.json")))
+            except Exception: return None
+        new += chase_stories(load_c, story, NOW, old)
+    except Exception as e:
+        import traceback; traceback.print_exc(); S.STATS["fail"].append(f"chase stories: {e}")
     # one season piece a day per league in season (standings tiers, stat races, risers and fallers, award ladders)
     try:
         from .stories_season import season_stories
@@ -843,7 +863,16 @@ def build():
         if drop: print("deep dives dropped:", drop, flush=True)
         new = [s for s in new if s["id"] not in drop]; kept = [s for s in kept if s["id"] not in drop]
     except Exception as e: S.STATS["fail"].append(f"deep check: {e}")
-    allst = sorted(new + kept, key=lambda s: s["first"], reverse=True)[:400]
+    out = finish(new + kept); allst = out["stories"]
+    from collections import Counter
+    print(f"stories: {len(new)} written or updated this run ({sum(1 for s in new if s['id'] not in first_of)} new), {len(allst)} kept;",
+          dict(Counter((s['sport'], s['kind']) for s in new)), flush=True)
+    return out
+
+
+def finish(L):
+    """the last steps for every story, the hourly ones and the breaking ones: chart guides, house style, and both files saved"""
+    allst = sorted(L, key=lambda s: s["first"], reverse=True)[:400]
     # every story teaches: how to read each chart (worked through with its own numbers), the idea behind it, and the terms it uses
     from .explain import enrich
     DS = {}
@@ -859,7 +888,7 @@ def build():
             for b in s["blocks"]:
                 if isinstance(b.get("p"), str): b["p"] = re.sub(r"(\*\*[+\-−]?0\.0\*\* in BFS Power) \((?:better|worse) than average\)", r"\1 (about average)", b["p"]).replace("were outscored by opponents by", "were outscored by")
         # every chart gets its folded 'How to read this chart' box; stories that carry their own analysis get only that
-        enrich(s, DS[sp], charts_only=s.get("kind") in ("deep", "news", "close", "poisson", "regress"))
+        enrich(s, DS[sp], charts_only=s.get("kind") in ("deep", "news", "close", "poisson", "regress", "chase", "case"))
     # house style and grammar on every sentence (a/an before numbers, "1 assist", doubled words, stray spaces): sports/prose.py
     from . import prose
     allst = [prose.walk(s, prose.fix) for s in allst]
@@ -867,10 +896,29 @@ def build():
     os.makedirs(OUT, exist_ok=True)
     S.dump(out, os.path.join(OUT, "stories.json"))
     heads(out)
-    from collections import Counter
-    print(f"stories: {len(new)} written or updated this run ({sum(1 for s in new if s['id'] not in first_of)} new), {len(allst)} kept;",
-          dict(Counter((s['sport'], s['kind']) for s in new)), flush=True)
     return out
+
+
+def breaking():
+    """the news desk's quick pass (sports/breaking.py, every ten minutes): only the explainers built from fresh reports, on top of the stories
+    already there. True when a story is new or says something new; otherwise nothing is written."""
+    from .stories_news import news_stories
+    from .deep_check import news_problem
+    def load(n):
+        try: return json.load(open(os.path.join(OUT, f"{n}.json")))
+        except Exception: return None
+    old = load("stories")["stories"]; by = {s["id"]: s for s in old}
+    new = [s for s in news_stories(load, story, NOW, S, old) if not news_problem(s)]
+    text = lambda s: [b["p"] for b in s["blocks"] if isinstance(b, dict) and b.get("p") and not b.get("x")]
+    from . import prose
+    new = [s for s in new if s["id"] not in by or set(text(prose.walk(s, prose.fix))) - set(text(by[s["id"]]))]
+    if not new: return False
+    for s in new: s["first"] = (by.get(s["id"]) or s).get("first", s["at"]); s.pop("score", None)
+    ids = {s["id"] for s in new}; kept = [s for s in old if s["id"] not in ids]
+    for s in kept: mend(s)
+    finish(new + kept)
+    print("breaking:", [s["title"] for s in new], flush=True)
+    return True
 
 
 def heads(out):

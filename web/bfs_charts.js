@@ -24,7 +24,7 @@ function line(c){
  let o=svgOpen(H,c.title);
  for(const t of ticks(y0,y1))o+=`<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" class="${t===0?'bz':'bg'}"/><text x="${L-6}" y="${Y(t)+4}" class="bl" text-anchor="end">${t>0&&!c.plain?'+':''}${+t.toFixed(2)}</text>`;
  const dts=[...new Set(xs)].sort((a,b)=>a-b),every=Math.ceil(dts.length/6);
- dts.forEach((d,i)=>{if((i%every&&i!==dts.length-1)||(i!==dts.length-1&&X(dts[dts.length-1])-X(d)<44))return;const dt=new Date(d);o+=`<text x="${X(d)}" y="${H-10}" class="bl" text-anchor="middle">${dt.toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'})}</text>`});
+ dts.forEach((d,i)=>{if((i%every&&i!==dts.length-1)||(i!==dts.length-1&&X(dts[dts.length-1])-X(d)<44))return;const dt=new Date(d);o+=`<text x="${X(d)}" y="${H-10}" class="bl" text-anchor="middle">${c.xn?(i?'':'Game ')+d:dt.toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'})}</text>`});
  const ends=[];
  S.forEach(s=>{const col=vis(s.color);const d=s.pts.map((p,i)=>`${i?'L':'M'}${X(+new Date(p[0])).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
   o+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><title>${esc(s.name)}</title></path>`;
@@ -76,15 +76,16 @@ function scatter(c){
  return wrap(c.title,o+'</svg>',c.note)+key}
 
 function dumbbell(c){
- const Rw=c.rows||[];if(!Rw.length)return '';const H=26+Rw.length*40,L=SM?96:120,R=SM?70:60,T=24;const all=Rw.flatMap(r=>[r.a,r.b,r.lg]).filter(v=>v!=null);
+ const Rw=c.rows||[];if(!Rw.length)return '';const val=r=>`${fmt(r.a)} → ${fmt(r.b)}${c.unit||''}`,H=26+Rw.length*40,L=SM?96:120,R=Math.max(SM?70:60,12+7*Math.max(...Rw.map(r=>val(r).length))),T=24;const all=Rw.flatMap(r=>[r.a,r.b,r.lg]).filter(v=>v!=null);
  let x0=Math.min(...all),x1=Math.max(...all);const p=(x1-x0)*.12||1;x0-=p;x1+=p;const X=v=>L+(W-L-R)*(v-x0)/(x1-x0);
  let o=svgOpen(H,c.title);const lg=c.legend||['Before','After','League'];
- o+=`<circle cx="${L}" cy="10" r="5" class="dba"/><text x="${L+9}" y="14" class="bl">${esc(lg[0])}</text><circle cx="${L+90}" cy="10" r="5" class="dbb"/><text x="${L+99}" y="14" class="bl">${esc(lg[1])}</text><line x1="${L+182}" x2="${L+182}" y1="3" y2="17" class="dbl"/><text x="${L+188}" y="14" class="bl">${esc(lg[2]||'')}</text>`;
+ const l0=SM?14:L,l1=l0+24+6.6*lg[0].length,l2=l1+24+6.6*lg[1].length;
+ o+=`<circle cx="${l0}" cy="10" r="5" class="dba"/><text x="${l0+9}" y="14" class="bl">${esc(lg[0])}</text><circle cx="${l1}" cy="10" r="5" class="dbb"/><text x="${l1+9}" y="14" class="bl">${esc(lg[1])}</text>${lg[2]?`<line x1="${l2}" x2="${l2}" y1="3" y2="17" class="dbl"/><text x="${l2+6}" y="14" class="bl">${esc(lg[2])}</text>`:''}`;
  Rw.forEach((r,i)=>{const y=T+18+i*40;const better=(r.good==='low')?r.b<r.a:r.b>r.a;
   o+=`<text x="${L-10}" y="${y+4}" class="bv" text-anchor="end">${esc(r.k)}</text><line x1="${X(r.a)}" x2="${X(r.b)}" y1="${y}" y2="${y}" class="${better?'dbg':'dbw'}" stroke-width="5" stroke-linecap="round"/>`;
   if(r.lg!=null)o+=`<line x1="${X(r.lg)}" x2="${X(r.lg)}" y1="${y-11}" y2="${y+11}" class="dbl"/>`;
   o+=`<circle cx="${X(r.a)}" cy="${y}" r="6" class="dba"><title>${esc(lg[0]+': '+r.a)}</title></circle><circle cx="${X(r.b)}" cy="${y}" r="6" class="dbb"><title>${esc(lg[1]+': '+r.b)}</title></circle>`;
-  o+=`<text x="${W-R+8}" y="${y+4}" class="bl">${fmt(r.a)} → ${fmt(r.b)}${c.unit||''}</text>`});
+  o+=`<text x="${W-R+8}" y="${y+4}" class="bl">${val(r)}</text>`});
  return wrap(c.title,o+'</svg>',c.note)}
 
 function odds(c){ // two sides of one game: a split bar (soccer: home, draw, away)

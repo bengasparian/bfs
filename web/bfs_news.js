@@ -52,7 +52,7 @@ function spread(F){const out=[],rest=F.slice();while(rest.length){const l1=out[o
  // two of a kind in a row is fine when they're different sports; three never, while another kind is close by
  if(l1){const W=Math.min(12,rest.length),bad=x=>x.k===l1.k&&(!l2||l2.k===l1.k||x.sp===l1.sp);for(j=0;j<W&&bad(rest[j]);j++);if(j>=W)j=0}
  out.push(rest.splice(j,1)[0])}return out}
-const HK={perf:['perf'],preview:['preview','upset','recap'],power:['power','poll','season'],fantasy:['player']};
+const HK={perf:['perf'],preview:['preview','upset','recap'],power:['power','poll','season','chase','case'],fantasy:['player']};
 const kindGroup=k=>Object.keys(HK).find(g=>HK[g].includes(k))||'analysis';
 function homePrefs(){try{const v=JSON.parse(localStorage.getItem('bfs_home')||'null');return v?Object.assign({},HP0,v,{kinds:Object.assign({},HP0.kinds,v.kinds||{})}):HP0}catch(e){return HP0}}
 B.homePrefs=homePrefs;
@@ -69,7 +69,7 @@ B.render.news=async(sport,req)=>{
  const DM={};sports.forEach((s,i)=>DM[s]=Ds[i]);
  let L=(S&&S.stories||[]).filter(s=>sports.includes(s.sport)&&(sport!=='all'||HP.kinds[kindGroup(s.kind)]!==0));
  // what leads: the newest important story (fresh power rankings, upsets, previews and streaks ahead of evergreen pieces)
- const W={close:1.4,poisson:1.3,regress:1.3,news:1.8,deep:1.7,upset:1.6,preview:1.5,power:1.4,season:1.4,perf:1.3,streak:1.3,skid:1.3,sim:1.3,market:1.3,recap:1.2,player:1.1,turn:1.1};
+ const W={chase:2.4,case:2,close:1.4,poisson:1.3,regress:1.3,news:1.8,deep:1.7,upset:1.6,preview:1.5,power:1.4,season:1.4,perf:1.3,streak:1.3,skid:1.3,sim:1.3,market:1.3,recap:1.2,player:1.1,turn:1.1};
  const age=s=>(Date.now()-new Date(s.first||s.at))/36e5;
  L=L.slice().sort((a,b)=>new Date(b.first||b.at)-new Date(a.first||a.at));
  const pick=L.slice(0,30).sort((a,b)=>(W[b.kind]||1)/(1+age(b)/18)-(W[a.kind]||1)/(1+age(a)/18));
@@ -90,10 +90,11 @@ B.render.news=async(sport,req)=>{
  const fav=await B.favStrip(sports).catch(()=>'');
  const top=HP.top?`${ld?lead(ld,DM[ld.sport]):''}${sec.length?`<div class="nsecs">${sec.map(s=>second(s,DM[s.sport])).join('')}</div>`:''}`:'';
  const latest=(HP.latest&&(shown.length||!top))||!HP.top?`<h3 class="nfh">Latest from BFS</h3><div class="nlist">${(HP.top?shown:L.slice(0,n0).map(s=>({h:storyRow(s,DM[s.sport])}))).map(x=>x.h).join('')||'<div class="panel">No stories yet. BFS writes them as games are played.</div>'}</div>${feed.length>n0?'<button class="ghost nwmore" type="button" onclick="BFS.st.nmore=(BFS.st.nmore||30)+30;BFS.refresh()">More stories</button>':''}`:'';
- const html=`${fav}${HP.scores?strp:''}${filt}<div class="nwrap2${HP.heads||HP.side?'':' noside'}"><div class="nmain">${top}
+ const html=`${fav}${HP.scores?strp:''}${filt}<section class="panel ndesk" id="ndesk" aria-live="polite" hidden></section><div class="nwrap2${HP.heads||HP.side?'':' noside'}"><div class="nmain">${top}
   ${latest}</div>${HP.heads||HP.side?side:''}</div>`;
  // after the page is in: scores, headlines and the side panels (they load from ESPN and the data files)
  if(HP.scores)strip(sports.filter(s=>s!=='boxing')).catch(()=>'').then(h=>{STRIP[sk]=h;const el=$('nstrip');if(req!==st.req||!el||h===el.outerHTML)return;const x=(el.querySelector('.nstrc')||el).scrollLeft,x2=el.scrollLeft;el.outerHTML=h;const n=$('nstrip');if(n&&x2)n.scrollLeft=x2;else if(n&&x&&n.querySelector('.nstrc'))n.querySelector('.nstrc').scrollLeft=x});
+ if(sport!=='boxing')setTimeout(()=>{if(req===st.req)B.desk(sports,req)},0);
  setTimeout(async()=>{if(req!==st.req)return;
   const H=(await Promise.all(sports.filter(s=>sport!=='all'||(s!=='ncaam'&&(!B.isSoc(s)||s==='epl'))).map(s=>B.headlines(s,sport==='all'?3:12).catch(()=>[])))).flat().sort((a,b)=>new Date(b.at)-new Date(a.at)).slice(0,sport==='all'?14:12);
   const el=$('nheads');if(el&&!HP.heads){el.remove();return}if(el&&req===st.req)el.innerHTML=`<h3>Around ${sport==='all'?'the leagues':sport==='boxing'?'boxing':'the '+E(SPS(sport))}</h3>${H.length?H.map(hlRow).join(''):'<p class="bmut">No headlines right now.</p>'}<small class="bmut nsrc">Headlines link to ESPN.</small>`},0);
