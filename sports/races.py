@@ -6,10 +6,10 @@ The model is a conditional logit (each season is one contest with one winner):
     strength = sum of weight x (how many standard deviations the candidate is above the other candidates)
     chance   = exp(strength) / sum of exp(strength) over all candidates
 Where the full vote is known (sports/award_votes.json) the model also learns from second to sixth place: who came next among those left.
-Weights are held toward zero (there are only 10 to 27 past votes per award), a stat can never count against a player when
-more of it is better, and recent votes can count more. research/awards_fit.py chooses those settings on the older votes and
-tests on the newer ones, always learning only from seasons before the one it is asked about; the results are in
-sports/awards_model.json and shown on the site. This file holds the features, used the same way in the tests and live.
+Weights are held toward zero (there are only 10 to 27 past votes per award) and a stat can never count against a player when
+more of it is better. Every award's weights are the average of eight fits (research/awards_fit.py), tested on the last ten votes, always learning
+only from seasons before the one it is asked about; the results are in sports/awards_model.json and shown on the site. The four points
+of a season also learn a little from each other. This file holds the features, used the same way in the tests and live.
 """
 import os, json, re, math, unicodedata
 import numpy as np, pandas as pd
@@ -19,7 +19,6 @@ from .qualified import cup_ids
 HERE = os.path.dirname(os.path.abspath(__file__))
 FR = (.25, .5, .75, 1.0)
 HIST = {k: v for k, v in json.load(open(os.path.join(HERE, "award_history.json"))).items() if k[0] != "_"}
-RES = lambda f: json.load(open(os.path.join(HERE, "..", "research", f)))
 
 
 def key(n):
@@ -110,7 +109,7 @@ def bball_past(L):
     return pd.DataFrame({"yrs": n.groupby(level=0).gp.size(), "best": d.groupby(level=0).gs.max()})
 
 
-def bball_cands(sp, k, y, T, P, seen, frac, old=False):
+def bball_cands(sp, k, y, T, P, seen, frac):
     """T: this season so far, P: last season, seen: players of earlier seasons"""
     full = BB[sp][1]; T = T.copy(); last = (P.gs * (P.gp / P.mgp).clip(upper=1)) if P is not None else pd.Series(dtype=float)
     T["last"] = last.reindex(T.index).fillna(0); reg = T.gp >= .6 * T.tg
@@ -121,10 +120,9 @@ def bball_cands(sp, k, y, T, P, seen, frac, old=False):
     elif k == "dpoy":
         c = T[reg & (T.mn >= .42 * (48 if sp == "nba" else 40))].copy(); c["s"] = z(c.blk) + z(c.stl) + z(c.drb) * .5 - z(c.allow); c = c.nlargest(60, "s")
         gd = c.pos.isin(["G", "PG", "SG"]); F = {"blk": z(c.blk), "stl": z(c.stl), "drb": z(c.drb), "allow": z(-c.allow), "pm": z(c.pm), "win": z(c.win), "mn": z(c.mn),
-             "guard": gd.astype(float), "dws": z(c.dws), "stlb": pd.Series(np.where(gd, 0.0, z(c.stl)), c.index), "best3": (c.allow.rank(method="min") <= c.allow.sort_values().drop_duplicates().iloc[:3].size).astype(float) if len(c) > 5 else 0.0 * c.mn}
+             "guard": gd.astype(float), "dws": z(c.dws), "scorer": z(c.pts), "stlb": pd.Series(np.where(gd, 0.0, z(c.stl)), c.index), "best3": (c.allow.rank(method="min") <= c.allow.sort_values().drop_duplicates().iloc[:3].size).astype(float) if len(c) > 5 else 0.0 * c.mn}
     elif k == "roy":
         c = T[~T.index.isin(seen) & (T.gp >= .5 * T.tg)].copy(); 
-        if old: a = RES("results_nba_awards.json")["roy"]["p"]; F = {"idx": z(c.gs) + a[0] * z(c.gp) + a[1] * z(c.win)}; return c, pd.DataFrame(F, index=c.index)
         c = c.nlargest(15, "gs"); F = {"gs": z(c.gs), "pts": z(c.pts), "gp": z(c.gp / c.tg), "mn": z(c.mn), "win": z(c.win)}
     elif k == "smoy":
         c = T[reg & (T.starts < T.gp / 2)].nlargest(30, "gs").copy(); F = {"gs": z(c.gs), "pts": z(c.pts), "mn": z(c.mn), "win": z(c.win), "bench": z(1 - c.starts / c.gp)}
@@ -165,11 +163,14 @@ def nfl(sp, y, frac=1.0, now=False, G=None):
     n = lambda c: pd.to_numeric(d[c], errors="coerce").fillna(0).astype(float) if c in d else pd.Series(0.0, d.index)
     e = pd.DataFrame({"pid": d.player_id, "n": d.player_display_name, "tm": d.team.replace(NTM), "pos": d.position, "week": d.week, "img": d.headshot_url, "epa": n("passing_epa") + n("rushing_epa") + n("receiving_epa"), "py": n("passing_yards"), "ptd": n("passing_tds"),
                       "int": n("passing_interceptions"), "ry": n("rushing_yards"), "rtd": n("rushing_tds"), "rec": n("receptions"), "cy": n("receiving_yards"), "ctd": n("receiving_tds"), "sk": n("def_sacks"), "qbh": n("def_qb_hits"),
-                      "tfl": n("def_tackles_for_loss"), "di": n("def_interceptions"), "pd": n("def_pass_defended"), "ff": n("def_fumbles_forced"), "tk": n("def_tackles_solo") + n("def_tackle_assists"), "dtd": n("def_tds")})
+                      "tfl": n("def_tackles_for_loss"), "di": n("def_interceptions"), "pd": n("def_pass_defended"), "ff": n("def_fumbles_forced"), "tk": n("def_tackles_solo") + n("def_tackle_assists"), "dtd": n("def_tds"), "att": n("attempts"), "cmp": n("completions")})
     a = e.sort_values("week").groupby("pid").agg(n=("n", "last"), tm=("tm", "last"), pos=("pos", "last"), img=("img", "last"), gp=("week", "nunique"), **{c: (c, "sum") for c in e.columns[6:]})
     W = pd.concat([pd.DataFrame({"tm": g.home_team, "r": np.sign(g.home_score - g.away_score)}), pd.DataFrame({"tm": g.away_team, "r": np.sign(g.away_score - g.home_score)})]); W["tm"] = W.tm.replace(NTM); w = W.groupby("tm").r
     a["win"] = a.tm.map((w.mean() + 1) / 2); a["tg"] = a.tm.map(w.size()); a["rcd"] = a.tm.map(w.agg(lambda r: f"{(r > 0).sum()}-{(r < 0).sum()}" + (f"-{(r == 0).sum()}" if (r == 0).any() else "")))
-    a["yds"] = a.py + a.ry + a.cy; a["scr"] = a.ry + a.cy; a["td"] = a.ptd + a.rtd + a.ctd; P = P[P.gsis_id.notna()].drop_duplicates("gsis_id").set_index("gsis_id")
+    a["yds"] = a.py + a.ry + a.cy; a["scr"] = a.ry + a.cy; a["td"] = a.ptd + a.rtd + a.ctd
+    O = pd.concat([g[["home_team", "away_score"]].set_axis(["tm", "p"], axis=1), g[["away_team", "home_score"]].set_axis(["tm", "p"], axis=1)]); a["pa"] = a.tm.map(O.assign(tm=O.tm.replace(NTM)).groupby("tm").p.mean())       # points his team allows a game
+    m = lambda x: np.clip(x, 0, 2.375); q = a.att.clip(lower=1); a["rate"] = (m((a.cmp / q - .3) * 5) + m((a.py / q - 3) * .25) + m(a.ptd / q * 20) + m(2.375 - a.int / q * 25)) / .06      # the NFL's passer rating
+    P = P[P.gsis_id.notna()].drop_duplicates("gsis_id").set_index("gsis_id")
     a["rook"] = (P.rookie_season.reindex(a.index) == y).values; a["pick"] = P.draft_pick.reindex(a.index).fillna(260).values.astype(float); a["eid"] = P.espn_id.reindex(a.index).values; a["mgp"] = a.tg.max()
     return a[a.win.notna()]
 
@@ -184,7 +185,7 @@ def best_in_conf(T):
     w = T.drop_duplicates("tm").set_index("tm").win; a = w.index.isin(AFC); return pd.Series(np.where(a, w[a].max() if a.any() else 1, w[~a].max() if (~a).any() else 1), w.index)
 
 
-def nfl_cands(sp, k, y, T, P, seen, frac, old=False, P2=None):
+def nfl_cands(sp, k, y, T, P, seen, frac, P2=None):
     """P: last season, P2: the one before. "hist" features count only what lies beyond an ordinary great season on a 17-game pace
     (1,500 receiving or 1,800 rushing-back scrimmage yards, 15 touchdowns; 13 sacks, 6 interceptions), so a historic year reads as one"""
     T = T.copy(); G = np.maximum(T.tg, 1) / 17; over = lambda x, a, b: np.clip((x / G.reindex(x.index) - a) / b, 0, None); off = T.pos.isin(OFFP); reg = T.gp >= .58 * T.tg; isq = (T.pos == "QB")
@@ -195,21 +196,21 @@ def nfl_cands(sp, k, y, T, P, seen, frac, old=False, P2=None):
         c = q.loc[q.epa.nlargest(25).index.union(q.scr.nlargest(15).index).union(q.lead.nlargest(12).index)].copy(); Q = (c.pos == "QB").astype(float); nq = c.pos != "QB"
         zz = lambda s, m: pd.Series(np.where(m, z(s.where(m)).fillna(0), 0.0), c.index)
         wr = c.pos.isin(["WR", "TE"]); hist = {"histw": over(c.scr, 1500, 300).where(wr, 0), "histr": over(c.scr, 1800, 300).where(nq & ~wr, 0), "htd": over(c.td, 15, 5).where(nq, 0)}
-        F = {"qepa": zz(c.epa, Q > 0), "qtd": zz(c.td, Q > 0), "nyd": zz(c.scr, nq), "ntd": zz(c.td, nq), **hist, "qb": Q, "win": z(c.win), "last": z(c["last"]), "era": Q * (y >= 2019), "lead1": (nq & ((c.lr >= .999) | (c.lc >= .999))).astype(float)}      # since 2019 voters keep the offensive award for everyone but quarterbacks
-        qi = c.int / c.tg.clip(lower=1); F |= {"qint": -zz(qi, Q > 0), "qrush": zz(c.ry + 60 * c.rtd, Q > 0), "seed": (c.win >= c.tm.map(best_in_conf(T)) - 1e-9).astype(float), "winq": z(c.win).clip(upper=1.0), "epag": zz(c.epa / c.gp, Q > 0), "prev": won_before(sp, k, y, c.n), "qtot": zz(c.yds, Q > 0)}
+        F = {"qepa": zz(c.epa, Q > 0), "qtd": zz(c.td, Q > 0), "nyd": zz(c.scr, nq), "ntd": zz(c.td, nq), **hist, "qb": Q, "win": z(c.win), "last": z(c["last"]), "era": Q * (y >= (2013 if k == "mvp" else 2019)), "lead1": (nq & ((c.lr >= .999) | (c.lc >= .999))).astype(float)}      # every MVP since 2013 has been a quarterback; since 2019 voters keep the offensive award for everyone else
+        qi = c.int / c.tg.clip(lower=1); F |= {"qint": -zz(qi, Q > 0), "qrush": zz(c.ry + 60 * c.rtd, Q > 0), "seed": (c.win >= c.tm.map(best_in_conf(T)) - 1e-9).astype(float), "winq": z(c.win).clip(upper=1.0), "epag": zz(c.epa / c.gp, Q > 0), "prev": won_before(sp, k, y, c.n), "qtot": zz(c.yds, Q > 0), "rate": zz(c.rate, Q > 0), "rate1": Q * (c.rate >= c.rate[Q > 0].max() - .05), "qtd1": Q * (c.td >= c.td[Q > 0].max() - .1), "qseed": Q * (c.win >= c.tm.map(best_in_conf(T)) - 1e-9)}
         if k == "opoy": F.pop("lead1"); F |= {"qyd": zz(c.yds, Q > 0), "nlead": zz(c.lead, nq), "nepa": zz(c.epa, nq), "top": (c.win >= np.sort(T.drop_duplicates("tm").win)[-4]).astype(float)}
     elif k == "dpoy":
         c = T[reg & ~T.pos.isin(OFFP | {"K", "P", "LS"})].copy()
-        if old: r = RES("results_nfl_opoy_dpoy.json")["dpoy"]; w = r["wts"]; return c, pd.DataFrame({"idx": w["sk"] * z(c.sk) + w["qbh"] * z(c.qbh) + w["int"] * z(c.di) + w["pd"] * z(c.pd) + w["tfl"] * z(c.tfl) + r["w"] * z(c.win)}, index=c.index)
         v = lambda Q: (Q.sk + Q.tfl * .5 + Q.di * 1.5 + Q.pd * .25 + Q.ff * .7).reindex(c.index).fillna(0) if Q is not None else pd.Series(0.0, c.index)
         c["last"] = np.maximum(v(P), .7 * v(P2))                               # his name with voters: the better of his last two seasons
         c["s"] = z(c.sk) + z(c.tfl) * .5 + z(c.di) * .7 + z(c.pd) * .4 + z(c.tk) * .3 + z(c.dtd) * .3; c = c.nlargest(60, "s"); F = {"sk": z(c.sk), "qbh": z(c.qbh), "tfl": z(c.tfl), "di": z(c.di), "pd": z(c.pd), "ff": z(c.ff), "win": z(c.win), "last": z(c["last"]), "hsk": over(c.sk, 13, 4), "hint": over(c.di, 6, 2)}
         db = c.pos.isin(["CB", "S", "SS", "FS", "DB", "SAF"]); zd = lambda s, m: pd.Series(np.where(m, z(s.where(m)).fillna(0), 0.0), c.index); F |= {"db": db.astype(float), "dbp": zd(c.di * 2 + c.pd * .5 + c.dtd * 2, db), "sk1": (c.sk >= T.sk.max() - .01).astype(float), "prev": won_before(sp, k, y, c.n), "sktfl": z(c.sk + c.tfl * .5), "dtd": z(c.dtd), "seed": (c.win >= c.tm.map(best_in_conf(T)) - 1e-9).astype(float)}
+        pa = np.sort(T.drop_duplicates("tm").pa); F |= {"tdef": z(-c.pa), "topd": (c.pa <= pa[2] + 1e-9).astype(float), "dbdef": (db & (c.pa <= pa[3] + 1e-9)).astype(float)}      # how good his whole defense is
     elif k == "oroy":
         c = T[T.rook & off & (T.gp >= .35 * T.tg)].copy(); c["s"] = z(c.yds) + z(c.epa) + z(c.td); c = c.nlargest(20, "s"); F = {"epa": z(c.epa), "yds": z(c.yds), "td": z(c.td), "scr": z(c.scr), "qb": (c.pos == "QB").astype(float), "pick": z(-np.log(c.pick)), "win": z(c.win), "epag": z(c.epa / c.gp), "best1": (c.scr >= c.scr.max() - .1).astype(float), "qbw": pd.Series(np.where(c.pos == "QB", z(c.win), 0.0), c.index), "top5": (c.pick <= 5).astype(float)}
     elif k == "droy":
         c = T[T.rook & ~off & ~T.pos.isin({"K", "P", "LS"}) & (T.gp >= .35 * T.tg)].copy(); c["s"] = z(c.tk) + z(c.sk) + z(c.di) + z(c.pd) * .5 + z(c.tfl) * .5; c = c.nlargest(25, "s")
-        F = {"big": z(c.sk + c.tfl * .5 + c.di * 2 + c.pd * .4 + c.tk * .12 + c.ff * .7), "tk": z(c.tk), "sk": z(c.sk), "di": z(c.di), "pick": z(-np.log(c.pick)), "pd": z(c.pd), "tfl": z(c.tfl), "win": z(c.win), "top5": (c.pick <= 5).astype(float), "db": c.pos.isin(["CB", "S", "SS", "FS", "DB", "SAF"]).astype(float), "qbh": z(c.qbh)}
+        F = {"big": z(c.sk + c.tfl * .5 + c.di * 2 + c.pd * .4 + c.tk * .12 + c.ff * .7), "tk": z(c.tk), "sk": z(c.sk), "di": z(c.di), "pick": z(-np.log(c.pick)), "pd": z(c.pd), "tfl": z(c.tfl), "win": z(c.win), "top5": (c.pick <= 5).astype(float), "db": c.pos.isin(["CB", "S", "SS", "FS", "DB", "SAF"]).astype(float), "qbh": z(c.qbh), "tdef": z(-c.pa), "pd1": (c.pd >= c.pd.max() - .1).astype(float)}
     if k == "opoy": F["prev"] = won_before(sp, k, y, c.n)
     return c, pd.DataFrame(F, index=c.index)
 
@@ -353,17 +354,18 @@ def cfb_cands(sp, k, y, T, P, seen, frac):
     T = T[(T.gp >= .6 * T.tg) & T.srs.notna()].copy(); T["last"] = (P.yds * np.where(P.qb > 0, .4, 1)).reindex(T.index).fillna(0) if P is not None else 0.0; q = T.qb > 0; T["s"] = 0.0
     T.loc[q, "s"] = z(T.yds[q]) + z(T.eff[q]) + z(T.srs[q]) * .5; T.loc[~q, "s"] = z(T.scr[~q]) + z(T.td[~q]) * .7 + z(T.srs[~q]) * .3 + z(T.di[~q]) * .2; c = pd.concat([T[q].nlargest(35, "s"), T[~q].nlargest(35, "s")]); g = c.qb > 0
     zz = lambda s, m: pd.Series(np.where(m, z(s.where(m)).fillna(0), 0.0), c.index)
-    return c, pd.DataFrame({"qyd": zz(c.yds, g), "qtd": zz(c.td, g), "qry": zz(c.ry, g), "eff": zz(c.eff, g), "nyd": zz(c.scr, ~g), "ntd": zz(c.td, ~g), "wr": (c.pos == "WR").astype(float), "poslead": zz(c.scr / c.groupby("pos").scr.transform("max").clip(lower=1), ~g), "qb": g.astype(float), "srs": z(c.srs), "last": z(c["last"]), "power": c.power, "poll": ((26 - c.ap).clip(lower=0) / 25), "poll5": (c.ap <= 5).astype(float), "qint": -zz(c.int / c.gp, g), "both": ((~g) & (c.di + c.pd * .4 >= 2)).astype(float), "win": z(c.win), "lead1": (~g & (c.scr >= T.scr[~q].max() - .1)).astype(float)}, index=c.index)
+    return c, pd.DataFrame({"qyd": zz(c.yds, g), "qtd": zz(c.td, g), "qry": zz(c.ry, g), "eff": zz(c.eff, g), "nyd": zz(c.scr, ~g), "ntd": zz(c.td, ~g), "wr": (c.pos == "WR").astype(float), "poslead": zz(c.scr / c.groupby("pos").scr.transform("max").clip(lower=1), ~g), "qb": g.astype(float), "srs": z(c.srs), "last": z(c["last"]), "power": c.power, "poll": ((26 - c.ap).clip(lower=0) / 25), "poll5": (c.ap <= 5).astype(float), "qint": -zz(c.int / c.gp, g), "both": ((~g) & (c.di + c.pd * .4 >= 2)).astype(float), "win": z(c.win), "lead1": (~g & (c.scr >= T.scr[~q].max() - .1)).astype(float),
+                           "hqtd": np.clip((c.td / c.tg.clip(lower=1) * 13 - 42) / 8, 0, None).where(g, 0), "unb": (c.tg - c.win * c.tg <= 1.01).astype(float), "qtot": zz(c.yds + 25 * c.td, g)}, index=c.index)
 
 
 # ---------------------------------------------------------------------------------------------------------- the model
-FREE = {"qb", "era", "goalie", "dman", "prev", "pit", "hit", "guard", "soph", "third", "vet", "db", "qbw"}                        # everything else can only help a candidate
+FREE = {"scorer", "qb", "era", "goalie", "dman", "prev", "pit", "hit", "guard", "soph", "third", "vet", "db", "qbw"}                        # everything else can only help a candidate
 TABLE = {"nba": bball, "wnba": bball, "ncaam": bball, "nfl": nfl, "nhl": nhl, "mlb": mlb, "ncaaf": cfb}
 # numbers that were tried on top of the basic ones; research/awards_fit.py keeps one only where it called the OLDER votes better, and then
 # checks the choice on the newer ones
-EXTRA = {("nfl", "mvp"): ["qint", "qrush", "seed", "winq", "epag", "prev", "qtot"], ("nfl", "opoy"): ["qint", "qrush", "seed", "winq", "epag"], ("nfl", "dpoy"): ["db", "dbp", "sk1", "prev", "sktfl", "dtd", "seed"],
-         ("nfl", "oroy"): ["epag", "best1", "qbw", "top5"], ("nfl", "droy"): ["pd", "tfl", "win", "top5", "db", "qbh"], ("ncaaf", "heisman"): ["power", "poll", "poll5", "qint", "both", "win", "lead1"],
-         ("nba", "dpoy"): ["guard", "dws", "stlb", "best3"], ("wnba", "dpoy"): ["guard", "dws", "stlb", "best3"], ("nba", "mip"): ["soph", "third", "vet", "dbest", "star", "lvl"],
+EXTRA = {("nfl", "mvp"): ["qint", "qrush", "seed", "winq", "epag", "prev", "qtot", "rate", "rate1", "qtd1", "qseed"], ("nfl", "opoy"): ["qint", "qrush", "seed", "winq", "epag", "rate"], ("nfl", "dpoy"): ["db", "dbp", "sk1", "prev", "sktfl", "dtd", "seed", "tdef", "topd", "dbdef"],
+         ("nfl", "oroy"): ["epag", "best1", "qbw", "top5"], ("nfl", "droy"): ["pd", "tfl", "win", "top5", "db", "qbh", "tdef", "pd1"], ("ncaaf", "heisman"): ["power", "poll", "poll5", "qint", "both", "win", "lead1", "hqtd", "unb", "qtot"],
+         ("nba", "dpoy"): ["guard", "dws", "stlb", "best3", "scorer"], ("wnba", "dpoy"): ["guard", "dws", "stlb", "best3", "scorer"], ("nba", "mip"): ["soph", "third", "vet", "dbest", "star", "lvl"],
          ("nhl", "hart"): ["share", "ptg", "lead1", "ghist", "gwin", "prev"], ("nhl", "calder"): ["dpts", "ptg"], ("nhl", "norris"): ["pm", "win", "ptg", "lead1"]}
 CANDS = {"nba": bball_cands, "wnba": bball_cands, "ncaam": bball_cands, "nfl": nfl_cands, "nhl": nhl_cands, "mlb": mlb_cands, "ncaaf": cfb_cands}
 

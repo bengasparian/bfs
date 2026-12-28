@@ -162,7 +162,7 @@ B.showProfile=async(sp,id)=>{if(!SP[sp]||!SP[sp].e){B.ov('<div class="panel">No 
  const bio=[a.age?`Age ${a.age}`:'',a.displayHeight,a.displayWeight,a.displayBirthPlace?`Born ${a.displayBirthPlace}`:'',a.citizenship&&!a.displayBirthPlace?a.citizenship:'',a.college&&a.college.name?`College: ${a.college.name}`:'',a.displayDraft?`Draft: ${a.displayDraft}`:'',a.displayExperience,a.hand&&a.hand.displayValue&&sp==='nhl'?`Shoots ${a.hand.displayValue.toLowerCase()}`:''].filter(Boolean);
  // where BFS and ESPN rank the player
  const chips=[];if(PR){const p=PR.p,g=PR.J.groups.find(x=>x.k===p.g)||{};chips.push(`<a class="pfchip aw" href="#s/${sp}/pr">${p.rk?`BFS rank: No. ${p.rk} in the league, `:'BFS rank: '}No. ${p.rp} of the ${E((g.n||p.g).toLowerCase())}</a>`)}const X=L&&L.sports&&L.sports[sp];const gs=sp==='nfl'?nflByEid(id):null;
- (X&&X.awards||[]).forEach(w=>(w.rows||[]).forEach((r,i)=>{if(String(r.id)===String(id)||(gs&&String(r.id)===gs))chips.push(`<a class="pfchip aw" href="#s/${sp}/leaders">No. ${i+1} in the ${E(w.n.replace(/ (ladder|race)$/,''))} race</a>`)}));
+ (X&&X.awards||[]).forEach(w=>(w.rows||[]).forEach((r,i)=>{if(String(r.id)===String(id)||(gs&&String(r.id)===gs))chips.push(`<a class="pfchip aw" href="#s/${sp}/leaders">${w.k==='best'?`No. ${r.place} ${E(r.grp)} season since ${r.since}`:`No. ${i+1} in the ${E(w.n.replace(/ (ladder|race)$/,''))} race`}</a>`)}));
  (X&&X.cats||[]).forEach(c=>(c.rows||[]).forEach((r,i)=>{if(String(r.id)===String(id)&&chips.length<8&&!/^rating$/i.test(c.n||''))chips.push(`<a class="pfchip" href="#s/${sp}/leaders">${i+1}${['st','nd','rd'][i]||'th'} in ${E(SP[sp].s||SP[sp].n)} ${E(c.n)}</a>`)}));
  const ss=(a.statsSummary&&a.statsSummary.statistics)||[];
  const tiles=ss.map(s=>`<div><small>${E(s.displayName||s.name)}</small><b>${E(s.displayValue)}</b>${s.rankDisplayValue?`<small>${E(s.rankDisplayValue)} in the ${E(SP[sp].s||SP[sp].n)}</small>`:''}</div>`).join('');
@@ -239,7 +239,7 @@ B.showPlayer=async(sport,id)=>{const [F,D]=await Promise.all([B.data(sport+'_fan
  const gl=await gameLog(sport,p.id,true);const el=document.getElementById('plglog');if(el&&gl)el.innerHTML=gl};
 
 // ---------------------------------------------------------------- routes and the NFL card's link to the profile
-(()=>{const r0=B.route;B.route=h=>{const [k,a,b]=String(h||'').split('/');if(k==='p'&&SP[a]&&b){if(!['hub','community'].includes(document.body.dataset.tab))B.openHub(a,'news');try{history.replaceState(null,'','#'+h)}catch(e){}B.showProfile(a,b);return true}return r0(h)}})();
+(()=>{const r0=B.route;B.route=h=>{const [k,a,b]=String(h||'').split('/');if(k==='p'&&SP[a]&&b){if(document.body.dataset.tab!=='hub')B.openHub(a,'news');try{history.replaceState(null,'','#'+h)}catch(e){}B.showProfile(a,b);return true}return r0(h)}})();
 // the NFL fantasy card gets a "Player profile" link (its players carry their ESPN id)
 new MutationObserver(()=>{const c=document.getElementById('pcard');if(!c||c.querySelector('.pfnfl'))return;const h=(location.hash.match(/^#players\/([^/]+)/)||[])[1];const p=h&&typeof PI!=='undefined'&&PI[h];
  if(p&&p.eid){const ph=c.querySelector('.phero');if(ph)ph.insertAdjacentHTML('afterend',`<p class="pfnfl"><a class="btn" href="#p/nfl/${E(p.eid)}">Player profile →</a> <span class="bmut">career, season splits, honors and news</span></p>`)}}).observe(document.body,{childList:true,subtree:true});

@@ -87,9 +87,11 @@ async function showTeam(sport,id){
 
 // ---------------------------------------------------------------- Match page (ESPN summary)
 const ML=x=>{x=+x;if(!x)return null;return x>0?100/(x+100):-x/(-x+100)};
-async function showGame(sport,id){
- B.ov('<div class="bload">Loading the match…</div>','game');
- let d;try{const r=await fetch(`https://site.api.espn.com/apis/site/v2/sports/${SP[sport].e}/summary?event=${encodeURIComponent(id)}`);d=await r.json()}catch(e){B.ov(`<div class="panel">ESPN's match page did not load. <button class="ghost" onclick="BFS.showGame('${sport}','${E(id)}')">Try again</button></div>`,'game');return}
+let MT=0;
+async function showGame(sport,id,again){
+ if(!again)B.ov('<div class="bload">Loading the match…</div>','game');
+ const later=()=>{clearTimeout(MT);MT=setTimeout(()=>{const o=$('bfsov');if(o&&!o.hidden&&location.hash===`#g/${sport}/${id}`)document.hidden?later():showGame(sport,id,1)},20000)};
+ let d;try{const r=await fetch(`https://site.api.espn.com/apis/site/v2/sports/${SP[sport].e}/summary?event=${encodeURIComponent(id)}`);d=await r.json()}catch(e){if(again){later();return}B.ov(`<div class="panel">ESPN's match page did not load. <button class="ghost" onclick="BFS.showGame('${sport}','${E(id)}')">Try again</button></div>`,'game');return}
  const D=SP[sport].team?await B.data(sport):null;const h=d.header||{},c=(h.competitions||[])[0]||{},ty=(c.status||{}).type||{};
  const cs=(c.competitors||[]).slice().sort((x,y)=>x.homeAway==='home'?-1:1);
  const g={id,h:null,a:null,neutral:c.neutralSite,date:c.date};
@@ -100,10 +102,11 @@ async function showGame(sport,id){
  // the betting market's chances (vig removed) when ESPN lists odds
  const od=(d.odds||d.pickcenter||[]).find(x=>x&&x.homeTeamOdds&&x.awayTeamOdds&&x.drawOdds);let mk=null;
  if(od){const ph=ML(od.homeTeamOdds.moneyLine),pa=ML(od.awayTeamOdds.moneyLine),pd=ML(od.drawOdds.moneyLine!=null?od.drawOdds.moneyLine:od.drawOdds.moneyline);if(ph&&pa&&pd){const k=ph+pa+pd;mk={h:ph/k,d:pd/k,a:pa/k,src:(od.provider||{}).name||'the market'}}}
- if(o)html+=`<div class="panel g3"><h3>${ty.state==='pre'?'Chances':'Chances before the match'}</h3>${[['BFS',o],mk?[`Market (${mk.src}, margin removed)`,mk]:null].filter(Boolean).map(([k,x])=>`<div class="g3r"><small>${E(k)}</small>${B.odds3Bar(g,x)}<div class="g3l"><span>${E(g.h.ab)} ${pc(x.h)}</span><span>Draw ${pc(x.d)}</span><span>${E(g.a.ab)} ${pc(x.a)}</span></div></div>`).join('')}</div>`;
+ const top=html;let S='',EV='',LU='',TS='';
+ if(o)S+=`<div class="panel g3"><h3>${ty.state==='pre'?'Chances':'Chances before the match'}</h3>${[['BFS',o],mk?[`Market (${mk.src}, margin removed)`,mk]:null].filter(Boolean).map(([k,x])=>`<div class="g3r"><small>${E(k)}</small>${B.odds3Bar(g,x)}<div class="g3l"><span>${E(g.h.ab)} ${pc(x.h)}</span><span>Draw ${pc(x.d)}</span><span>${E(g.a.ab)} ${pc(x.a)}</span></div></div>`).join('')}</div>`;
  // goals, cards and substitutions
  const K=(d.keyEvents||[]).filter(k=>k&&k.type);
- if(K.length){html+=`<h3>Match events</h3><ol class="kev">${K.filter(k=>/goal|card|penalty|own goal|substitution|var/i.test(k.type.text||k.type.type||'')).map(k=>{const tx=k.type.text||'',home=k.team&&g.h&&String(k.team.id)===g.h.id,ic=/own goal/i.test(tx)?'⚽︎':/goal|penalty - scored/i.test(tx)?'⚽︎':/red/i.test(tx)?'🟥':/yellow/i.test(tx)?'🟨':/substitution/i.test(tx)?'⇄':'•';
+ if(K.length){EV+=`<h3>Match events</h3><ol class="kev">${K.filter(k=>/goal|card|penalty|own goal|substitution|var/i.test(k.type.text||k.type.type||'')).map(k=>{const tx=k.type.text||'',home=k.team&&g.h&&String(k.team.id)===g.h.id,ic=/own goal/i.test(tx)?'⚽︎':/goal|penalty - scored/i.test(tx)?'⚽︎':/red/i.test(tx)?'🟥':/yellow/i.test(tx)?'🟨':/substitution/i.test(tx)?'⇄':'•';
   const who=(k.participants||[]).map(p=>p.athlete&&p.athlete.displayName).filter(Boolean);return `<li class="${home?'kh':'ka'}${k.scoringPlay?' kg':''}"><b>${E((k.clock||{}).displayValue||'')}</b><span>${ic}</span><span>${E(who.join(/substitution/i.test(tx)?' for ':', ')||k.shortText||tx)}${k.team?` <small class="bmut">${E(k.team.abbreviation||k.team.displayName||'')}</small>`:''}</span></li>`}).join('')}</ol>`}
  // team stats
  const T=(d.boxscore||{}).teams||[];
@@ -112,21 +115,23 @@ async function showGame(sport,id){
   const rows=want.map(k=>{const a=get(st0,k),b=get(st1,k);if(a.displayValue==null&&b.displayValue==null)return '';const va=parseFloat(a.displayValue)||0,vb=parseFloat(b.displayValue)||0,pct=/Pct/.test(k);
    const fmt=(x,v)=>pct&&v<=1&&k!=='possessionPct'?Math.round(v*100)+'%':k==='possessionPct'?Math.round(v)+'%':E(x.displayValue);
    return `<div class="tsr"><span>${fmt(a,va)}</span><small>${E(a.label||b.label||k)}</small><span>${fmt(b,vb)}</span><div class="tsb"><i style="width:${va+vb?va/(va+vb)*100:50}%;background:${BFSC.vis(g.h.c,g.h.c2)}"></i><i style="width:${va+vb?vb/(va+vb)*100:50}%;background:${BFSC.vis(g.a.c,g.a.c2)}"></i></div></div>`}).join('');
-  if(rows)html+=`<h3>Team stats</h3><div class="tstats"><div class="tsh"><b>${E(g.h.ab)}</b><b>${E(g.a.ab)}</b></div>${rows}</div>`}
+  if(rows)TS=`<h3>Team stats</h3><div class="tstats"><div class="tsh"><b>${E(g.h.ab)}</b><b>${E(g.a.ab)}</b></div>${rows}</div>`}
  // lineups
  const RO=d.rosters||[];
- if(RO.length){html+=`<h3>Lineups</h3><div class="bgrid2">${RO.map(r=>{const t=r.team||{},L=(r.roster||[]);const pl=L.filter(x=>x.starter),sub=L.filter(x=>!x.starter&&x.subbedIn);
+ if(RO.length){const lu=RO.map(r=>{const t=r.team||{},L=(r.roster||[]);const pl=L.filter(x=>x.starter),sub=L.filter(x=>!x.starter&&x.subbedIn);
   const stv=(x,k)=>((x.stats||[]).find(s=>s.name===k)||{}).value;
   const li=x=>{const a=x.athlete||{},gl=stv(x,'totalGoals'),as=stv(x,'goalAssists'),yc=stv(x,'yellowCards'),rc=stv(x,'redCards');return `<li><i class="jn">${E(x.jersey||'')}</i>${a.id?`<a href="#p/${E(sport)}/${E(a.id)}">${E(a.displayName||'')}</a>`:E(a.displayName||'')}<small class="bmut"> ${E((x.position||{}).abbreviation||'')}</small>${gl?` <span title="goals">${'⚽︎'.repeat(Math.min(gl,4))}</span>`:''}${as?` <small title="assists">A${as>1?as:''}</small>`:''}${yc?' 🟨':''}${rc?' 🟥':''}${x.subbedOut?' <small class="bmut">off</small>':''}</li>`};
-  return `<div class="panel"><h3>${B.logo(t.logo||(t.logos||[{}])[0].href,t.abbreviation)} ${E(t.displayName||'')}${r.formation?` <small class="bmut">${E(r.formation)}</small>`:''}</h3><ol class="lu">${pl.map(li).join('')}</ol>${sub.length?`<h4 class="bmut">Came on</h4><ol class="lu">${sub.map(li).join('')}</ol>`:''}</div>`}).join('')}</div>`}
- if(!K.length&&!RO.length&&ty.state==='pre')html+='<p class="bmut">Lineups and match events appear here around kickoff.</p>';
- const gi=d.gameInfo||{};if(gi.venue)html+=`<p class="bmut">${E(gi.venue.fullName||'')}${gi.attendance?` · attendance ${(+gi.attendance).toLocaleString()}`:''}</p>`;
- html+='<p class="bmut bfoot">Live data: ESPN. BFS chances: BFS Power (see Power &amp; Odds).</p>';B.ov(html,'game')}
+  const bench=L.filter(x=>!x.starter&&!x.subbedIn),LB=[['totalGoals','G'],['goalAssists','A'],['totalShots','SH'],['shotsOnTarget','SOT'],['foulsCommitted','FC'],['saves','SV']].filter(([k])=>L.some(x=>stv(x,k)));
+  return {id:String(t.id),ab:t.abbreviation,n:t.displayName,logo:t.logo||(t.logos||[{}])[0].href,html:`<div class="panel"><h3>${r.formation?`Lined up ${E(r.formation)}`:'Lineup'}</h3><ol class="lu">${pl.map(li).join('')}</ol>${sub.length?`<h4 class="bmut">Came on</h4><ol class="lu">${sub.map(li).join('')}</ol>`:''}${bench.length?`<p class="bmut">On the bench: ${bench.map(x=>E((x.athlete||{}).displayName||'')).join(', ')}.</p>`:''}</div>${LB.length&&ty.state!=='pre'?`<h3>Player stats</h3><div class="btw bstick"><table class="bxt bbox" data-nosort><thead><tr><th>Player</th>${LB.map(([,l])=>`<th>${l}</th>`).join('')}</tr></thead><tbody>${pl.concat(sub).map(x=>`<tr><td class="bpl"><span>${(x.athlete||{}).id?`<a href="#p/${E(sport)}/${E(x.athlete.id)}">${E(x.athlete.displayName||'')}</a>`:E((x.athlete||{}).displayName||'')}</span></td>${LB.map(([k])=>`<td>${E(stv(x,k)??0)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}`}});
+  LU=lu.length>1?B.sides('box'+id,sport,lu):lu[0].html}
+ if(!K.length&&!RO.length&&ty.state==='pre')S+='<p class="bmut">Lineups and match events appear here around kickoff.</p>';
+ const gi=d.gameInfo||{};if(gi.venue)S+=`<p class="bmut">${E(gi.venue.fullName||'')}${gi.attendance?` · attendance ${(+gi.attendance).toLocaleString()}`:''}</p>`;
+ (again?B.ovAgain:B.ov)(top+B.gameTabs([['sum','Summary',S+EV],['box','Lineups & stats',LU],['team','Team stats',TS]])+'<p class="bmut bfoot">Live data: ESPN. BFS chances: BFS Power (see Power &amp; Odds).</p>','game');clearTimeout(MT);if(ty.state==='in')later()}
 
 // ---------------------------------------------------------------- hook into the shared pages
 const P0=B.render.power,S0=B.render.standings,T0=B.showTeam,G0=B.showGame;
 B.render.power=(s,r)=>B.isSoc(s)?power(s):P0(s,r);
 B.render.standings=(s,r)=>B.isSoc(s)?standings(s):S0(s,r);
 B.showTeam=(s,id)=>B.isSoc(s)?showTeam(s,id):T0(s,id);
-B.showGame=(s,id)=>B.isSoc(s)?showGame(s,id):G0(s,id);
+B.showGame=(s,id,a)=>B.isSoc(s)?showGame(s,id,a):G0(s,id,a);
 })();

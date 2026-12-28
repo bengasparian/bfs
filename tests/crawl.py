@@ -1,14 +1,14 @@
-# open every page of the site at phone and desktop size; collect script errors, NaN/undefined text, sideways overflow, empty panes
+# crawl.py [local.html] [ph|dt]: open every page of the site at phone and desktop size; collect script errors, NaN/undefined text, sideways overflow, empty panes
 import sys,re,json
 from playwright.sync_api import sync_playwright
 U="http://127.0.0.1:8790/"+(sys.argv[1] if len(sys.argv)>1 else "local.html")
 SP=['nba','nhl','nfl','mlb','wnba','ncaaf','ncaam','epl','laliga','bund','seriea','ligue1','mls','ucl','mma','boxing']
-R=['','#players','#players/values','#live','#news','#community','#league','#draft','#draft/guide','#help/calls','#help/trends','#help/trends/bs','#help/trends/use','#help/trends/proof','#help/matchups','#help/matchups/def','#help/matchups/sched','#help/tg','#help/mta','#help/bet','#help/tips','#learn','#learn/sources','#s/play/games','#s/play/lboard','#s/play/me','#s/play/trophies','#scores','#privacy','#terms']
+R=['','#players','#players/values','#live','#news','#community','#league','#draft','#draft/guide','#help/calls','#help/trends','#help/trends/bs','#help/trends/use','#help/trends/proof','#help/matchups','#help/matchups/def','#help/matchups/sched','#help/tg','#help/mta','#help/bet','#help/tips','#learn','#learn/sources','#s/play/games','#scores','#privacy','#terms']
 BAD=re.compile(r'\bNaN\b|\bundefined\b|\[object|\bnull\b|Infinity')
-OK=re.compile(r'Failed to (load|fetch)|net::|CORS|blocked by|Access to|live scores \(ESPN\)|leaderboard|news feed|firestore',re.I)
+OK=re.compile(r'Failed to (load|fetch)|net::|CORS|blocked by|Access to|live scores \(ESPN\)|news feed',re.I)
 with sync_playwright() as p:
     b=p.chromium.launch();out=[]
-    for w,h,n in((390,844,'ph'),(1280,860,'dt')):
+    for w,h,n in [x for x in((390,844,'ph'),(1280,860,'dt')) if len(sys.argv)<3 or x[2]==sys.argv[2]]:
         pg=b.new_page(viewport={"width":w,"height":h});er=[]
         pg.on("pageerror",lambda e:er.append('ERR '+str(e)[:200]));pg.on("console",lambda m:er.append(m.type+' '+m.text[:200]) if m.type in('error','warning') and not OK.search(m.text) else None)
         pg.goto(U);pg.wait_for_timeout(2500)

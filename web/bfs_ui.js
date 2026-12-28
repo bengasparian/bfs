@@ -23,10 +23,10 @@ const io='IntersectionObserver' in window?new IntersectionObserver(L=>{let n=0;f
   if(el.matches(NUM))num(el);
   else if(el.matches(BAR))el.animate([{transform:'scaleX(0)',transformOrigin:'0 50%'},{transform:'none',transformOrigin:'0 50%'}],{duration:750,easing:'cubic-bezier(.2,.8,.2,1)',delay:Math.min(n++*30,240),fill:'backwards'});
   else el.animate([{opacity:0,transform:'translateY(18px)'},{opacity:1,transform:'none'}],{duration:460,easing:'cubic-bezier(.2,.8,.2,1)',delay:Math.min(n++*45,270),fill:'backwards'})}},{rootMargin:'0px 0px -6% 0px'}):null;
-const UP='.panel,.nwrow,.plcard,.sitem,.sg,.nsec,.cmpost,.bsech,.schip,.tmrow';
+const UP='.panel,.nwrow,.plcard,.sg,.nsec,.bsech,.schip,.tmrow';
 function wake(root){if(!io||calm())return;const h=innerHeight;root.querySelectorAll(UP).forEach(el=>{if(seen.has(el))return;seen.add(el);if(el.getBoundingClientRect().top>h*.98&&!el.parentElement.closest(UP))io.observe(el)});
  root.querySelectorAll(NUM+','+BAR).forEach(el=>{if(seen.has(el))return;seen.add(el);io.observe(el)});
- root.querySelectorAll('.plcard,a.sg,a.nlead,a.nsec,.sitem,a.schip,.onban,.trc').forEach(el=>el.classList.add('lit'))}
+ root.querySelectorAll('.plcard,a.sg,a.nlead,a.nsec,a.schip').forEach(el=>el.classList.add('lit'))}
 let w=0;const wakeSoon=()=>{if(!w)w=setTimeout(()=>{w=0;const h=document.querySelector('main .pane:not([hidden])');if(h)wake(h);const o=$('bfsov');if(o&&!o.hidden){wake(o);line(o)}},60)};
 // ---- the reading line over a story
 function line(o){if(!o.classList.contains('story')&&!o.querySelector('.bart'))return;const b=o.querySelector('.bfsovbox');if(!b||b.querySelector('.bprog'))return;const p=document.createElement('div');p.className='bprog';b.prepend(p);
@@ -34,16 +34,14 @@ function line(o){if(!o.classList.contains('story')&&!o.querySelector('.bart'))re
 // ---- a score that changed since the last look turns over like the board at a ground: the old number falls away, the new one comes up
 const TRUE=new WeakMap(),flip=(x,was)=>{const now=x.textContent;TRUE.set(x,now.trim());x.classList.add('bump');if(!x.animate){TRUE.delete(x);return}const t=x.firstChild;x.animate([{transform:'perspective(260px) rotateX(0)'},{transform:'perspective(260px) rotateX(-92deg)'}],{duration:190,easing:'ease-in'}).onfinish=()=>{if(t&&t.nodeType===3)t.nodeValue=now;TRUE.delete(x);x.animate([{transform:'perspective(260px) rotateX(92deg)'},{transform:'perspective(260px) rotateX(-8deg)',offset:.7},{transform:'none'}],{duration:330,easing:'ease-out'})};if(t&&t.nodeType===3&&!x.children.length)t.nodeValue=was};
 const LAST={};function scores(root){root.querySelectorAll('a.sg[href],a.schip[href]').forEach(a=>{const k=a.className.split(' ')[0]+a.getAttribute('href'),S=[...a.querySelectorAll('.sgs,.scr em')],v=S.map(x=>TRUE.get(x)??x.textContent.trim()),o=LAST[k];if(o&&!calm())S.forEach((x,i)=>{if(o[i]!=null&&o[i]!==v[i]&&v[i]!=='')flip(x,o[i])});LAST[k]=v})}
-const TILT='.plcard,.nsec,.nlead,.schip,.trc,.onban,.mphero';let held=null;const level=c=>{c.classList.remove('tilt');held=null};
+const TILT='.plcard,.nsec,.nlead,.schip';let held=null;const level=c=>{c.classList.remove('tilt');held=null};
 // ---- the real 3D object beside the lead story, a trophy, a page's title: one canvas for the whole site, lent to the biggest one in view, and only
 // after everything else on the page has arrived, on a computer with power to spare. Otherwise the still picture stays
-let D3=null,want3=0;const able=()=>{const n=navigator,c=n.connection||{};if(calm()||document.documentElement.classList.contains('lite')||c.saveData||/2g|3g/.test(c.effectiveType||'')||(n.deviceMemory||8)<8||!matchMedia('(hover:hover) and (min-width:900px)').matches)return false;try{const v=JSON.parse(localStorage.getItem('bfs3dl')||'{}');return v.p!=='direct'||!!v.at&&Date.now()-v.at>1728e5}catch(e){return true}};
+let D3=null,want3=0;const able=()=>{const n=navigator,c=n.connection||{};if(calm()||document.documentElement.classList.contains('lite')||c.saveData||/2g|3g/.test(c.effectiveType||'')||(n.deviceMemory||8)<8||!matchMedia('(hover:hover) and (min-width:900px)').matches)return false;return true};
 const idle=f=>'requestIdleCallback' in window?requestIdleCallback(f,{timeout:4000}):setTimeout(f,900);
 function object3(){clearTimeout(want3);if($('pgame')){D3&&D3.hide();return}want3=setTimeout(()=>{
   const o=$('bfsov'),L=[...((o&&!o.hidden?o:document.querySelector('main .pane:not([hidden])'))||document).querySelectorAll('.hob[data-ob]')].filter(x=>x.clientWidth>=150&&x.querySelector('img,svg'));if(!L.length){D3&&D3.hide();return}if(!able())return;
-  const x=L.sort((a,b)=>b.clientWidth-a.clientWidth)[0];if(x.classList.contains('live'))return;idle(async()=>{try{D3??=await import('./web3d/object.js');if(x.isConnected&&x.offsetWidth&&!$('pgame'))await D3.show(x,x.dataset.ob)}catch(e){}})},700)}
-// ---- a game controller works on the pages too: its code comes in with the first press of one of its buttons
-addEventListener('gamepadconnected',()=>import('./web3d/pad.js').catch(()=>{}),{once:true});
+  const x=L.sort((a,b)=>b.clientWidth-a.clientWidth)[0];if(x.classList.contains('live'))return;idle(async()=>{try{D3??=await import('./web3d/object.js');if(x.isConnected&&x.offsetWidth)await D3.show(x,x.dataset.ob)}catch(e){}})},700)}
 // ---- the title at the top of a page stands on a small stage: the ground of that sport behind it, its ball, puck or trophy at the right (the words
 // and everything under them stay flat). Put on before the page is ever painted, so nothing moves
 let KEPT=null;function stageTitle(){const p=document.querySelector('main .pane:not([hidden])');if(!p||!window.BFS||!BFS.hob)return;const d=p.querySelector('.bday,.vh:not(.hvh)');if(!d||d.dataset.stg||d.closest('.panel')||d.getBoundingClientRect().top-p.getBoundingClientRect().top>160)return;d.dataset.stg=1;

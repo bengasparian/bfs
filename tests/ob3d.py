@@ -1,4 +1,4 @@
-# The 3D pictures on the site's pages: round things stay round, one canvas at most, nothing is drawn under a story or a game, a slow phone and
+# The 3D pictures on the site's pages: round things stay round, one canvas at most, nothing is drawn under a story or a quiz, a slow phone and
 # somebody who asked for less motion get the still picture, a number that is rolling never leaves a wrong score behind, and nothing is lost
 # when the graphics chip is taken away.
 #   ob3d.py    needs local.html on port 8790 (the page is told the computer has 8 cores: with 4 or fewer it keeps the still picture, on purpose)
@@ -13,7 +13,7 @@ with sync_playwright() as p:
     def page(**k):
         cx=b.new_context(viewport=k.pop('viewport',{'width':1400,'height':900}),service_workers='block',**k);cx.add_init_script("Object.defineProperty(navigator,'hardwareConcurrency',{get:()=>8})");pg=cx.new_page();pg.er=[];pg.on('pageerror',lambda e:pg.er.append(str(e)[:200]));pg.route('**/*',lambda r:r.continue_() if '127.0.0.1' in r.request.url else r.abort());return pg
     pg=page()
-    for h in ('#s/nba','#s/nfl','#s/nfl/scores','#s/nhl','#s/play/me'):
+    for h in ('#s/nba','#s/nfl','#s/nfl/scores','#s/nhl','#s/nhl/power'):
         pg.goto(U+h);pg.reload()
         try:pg.wait_for_function("document.querySelector('.hob.live')",timeout=30000)
         except Exception:ok(f'{h}: the 3D picture comes',False);continue
@@ -23,10 +23,10 @@ with sync_playwright() as p:
     try:pg.wait_for_function("document.querySelector('.hob.live')",timeout=9000);back=True
     except Exception:back=False
     ok('it is back when the story closes',back)
-    pg.evaluate("BFSPLAY.openGame('bx')");pg.wait_for_selector('#pgame',timeout=20000);pg.wait_for_timeout(900);ok('nothing is drawn under a game',pg.evaluate(ON)==[0,0]);pg.evaluate("document.querySelector('#pgame .bfsx').click()")
+    pg.evaluate("location.hash='s/play/games'");pg.wait_for_selector('[data-play=hl]',timeout=20000);pg.click('[data-play=hl]');pg.wait_for_selector('#pgame',timeout=20000);pg.wait_for_timeout(900);ok('nothing is drawn under a quiz',pg.evaluate(ON)==[0,0]);pg.evaluate("document.querySelector('#pgame .bfsx').click()")
     try:pg.wait_for_function("document.querySelector('.hob.live')",timeout=12000);back=True
     except Exception:back=False
-    ok('it is back when the game closes',back)
+    ok('it is back when the quiz closes',back)
     # the graphics chip is taken away: the still picture, no error; the next page has its 3D again
     pg.evaluate("document.querySelector('.hobc').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()");pg.wait_for_timeout(600);ok('without the graphics chip: the still picture',pg.evaluate("!document.querySelector('.hob.live')&&!!document.querySelector('.hob img')"))
     pg.evaluate("location.hash='#s/nfl'")

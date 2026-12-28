@@ -21,6 +21,8 @@
   NBA, WNBA, men's college basketball and MLB also use a roster rating (sports/strength.py, tested in research/bt_roster.py):
   a game's chance adds r * (roster gap) and, where known, who is out that night or which pitchers start. In the rankings
   themselves it counts only where that made them better at saying who wins the rest of the season (WNBA and MLB).
+
+  A game with a betting line uses the line too (prob_line, research/lines_bt.py, tested over the last ten seasons).
 """
 import os, json, math
 import numpy as np
@@ -100,11 +102,10 @@ class Model:
         # a third rating, where testing showed it adds accuracy (research/nhl_shots.py, research/nfl_market.py):
         #   NHL: a shot rating (the same ridge regression on shots-on-goal margins), NFL: a market rating (on earlier
         #   games' closing point spreads). Its weight k comes from the same logistic fit as a, b, c, d.
-        self.aux = None; self.aux_kind = None; self.k = 0.0; self.line = None
+        self.aux = None; self.aux_kind = None; self.k = 0.0; self.lines = P.get("lines")
         if sport == "nhl" and P.get("shots"): self.aux, self.aux_kind, c = P["shots"]["rating"], "shots", P["shots"]["coef"]
         elif sport == "nfl" and P.get("market"): self.aux, self.aux_kind, c = P["market"]["rating"], "market", P["market"]["with_rating"]
         elif self.ro and self.ro["rank"]: self.aux_kind, c = "roster", self.ro["coef"]
-        if P.get("market"): self.line = P["market"]["with_spread"]     # football, a game with a betting line
         if self.aux_kind: self.a, self.b = c[0], c[1]; self.c = c[2:-2]; self.k = c[-2]; self.d = c[-1]
         else: self.a, self.b = c[0], c[1]; self.c = c[2:-1]; self.d = c[-1]
         self.s = float(self.p["scale"]); self.d2 = float(P.get("home_early", 0.0)); self.minor = P.get("minor_win"); self.bend = P.get("bend")
@@ -142,13 +143,18 @@ class Model:
         z = c[0] * X + c[1] * Xe / 25.0 + float(np.dot(c[2:4], situ_row(self.sport, rest_h, rest_a))) + c[4] * A + self.ro.get("out", 0.0) * D + (0.0 if neutral else c[5] + self.ro.get("home_early", 0.0) / (max(n, 0) + 3.0))
         return 1.0 / (1.0 + math.exp(-bend(z, self.bend)))
 
-    def prob_line(self, X, Xe, rest_h, rest_a, spread, neutral=False):
-        """football, a game with a betting line: BFS's ratings plus the line (spread > 0 = home favored by that many points).
-        NFL, tested on 2019-2025: log loss 0.610 against 0.636 for the ratings alone and 0.608 for the line alone.
-        College (research/cfb_market.py), 2025-2026: 0.464 against 0.480 for the ratings alone and 0.466 for the line alone."""
-        L = self.line
-        z = L[0] * X + L[1] * Xe / 25.0 + float(np.dot(L[2:3], situ_row(self.sport, rest_h, rest_a))) + L[3] * spread + (0.0 if neutral else L[4])
-        return 1.0 / (1.0 + math.exp(-z))
+    def prob_line(self, S, X=0.0, Xe=0.0, rest_h=0.0, rest_a=0.0, Xs=0.0, A=0.0, D=0.0, neutral=False, n=0):
+        """a game with a betting line (S: + = the home team is favored; points, or the fair chance on the logit scale for hockey and baseball).
+        research/lines_bt.py: over the last ten seasons this beat BFS's ratings alone in every sport; which of BFS's own parts stay in differs by
+        sport, and where none of them added anything to the line (NFL, WNBA, MLB) the line stands alone. A = the roster gap, D = tonight's part."""
+        s = situ_row(self.sport, rest_h, rest_a); h = 0.0 if neutral else 1.0
+        F = {"S": S, "X": X, "Xe": Xe / 25.0, "s1": s[0], "s2": s[1] if len(s) > 1 else 0.0, "Xs": Xs, "a": A, "d": D, "home1": h, "early": h / (max(n, 0) + 3.0)}
+        return 1.0 / (1.0 + math.exp(-sum(w * F[k] for k, w in self.lines["w"].items())))
+
+    def strong(self, p, line):
+        """a Strong Pick: a win chance from which BFS's picks were right at least 75% of the time over past seasons"""
+        q = self.lines and self.lines["strong" if line else "strong_no"]
+        return bool(q and p is not None and max(p, 1 - p) >= q["at"] - 1e-9)
 
     def ratings(self, g, teams, asof, season):
         return fit(g, teams, asof, self.p, season=season)

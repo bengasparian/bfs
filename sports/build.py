@@ -208,14 +208,46 @@ def nhl_missing(cur):
     return K, res
 
 
-def home_line(u):
-    """ESPN's point spread for a game as points the home team is favored by ("ALA -7.5"); None without one"""
+CUT = 1.042      # how far a bookmaker's two chances add up past 100% (the middle of 2021-2025 baseball prices from four books)
+
+
+def home_line(u, kind="spread"):
+    """ESPN's line for a game, + = the home team is favored: points ("ALA -7.5"), or for hockey and baseball ("BOS -150") the home team's
+    fair chance on the logit scale. None without one."""
     t = str((u.get("odds") or {}).get("line") or "").strip().split()
     if not t: return None
     if t[0].upper() in ("EVEN", "PK"): return 0.0
-    try: v = -float(t[-1])
+    try: v = float(t[-1])
     except ValueError: return None
+    if kind == "ml":
+        if abs(v) < 100: return None      # a puck line or a run line, not a price
+        p = min(max((-v / (100 - v) if v < 0 else 100 / (v + 100)) / CUT, .02), .98); v = math.log(p / (1 - p))
+    else: v = -v
     return v if t[0] == u["home"].get("ab") else -v if t[0] == u["away"].get("ab") else None
+
+
+class LineLog:
+    """the last line BFS saw before each game started (data/lines.json: sport -> [t, home, away, line]), so the season's record is kept with
+    what the page really showed. A game under way or over never changes its line."""
+    def __init__(s, sport, season0):
+        s.sport = sport; s.f = os.path.join(OUT, "lines.json")
+        try: s.all = json.load(open(s.f))
+        except (OSError, ValueError): s.all = {}
+        s.d = {}; s.near = .2 if sport == "mlb" else .6
+        for t, h, a, v in s.all.get(sport, []):
+            if t > season0: s.d.setdefault((h, a), []).append([t, v])
+
+    def get(s, h, a, t):
+        x = min(s.d.get((h, a), []), key=lambda q: abs(q[0] - t), default=None)
+        return x[1] if x and abs(x[0] - t) < s.near else None
+
+    def put(s, h, a, t, v):
+        for x in s.d.setdefault((h, a), []):
+            if abs(x[0] - t) < s.near: x[:] = [round(t, 3), round(v, 3)]; return
+        s.d[h, a].append([round(t, 3), round(v, 3)])
+
+    def save(s):
+        s.all[s.sport] = sorted([t, h, a, v] for (h, a), x in s.d.items() for t, v in x); S.dump(s.all, s.f)
 
 
 def build(sport):
@@ -311,9 +343,11 @@ def build(sport):
     # ---- walk-forward odds for every finished game this season, and BFS's pick record
     gw = add_rest(g_done.copy())     # g_done is already in time order; the stable sort keeps it (Xe lines up)
     gw["Xe"] = Xe
+    LL = LineLog(sport, start - 40) if M.lines and sport not in ("nfl", "ncaaf") else None      # football's lines come with its schedules
+    if LL: gw["spread"] = [LL.get(h, a, t) if s_ == season else None for h, a, t, s_ in zip(gw.home, gw.away, gw.t, gw.season)]; gw["spread"] = gw.spread.astype(float)
     idx = np.where(gw.season == season)[0]
     days = np.floor(gw.t.to_numpy()[idx])
-    pre = {}; seen = {}
+    pre = {}; seen = {}; lined = set()
     for d in np.unique(days):
         Rd, hd = M.ratings(g_fit, teams_all, float(d), season)
         Ad, ha = aux(float(d))
@@ -322,14 +356,13 @@ def build(sport):
             if minor[i]: pre[i] = M.minor if h_ in rk_set else 1 - M.minor; continue
             x = Rd.get(gw.home[i], 0.0) - Rd.get(gw.away[i], 0.0) + (0 if gw.neutral[i] else hd)
             xa = Ad.get(gw.home[i], 0.0) - Ad.get(gw.away[i], 0.0) + (0 if gw.neutral[i] else ha)
-            sp = gw.spread[i] if M.line and "spread" in gw else float("nan")
-            # an NFL game with a betting line: the line plus BFS's ratings (what BFS showed before that game)
-            neu = bool(gw.neutral[i])
-            if RO:
-                A_, D_ = RO.game(gw.id[i], h_, a_, float(d))
-                pre[i] = M.prob_roster(x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], A_, D_, neu, n_)
-            else: pre[i] = M.prob_line(x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], sp, neu) if sp == sp else M.prob_raw(x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], xa, neu, n_)
-    games = []; acc = {"all": [0, 0, 0.0, 0.0], "d7": [0, 0, 0.0, 0.0], "d30": [0, 0, 0.0, 0.0]}
+            sp = gw.spread[i] if M.lines and "spread" in gw else float("nan")
+            neu = bool(gw.neutral[i]); A_, D_ = RO.game(gw.id[i], h_, a_, float(d)) if RO else (0.0, 0.0)
+            # a game with a betting line: the line plus the parts of BFS that add to it (what BFS showed before that game)
+            if sp == sp: pre[i] = M.prob_line(sp, x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], xa, A_, D_, neu, n_); lined.add(i)
+            elif RO: pre[i] = M.prob_roster(x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], A_, D_, neu, n_)
+            else: pre[i] = M.prob_raw(x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], xa, neu, n_)
+    games = []; acc = {"all": [0, 0, 0.0, 0.0], "d7": [0, 0, 0.0, 0.0], "d30": [0, 0, 0.0, 0.0], "strong": [0, 0, 0.0, 0.0]}
     rset = set(ranked)
     for i in idx:
         if gw.home[i] not in rset and gw.away[i] not in rset: continue     # college: games with a Division I (FBS) team only
@@ -337,7 +370,7 @@ def build(sport):
         games.append([str(gw.id[i]), r1(gw.t[i], 3), gw.home[i], gw.away[i], r1(gw.hs[i], 0), r1(gw.as_[i], 0), pr(p), int(bool(gw.post[i])), int(bool(gw.neutral[i]))])
         if y == 0: continue
         yy = 1.0 if y > 0 else 0.0
-        for k, lim in (("all", 1e9), ("d7", 7), ("d30", 30)):
+        for k, lim in (("all", 1e9), ("d7", 7), ("d30", 30), ("strong", 1e9 if M.strong(p, i in lined) else -1)):
             if asof - gw.t[i] <= lim:
                 a = acc[k]; a[0] += 1; a[1] += int((p > .5) == (yy == 1)); a[2] += -(yy * math.log(max(p, 1e-9)) + (1 - yy) * math.log(max(1 - p, 1e-9))); a[3] += (p - yy) ** 2
     acc = {k: {"n": v[0], "right": v[1], "pct": r1(v[1] / v[0] * 100, 1) if v[0] else None, "ll": r1(v[2] / v[0], 4) if v[0] else None,
@@ -356,28 +389,28 @@ def build(sport):
         rest = {int(k): (rh, ra) for k, rh, ra in zip(allg.k, allg.rest_h, allg.rest_a) if k >= 0}
         KM, MISS = nhl_missing(cur) if sport == "nhl" else (None, {})
         for j, u in enumerate(sorted(ups, key=lambda x: x["t"])):
-            h, a = u["home"]["id"], u["away"]["id"]; starters = None
+            h, a = u["home"]["id"], u["away"]["id"]; starters = None; has_line = False
             if M.minor and (h in rk_set) != (a in rk_set): p = M.minor if h in rk_set else 1 - M.minor
             elif h not in P_all or a not in P_all: p = None
             else:
                 rh, ra = rest[ups.index(u)]
-                sp = u.get("spread") if sport == "nfl" else home_line(u) if M.line else None
-                if M.line and sp is not None and sp == sp:
-                    neu = u.get("neutral", False)
-                    X = R.get(h, 0.0) - R.get(a, 0.0) + (0 if neu else hfa)
-                    XE = E.get(h, 1500.0) - E.get(a, 1500.0) + (0 if neu else PARAMS[sport]["elo"]["home"])
-                    p = M.prob_line(X, XE, rh, ra, float(sp), neu)
-                elif RO:
-                    neu = u.get("neutral", False); A_, D_, who = RO.ahead(h, a, u["home"].get("sp"), u["away"].get("sp"))
-                    p = M.prob_roster(R.get(h, 0.0) - R.get(a, 0.0) + (0 if neu else hfa), E.get(h, 1500.0) - E.get(a, 1500.0) + (0 if neu else PARAMS[sport]["elo"]["home"]), rh, ra, A_, D_, neu, min(played.get(h, 0), played.get(a, 0)))
-                    MISS = {**MISS, h: [0.0, who["h"]], a: [0.0, who["a"]]}
+                sp = u.get("spread") if sport == "nfl" else home_line(u, M.lines["kind"]) if M.lines else None
+                if LL:
+                    if sp is not None and u["state"] == "pre": LL.put(h, a, u["t"], sp)
+                    else: sp = LL.get(h, a, u["t"])      # under way, or ESPN shows no line right now: the last one seen before the start
+                neu = u.get("neutral", False); n_ = min(played.get(h, 0), played.get(a, 0)); A_ = D_ = 0.0
+                X = R.get(h, 0.0) - R.get(a, 0.0) + (0 if neu else hfa); XE = E.get(h, 1500.0) - E.get(a, 1500.0) + (0 if neu else PARAMS[sport]["elo"]["home"])
+                if RO: A_, D_, who = RO.ahead(h, a, u["home"].get("sp"), u["away"].get("sp")); MISS = {**MISS, h: [0.0, who["h"]], a: [0.0, who["a"]]}
+                if sp is not None and sp == sp:
+                    p = M.prob_line(float(sp), X, XE, rh, ra, RA.get(h, 0.0) - RA.get(a, 0.0) + (0 if neu else hfaA) if M.aux_kind == "shots" else 0.0, A_, D_, neu, n_); has_line = True
+                elif RO: p = M.prob_roster(X, XE, rh, ra, A_, D_, neu, n_)
+                if RO:
                     if D_ and sport == "mlb": starters = {"h": u["home"]["sp"], "a": u["away"]["sp"]}
-                else:
-                    p = M.prob(P_all[h], P_all[a], M.home_edge(hfa, hfaA, min(played.get(h, 0), played.get(a, 0))), u.get("neutral", False), rh, ra)
+                elif not has_line: p = M.prob(P_all[h], P_all[a], M.home_edge(hfa, hfaA, n_), neu, rh, ra)
             mh, ma = MISS.get(str(h), [0.0, []]), MISS.get(str(a), [0.0, []])
-            if KM and p is not None and (mh[0] or ma[0]):
+            if KM and p is not None and not has_line and (mh[0] or ma[0]):      # (a line already knows who is out)
                 z = math.log(p / (1 - p)) + KM * (ma[0] - mh[0]); p = 1 / (1 + math.exp(-z))
-            row = {"id": str(u["id"]), "t": r1(u["t"], 5), "h": h, "a": a, "p": pr(p), "neu": int(bool(u.get("neutral")))}
+            row = {"id": str(u["id"]), "t": r1(u["t"], 5), "h": h, "a": a, "p": pr(p), "neu": int(bool(u.get("neutral"))), **({"ln": 1} if has_line else {}), **({"strong": 1} if M.strong(p, has_line) else {})}
             if mh[1] or ma[1]: row["out"] = {"h": mh[1][:6], "a": ma[1][:6]}
             if starters: row["sp"] = starters
             if u.get("date"): row["date"] = u["date"]
@@ -388,6 +421,7 @@ def build(sport):
                 for side, kk in (("home", "rh"), ("away", "ra")):
                     if u[side].get("rank"): row[kk] = u[side]["rank"]
             nxt.append(row)
+    if LL: LL.save()
     # ---- the rest of the regular season (for season projections in the stories): pro leagues only
     rest = []
     if in_season and sport in ("nba", "nhl", "mlb", "nfl", "wnba"):
@@ -461,7 +495,7 @@ def build(sport):
                      "situ": "nfl" if sport in ("nfl", "ncaaf") else "b2b", "test": res, "w": {"a": M.a, "b": M.b, "k": M.k}, "aux": M.aux_kind, **({"ro": {k: v for k, v in M.ro.items() if k != "coef"}} if M.ro else {}),
                      "rp": {k: M.p[k] for k in ("cap", "win_w", "half", "carry", "lam")}, "elo": {k: PARAMS[sport]["elo"][k] for k in ("K", "home", "revert")},
                      **({"auxp": {k: M.aux[k] for k in ("half", "carry", "lam")}} if M.aux else {}),
-                     **({"aux_games": int(len(GA))} if GA is not None else {}), **({"extra": PARAMS[sport]["market"]["test"]} if PARAMS[sport].get("market") else
+                     **({"lines": M.lines} if M.lines else {}), **({"aux_games": int(len(GA))} if GA is not None else {}), **({"extra": PARAMS[sport]["market"]["test"]} if PARAMS[sport].get("market") else
                                                                                    {"extra": PARAMS[sport]["shots"]["test"]} if sport == "nhl" and PARAMS[sport].get("shots") else {})},
            "teams": TT, "order": order, "games": games, "next": nxt, "acc": acc, **({"rest": rest} if rest else {}),
            "src": {"open_data": "sportsdataverse" if sport != "nfl" else "nflverse", "espn_days": len(ev), "fail": S.STATS["fail"][-5:]}}

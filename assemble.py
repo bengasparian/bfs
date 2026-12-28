@@ -30,8 +30,6 @@ def accounts():
     if law: out["law"] = str(law)[:40]
     if contact: out["contact"] = str(contact)[:120]
     # the site owner's account id(s): approve pictures, review reports (firestore.rules checks the same ids)
-    adm = [str(x) for x in (cfg.get("admins") or []) if re.fullmatch(r"[A-Za-z0-9]{20,40}", str(x))][:5]
-    if adm and "firebase" in out: out["admins"] = adm
     # BFS's AI server (ai/worker.js, a free Cloudflare Worker): Ask BFS's AI for every visitor, no download
     ai = str(os.environ.get("BFF_AI_URL") or cfg.get("ai") or "").strip()
     if re.fullmatch(r"https://[a-z0-9.\-]+\.workers\.dev/?|https://[a-z0-9.\-]+/[A-Za-z0-9_\-/]*", ai): out["ai"] = ai.rstrip("/")
@@ -109,7 +107,7 @@ css += "\n" + open("web/bfs.css").read() + "\n" + open("web/bfs_ui.css").read()
 # the last few builds stay, for anyone whose browser still has the older page.
 import hashlib
 read = lambda fs: "\n".join(open(f"web/{f}.js").read() for f in fs)
-m = re.search(r"<script>\n(// an account sign-in reloads the page once.*?)</script><script src=\"__SOCIAL_JS__\">", t, re.S)
+m = re.search(r"<script>\n(// an account sign-in reloads the page once.*?)</script><script src=\"__QUIZ_JS__\">", t, re.S)
 assert m, "the main script was not found in template.html"
 # BFS Brain (Ask BFS's own question model and football knowledge base; trained by research/brain/train.py and kb_export.py)
 brain = {}
@@ -120,7 +118,7 @@ FILES = {"css": ("bfs", css),
          "brain": ("bfs-brain", "window.BFSBRAIN=" + json.dumps(brain, separators=(",", ":")) + ";"),
          "sports": ("bfs-sports", read(("bfs_charts", "bfs_core", "bfs_views", "bfs_fantasy", "bfs_soccer", "bfs_news", "bfs_player", "bfs_ranks", "bfs_sim", "bfs_tools", "bfs_ui"))),
          "main": ("bfs-main", m.group(1)),
-         "social": ("bfs-social", read(("bfs_social", "bfs_social2", "bfs_arcade", "bfs_ball", "bfs_play", "bfs_online")))}      # after the main script: it builds on it
+         "quiz": ("bfs-quiz", read(("bfs_quiz",)))}      # after the main script: it builds on it
 NAME = {}
 for k, (stem, text) in FILES.items():
     NAME[k] = f"{stem}.{hashlib.md5(text.encode()).hexdigest()[:10]}.{'css' if k == 'css' else 'js'}"
@@ -133,10 +131,10 @@ if not LOCAL:
     keep = {f for b in builds for f in b}
     for f in os.listdir("."):
         if re.fullmatch(r"bfs(-[a-z]+)?\.[0-9a-f]{10}\.(js|css)", f) and f not in keep: os.remove(f)
-t = t[:m.start()] + f'<script src="{NAME["main"]}"></script><script src="{NAME["social"]}">' + t[m.end():]
+t = t[:m.start()] + f'<script src="{NAME["main"]}"></script><script src="{NAME["quiz"]}">' + t[m.end():]
 t = t.replace("__SPORTS_JS__", NAME["sports"])
 # (the headlines are asked for at once, so they are there when the scripts are)
-head = f'<script>window.BFSBRAINSRC="{NAME["brain"]}"</script>' + '<script>window.BFSPRE={stories_head:fetch("data/stories_head.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).catch(()=>null)}</script>' + "".join(f'<link rel="preload" as="script" href="{NAME[k]}">' for k in ("sports", "main", "social")) + f'<link rel="stylesheet" href="{NAME["css"]}">'
+head = f'<script>window.BFSBRAINSRC="{NAME["brain"]}"</script>' + '<script>window.BFSPRE={stories_head:fetch("data/stories_head.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).catch(()=>null)}</script>' + "".join(f'<link rel="preload" as="script" href="{NAME[k]}">' for k in ("sports", "main", "quiz")) + f'<link rel="stylesheet" href="{NAME["css"]}">'
 out = "local.html" if LOCAL else "index.html"
 open(out, "w").write(t.replace("<!--__ADS__-->", "").replace("__HEADFILES__", head).replace("__DATA__", data))
 print(out, "written:", os.path.getsize(out) // 1024, "KB, with", ", ".join(f"{f} ({os.path.getsize(f) // 1024} KB)" for f in now))

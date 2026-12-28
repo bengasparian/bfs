@@ -13,7 +13,7 @@ const SP={
  wnba:{n:'WNBA',e:'basketball/wnba',hs:'wnba',team:1},
  // soccer: one entry in the sport bar, a league picker in the section bar
  soccer:{n:'Soccer',grp:1},
- play:{n:'Play',grp:1},
+ play:{n:'Quizzes',grp:1},
  epl:{n:'Premier League',s:'EPL',e:'soccer/eng.1',hs:'soccer',team:1,soc:1},
  laliga:{n:'La Liga',s:'LaLiga',e:'soccer/esp.1',hs:'soccer',team:1,soc:1},
  bund:{n:'Bundesliga',s:'Bundesliga',e:'soccer/ger.1',hs:'soccer',team:1,soc:1},
@@ -34,14 +34,13 @@ const ICON={all:'<path d="M4 5h7v6H4zM13 5h7v3h-7zM13 10h7v9h-7zM4 13h7v6H4z"/>'
  nba:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5v17M6 6c3 3 3 9 0 12M18 6c-3 3-3 9 0 12"/>',box:'<path d="M7 15.5V9.2C7 5.8 9 4 12.2 4 16 4 18.5 6 18.5 9.4c0 2.6-1.2 3.6-2 6.1zM7 9.5H5.6C4.4 9.5 4 10.4 4 11.3s.8 2 3 2h3M7.6 17.5h8.6V20H7.6z"/>',nhl:'<path d="M6 4l6 12h7"/><ellipse cx="9" cy="18.5" rx="3.5" ry="1.5"/>',
  mlb:'<circle cx="12" cy="12" r="8.5"/><path d="M7 5.5c2 3.5 2 9.5 0 13M17 5.5c-2 3.5-2 9.5 0 13"/>',wnba:'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M5 7.5c4 2 4 7 0 9M19 7.5c-4 2-4 7 0 9"/>',ncaaf:'<path d="M6 4v16M18 4v16M6 9h12"/><path d="M12 9v11"/>',
  ncaam:'<circle cx="12" cy="9" r="5.5"/><path d="M6.5 9h11M8 14l1 6h6l1-6"/>',mma:'<path d="M7 10V7a2 2 0 0 1 4 0v2M11 9V6a2 2 0 0 1 4 0v4M15 9a2 2 0 0 1 4 0v4a7 7 0 0 1-7 7h-1a6 6 0 0 1-6-6v-2a2 2 0 0 1 4 0"/>',
- boxing:'<path d="M7 8a5 5 0 0 1 10 0v4a5 5 0 0 1-5 5H9l-2 3V8z"/><path d="M11 9h4"/>',soccer:'<circle cx="12" cy="12" r="8.5"/><path d="M12 8.2l3.2 2.3-1.2 3.8h-4l-1.2-3.8zM12 8.2V3.6M15.2 10.5l4.3-1.4M14 14.3l2.6 3.7M10 14.3l-2.6 3.7M8.8 10.5L4.5 9.1"/>',comm:'<path d="M4 5.5h16v10H9l-5 4z"/>',
+ boxing:'<path d="M7 8a5 5 0 0 1 10 0v4a5 5 0 0 1-5 5H9l-2 3V8z"/><path d="M11 9h4"/>',soccer:'<circle cx="12" cy="12" r="8.5"/><path d="M12 8.2l3.2 2.3-1.2 3.8h-4l-1.2-3.8zM12 8.2V3.6M15.2 10.5l4.3-1.4M14 14.3l2.6 3.7M10 14.3l-2.6 3.7M8.8 10.5L4.5 9.1"/>',news:'<path d="M4.5 5h12v14h-10a2 2 0 0 1-2-2zM16.5 9h3v8a2 2 0 0 1-2 2M7.5 8.5h6M7.5 12h6M7.5 15h4"/>',fav:'<path d="M12 4.2l2.4 4.9 5.4.8-3.9 3.8.9 5.3-4.8-2.5-4.8 2.5.9-5.3-3.9-3.8 5.4-.8z"/>',
  home:'<path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',scores:'<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M12 5v14M3.5 12h17"/>',
- search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',play:'<path d="M7.5 8.5h9a4.5 4.5 0 0 1 4.3 5.8l-1 3.3a2.2 2.2 0 0 1-3.7.9L14 16h-4l-2.1 2.5a2.2 2.2 0 0 1-3.7-.9l-1-3.3A4.5 4.5 0 0 1 7.5 8.5z"/><path d="M8 11.5v3M6.5 13h3"/><circle cx="15.5" cy="12" r=".6"/><circle cx="17" cy="14" r=".6"/>',ask:'<path d="M4 5.5h16v10H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12h4.5"/>'};
-// the sections of each sport: [view, label, NFL pane it opens (the NFL fantasy tools) or nothing (a hub page)]
+ search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',play:'<circle cx="12" cy="12" r="8.5"/><path d="M9.4 9.6a2.7 2.7 0 1 1 3.9 2.5c-.9.5-1.3 1-1.3 2M12 16.8v.1"/>',ask:'<path d="M4 5.5h16v10H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12h4.5"/>'};
 // the sections of each sport: [view, label, NFL pane it opens (the NFL fantasy tools) or nothing (a hub page), 1 = a fantasy
 // section (they show in their own bar once you open Fantasy, so the sport's main bar stays simple)]
 const SEC={
- all:[['news','News'],['scores','Scores'],['power','Power Rankings'],['pr','Player Rankings']],
+ all:[['news','News'],['scores','Scores'],['fav','Favorites'],['power','Power Rankings'],['pr','Player Rankings']],
  team:[['news','News'],['scores','Scores'],['power','Power Rankings'],['pr','Player Rankings'],['odds','Playoff Odds'],['standings','Standings'],['leaders','Leaders & Awards'],['inj','Injuries'],
   ['fantasy','Fantasy',null,1],['fstart','Start / Sit',null,1],['fwaiver','Waivers',null,1],['ftrade','Trades',null,1],['fdraft','Draft',null,1],['fleague','My League',null,1],['flearn','Learn',null,1]],
  nfl:[['news','News'],['scores','Scores','live'],['power','Power Rankings'],['pr','Player Rankings'],['odds','Playoff Odds'],['standings','Standings'],['leaders','Leaders & Awards'],['inj','Injuries'],
@@ -50,8 +49,8 @@ const SEC={
  boxing:[['news','News'],['champs','Champions']],
  soc:[['news','News'],['scores','Scores'],['power','Power & Odds'],['standings','Table'],['leaders','Top Scorers']],
  cup:[['news','News'],['scores','Scores'],['standings','Table']],
- play:[['games','Games'],['online','Online'],['me','My Player'],['lboard','Records']]};
-const OLDV={today:'news',stories:'news',shop:'me'};      // old links keep working
+ play:[['games','Quizzes & Pick\'em']]};
+const OLDV={today:'news',stories:'news'};      // old links keep working
 const st={sport:'all',view:'news',day:null,timer:null,live:{},D:{},at:{},req:0};
 
 // ------------------------------------------------------------------ data
@@ -100,10 +99,13 @@ async function headlines(sport,n=12){
 
 // a rating gap (home edge included) as a win chance; college basketball bends it a little (sports/model.py bend)
 function winP(M,gap){let z=M.s*gap;const b=M.bend;if(b){const x=Math.max(-b[2],Math.min(b[2],z));z+=(b[0]-1)*x+b[1]*x*x*x}return 1/(1+Math.exp(-z))}
+// the data job's own row for an ESPN game (the NFL's rows have nflverse ids, so those go by teams and day)
+const nextOf=(sport,g,D)=>{const L=D&&D.next||[];return L.find(x=>String(x.id)===String(g.id))||(sport==='nfl'?L.find(x=>x.h===g.h.id&&x.a===g.a.id&&Math.abs(new Date(g.date)/864e5-(x.t+10957))<3):null)};
+// a Strong Pick: BFS's chance is as high as the ones that were right 75% of the time or more on past seasons (sports/model.py strong)
+const strongPick=(sport,g,D)=>{if(!g.h||!g.a)return false;const n=nextOf(sport,g,D);return !!(n&&n.strong)},STRONG='<i class="spk" title="BFS\'s surest picks: on past seasons, picks like this one were right at least 75% of the time">Strong Pick</i>';
 // BFS's win chance for an ESPN game: the data job's number when it has the game, else from the published ratings (no rest)
 function bfsOdds(sport,g,D){
- if(!D||!g.h||!g.a||isSoc(sport))return null;const n=(D.next||[]).find(x=>String(x.id)===String(g.id));if(n&&n.p!=null)return n.p;
- if(sport==='nfl'){const n2=(D.next||[]).find(x=>x.h===g.h.id&&x.a===g.a.id&&Math.abs(new Date(g.date)/864e5-(x.t+10957))<3);if(n2&&n2.p!=null)return n2.p}
+ if(!D||!g.h||!g.a||isSoc(sport))return null;const n=nextOf(sport,g,D);if(n&&n.p!=null)return n.p;
  const T=D.teams||{},h=T[g.h.id],a=T[g.a.id],M=D.model;if(!h||!a||!M)return null;
  return winP(M,h.P-a.P+(g.neutral?0:M.hfa))}
 const pctS=p=>Math.round(p*100)+'%';
@@ -124,7 +126,7 @@ function gameCard(sport,g,D){
  const row=(t,s)=>{if(!t)return '';const won=fin&&t.win,lost=anyWin&&!t.win&&s!=null;return `<div class="sgr${won?' w':''}${lost?' l':''}">${logo(t.logo,t.ab)}<span class="sgn">${t.rank?`<i class="bxrk">${t.rank}</i>`:''}<b>${E(t.n)}</b><small>${E(t.rec||'')}</small></span>${pre?'':`<b class="sgs">${E(s??'')}</b>`}${won?'<i class="sgw" aria-label="winner">◀</i>':''}</div>`};
  const side=live?`<i class="bxdot"></i>${E(g.detail||'Live')}`:fin?E(g.detail||'Final'):`${E(tm12(g.date))}${g.tv?`<small>${E(g.tv.split(',')[0])}</small>`:''}`;
  let odds='';if(p3&&g.a&&g.h)odds=`<div class="sgo">${odds3Bar(g,p3)}<span>BFS ${E(g.h.ab||g.h.n)} ${pctS(p3.h)} · Draw ${pctS(p3.d)} · ${E(g.a.ab||g.a.n)} ${pctS(p3.a)}</span></div>`;
- else if(p!=null&&g.a&&g.h){const fav=p>=.5?g.h:g.a;odds=`<div class="sgo"><span class="bodds" title="BFS win chance before the game"><span style="width:${(1-p)*100}%;background:${BFSC.vis(g.a.c,g.a.c2)}"></span><span style="width:${p*100}%;background:${BFSC.vis(g.h.c,g.h.c2)}"></span></span><span>BFS ${E(fav.ab||fav.n)} ${pctS(Math.max(p,1-p))}${g.line?` · ${E(g.line)}`:''}</span></div>`}
+ else if(p!=null&&g.a&&g.h){const fav=p>=.5?g.h:g.a;odds=`<div class="sgo"><span class="bodds" title="BFS win chance before the game"><span style="width:${(1-p)*100}%;background:${BFSC.vis(g.a.c,g.a.c2)}"></span><span style="width:${p*100}%;background:${BFSC.vis(g.h.c,g.h.c2)}"></span></span><span>BFS ${E(fav.ab||fav.n)} ${pctS(Math.max(p,1-p))}${g.line?` · ${E(g.line)}`:''}${strongPick(sport,g,D)?STRONG:''}</span></div>`}
  return `<a class="sg${live?' bxlive':''}" href="#g/${sport}/${E(g.id)}"><div class="sgteams">${soc?row(g.h,g.h&&g.h.score)+row(g.a,g.a&&g.a.score):row(g.a,g.a&&g.a.score)+row(g.h,g.h&&g.h.score)}</div><div class="sgside${live?' on':''}">${side}</div>${live&&g.sit?`<div class="sgsit bmut">${E(g.sit)}</div>`:''}${!pre&&g.a&&g.h&&(g.a.ld||g.h.ld)?`<div class="sglead"><span>★</span>${[g.a,g.h].filter(t=>t.ld).map(t=>`<b>${E(t.ab)}</b> ${E(t.ld)}`).join(' · ')}</div>`:''}${pre&&g.a&&g.h&&(g.a.pp||g.h.pp)?`<div class="sglead"><span>⚾</span>${E(g.a.pp||'TBD')} vs ${E(g.h.pp||'TBD')}</div>`:''}${odds}${fin&&g.hl?`<div class="sgnote bmut">${E(g.hl)}</div>`:''}${g.note?`<div class="sgnote bmut">${E(g.note)}</div>`:''}</a>`}
 // a small chip for the scores strip on the home page
 function chip(sport,g,D){
@@ -151,7 +153,7 @@ function shell(){
  const inn=top.querySelector('.in');
  // a site-wide search box (wide screens; phones open it from the search button)
  if(inn&&!$('gsform')){const f=document.createElement('form');f.id='gsform';f.className='gsform';f.setAttribute('role','search');
-  f.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${ICON.search}</svg><input id="gsq" type="search" autocomplete="off" placeholder="Search teams, players, stories, people…" aria-label="Search BFS"><div class="gsac" id="gsac" hidden></div>`;
+  f.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${ICON.search}</svg><input id="gsq" type="search" autocomplete="off" placeholder="Search teams, players, stories…" aria-label="Search BFS"><div class="gsac" id="gsac" hidden></div>`;
   const ask=$('qsbtn')||$('askbtn');inn.insertBefore(f,ask)}
  const sb=$('sportbar');const sn=document.createElement('nav');sn.id='subnav';sn.className='subnav';sn.setAttribute('aria-label','Sections');sb.after(sn);
  // the NFL fantasy controls and the NFL score ticker scroll with the page instead of sitting in the sticky header
@@ -159,10 +161,10 @@ function shell(){
  ['ctrl','ticker'].forEach(c=>{const el=c==='ticker'?$('ticker'):top.querySelector('.ctrl');if(el)nb.appendChild(el)});if(main)main.prepend(nb);
  // the phone app bar
  const ab=document.createElement('nav');ab.id='appbar';ab.className='appbar';ab.setAttribute('aria-label','BFS');
- ab.innerHTML=[['home','Home','#s/all/news'],['scores','Scores',''],['play','Play','#s/play/games'],['comm','Community','#community'],['search','Search','']].map(([k,l,h])=>`<${h?'a href="'+h+'"':'button type="button"'} data-ab="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg><span>${l}</span></${h?'a':'button'}>`).join('');
+ ab.innerHTML=[['home','News','#s/all/news'],['scores','Scores',''],['fav','Favorites','#s/all/fav'],['search','Search','']].map(([k,l,h])=>`<${h?'a href="'+h+'"':'button type="button"'} data-ab="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k==='home'?'news':k]}</svg><span>${l}</span></${h?'a':'button'}>`).join('');
  document.body.appendChild(ab);document.body.classList.add('bfs2');
  ab.addEventListener('click',e=>{const b=e.target.closest('[data-ab]');if(!b)return;const k=b.dataset.ab;
-  if(k==='scores'){e.preventDefault();const s=st.sport==='community'||st.sport==='play'?'all':st.sport;location.hash=s==='nfl'?'live':s==='mma'?'s/mma/events':s==='boxing'?'s/boxing/champs':`s/${s}/scores`}
+  if(k==='scores'){e.preventDefault();const s=st.sport==='play'?'all':st.sport;location.hash=s==='nfl'?'live':s==='mma'?'s/mma/events':s==='boxing'?'s/boxing/champs':`s/${s}/scores`}
   else if(k==='search'){e.preventDefault();BFS.search.open()}
   else if(k==='ask'){e.preventDefault();const a=$('askbtn')||$('botfab');if(a)a.click()}});
  new MutationObserver(()=>paint()).observe(document.body,{attributes:true,attributeFilter:['data-tab','data-sport']});
@@ -170,13 +172,12 @@ function shell(){
  addEventListener('hashchange',()=>setTimeout(paint,0));document.addEventListener('click',e=>{if(e.target.closest('.subtabs [data-sub]'))setTimeout(paint,60)})}
 function bar(){
  const b=$('sportbar');if(!b)return;shell();
- b.innerHTML=ORDER.map(k=>`<a href="${k==='nfl'?'#s/nfl/news':k==='soccer'?`#s/${lastSoc()}/news`:`#s/${k}/${views(k)[0][0]}`}" data-sport="${k}" class="${st.sport===k||(k==='soccer'&&isSoc(st.sport))?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg><span>${k==='all'?'Home':E(SP[k].s||SP[k].n)}</span></a>`).join('')
-  +`<a href="#community" data-sport="community" class="${st.sport==='community'?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.comm}</svg><span>Community</span></a>`;
+ b.innerHTML=ORDER.map(k=>`<a href="${k==='nfl'?'#s/nfl/news':k==='soccer'?`#s/${lastSoc()}/news`:`#s/${k}/${views(k)[0][0]}`}" data-sport="${k}" class="${st.sport===k||(k==='soccer'&&isSoc(st.sport))?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg><span>${k==='all'?'Home':E(SP[k].s||SP[k].n)}</span></a>`).join('');
  paint()}
 function paint(){
  const sp=st.sport,b=$('sportbar');if(b)b.querySelectorAll('[data-sport]').forEach(a=>{a.classList.toggle('on',a.dataset.sport===sp||(a.dataset.sport==='soccer'&&isSoc(sp)));if(a.dataset.sport==='soccer')a.setAttribute('href',`#s/${isSoc(sp)?sp:lastSoc()}/news`)});
  const on=b&&b.querySelector('.on');if(on&&on.scrollIntoView&&b.scrollWidth>b.clientWidth){const r=on.getBoundingClientRect(),R=b.getBoundingClientRect();if(r.left<R.left||r.right>R.right)b.scrollLeft+=r.left-R.left-R.width/2+r.width/2}
- const sn=$('subnav');if(sn){if(sp==='community'){sn.innerHTML='';sn.hidden=true}else{sn.hidden=false;const cs=curSec();
+ const sn=$('subnav');if(sn){const cs=curSec();
   const lead=isSoc(sp)?`<label class="snt snsel"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.soccer}</svg><select aria-label="League" onchange="BFS.go(this.value,BFS.views(this.value).some(v=>v[0]===BFS.st.view)?BFS.st.view:'news')">${SOC.map(k=>`<option value="${k}"${k===sp?' selected':''}>${E(SP[k].n)}</option>`).join('')}</select></label>`
    :`<span class="snt"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[sp]||ICON.all}</svg>${E(sp==='all'?'All sports':SP[sp].s||SP[sp].n)}</span>`;
   const vs=views(sp),inF=vs.some(v=>v[3]&&v[0]===cs);
@@ -184,9 +185,9 @@ function paint(){
   const items=inF?vs.filter(v=>v[3]):vs.filter(v=>!v[3]||v[0]==='fantasy');
   const head2=inF?`<a class="snt snback" href="${secHref(sp,vs[0])}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[sp]||ICON.soccer}</svg>${E(SP[sp].s||SP[sp].n)}</a><span class="snf">Fantasy</span>`:lead;
   sn.innerHTML=head2+items.map(v=>`<a href="${secHref(sp,v)}" class="${v[0]===cs?'on':''}">${E(inF?(v[0]==='fantasy'?'Rankings':v[1]):v[1])}</a>`).join('');
-  const o=sn.querySelector('a.on');if(o&&sn.scrollWidth>sn.clientWidth){const r=o.getBoundingClientRect(),R=sn.getBoundingClientRect();if(r.left<R.left||r.right>R.right)sn.scrollLeft+=r.left-R.left-24}}}
+  const o=sn.querySelector('a.on');if(o&&sn.scrollWidth>sn.clientWidth){const r=o.getBoundingClientRect(),R=sn.getBoundingClientRect();if(r.left<R.left||r.right>R.right)sn.scrollLeft+=r.left-R.left-24}}
  const tab=document.body.dataset.tab;document.body.dataset.nflx=sp==='nfl'&&['players','news','league','draft','help','learn'].includes(tab)?'1':'';
- const ab=$('appbar');if(ab){const k=sp==='play'&&tab==='hub'?'play':tab==='community'?'comm':(tab==='hub'&&st.view==='scores')||tab==='live'||(tab==='hub'&&['events','champs'].includes(st.view))?'scores':sp==='all'&&tab==='hub'&&st.view==='news'?'home':'';
+ const ab=$('appbar');if(ab){const k=tab==='hub'&&st.view==='fav'?'fav':(tab==='hub'&&st.view==='scores')||tab==='live'||(tab==='hub'&&['events','champs'].includes(st.view))?'scores':sp==='all'&&tab==='hub'&&st.view==='news'?'home':'';
   ab.querySelectorAll('[data-ab]').forEach(x=>x.classList.toggle('on',x.dataset.ab===k))}}
 function go(sport,view){
  if(sport==='nfl')view={help:'fstart',league:'fleague',draft:'fdraft',learn:'flearn',fnews:'news'}[view]||view;   // old links keep working
@@ -213,17 +214,28 @@ function refresh(){openHub(st.sport,st.view,{keep:true})}
 function ov(html,cls=''){let o=$('bfsov');if(!o){o=document.createElement('div');o.id='bfsov';o.className='bfsov';o.innerHTML='<div class="bfsovbox" role="dialog" aria-modal="true"><button type="button" class="bfsx" aria-label="Close">×</button><div id="bfsovc"></div></div>';document.body.appendChild(o);
   o.addEventListener('click',e=>{if(e.target===o||e.target.closest('.bfsx'))closeOv()});addEventListener('keydown',e=>{if(e.key==='Escape'&&!o.hidden)closeOv()})}
  o.className='bfsov '+cls;$('bfsovc').innerHTML=html;o.hidden=false;document.body.classList.add('noscroll');o.querySelector('.bfsovbox').scrollTop=0;o.scrollTop=0}
+// the same overlay again with newer numbers: it stays scrolled where it was (a game that updates itself while you read)
+function ovAgain(html,cls){const o=$('bfsov'),b=o&&o.querySelector('.bfsovbox'),y=o?[o.scrollTop,b.scrollTop]:[0,0];ov(html,cls);const p=$('bfsov');p.scrollTop=y[0];p.querySelector('.bfsovbox').scrollTop=y[1]}
+// two teams, one at a time: a switch with both teams on it and the side you picked under it. The pick is kept while the page is open, so an
+// update never turns it back; a team you follow comes first. T: [{id, ab, n, logo (an address, or html), html}, ...]
+const SIDE={};
+function sides(key,sport,T){let k=SIDE[key];if(k==null){k=T.findIndex(t=>BFS.fav&&BFS.fav.has('t',`${sport}:${t.id}`));if(k<0)k=0}
+ return `<div class="tsw" role="tablist" aria-label="Team">${T.map((t,i)=>`<button type="button" role="tab" data-side="${E(key)}|${i}" aria-selected="${i===k}" class="${i===k?'on':''}">${/^</.test(t.logo||'')?t.logo:logo(t.logo,t.ab)}<span><b class="hm2">${E(t.n||t.ab)}</b><b class="sm2">${E(t.s||t.ab||t.n)}</b></span></button>`).join('')}</div>${T.map((t,i)=>`<div data-sidep="${E(key)}|${i}"${i===k?'':' hidden'}>${t.html}</div>`).join('')}`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-side]');if(!b)return;const [key,i]=b.dataset.side.split('|');SIDE[key]=+i;
+ document.querySelectorAll('[data-side]').forEach(x=>{const [q,j]=x.dataset.side.split('|');if(q===key){x.classList.toggle('on',j===i);x.setAttribute('aria-selected',String(j===i))}});
+ document.querySelectorAll('[data-sidep]').forEach(x=>{const [q,j]=x.dataset.sidep.split('|');if(q===key)x.hidden=j!==i})});
 function hideOv(){const o=$('bfsov');if(!o||o.hidden)return false;o.hidden=true;document.body.classList.remove('noscroll');return true}
-const OVR=/^(story|team|vs|g|fighter|post|u|tag|dm|search|pl|p)(\/|$)/;
-function closeOv(){if(hideOv()&&OVR.test(location.hash.slice(1))){if(document.body.dataset.tab==='hub')setHash(`s/${st.sport}/${st.view}`,false);else if(document.body.dataset.tab==='community')setHash('community',false);else setHash(document.body.dataset.tab||'',false)}}
+const OVR=/^(story|team|vs|g|fighter|search|pl|p)(\/|$)/;
+function closeOv(){if(hideOv()&&OVR.test(location.hash.slice(1))){if(document.body.dataset.tab==='hub')setHash(`s/${st.sport}/${st.view}`,false);else setHash(document.body.dataset.tab||'',false)}}
 
 // ------------------------------------------------------------------ router (called first by the page's own router)
 const B_vs=(s,a,b)=>BFS.showVs(s,a,b);
 function route(h){
  if(!OVR.test(h||''))hideOv();
  if(!h){if(st.sport==='nfl'&&document.body.dataset.tab&&document.body.dataset.tab!=='hub')return false;openHub('all','news');return true}
- const [k,a,b]=h.split('/');if(k==='s'&&h.split('/')[3])st.arg=h.split('/')[3];      // an invite to an online game (#s/play/online/CODE)
- const inHub=()=>document.body.dataset.tab==='hub'||document.body.dataset.tab==='community';
+ const [k,a,b]=h.split('/'),inHub=()=>document.body.dataset.tab==='hub';
+ // the community and the online games are gone (December 2026): their old links open the front page
+ if(/^(community|post|u|tag|dm)$/.test(k)){openHub('all','news');return true}
  if(k==='s'&&(SP[a]||a==='all')){
   // back to the page already on screen (closing a story, a team or an article): keep it as it is, scrolled where it was
   const sp=a==='soccer'?lastSoc():a,vw=OLDV[b||'news']||b||'news';
@@ -232,13 +244,13 @@ function route(h){
  // one news feed per sport: the old NFL fantasy news page is the NFL news page, and a BFS NFL article opens over the
  // page you are on (or over NFL news when the link is opened on its own)
  if(k==='news'){if(!inHub())openHub('nfl','news');if(a==='a'&&b&&typeof openArticle==='function')openArticle(b,true);else setHash('s/nfl/news',false);return true}
- if(k==='story'){if(!inHub())openHub(st.sport==='nfl'||st.sport==='community'?'all':st.sport,'news');setHash(h,false);BFS.showStory(a);return true}
+ if(k==='story'){if(!inHub())openHub(st.sport==='nfl'?'all':st.sport,'news');setHash(h,false);BFS.showStory(a);return true}
  if(k==='team'&&SP[a]){if(!inHub())openHub(a,'power');setHash(h,false);BFS.showTeam(a,b);return true}
  if(k==='vs'&&SP[a]){if(!inHub())openHub(a,'power');setHash(h,false);B_vs(a,b,h.split('/')[3]);return true}
  if(k==='g'&&SP[a]){if(!inHub())openHub(a==='nfl'?'all':a,a==='nfl'?'news':'scores');setHash(h,false);BFS.showGame(a,b);return true}
  if(k==='fighter'){if(!inHub())openHub('mma','rankings');setHash(h,false);BFS.showFighter(a);return true}
  if(k==='search'){if(!inHub())openHub('all','news');setHash(h,false);BFS.search.results(decodeURIComponent(h.slice(7)));return true}
- if(k!=='community'){st.sport='nfl';document.body.dataset.sport='nfl';bar()}
+ st.sport='nfl';document.body.dataset.sport='nfl';bar();
  return false}
 // ---- facts for Ask BFS (its AI may only use numbers that are in these lines)
 const SPW={epl:/premier league|\bepl\b|english football/i,laliga:/la ?liga|spanish football/i,bund:/bundesliga|german football/i,seriea:/serie a|italian football/i,ligue1:/ligue 1|french football/i,mls:/\bmls\b|major league soccer/i,wnba:/\bwnba\b|women'?s (pro )?basketball/i,nba:/\bnba\b|(?<!women'?s )basketball/i,nhl:/\bnhl\b|hockey/i,mlb:/\bmlb\b|baseball/i,ncaaf:/college football|\bcfb\b|\bncaaf\b|bowl game|playoff/i,ncaam:/college (basketball|hoops)|\bcbb\b|\bncaam\b|march madness/i,nfl:/\bnfl\b/i,mma:/\bufc\b|\bmma\b/i};
@@ -263,7 +275,7 @@ function aiFacts(q){const lo=' '+String(q||'').toLowerCase()+' ',out=[];const f=
  const LD=st.D.leaders;if(LD&&LD.sports){const awq=/mvp|award|race|trophy|rookie|roy|dpoy|defensive player|sixth|most improved|hart|vezina|norris|calder|art ross|richard|golden boot|top scorer|heisman|cy young|player of the year|leader|leads|leading/i.test(lo);
   const AWS={ncaaf:/heisman|maxwell|biletnikoff/,mlb:/cy young|al mvp|nl mvp/,nhl:/hart|art ross|rocket richard|vezina|norris|calder/,ncaam:/naismith|wooden|college basketball player of the year/,epl:/golden boot/};
   Object.entries(LD.sports).forEach(([k,X])=>{const sw=SPW[k]&&SPW[k].test(lo)||AWS[k]&&AWS[k].test(lo);(X.awards||[]).forEach(a=>{const rows=a.rows||[],hit=rows.findIndex(r=>nm(r.n));
-   if(hit>=0)out.push(`${(SP[k]||{}).n||k} ${a.n} (${a.season||''}${a.final?', final':''}): ${rows[hit].n} is No. ${hit+1}, ${rows[hit].line||''}, ${rows[hit].p!=null?'chance to win ':''}${rows[hit].dv}.`);
+   if(hit>=0)out.push(`${(SP[k]||{}).n||k} ${a.n} (${a.season||''}${a.final?', final':''}): ${rows[hit].n} is No. ${hit+1}, ${rows[hit].line||''}, ${rows[hit].place?`the No. ${rows[hit].place} ${rows[hit].grp} season since ${rows[hit].since}, grade `:rows[hit].p!=null?'chance to win ':''}${rows[hit].dv}.`);
    if(awq&&sw){if(a.winners)out.push(`${(SP[k]||{}).n||k} ${a.n}: `+a.winners.map(w=>`${w.n}: ${w.w} (${w.tm})${w.line?', '+w.line:''}`).join('; '));
     else out.push(`${(SP[k]||{}).n||k} ${a.n} (${a.season||''}${a.final?', final':''}${a.won?', won by '+a.won.w:''}): `+rows.slice(0,5).map((r,i)=>`${i+1}. ${r.n} (${r.tm||''}) ${r.line||''}, ${a.score||'score'} ${r.dv}`).join('; ')+(a.acc?' '+a.acc:''))}});
    if(sw&&/leader|leads|leading|most |top /.test(lo))(X.cats||[]).slice(0,8).forEach(c=>out.push(`${(SP[k]||{}).n||k} leaders, ${c.n}: `+c.rows.slice(0,3).map((r,i)=>`${i+1}. ${r.n} (${r.tm||''}) ${r.dv||r.v}`).join('; ')));
@@ -271,7 +283,7 @@ function aiFacts(q){const lo=' '+String(q||'').toLowerCase()+' ',out=[];const f=
  const S=st.D.stories;if(S&&S.stories){const words=lo.split(/[^a-z0-9']+/).filter(w=>w.length>3);const hits=S.stories.filter(s=>words.filter(w=>(s.title+' '+(s.dek||'')).toLowerCase().includes(w)).length>=2).slice(0,2);
   hits.forEach(s=>out.push(`BFS story (${(SP[s.sport]||{}).n||s.sport}, ${new Date(s.first||s.at).toDateString()}): "${s.title}". ${s.dek||''} ${(s.blocks||[]).filter(b=>b.p&&!b.x).slice(0,2).map(b=>b.p.replace(/\*\*/g,'')).join(' ')}`.slice(0,900)))}
  return out.join('\n')}
-return {SP,ORDER,TEAMS,SOC,isSoc,lastSoc,bfsOdds3,odds3Bar,SEC,st,data,scoreboard,headlines,bfsOdds,winP,gameCard,chip,logo,etDay,addDays,niceDay,bar,paint,go,openHub,refresh,ov,closeOv,route,render:{},pctS,tid,views,prefetch,aiFacts,ICON,
+return {SP,ORDER,TEAMS,SOC,isSoc,lastSoc,bfsOdds3,odds3Bar,SEC,st,data,scoreboard,headlines,bfsOdds,strongPick,STRONG,winP,gameCard,chip,logo,etDay,addDays,niceDay,bar,paint,go,openHub,refresh,ov,ovAgain,sides,closeOv,route,render:{},pctS,tid,views,prefetch,aiFacts,ICON,
  showStory(){},showTeam(){},showGame(){},showFighter(){},search:{open(){},results(){}}};   // the show* functions are filled in by bfs_views.js, search by bfs_news.js
 })();
 

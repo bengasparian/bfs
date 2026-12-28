@@ -212,7 +212,7 @@ def track(fr, p):
 
 def awards(sport, LD, story, NOW):
     A = [a for a in (LD or {}).get("awards") or [] if len(a.get("rows") or []) >= 4 and all(r.get("line") and r.get("n") and r.get("tm") for r in a["rows"][:5])]
-    A = [a for a in A if not a.get("final") and not ran(f"{sport}-awards-{a['k']}", NOW.date(), 4)]
+    A = [a for a in A if not a.get("final") and a["k"] != "best" and not ran(f"{sport}-awards-{a['k']}", NOW.date(), 4)]
     if not A: return None
     a = A[NOW.date().toordinal() % len(A)]; R = a["rows"][:5]; key = f"{sport}-awards-{a['k']}-{NOW.date()}"
     name = re.sub(r"\s*\([^)]*\)", "", a["n"]).replace(" ladder", "").replace(" race", "")

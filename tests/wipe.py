@@ -12,5 +12,6 @@ def h(r):
 with sync_playwright() as p:
     b=p.chromium.launch();pg=b.new_page();pg.goto("http://127.0.0.1:8790/local.html");pg.wait_for_timeout(1500)
     pg.route("**/firestore.googleapis.com/**",h);pg.evaluate("localStorage.setItem('ff_auth',JSON.stringify({uid:'U1',tok:'t',idToken:'t',exp:Date.now()+9e9,expires:Date.now()+9e9}))")
-    print(pg.evaluate("(async()=>{try{fbToken=async()=>'t'}catch(e){}try{await memberWipe('U1');return 'done'}catch(e){return String(e)}})()"))
-    [print(x) for x in log]
+    r=pg.evaluate("(async()=>{try{fbToken=async()=>'t'}catch(e){}try{await memberWipe('U1');return 'done'}catch(e){return String(e)}})()")
+    got={x[1].split('/')[0] for x in log};want={'profiles','scores','wallets','online','posts','follows','friends','matches','dms','picks','best','weeks','daily','usernames'}
+    print('ALL OK' if r=='done' and got>=want else f'BAD {r} missing {want-got}',len(log),'groups,',sum(x[0] for x in log),'deletes')

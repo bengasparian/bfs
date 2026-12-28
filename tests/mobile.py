@@ -1,5 +1,5 @@
 # Phone checks on the built site: every story kind opens, renders without errors, and its X is the element under the finger
-# (even after scrolling), and a tap closes it; games open and close with the X; no page errors; nothing wider than the screen.
+# (even after scrolling), and a tap closes it; quizzes open and close with the X; no page errors; nothing wider than the screen.
 import json
 from playwright.sync_api import sync_playwright
 U="http://127.0.0.1:8790/local.html"; res=[]
@@ -47,12 +47,9 @@ with sync_playwright() as p:
         if xcheck('#artv .artx',f"old article {k} after scrolling"):
             pg.locator('#artv .artx').first.tap();pg.wait_for_timeout(400)
             ok(pg.evaluate("document.getElementById('artv').hidden"),f"old article {k}: X closes it")
-    for g in ('ft','pk','bx'):
-        pg.goto(U+"#s/play/games");pg.wait_for_timeout(1500);pg.click(f"[data-play='{g}']")
-        try: pg.wait_for_selector(".a3intro",timeout=60000)
-        except Exception: ok(False,f"game {g}: start screen"); continue
-        if xcheck('#pgame .bfsx',f"game {g} start screen"):
-            pg.locator('#pgame .bfsx').first.tap();pg.wait_for_timeout(500)
-            ok(pg.locator('#pgame').count()==0 or not pg.locator('#pgame').is_visible(),f"game {g}: X closes it")
+    for g in ('hl','gp','pick'):
+        pg.goto(U+"#s/play/games");pg.wait_for_timeout(1500);pg.click(f"[data-play='{g}']");pg.wait_for_timeout(600)
+        if xcheck('#pgame .bfsx',f"quiz {g}"):
+            pg.locator('#pgame .bfsx').first.tap();pg.wait_for_timeout(500);ok(pg.locator('#pgame').count()==0,f"quiz {g}: X closes it")
     ok(not errs,f"no page errors {errs[:3]}")
     print("FAILED:",[m for c,m in res if not c])

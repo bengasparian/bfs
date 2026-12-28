@@ -1,6 +1,6 @@
 /* BFS News and Search. The home page is a news page for every sport (a live scores strip, BFS's own stories, the NFL's
    BFS Originals and headlines from around the leagues); each sport's News page is the same, for that sport. Search
-   looks through everything on BFS: teams, players, fighters, champions, stories, articles, community posts, people
+   looks through everything on BFS: teams, players, fighters, champions, stories, articles
    and pages; Enter opens every result. */
 (()=>{
 const B=BFS,SP=B.SP,E=BFSC.esc,st=B.st,$=id=>document.getElementById(id);
@@ -102,8 +102,7 @@ B.render.news=async(sport,req)=>{
   else if(DM[sport]&&DM[sport].order){const D=DM[sport];h=`<div class="panel"><h3>BFS Power top 10</h3><ol class="bmini">${D.order.slice(0,10).map(t=>{const m=D.teams[t];return `<li><a href="#team/${sport}/${E(t)}">${B.logo(m.logo,m.ab)}<span>${E(m.s||m.n)}</span><small>${E(m.rec)}</small><b>${BFSC.sgn(m.P)}</b></a></li>`}).join('')}</ol><a class="bmore" href="#s/${sport}/power">Full rankings →</a></div>`}
   else if(sport==='mma'){const M=await B.data('mma');const e=M&&(M.upcoming||[])[0];if(e)h=`<div class="panel"><h3>Next: ${E(e.name)}</h3>${e.bouts.slice(0,5).map(b=>`<div class="nfight"><span>${E((M.fighters[b.a]||{}).n||'?')}</span><b>${b.p!=null?Math.round(b.p*100)+'%':''}</b><span>${E((M.fighters[b.b]||{}).n||'?')}</span></div>`).join('')}<a class="bmore" href="#s/mma/events">BFS picks for every fight →</a></div>`}
   else if(sport==='boxing'){const X=await B.data('boxing');const U=((X&&X.men)||[]).filter(d=>d.status==='undisputed');if(U.length)h=`<div class="panel"><h3>Undisputed champions</h3>${U.map(d=>`<div class="nfight"><span>${E(d.div)}</span><b>${E(d.top||'')}</b></div>`).join('')}<a class="bmore" href="#s/boxing/champs">Every belt →</a></div>`}
-  if(req===st.req&&$('nside2'))$('nside2').innerHTML=h;
-  try{const T=window.BFSSOC&&BFSSOC.trending?await BFSSOC.trending(sport==='all'?'':sport):null;if(T&&T.length&&req===st.req&&$('nside2'))$('nside2').insertAdjacentHTML('beforeend',`<div class="panel"><h3>Trending in Community</h3><ol class="cmtr">${T.map(([t,n])=>`<li><a href="#tag/${E(t)}">#${E(t)}</a><span class="bmut">${n} post${n>1?'s':''}</span></li>`).join('')}</ol><a class="bmore" href="#community">Open Community →</a></div>`)}catch(e){}},0);
+  if(req===st.req&&$('nside2'))$('nside2').innerHTML=h;},0);
  return html};
 
 // side panels fold: tap a panel's title to open or close it (remembered on this device); long lists show the first few
@@ -117,8 +116,8 @@ let foldQ=0;const foldScan=()=>{foldQ=0;let m={};try{m=JSON.parse(localStorage.g
 new MutationObserver(()=>{if(!foldQ)foldQ=requestAnimationFrame(foldScan)}).observe(document.documentElement,{childList:true,subtree:true});
 // ---------------------------------------------------------------- a fantasy player (NBA, NHL, MLB) from search
 // ---------------------------------------------------------------- search
-const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9#@ ]+/g,' ').replace(/\s+/g,' ').trim();
-const PAGES=[['Scores today','#s/all/scores','scores live games today results schedule'],['Power rankings','#s/all/power','power rankings best teams'],...(B.PRANKS||['nfl','nba','nhl','mlb','wnba','ncaaf','ncaam','epl']).map(s=>[`${SP[s].n} player rankings`,`#s/${s}/pr`,'best players by position rating how good']),...['nfl','nba','nhl','mlb','wnba','ncaaf','ncaam'].map(s=>[`${SP[s].n} award races`,`#s/${s}/leaders`,'awards mvp race opoy dpoy rookie of the year heisman cy young hart trophy chances leaders']),['Community','#community','community posts social feed people'],['Messages','#dm','messages dm direct inbox'],
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+const PAGES=[['Favorites','#s/all/fav','favorites my teams following starred'],['Scores today','#s/all/scores','scores live games today results schedule'],['Power rankings','#s/all/power','power rankings best teams'],...(B.PRANKS||['nfl','nba','nhl','mlb','wnba','ncaaf','ncaam','epl']).map(s=>[`${SP[s].n} player rankings`,`#s/${s}/pr`,'best players by position rating how good']),...['nfl','nba','nhl','mlb','wnba','ncaaf','ncaam'].map(s=>[`${SP[s].n} award races`,`#s/${s}/leaders`,'awards mvp race opoy dpoy rookie of the year heisman cy young hart trophy chances leaders']),['Quizzes and Pick\'em','#s/play/games','quiz trivia higher or lower guess the player daily grid pick em picks games'],
  ...['nfl','nba','nhl','mlb','wnba'].flatMap(k=>[[`${SP[k].n} playoff odds`,`#s/${k}/odds`,`${k} playoff odds chances picture bracket simulator title championship super bowl stanley cup world series projected standings`],[`${SP[k].n} injury report`,`#s/${k}/inj`,`${k} injuries injury report who is out hurt status`]]),
  ['Compare two teams','#vs/nfl','compare teams side by side head to head matchup who wins'],
  ['NFL fantasy rankings','#players','fantasy football rankings start sit projections'],['NFL trade values','#players/values','trade values trade chart dynasty'],['My league','#league','my league lineup waivers matchup roster'],['Mock draft','#draft','mock draft draft board'],
@@ -144,24 +143,23 @@ function score(o,q,toks){const n=o.nn;let sc=0;
  if(o.k==='story'&&o.t)sc+=Math.max(0,8-(Date.now()-new Date(o.t))/864e5);return sc*(o.w||1)}
 async function find(q,lim){const Q=norm(q);if(Q.length<2)return [];const toks=Q.split(' ').filter(t=>t.length>1);const I=await index();
  return I.map(o=>[score(o,Q,toks),o]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,lim||400).map(x=>x[1])}
-const KL={team:'Teams',player:'Players',fighter:'UFC fighters',boxer:'Boxing champions',story:'Stories',page:'Pages',post:'Community posts',person:'People',tag:'Hashtags'};
-function resRow(o){const img=o.img?`<img src="${E(o.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`:o.nfl&&typeof PI!=='undefined'&&typeof avatar==='function'&&PI[o.id]?avatar(PI[o.id],34):`<span class="srk">${o.k==='story'?'¶':o.k==='page'?'→':o.k==='tag'?'#':o.k==='person'?'@':'•'}</span>`;
+const KL={team:'Teams',player:'Players',fighter:'UFC fighters',boxer:'Boxing champions',story:'Stories',page:'Pages'};
+function resRow(o){const img=o.img?`<img src="${E(o.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`:o.nfl&&typeof PI!=='undefined'&&typeof avatar==='function'&&PI[o.id]?avatar(PI[o.id],34):`<span class="srk">${o.k==='story'?'¶':o.k==='page'?'→':'•'}</span>`;
  const a=o.nfl?`href="#" data-pl="${E(o.id)}"`:`href="${E(o.h)}"`;return `<a class="srow" ${a}>${img}<span><b>${E(o.n)}</b><small>${E(o.sub||'')}</small></span></a>`}
-async function social(q){const S=window.BFSSOC;if(!S||!S.search)return [];try{return await S.search(q)}catch(e){return []}}
 B.search.results=async q=>{q=String(q||'').trim();
  B.ov(`<div class="sform2"><form id="sform2" role="search"><input id="sq2" type="search" value="${E(q)}" placeholder="Search BFS" aria-label="Search BFS" autocomplete="off"><button class="btn" type="submit">Search</button></form></div><div id="sres"><div class="bload">Searching…</div></div>`,'search');
  const f=$('sform2');if(f)f.onsubmit=e=>{e.preventDefault();const v=$('sq2').value.trim();if(v)location.hash='search/'+encodeURIComponent(v)};
- if(!q){$('sres').innerHTML='<p class="bmut">Type a team, player, fighter, story, hashtag or person.</p>';return}
- const [R,SOC]=await Promise.all([find(q),social(q)]);const all=R.concat(SOC);
+ if(!q){$('sres').innerHTML='<p class="bmut">Type a team, player, fighter or story.</p>';return}
+ const all=await find(q);
  const groups={};all.forEach(o=>(groups[o.k]=groups[o.k]||[]).push(o));
- const order=['team','player','fighter','boxer','story','person','tag','post','page'];
+ const order=['team','player','fighter','boxer','story','page'];
  const el=$('sres');if(!el)return;
- el.innerHTML=all.length?`<p class="bmut">${all.length} result${all.length>1?'s':''} for “${E(q)}”</p>`+order.filter(k=>groups[k]).map(k=>`<section class="sgrp"><h3>${KL[k]} <small class="bmut">${groups[k].length}</small></h3><div class="slist">${groups[k].slice(0,k==='story'||k==='post'?30:k==='player'?40:20).map(resRow).join('')}</div></section>`).join('')
-  :`<div class="panel">Nothing on BFS matches “${E(q)}”. Try a team or player name, a sport, or a #hashtag.</div>`};
+ el.innerHTML=all.length?`<p class="bmut">${all.length} result${all.length>1?'s':''} for “${E(q)}”</p>`+order.filter(k=>groups[k]).map(k=>`<section class="sgrp"><h3>${KL[k]} <small class="bmut">${groups[k].length}</small></h3><div class="slist">${groups[k].slice(0,k==='story'?30:k==='player'?40:20).map(resRow).join('')}</div></section>`).join('')
+  :`<div class="panel">Nothing on BFS matches “${E(q)}”. Try a team or player name, or a sport.</div>`};
 // typing: suggestions under the box; Enter: every result
 let acT=null;
 async function suggest(inp,box){const q=inp.value.trim();if(q.length<2){box.hidden=true;return}const R=(await find(q,8));if(inp.value.trim()!==q)return;
- box.innerHTML=(R.length?R.map(resRow).join(''):'')+`<a class="srow sall" href="#search/${encodeURIComponent(q)}"><span class="srk">↵</span><span><b>See everything for “${E(q)}”</b><small>Teams, players, stories, posts, people</small></span></a>`;box.hidden=false}
+ box.innerHTML=(R.length?R.map(resRow).join(''):'')+`<a class="srow sall" href="#search/${encodeURIComponent(q)}"><span class="srk">↵</span><span><b>See everything for “${E(q)}”</b><small>Teams, players, stories, pages</small></span></a>`;box.hidden=false}
 function wire(form,inp,box){if(!form||form.dataset.w)return;form.dataset.w='1';
  inp.addEventListener('input',()=>{clearTimeout(acT);acT=setTimeout(()=>suggest(inp,box),120)});
  inp.addEventListener('focus',()=>{index().catch(()=>{});if(inp.value.trim().length>1)suggest(inp,box)});
@@ -178,7 +176,7 @@ function init(){const f=$('gsform');if(f)wire(f,$('gsq'),$('gsac'));
  addEventListener('keydown',e=>{if(e.key==='/'&&!/input|textarea|select/i.test((document.activeElement||{}).tagName||'')){e.preventDefault();B.search.open()}})}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else setTimeout(init,0);
 // fantasy player pages: #pl/<sport>/<id>
-(()=>{const r0=B.route;B.route=h=>{const [k,a,b]=String(h||'').split('/');if(k==='pl'&&SP[a]&&b){if(!['hub','community'].includes(document.body.dataset.tab))B.openHub(a,'fantasy');try{history.replaceState(null,'','#'+h)}catch(e){}B.showPlayer(a,b);return true}return r0(h)}})();
+(()=>{const r0=B.route;B.route=h=>{const [k,a,b]=String(h||'').split('/');if(k==='pl'&&SP[a]&&b){if(document.body.dataset.tab!=='hub')B.openHub(a,'fantasy');try{history.replaceState(null,'','#'+h)}catch(e){}B.showPlayer(a,b);return true}return r0(h)}})();
 
 // ---------------------------------------------------------------- favorites: star a team or a player; they lead the home page
 // stored as {t:["nba:24",…],p:["nhl:3895074",…]} under bfs_fav, which follows a signed-in account to every device
@@ -190,22 +188,41 @@ const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3
 function starBtn(k,key,what){const on=favHas(k,key);return `<button type="button" class="favbtn${on?' on':''}" data-bfav="${E(k+'|'+key)}" aria-pressed="${on}" title="${on?'Unfollow':'Follow'} ${E(what)}">${STAR}<span>${on?'Following':'Follow'}</span></button>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-bfav]');if(!b)return;const [k,key]=b.dataset.bfav.split('|'),on=!favHas(k,key);favSet(k,key,on);
  document.querySelectorAll(`[data-bfav="${CSS.escape(b.dataset.bfav)}"]`).forEach(x=>{x.classList.toggle('on',on);x.setAttribute('aria-pressed',on);const sp=x.querySelector('span');if(sp)sp.textContent=on?'Following':'Follow'});
- if(document.body.dataset.tab==='hub'&&B.st.view==='news')B.refresh()});   // the Following strip behind the page updates
+ if(document.body.dataset.tab==='hub'&&['news','fav'].includes(B.st.view))B.refresh()});   // the page behind updates
 const addStar=(k,key,what)=>{const h=document.querySelector('#bfsovc .tmh');if(h&&!h.querySelector('.favbtn'))h.insertAdjacentHTML('beforeend',starBtn(k,key,what))};
 const T1=B.showTeam;B.showTeam=async(s,id)=>{await T1(s,id);const D=B.st.D[s],m=D&&D.teams&&D.teams[id];if(m)addStar('t',`${s}:${id}`,m.n||m.ab||'this team')};
 B.fav={get:FV,has:favHas,set:favSet};B.starBtn=starBtn;
-// the home page's "Following" strip: each team's last result and next game, each player's BFS points
-B.favStrip=async sports=>{const o=FV();const T=o.t.filter(x=>sports.includes(x.split(':')[0])),P=o.p.filter(x=>sports.includes(x.split(':')[0]));if(!T.length&&!P.length)return '';
+// the home page's "Following" strip and the Favorites page: each team's last result and next game, each player's BFS points
+const favCards=async sports=>{const o=FV();const T=o.t.filter(x=>sports.includes(x.split(':')[0])),P=o.p.filter(x=>sports.includes(x.split(':')[0]));if(!T.length&&!P.length)return '';
  const Ds={};await Promise.all([...new Set(T.map(x=>x.split(':')[0]))].map(async s=>Ds[s]=await B.data(s)));
  const Fs={};await Promise.all([...new Set(P.map(x=>x.split(':')[0]))].map(async s=>Fs[s]=await B.data(s+'_fantasy')));
  const day=t=>new Date((t-0)*864e5+Date.UTC(2000,0,1)).toLocaleDateString(undefined,{month:'short',day:'numeric'});
  const cards=T.map(x=>{const [s,id]=x.split(':'),D=Ds[s],m=D&&D.teams&&D.teams[id];if(!m)return '';
   const G=(D.games||[]).filter(g=>(g[2]===id||g[3]===id)&&g[4]!=null&&g[5]!=null).sort((a,b)=>b[1]-a[1])[0];
   let last='';if(G){const home=G[2]===id,ms=home?G[4]:G[5],ts=home?G[5]:G[4],o=D.teams[home?G[3]:G[2]]||{};last=`<a href="#g/${s}/${E(G[0])}" class="${ms>ts?'bxw':ms<ts?'bxl':''}">${ms>ts?'W':ms<ts?'L':'D'} ${ms}-${ts} ${home?'vs':'@'} ${E(o.ab||'')}</a>`}
-  const N=(D.next||[]).find(g=>g.h===id||g.a===id);let nx='';if(N){const home=N.h===id,o=D.teams[home?N.a:N.h]||{},pw=N.p!=null?(home?N.p:1-N.p):N.pH!=null?(home?N.pH:N.pA):null;nx=`<a href="#g/${s}/${E(N.id)}">${E(new Date(N.date).toLocaleDateString(undefined,{month:'short',day:'numeric'}))} ${home?'vs':'@'} ${E(o.ab||'')}${pw!=null?` · ${Math.round(pw*100)}%`:''}</a>`}
+  const N=(D.next||[]).find(g=>g.h===id||g.a===id);let nx='';if(N){const home=N.h===id,o=D.teams[home?N.a:N.h]||{},pw=N.p!=null?(home?N.p:1-N.p):N.pH!=null?(home?N.pH:N.pA):null;nx=`<a href="#g/${s}/${E(N.id)}">${E(day(N.t))} ${home?'vs':'@'} ${E(o.ab||'')}${pw!=null?` · ${Math.round(pw*100)}%`:''}</a>`}
   return `<div class="fvc"><a class="fvh" href="#team/${s}/${E(id)}">${B.logo(m.logo,m.ab)}<span><b>${E(m.s||m.n)}</b><small>${E(SP[s].s||SP[s].n)} · ${E(m.rec||'')}</small></span></a><div class="fvg">${last?`<small>Last</small>${last}`:''}${nx?`<small>Next</small>${nx}`:''}</div></div>`}).join('');
  const pl=P.map(x=>{const [s,id]=x.split(':'),F=Fs[s],p=F&&F.players.find(y=>String(y.id)===id);return p?`<a class="fvp" href="#p/${s}/${E(id)}"><b>${E(p.n)}</b><small>${E(p.tm||'')} · ${BFSC.fmt(p.fp,1)} BFS pts</small></a>`:''}).join('');
- return cards||pl?`<section class="fvs"><div class="bsech"><h3>Following</h3><span class="bmut">Star any team or player to add them here</span></div><div class="fvrow">${cards}${pl}</div></section>`:''};
+ return cards+pl};
+B.favStrip=async sports=>{const h=await favCards(sports);return h?`<section class="fvs"><div class="bsech"><h3>Following</h3><a class="bmore" href="#s/all/fav">Favorites →</a></div><div class="fvrow">${h}</div></section>`:''};
+// ---------------------------------------------------------------- Favorites: your teams' games, their numbers, the stories about them, and a picker
+const PICKL=B.TEAMS;
+B.render.fav=async()=>{const o=FV(),mine=o.t.filter(x=>PICKL.includes(x.split(':')[0])),by={};mine.forEach(x=>{const [s,id]=x.split(':');(by[s]=by[s]||[]).push(id)});
+ const day=B.etDay(),L=Object.keys(by);
+ const [cards,boards,S]=await Promise.all([favCards(PICKL),Promise.all(L.map(async s=>{const D=await B.data(s);const G=await Promise.all([B.addDays(day,-1),day,B.addDays(day,1)].map(d=>B.scoreboard(s,d).catch(()=>[])));return G.flat().filter(g=>g.h&&g.a&&(by[s].includes(String(g.h.id))||by[s].includes(String(g.a.id)))).map(g=>({s,g,D}))})),mine.length?B.data('stories'):null]);
+ const seen=new Set(),G=boards.flat().filter(x=>!seen.has(x.s+x.g.id)&&seen.add(x.s+x.g.id)).sort((a,b)=>(a.g.state==='in'?0:a.g.state==='pre'?1:2)-(b.g.state==='in'?0:b.g.state==='pre'?1:2)||new Date(a.g.date)-new Date(b.g.date));
+ if(G.some(x=>x.g.state==='in')){clearTimeout(st.timer);const req=st.req;st.timer=setTimeout(()=>{if(req===st.req&&!document.hidden&&document.body.dataset.tab==='hub')B.refresh()},30000)}
+ const news=(S&&S.stories||[]).filter(x=>(by[x.sport]||[]).some(id=>String(x.team)===id||(x.teams||[]).map(String).includes(id))).sort((a,b)=>new Date(b.first||b.at)-new Date(a.first||a.at)).slice(0,20);
+ const lg=st.favl&&PICKL.includes(st.favl)?st.favl:L[0]||'nfl',D=await B.data(lg),q=(st.favq||'').toLowerCase();
+ const T=(D&&D.order||[]).map(id=>[id,D.teams[id]]).filter(([,m])=>m&&(!q||(m.n||'').toLowerCase().includes(q))).sort((a,b)=>SP[lg].coll&&!q?0:(a[1].n||'').localeCompare(b[1].n||'')).slice(0,SP[lg].coll&&!q?48:400);
+ setTimeout(()=>{const i=$('favq');if(i)i.oninput=()=>{st.favq=i.value;clearTimeout(st.favt);st.favt=setTimeout(()=>B.render.fav().then(h=>{$('hubbody').innerHTML=h;const j=$('favq');j.focus();j.setSelectionRange(j.value.length,j.value.length)}),250)}},0);
+ return `${mine.length||o.p.length?'':'<div class="panel favhi"><h3>Follow your teams</h3><p>Pick them below. Their scores, chances and stories then come together on this page, and first on the front page. It is saved on this device, and in your account if you sign in.</p></div>'}
+ ${G.length?`<h3 class="nfh">Games</h3><div class="sglist">${G.map(x=>B.gameCard(x.s,x.g,x.D)).join('')}</div>`:''}
+ ${cards?`<h3 class="nfh">Your teams and players</h3><div class="fvgrid">${cards}</div>`:''}
+ ${news.length?`<h3 class="nfh">Stories about your teams</h3><div class="nlist">${news.map(x=>B.storyRow(x)).join('')}</div>`:''}
+ <h3 class="nfh">Add or remove teams</h3><div class="pills favl">${PICKL.map(s=>`<button type="button" class="${s===lg?'on':''}" onclick="BFS.st.favl='${s}';BFS.st.favq='';BFS.refresh()">${E(SPS(s))}</button>`).join('')}</div>
+ <input id="favq" class="favq" type="search" placeholder="Find a team by name" aria-label="Find a team" value="${E(st.favq||'')}">
+ <div class="favg">${T.map(([id,m])=>{const k=`${lg}:${id}`,on=favHas('t',k);return `<div class="favt"><a href="#team/${lg}/${E(id)}">${B.logo(m.logo,m.ab)}<span><b>${E(m.s||m.n)}</b><small>${E(m.rec||'')}</small></span></a>${starBtn('t',k,m.n)}</div>`}).join('')||'<p class="bmut">No team by that name.</p>'}</div>${SP[lg].coll&&!q?`<p class="bmut">The top 48 are shown. Type a name to find any other school.</p>`:''}`};
 })();
 
 // ---------------------------------------------------------------- customize the home page

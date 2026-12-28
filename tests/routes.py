@@ -3,7 +3,7 @@ import sys
 U=sys.argv[1] if len(sys.argv)>1 else "local.html"
 with sync_playwright() as p:
     b=p.chromium.launch()
-    for start in ['','#s/nba','#players','#s/play/games','#community']:
+    for start in ['','#s/nba','#players','#s/play/games','#s/nfl/power']:
         ctx=b.new_context(viewport={"width":390,"height":844});pg=ctx.new_page();errs=[]
         pg.on("pageerror",lambda e:errs.append(str(e)[:150]));pg.on("console",lambda m:errs.append(m.text[:150]) if m.type in('error','warning') and 'Failed to load' not in m.text and 'net::' not in m.text else None)
         cdp=ctx.new_cdp_session(pg);cdp.send("Emulation.setCPUThrottlingRate",{"rate":4})

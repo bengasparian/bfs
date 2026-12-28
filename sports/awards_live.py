@@ -7,7 +7,7 @@
 """
 import os, json, re, datetime
 import numpy as np, pandas as pd
-from . import sources as S, races as R
+from . import sources as S, races as R, best_season as B
 
 MODEL = json.load(open(os.path.join(R.HERE, "awards_model.json")))
 OUT = os.environ.get("BFS_OUT", "data")
@@ -178,9 +178,8 @@ def who(sp):
 
 def how(sp, k, m, M, fr):
     w = M["w"]["1.0"]; top = list(dict.fromkeys(LAB[c] for c in sorted((c for c in w if w[c] > .05 and c in LAB and c not in R.FREE), key=lambda c: -w[c])))[:5]; a, b = M["votes"]
-    full = f", using the full finishing order of {M['ballots']} of them" if M.get("ballots") and M.get("al") else ""
-    if M["use"] == "old": s = "BFS's older formula still did better than the new one here, so it sets the order; the win chances come from how often its leader really won."
-    else: s = f"BFS studied every vote from {slab(sp, a)} to {slab(sp, b)} and measured what set the winner apart from the other candidates{full}. What counts most at the end of a season: " + ", ".join(top) + "."
+    full = f", using the full finishing order of {M['ballots']} of them" if M.get("ballots") else ""
+    s = f"BFS studied every vote from {slab(sp, a)} to {slab(sp, b)} and measured what set the winner apart from the other candidates{full}. What counts most at the end of a season: " + ", ".join(top) + "."
     x = {"dpoy": " Box scores see little of shutdown defense, so a corner or a stopper without big numbers can rank too low." if sp in ("nfl", "nba", "wnba") else "", "heisman": " This is the hardest race to call: voters also weigh big moments and storylines no stat sees. BFS settled which stats to use after seeing these seasons, so expect a little less than the test shows.",
          "roy": " Rookie status comes from the games BFS has on file." if sp in ("nba", "wnba", "mlb") else "", "calder": " Rookies must be under 26 on Sept. 15; BFS checks birthdays on the team rosters.", "mip": " Second-year players and veterans of seven or more seasons rarely win it, and a season above a player's own career best counts for more than a bounce back."}.get(m, "")
     return s + " A win chance is a player's share of all the candidates' strength, and it already includes how much can still change this season." + x + sure(fr)
@@ -220,7 +219,7 @@ def races(sp, W):
             t = t.copy()
             if sp == "mlb": t["prev"] = R.won_before(sp, k, y, t.n)
             if m == "mip": t["yrs"] = best.yrs.reindex(t.index).fillna(0); t["best"] = best.best.reindex(t.index)
-            c, F = R.CANDS[sp](sp, k, y, t, P, seen, f, **({"old": True} if M["use"] == "old" else {}), **({"P2": P2} if sp == "nfl" else {}))
+            c, F = R.CANDS[sp](sp, k, y, t, P, seen, f, **({"P2": P2} if sp == "nfl" else {}))
             if c is None or len(c) < 5: return None, None, None, None
             p, w = R.chances(F.fillna(0), M, f, MODEL.get("cal")); return c, F.fillna(0), p, w
         try:
@@ -242,4 +241,24 @@ def races(sp, W):
             out.append({"k": k, "n": f"{name} race", "season": slab(sp, y), "rows": rows, "score": "Win chance", "final": over, "won": won if over else None, "acc": acc, "how": how(sp, k, m, M, fr), "fr": round(fr, 3),
                         **({"note": "Too early for win chances: they start once a fifth of the season is played."} if early else {})})
         except Exception as e: S.STATS["fail"].append(f"race {sp} {k}: {type(e).__name__}: {e}")
-    return out
+    if fr >= .3:
+        try: out.append(best_list(sp, y, T, fr, over, ident))
+        except Exception as e: S.STATS["fail"].append(f"best season {sp}: {type(e).__name__}: {e}")
+    out = [a for a in out if a]; return sorted(out, key=lambda a: (out.index(a) if a["k"] != "best" else .5))      # right after the first award
+
+
+def best_list(sp, y, T, fr, over, ident):
+    """the greatest seasons being played, next to the races voters decide (sports/best_season.py)"""
+    H = B.REF.get(sp) or {}
+    if not H: return None
+    end = max(h["years"][1] for g, h in H.items() if g != "check"); full = 82 if sp == "nhl" else FULL[sp]; big = {"nfl": "MVP or Offensive Player of the Year", "nhl": "the Hart, Vezina or Norris", "mlb": "an MVP or a Cy Young", "ncaaf": "the Heisman", "ncaam": "the Naismith"}.get(sp, "MVP")
+    L = B.rank(sp, T, full, [t for t in (past(sp, x) for x in range(end + 1, y)) if t is not None])[:10]; rows = []
+    for i, v, g, place, n, y0 in L:
+        r = T.loc[i]; nm = B.SPEC[sp][g][0]; k = {"WR": "opoy", "TE": "opoy", "RB": "opoy", "QB": "mvp", "D": "norris", "G": "vezina", "F": "hart", "P": "alcy" if sp == "mlb" else "mvp", "B": "almvp"}[g]
+        rows.append({**ident(i, r), "gp": int(r.gp if "gp" in T else r.gb or r.pg), "line": line(sp, k, r), "s": round(v, 2), "place": place, "grp": nm, "since": y0, "dv": f"{v:+.1f}"})
+    if not rows: return None
+    c = H["check"]
+    how = ("This list ignores votes, team records and what usually wins awards. Every player is measured against the best at his own position: half on how far his numbers, at a full-season pace, stand above an ordinary top season there in every year on file, and half on how far they stand above this year's others. "
+           + "That way a receiver and a quarterback can be compared." * (sp in ("nfl", "ncaaf")) + " A pace kept up for fewer games counts for a little less. The grade is in standard deviations, the usual gap between top players at a position: 0 is an ordinary top season there, +1 is clearly better, +3 is one of the best on record.")
+    return {"k": "best", "n": "Best Season", "season": slab(sp, y), "rows": rows, "score": "Grade: 0 is an ordinary top season at his position, +3 one of the best on record", "final": over, "won": None, "fr": round(fr, 3), "how": how,
+            "acc": f"Who is having the greatest season, whatever the voters do. Over the last {c[1]} seasons its No. 1 also won {big} {c[0]} times."}

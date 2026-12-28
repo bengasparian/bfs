@@ -50,7 +50,7 @@ def check_page(f='index.html'):
         files = re.findall(r'<script src="(bfs-[a-z]+\.[0-9a-f]{10}\.js)"></script>', h) + re.findall(r'BFSBRAINSRC="(bfs-brain\.[0-9a-f]{10}\.js)"', h) + re.findall(r'<link rel="stylesheet" href="(bfs\.[0-9a-f]{10}\.css)">', h)
         lost = [x for x in files if not os.path.exists(x)]; kinds = sorted({x.split('.')[0] for x in files})
         if lost: raise ValueError(f'the page names files that do not exist: {lost}')
-        if kinds != ['bfs', 'bfs-brain', 'bfs-main', 'bfs-social', 'bfs-sports']: raise ValueError(f'the page should name the style file and the sports, main, social and brain scripts; it names {files}')
+        if kinds != ['bfs', 'bfs-brain', 'bfs-main', 'bfs-quiz', 'bfs-sports']: raise ValueError(f'the page should name the style file and the sports, main, quiz and brain scripts; it names {files}')
         scripts = [open(x, encoding='utf-8').read() for x in files if x.endswith('.js')]
         node = shutil.which('node')
         if node:

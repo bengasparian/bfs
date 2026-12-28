@@ -12,30 +12,24 @@ with sync_playwright() as p:
     pg.goto(U);pg.wait_for_timeout(4000)
     txt=pg.inner_text("body");ok(len(txt)>500,"home renders")
     pg.screenshot(path="/tmp/bfs_tests/home.png")
-    pg.goto(U+"#s/play/games");pg.wait_for_timeout(2500)
-    for g in ["pk","so","ft","dr","bx","fd"]:
-        pg.evaluate("document.querySelector('#pgame .bfsx')&&document.querySelector('#pgame .bfsx').click()");pg.wait_for_timeout(400)
-        pg.goto(U+"#s/play/games");pg.wait_for_timeout(1500);pg.click(f"[data-play='{g}']")
-        try: pg.wait_for_selector(".a3intro",timeout=60000);ok(True,f"{g}: 3D start screen")
-        except Exception: ok(False,f"{g}: 3D start screen ({pg.inner_text('#pgame')[:120]!r})");continue
-        en=[not pg.locator('.a3lv button').nth(i).is_disabled() for i in range(5)];ok(en==[True]*5,f"{g}: all five levels open")
-        pg.screenshot(path=f"/tmp/bfs_tests/site_{g}_intro.png")
-        pg.click(".a3go");pg.evaluate("window.__bfs3dAuto=1")
-        if g=="fd":
-            t0=time.time();pg.wait_for_function('window.__bfs3dCur&&__bfs3dCur.t>.5',timeout=60000)
-            for _ in range(3): pg.evaluate('__bfs3dCur.act.down()');pg.wait_for_timeout(350)
-            while time.time()-t0<300 and not pg.locator(".pgend").count(): pg.wait_for_timeout(1500)
-            ok(pg.locator(".pgend").count()>0,f"{g}: plays to the end screen");
-            if pg.locator(".pgend").count(): print('   ',pg.inner_text(".pgend")[:160].replace("\n"," | "))
-        else:
-            pg.wait_for_timeout(6000);ok(pg.locator(".a3bug").count()==1 or pg.locator(".pgend").count()==1,f"{g}: running (or already played out)");pg.screenshot(path=f"/tmp/bfs_tests/site_{g}_run.png")
-        pg.evaluate("window.__bfs3dAuto=0")
-    # closing a game mid-intro stops its 3D stage
-    pg.evaluate("document.querySelector('#pgame .bfsx')&&document.querySelector('#pgame .bfsx').click()");pg.wait_for_timeout(400)
-    pg.goto(U+"#s/play/games");pg.wait_for_timeout(1200);pg.click("[data-play='so']");pg.wait_for_selector(".a3intro",timeout=60000);pg.click("#pgame .bfsx");pg.wait_for_timeout(600)
-    ok(pg.evaluate("!window.__bfs3dCur"),"closing a game stops its 3D scene")
+    # the quizzes: each one opens, plays and closes
+    pg.goto(U+"#s/play/games");pg.wait_for_timeout(2500);ok(pg.locator("[data-play]").count()==5,"five quizzes on the page")
+    for g,lg in (("hl","nba"),("gp","nba"),("gr","nhl"),("pick",None)):
+        pg.click(f"[data-play='{g}']");pg.wait_for_timeout(700)
+        if lg: pg.click(f"[data-ks='{lg}']");pg.wait_for_timeout(300)
+        go=pg.get_by_role("button",name=re.compile("^Play$"))
+        if go.count(): go.last.click()
+        pg.wait_for_timeout(2500);t=pg.inner_text("#pgstage");ok(len(t)>60 and not re.search("undefined|NaN|null",t),f"{g}: runs ({t[:60]!r})")
+        if g=="hl":
+            for _ in range(20):
+                if not pg.locator("[data-hl]").count(): break
+                pg.locator("[data-hl='1']").click();pg.wait_for_timeout(1900)
+            ok(pg.locator(".pgend").count()==1,"hl: ends with a score");ok(pg.evaluate("localStorage.getItem('bfs_best')!==null")or "0 in a row" in pg.inner_text(".pgend"),"hl: the best score is kept")
+        pg.screenshot(path=f"/tmp/bfs_tests/site_{g}.png");pg.click("#pgame .bfsx");pg.wait_for_timeout(300);ok(pg.locator("#pgame").count()==0,f"{g}: X closes it")
+    # the old links of what is gone open the front page
+    for h in ("community","u/ben","dm","s/play/online/ABCDE","s/play/me","s/play/lboard"):
+        pg.goto(U+"#"+h);pg.wait_for_timeout(700);ok(pg.locator("#hubbody").inner_text()!="",f"old link #{h}: {pg.evaluate('location.hash')}")
     # trivia: history questions mixed in, no repeats on the next round
-    pg.evaluate("document.querySelector('#pgame .bfsx')&&document.querySelector('#pgame .bfsx').click()");pg.wait_for_timeout(400)
     pg.goto(U+"#s/play/games");pg.wait_for_timeout(1200)
     if pg.locator("[data-play='tr']").count():
         pg.click("[data-play='tr']");pg.wait_for_timeout(1200)
