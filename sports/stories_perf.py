@@ -8,7 +8,7 @@ same box-score data:
   NFL: nflverse weekly player stats and play-by-play (down-by-down splits, deep throws, expected points), rarity since 2016.
 Nothing is written that the data does not show; every number is computed here. Called by sports/stories.py."""
 import os, re, math, datetime, warnings
-import numpy as np, pandas as pd
+import pandas as pd
 from . import sources as S
 from .stories_more import pick
 

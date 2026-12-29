@@ -118,7 +118,7 @@ def team_games(sport):
 
 
 def build_inseason(sport, season, players, settings, tg):
-    game = GAME[sport]; k, rr = TUNE[sport]["k"], TUNE[sport]["r"]
+    k, rr = TUNE[sport]["k"], TUNE[sport]["r"]
     pts_items = settings["points"]["items"]
     if sport == "nba":
         groups = {"all": (NBA_STATS, NBA_CATS, POOL["nba"], lambda p: True)}

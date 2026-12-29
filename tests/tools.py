@@ -1,8 +1,8 @@
 # the season tools: playoff odds (and picking games), comparing teams, the injury report, score filters, calendar and CSV files, the bot's
 # answers, on a computer and a phone, with ESPN stood in for.  python tests/tools.py (local.html built; it starts its own server on 8795)
-import sys,json,re,time
+import sys,json,time
 from playwright.sync_api import sync_playwright
-import http.server,threading,functools,os
+import http.server,threading,os
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a):pass

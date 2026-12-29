@@ -8,9 +8,9 @@ Nothing is invented: the timeline is the outlets' own headlines, quoted and cred
 characterize a player's state of mind or speculate beyond the reports, and it leaves gossip and legal stories out entirely
 (sports/news_multi.py filters them before they reach the archive).
 """
-import os, re, json, math, datetime
+import os, re, json, datetime
 import pandas as pd
-from .stories_deep import surname, pick, to_now
+from .stories_deep import surname, to_now
 
 OUT = os.environ.get("BFS_OUT", "data")
 LEAGUE = {"nfl": "NFL", "nba": "NBA", "nhl": "NHL", "mlb": "MLB", "ncaam": "college basketball", "ncaaf": "college football"}
@@ -265,7 +265,6 @@ def write(sport, pid, heads, D, story, NOW, S_):
     bl = []
     what = {"retirement": "his future in the game", "trade": "the trade that sent him to a new team" if done else "trade talk", "discipline": "a league ruling", "suspension": "a suspension", "contract": "his contract", "dispute": "where he stands with his team",
             "injury": "his health", "return": "his return", "news": "a run of reports"}[topic]
-    lg = ("the " + LEAGUE[sport]) if sport in ("nfl", "nba", "nhl") else LEAGUE[sport]
     n_, o_ = len(heads), len(srcs); outs = ", ".join(srcs[:-1]) + " and " + srcs[-1] if o_ > 1 else srcs[0]
     last = heads[-1]; nd = (datetime.date.fromisoformat(last["d"][:10]) - datetime.date.fromisoformat(heads[0]["d"][:10])).days + 1
     q = esc_q(last["h"]).rstrip("."); q = q + ("" if q[-1] in "?!" else ".")
@@ -392,7 +391,6 @@ def split(sport, pid, t, who, NOW, S_, D):
             played = set(int(w) for w in mine_t.week)
             if len(played) < 2: return None
             g = P[P.posteam == t].groupby("week").agg(e=("epa", "mean"))
-            res = {}
             rows = []
             for gid, tt, h, a, hs, as_, p, post, neu in D.get("games") or []:   # final scores from the league file
                 if t not in (h, a) or hs is None or post: continue

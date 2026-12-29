@@ -20,7 +20,7 @@ import numpy as np, pandas as pd
 from scipy.optimize import minimize_scalar
 from scipy.stats import spearmanr
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from sports.ratings import fit, shrink, PARAMS
+from sports.ratings import fit, PARAMS
 
 H = os.environ.get("BFS_HIST", "hist")
 T0 = pd.Timestamp("2000-01-01", tz="UTC")

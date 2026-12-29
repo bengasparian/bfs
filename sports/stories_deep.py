@@ -605,7 +605,7 @@ def diagnosis_story(sport, D, T, P, per, L, t, ADV, FAN, story, NOW, mode):
     """mode 'bad': why a team is struggling (or sliding); 'good': why a team is winning (or surging)"""
     tm = Tm(D, t, sport); m = D["teams"][t]; f = per[t]; G = B.games_of(T, t)
     if len(G) < 10: return None
-    N = len(per); good = mode == "good"
+    good = mode == "good"
     mid = good and (f["net"] < 2.5 or m["w"] < m["l"])      # an ordinary team on a hot run, not a good team yet
     sid = f"deep-{sport}-diag-{t}-{NOW.strftime('%Y%m%d')}"
     last10 = B.factors(G.tail(10))
@@ -868,7 +868,6 @@ def diagnosis_story(sport, D, T, P, per, L, t, ADV, FAN, story, NOW, mode):
         bl.append({"p": next_line(D, t, sport) + (f" Across those {len(nx)} games, BFS has them at {pc(avg, 0)} on average"
                         + (", a stretch that could change the conversation." if (avg > .55 and not good) else ", a real test." if (avg < .45 and good) else ".") if len(nx) >= 3 else "")})
     bl.append(learn_block(sport))
-    nm_ = tm.Short if sport != "ncaam" else tm.place
     vb = "is" if sport == "ncaam" and not tm.short.startswith("the ") else "are"
     if not good:
         title = pick(sid + "t", f"What's actually wrong with {tm.short}? A full diagnosis", f"Why {tm.short} {vb} {m['rec']}: offense, defense, players, coaching or luck?",
@@ -1287,7 +1286,7 @@ DEF_K = ["Shot defense (opp eFG%)", "Forcing turnovers", "Defensive rebounds", "
 def unit_story(sport, D, T, P, per, L, t, side, best, ADV, story, NOW):
     """how a team built the best (or worst) offense or defense: the four factors on that end, the shot profile, the players, the
     trend, the competition, what is skill and what is luck, and what it means for the season"""
-    tm = Tm(D, t, sport); m = D["teams"][t]; f = per[t]; G = B.games_of(T, t); N = len(per)
+    tm = Tm(D, t, sport); m = D["teams"][t]; f = per[t]; G = B.games_of(T, t)
     off = side == "offense"; key = "ortg" if off else "drtg"
     r, n_ = B.rank(per, t, key, high=off)
     sid = f"deep-{sport}-unit-{side}-{t}-{NOW.strftime('%Y%m%d')}"
@@ -1384,7 +1383,6 @@ def unit_story(sport, D, T, P, per, L, t, side, best, ADV, story, NOW):
         bl.append({"p": f"They've had a better-than-average {word} in {good_n} of {len(rows_)} games. Over the last ten the rating is {n1(l10[key])}, against {n1(val)} for the season"
                         + (": it's getting better." if (l10[key] > val + 2 if off else l10[key] < val - 2) else ": it's slipping." if (l10[key] < val - 2 if off else l10[key] > val + 2) else ": steady.")})
     # competition
-    sp = splits(D, G, sport)
     gd_ = G[G.opp.map(lambda o: opp_power(D, o) > 0)]; fg_ = B.factors(gd_) if len(gd_) >= 3 else None
     if fg_:
         bl.append({"h": "Against good teams"})
@@ -1425,7 +1423,6 @@ def unit_story(sport, D, T, P, per, L, t, side, best, ADV, story, NOW):
     nl_ = next_line(D, t, sport)
     if nl_: bl.append({"p": nl_})
     bl.append(learn_block(sport))
-    nm_ = tm.Short if sport != "ncaam" else tm.Full
     title = (pick(sid + "t", f"How {tm.short} built {'the best ' + word if r == 1 else 'one of the best ' + word + 's'} in {LEAGUE[sport]}", f"Inside {poss_(tm.short)} {word}, {'the best' if r == 1 else 'one of the best'} in {LEAGUE[sport]}")
              if best else pick(sid + "t", f"Why {poss_(tm.short)} {word} doesn't work, piece by piece", f"What's broken in {poss_(tm.short)} {word}"))
     dek = (f"{n1(val)} points per 100 possessions, {rk_txt(r, n_, sport)}. The four factors, the shot profile, the players, the trend and the luck." )
@@ -1452,7 +1449,7 @@ def breakout_story(sport, D, T, P, per, L, ADV, story, NOW, used, FAN=None):
     if not cands: return None
     z, d, pid, q, prev, rows, base = max(cands, key=lambda c_: c_[0])
     if z < 2.5: return None
-    up = d > 0; s_ = q["s"]; name = q["n"]; sur = surname(name)
+    up = d > 0; s_ = q["s"]; name = q["n"]
     t = next(k for k, v in D["teams"].items() if v["ab"] == q["tm"]); tm = Tm(D, t, sport)
     pl = B.players(T, P, t, sport); me = pl[pl.pid == pid]
     sid = f"deep-{sport}-breakout-{pid}-{NOW.strftime('%Y%m%d')}"
@@ -1598,7 +1595,7 @@ def _bb_deep(sport, D, story, NOW, sdv, old, ADV=None, FAN=None, want=("without"
             if not td and (t in cov or t not in per or D["teams"][t]["gp"] < 10): continue
             G = B.games_of(T, t)
             if len(G) < 10: continue
-            f_all = per[t]; f10 = B.factors(G.tail(8)); f0 = B.factors(G.iloc[:-8]) if len(G) >= 16 else None
+            f10 = B.factors(G.tail(8)); f0 = B.factors(G.iloc[:-8]) if len(G) >= 16 else None
             trend = (f10["net"] - f0["net"]) if f0 else 0.0          # recent form against the rest of the season
             P_ = D["teams"][t]["P"]
             # a bad team or a team in a real slide (by its own results, not by a rating catching up); a good team or a real surge

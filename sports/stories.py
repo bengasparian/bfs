@@ -246,7 +246,6 @@ def streak_story(sport, D, BX, t, hot):
     chance = float(np.prod(ps if hot else [1 - p for p in ps])) if ps else None
     close = sum(abs(g["m"]) <= CLOSE[sport] for g in run)
     home = sum(g["home"] for g in run)
-    word = "win" if hot else "losing"
     sid0 = f"{sport}-{'streak' if hot else 'skid'}-{t}-{day(run[0]['t']).strftime('%Y%m%d')}"
     title = (pick(sid0 + "t", f"Is {poss(full(D, t, sport))} {k}-game win streak real?", f"{k} straight for {full(D, t, sport)}: real, or a mirage?", f"{cap1(the(sport) + nm(D, t))} {'have' if the(sport) else 'has'} won {k} in a row. Should you buy it?")
              if hot else pick(sid0 + "t", f"What is behind {poss(full(D, t, sport))} {k}-game skid?", f"{cap1(the(sport) + nm(D, t))} {'have' if the(sport) else 'has'} lost {k} straight. How worried should {'they' if the(sport) else 'it'} be?", f"{k} losses in a row for {full(D, t, sport)}: bad luck or a bad team?"))
@@ -429,7 +428,7 @@ def upset_story(sport, D, BX=None):
 def _how_it_happened(sport, D, BX, g, w, l):
     """the box score of one game against each team's own season: what was different that night"""
     if BX is None: return []
-    gid, tt, h, a = g[0], g[1], g[2], g[3]; T = D["teams"]; W_, L_ = the(sport) + nm(D, w), the(sport) + nm(D, l); sing = sport in ("ncaam", "ncaaf"); v = lambda one, many: one if sing else many
+    gid, tt, h, a = g[0], g[1], g[2], g[3]; W_, L_ = the(sport) + nm(D, w), the(sport) + nm(D, l)
     if sport == "nhl":
         dt = day(tt).strftime("%Y-%m-%d"); x = BX[(BX.team == w) & (BX.o_team == l) & (BX.date.astype(str).str[:10] == dt)]
     else: x = BX[(BX.gid == str(gid)) & (BX.team == str(w))]
@@ -708,7 +707,7 @@ def build():
             n = 0
             for t in cands:
                 try: s = streak_story(sport, D, BX, t, hot)
-                except Exception as e:
+                except Exception:
                     import traceback; traceback.print_exc(); s = None
                 if s: new.append(s); n += 1
                 if n >= 2: break
@@ -736,7 +735,6 @@ def build():
             cd = COOL.get(kind, 0) * (0.5 if quiet else 1.0)
             if kind != "turn" and age_days(last(sport, kind)) < cd: continue
             fresh.append(s)
-        took = []
         for _ in range(PER_RUN):
             if not fresh: break
             kinds_now = [x["kind"] for x in new if x["id"] not in first_of]

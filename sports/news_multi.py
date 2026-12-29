@@ -82,8 +82,8 @@ def build():
         except Exception as e: status.append([sport, "ESPN", 0, str(e)[:80]])
         P = names_for(sport); T = teams_for(sport)
         for it in got:
-            txt = it["h"] + " " + (it.pop("_x", "") or "")
             ep, et = it.pop("_p", None), it.pop("_t", None)
+            it.pop("_x", None)          # the feed's summary: never stored
             it["p"] = sorted({pid for rx, pid, n, tm in P if rx.search(it["h"])} | set(ep or []))[:4]
             it["t"] = sorted({t for rx, t in T if rx.search(it["h"])} | set(et or []))[:3]
             if not it["d"]: it["d"] = now.isoformat(timespec="seconds")

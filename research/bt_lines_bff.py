@@ -18,7 +18,7 @@ them; this version uses BFF's own model lines on both samples.
 For comparison it reads the market rule's leave-one-out gaps from research/results_lines.json (what BFF used until
 November 2026). Names are matched through nflverse's player table (player_ids.csv).
 python research/bt_lines_bff.py   (writes research/results_lines_bff.json; seconds)"""
-import os, sys, json, math, re, unicodedata, numpy as np, pandas as pd
+import os, json, math, re, unicodedata, numpy as np, pandas as pd
 BT = os.path.dirname(os.path.abspath(__file__)); RUN = os.path.dirname(BT); os.chdir(os.environ.get('BT_DATA') or RUN)
 PR = os.path.join(BT, 'props')
 MK = ('py', 'ty', 'ry', 'rec')

@@ -8,7 +8,6 @@ import json, os, subprocess, sys, tempfile
 import numpy as np, pandas as pd
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT)
 from sports import build as B, games as G, model as Mo, sources as S
-from sports.teams import NHL_ABBR
 
 SEASONS = {"nba": range(2021, 2027), "nhl": [2015, 2016, 2017, 2018, 2019, 2022, 2023, 2024, 2025, 2026], "nfl": range(2020, 2026), "mlb": range(2022, 2027), "wnba": [2016, 2017, 2018, 2019, 2022, 2023, 2024, 2025, 2026]}
 FR = (.25, .5, .75)

@@ -156,13 +156,12 @@ def preview(sport, D, story, BX=None, four=None, F=None, ADV=None):
     nx = [g for g in D["next"] if g.get("p") is not None and g["h"] in T and g["a"] in T and g.get("state", "pre") == "pre" and g["t"] <= D["asof"] + (7 if big else 1.2)]
     if not nx: return None
     g = max(nx, key=lambda g: T[g["h"]]["P"] + T[g["a"]]["P"] - (30 if UNIT[sport] == "points" else 5) * abs(g["p"] - .5))
-    H, A = Side(D, g["h"], sport), Side(D, g["a"], sport); u = UNIT[sport]; neu = bool(g.get("neu")); d2 = 1 if u == "points" else 2; lg = LG[sport]; N = len(D["order"])
+    H, A = Side(D, g["h"], sport), Side(D, g["a"], sport); u = UNIT[sport]; neu = bool(g.get("neu")); d2 = 1 if u == "points" else 2; lg = LG[sport]
     when = (pd.Timestamp(g["date"]).tz_convert(ET) if g.get("date") else (T0 + pd.Timedelta(days=float(g["t"]))).tz_convert(ET).round("min")).strftime("%A, %B %-d, %-I:%M %p ET")
     fav, dog = (H, A) if g["p"] >= .5 else (A, H); pf = max(g["p"], 1 - g["p"]); sid = f"{sport}-preview-{g['id']}"
     OR, _ = ranks(D, "off"); DR, _ = ranks(D, "def"); SR, _ = ranks(D, "sos"); at = "vs" if neu else "at"
     h_ = 0 if neu else (D.get("model") or {}).get("hfa") or 0; gap = H.m["P"] - A.m["P"]; tot = gap + h_
     LA, LH = log(D, A.t), log(D, H.t)
-    top = lambda r: r <= max(5, N // 12)
 
     # the angle: the thing about this game that isn't true of most games
     ang = []

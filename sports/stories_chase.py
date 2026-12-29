@@ -5,9 +5,8 @@
 - case: the best season in the league by BFS's Best Season list, next to the award the voters are leaning toward giving somebody else
 Every number is computed here; the few BFS can't compute (route counts) are in records.json with who counted them.
 """
-import datetime
-from . import races as R, chase as Q, awards_live as A
-from .awards_live import season, past, who as ident, line, slab
+from . import races as R, chase as Q
+from .awards_live import season, past, who as ident
 from .stories_deep import pick, surname
 
 HEAD = {"nfl": "nfl", "nba": "nba", "wnba": "wnba", "nhl": "nhl", "mlb": "mlb"}
@@ -85,7 +84,7 @@ def write_chase(sp, y, t, i, L, D, X, story, NOW, full):
         bl.append({"p": f"Will it hold? BFS puts the chance that he finishes above {num(b[0], 1)} at **{pc(x['pb'])}**. Leaders at this point of a season usually keep about {Q.REF[sp][x['s']]['fit'][0] * 100:.0f}% of their pace the rest of the way, and his expected finish is {num(x['exp'], 1)}."
                    + (f" The all-time record is out of reach for anybody: {target_all(x)}." if x.get("rec") else "")})
     else:
-        need = target[0] - x["now"]; needg = need / max(1, left); rate = x["now"] / x["tg"]; what = "the record" if rec else f"the best total on BFS's files"
+        need = target[0] - x["now"]; needg = need / max(1, left); rate = x["now"] / x["tg"]
         title = (pick(key, f"{n} needs {num(need + (0 if d else 1), d)} more {u} for the record. {word(left).capitalize()} game{'' if left == 1 else 's'} left", f"{n} is chasing {holdp} record, and the math is close" if .25 < x["pr"] < .75 else f"{poss(n)} run at {holdp} record: what it will take")
                  if rec else f"{n} is on pace for {num(x['pace'], d)} {u}. {holdp.capitalize() if same else holdp} {num(b[0], d)} is the most {since}")
         dek = f"{num(x['now'], d)} {x['label'] if x['s'] != 'dpts' else 'points'} in {x['tg']} team games. {hold} had {num(target[0], d)} in {when}." if not same else f"{num(x['now'], d)} {u} in {x['tg']} team games, ahead of even his own best."

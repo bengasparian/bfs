@@ -142,7 +142,7 @@ def walk(D, sets, ys, fr, log=None, rest=False):
 def run(sp):
     T = tables(sp); nm = json.load(open(os.path.join(C, "mlb_names.json"))) if sp == "mlb" else None; jobs = [k for k in R.HIST[sp] if (sp != "mlb" or k[:2] == "al") and k in os.environ.get("ONLY", k).split(",")]
     if nm: nm = {str(a): (b if isinstance(b, str) else b[0] if isinstance(b, list) else b.get("n")) for a, b in nm.items()}
-    import multiprocessing as mp; globals().update(TT=T, NM=nm)
+    import multiprocessing as mp; global TT, NM; TT, NM = T, nm      # for the forked workers
     with mp.get_context("fork").Pool(int(os.environ.get("JOBS", 4))) as ex: Z = [r.get() for r in [ex.apply_async(one, (sp, k)) for k in jobs]]
     M = {}
     for k, m, log, txt in Z: M[k] = m; LOG.extend(log); print(txt, flush=True)

@@ -24,7 +24,7 @@ import numpy as np, pandas as pd
 from . import sources as S
 from .ratings import fit
 from .model import off_def
-from .games import tdays, now_t, T0, ET
+from .games import now_t, T0, ET
 
 OUT = os.environ.get("BFS_OUT", "data")
 SITE = "https://site.api.espn.com/apis/site/v2/sports/soccer/"
@@ -119,9 +119,36 @@ def ev_row(e, teams):
         tv = ", ".join(sorted({n for b in (c.get("broadcasts") or []) for n in (b.get("names") or [])}))
         return [str(e.get("id")), e.get("date"), ids[0], ids[1], sc[0], sc[1], ty.get("state"), int(bool(ty.get("completed"))),
                 ty.get("shortDetail") or ty.get("detail"), se.get("slug") or "", int(bool(c.get("neutralSite"))), tv,
-                (c.get("venue") or {}).get("fullName") or "", ty.get("name") or ""]
+                (c.get("venue") or {}).get("fullName") or "", ty.get("name") or "", line3(c) if ty.get("state") == "pre" else None]
     except Exception:
         return None
+
+
+def line3(c):
+    """a match's three-way betting line as fair chances [home, draw, away], the bookmaker's margin taken out; None without one"""
+    def am(x):
+        if isinstance(x, dict): x = x.get("moneyLine") or x.get("moneyline") or ((x.get("close") or x.get("open") or {}).get("odds"))
+        try: v = float(str(x).replace("+", "").replace("EVEN", "100"))
+        except ValueError: return None
+        return None if abs(v) < 100 else 100 / (v + 100) if v > 0 else -v / (100 - v)
+    for o in c.get("odds") or []:
+        o = o or {}; m = o.get("moneyline") or {}
+        q = [am(o.get(a)) or am(m.get(b)) for a, b in (("homeTeamOdds", "home"), ("drawOdds", "draw"), ("awayTeamOdds", "away"))]
+        if all(q) and 1 <= sum(q) < 1.3: return [round(x / sum(q), 4) for x in q]
+    return None
+
+
+def with_line(q, e):
+    """BFS's chances when a match has a line (research/soccer_lines.py): the line, how wide it makes the draw, and the Elo gap e (home edge in, / 25)"""
+    M = PRM["lines"]; h, a = (math.log(p / (1 - p)) for p in (q[0], q[2])); z = M["w"]["S"] * (h - a) / 2 + M["w"]["e"] * e; c = max(M["c"][0] - M["c"][1] * (h + a) / 2, .02)
+    return probs([z], c)[0]
+
+
+def old_lines(lg, season):
+    """the lines of this season's matches as they stood before kickoff, kept in the league's own file"""
+    try: D = json.load(open(os.path.join(OUT, f"{lg}.json")))
+    except Exception: return {}
+    return D.get("lines") or {} if D.get("season") == season else {}
 
 
 def calendar(js):
@@ -371,7 +398,7 @@ def build(lg, ES, today):
         s = r[-1]; done = bool(r[7]) and r[4] is not None and r[5] is not None
         espn_key[(s, r[2], r[3])] = r
         rows.append({"id": r[0], "date": r[1], "season": s, "home": r[2], "away": r[3], "hs": r[4] if done else None, "as_": r[5] if done else None,
-                     "done": done, "neutral": bool(r[10]), "post": is_post(r), "src": "espn", "state": r[6], "detail": r[8], "tv": r[11], "venue": r[12]})
+                     "done": done, "neutral": bool(r[10]), "post": is_post(r), "src": "espn", "state": r[6], "detail": r[8], "tv": r[11], "venue": r[12], "line": r[14] if len(r) > 15 else None})
     of_ids = lambda n: mp.get(n, "of:" + n)
     for (s, d, hn, an, hg, ag) in O:
         h, a = of_ids(hn), of_ids(an)
@@ -427,7 +454,7 @@ def build(lg, ES, today):
         z = sc * (Pw.get(h, 0.0) - Pw.get(a, 0.0) + (0 if neu else hf))
         return probs([z], c_)[0]
     # ---- walk-forward picks this season (each match from earlier matches only)
-    games = []; Pw_all = []; Ow = []
+    games = []; Pw_all = []; Ow = []; Sw = []; LN = PRM["lines"] if L["eu"] else None; lines = old_lines(lg, season) if LN else {}
     gi = {i: k for k, i in enumerate(gd.index)}
     for day in sorted(cs.t.floordiv(1).unique()):
         R_d, h_d = fit(gd, teams_all, float(day), p, season=season)
@@ -435,15 +462,16 @@ def build(lg, ES, today):
         for i, r in rows_d.iterrows():
             xe = XE[gi[i]]
             he = 0 if r.neutral else ep["home"]; z = tr_ * (a_ * (R_d.get(r.home, 0.0) - R_d.get(r.away, 0.0)) + b_ * (xe - he) / 25.0) + (0 if r.neutral else a_ * h_d) + b_ * he / 25.0
-            pr = probs([z], c_)[0]; o = outcome(r.margin)
+            q = lines.get(str(r.id)); pr = with_line(q, xe / 25.0) if q else probs([z], c_)[0]; o = outcome(r.margin)
+            Sw.append(bool(LN) and max(pr) >= (LN if q else PRM["strong"])["at"])
             Pw_all.append(pr); Ow.append(o)
             games.append([str(r.id), r1(r.t, 3), r.home, r.away, int(r.hs), int(r.as_), r1(pr[0], 3), r1(pr[1], 3), r1(pr[2], 3), int(bool(r.post)), int(bool(r.neutral))])
     PW = np.array(Pw_all) if Pw_all else np.zeros((0, 3)); OW = np.array(Ow, int)
     tg = np.array([x[1] for x in games]) if games else np.zeros(0)
     acc = {"all": scores3(PW, OW), "d7": scores3(PW[tg > tnow - 7], OW[tg > tnow - 7]) if len(tg) else {"n": 0},
            "d30": scores3(PW[tg > tnow - 30], OW[tg > tnow - 30]) if len(tg) else {"n": 0}}
-    STR = PRM["strong"] if L["eu"] else None      # Strong Picks (research/soccer_strong.py): tested on the big five leagues, so not used in MLS
-    if STR and len(PW) and (PW.max(1) >= STR["at"]).any(): acc["strong"] = scores3(PW[PW.max(1) >= STR["at"]], OW[PW.max(1) >= STR["at"]])
+    # Strong Picks (research/soccer_strong.py, soccer_lines.py) and lines were tested on the big five leagues, so MLS doesn't use them
+    if any(Sw): acc["strong"] = scores3(PW[np.array(Sw)], OW[np.array(Sw)])
     # ---- table: results this season (league games), ESPN's official points where it has them
     rec = {t: {"w": 0, "d": 0, "l": 0, "gf": 0, "ga": 0, "res": []} for t in ranked}
     for r in cs[~cs.post].itertuples():
@@ -506,14 +534,16 @@ def build(lg, ES, today):
     nxt = []
     for r in g[(~g.done) & (g.t > tnow - 0.15) & (g.t < tnow + 8)].itertuples():
         if r.home not in P or r.away not in P: continue
-        pr = p3(r.home, r.away, bool(r.neutral))
+        pr = p3(r.home, r.away, bool(r.neutral)); q = getattr(r, "line", None) if LN else None; q = q if isinstance(q, list) else lines.get(str(r.id)); st = False
+        if q: lines[str(r.id)] = q; pr = with_line(q, (E_now.get(r.home, 1450.0) - E_now.get(r.away, 1450.0) + (0 if r.neutral else ep["home"])) / 25.0)
+        if LN: st = max(pr) >= (LN if q else PRM["strong"])["at"]
         nxt.append({"id": r.id, "t": r1(r.t, 3), "h": r.home, "a": r.away, "pH": r1(pr[0], 3), "pD": r1(pr[1], 3), "pA": r1(pr[2], 3),
                     "neu": int(bool(r.neutral)), "date": r.date, "state": getattr(r, "state", None) or "pre", "detail": getattr(r, "detail", None),
-                    "tv": getattr(r, "tv", None) or None, "venue": getattr(r, "venue", None) or None, "post": int(bool(r.post)), **({"strong": 1} if STR and max(pr) >= STR["at"] else {})})
+                    "tv": getattr(r, "tv", None) or None, "venue": getattr(r, "venue", None) or None, "post": int(bool(r.post)), **({"ln": 1} if q else {}), **({"strong": 1} if st else {})})
     rest_out = [[r1(t, 3) if t is not None else None, h, a] for (t, h, a) in sorted(rest, key=lambda x: (x[0] is None, x[0] or 0))]
     out = {"sport": lg, "label": L["n"], "short": L["s"], "unit": "goals", "soccer": 1, "season": season, "slabel": slabel(lg, season),
            "state": "in" if in_season else "off", "at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes"), "asof": r1(asof, 3),
-           "model": {"s": sc, "c": c_, "hfa": r1(hfa_g, 3), "w": {"a": a_, "b": b_}, "rp": p, "elo": ep, "test": PRM.get("test"), "mls": not L["eu"], "trust": tr_, "strong": STR},
+           "model": {"s": sc, "c": c_, "hfa": r1(hfa_g, 3), "w": {"a": a_, "b": b_}, "rp": p, "elo": ep, "test": PRM.get("test"), "mls": not L["eu"], "trust": tr_, **({"strong": PRM["strong"], "lines": LN} if LN else {})}, **({"lines": lines} if lines else {}),
            "rules": {"top": L["top"], "rel": L["rel"], "po": L["po"], "playoff": L.get("playoff", 0)},
            "teams": TT, "order": order, "games": games, "next": nxt, "rest": rest_out, "acc": acc, "sim": {"n": SIMS if sim else 0},
            "src": {"espn_matches": src["espn"], "openfootball_seasons": src["openfootball"], "openfootball_matches": src["of_rows"],

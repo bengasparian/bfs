@@ -16,7 +16,7 @@ BFS-made stats (named BFS ... on the site):
     defense) x his minutes a game x 82 games.
 Percentiles compare a player with the regulars at his position this season (0 = lowest, 100 = highest; for stats where low is
 good, such as turnovers, the percentile is flipped so higher is always better)."""
-import os, json, datetime, warnings
+import os, datetime, warnings
 import numpy as np, pandas as pd
 from . import sources as S, bpm
 from .awards import load, key, nfl_week_file, nfl_espn_ids, NFL_AB, NHL_AB, nhl_season, today

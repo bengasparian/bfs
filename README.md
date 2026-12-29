@@ -1,7 +1,7 @@
 # BFS · Best Friend Sports
 
 BFS is a **free, non-commercial sports site** at **https://bengasparian.github.io/bfs/** for the NFL, NBA, NHL, MLB,
-college football, men's college basketball, the UFC and boxing. It updates itself all year: nothing needs editing from
+the WNBA, soccer, college football, men's college basketball, the UFC and boxing. It updates itself all year: nothing needs editing from
 one season to the next. No ads, nothing for sale, no tips (GitHub Pages does not host commercial sites).
 
 What it has, for every sport:
@@ -23,26 +23,31 @@ What it has, for every sport:
   varied, comes sooner in a quiet week, and adapts to the point of the season (small-sample warnings early, projections
   and settled numbers late). Headlines and lines are worded several ways so stories do not read alike. Every number is
   computed from the data; nothing is made up.
-- **Search** across everything: teams, players (NFL, NBA, NHL, MLB), UFC fighters, boxing champions, stories, community
-  posts, people, hashtags and pages; suggestions as you type, every result on Enter.
-- **Community**, social-media style: your profile card (posts, followers, following), a feed for everyone, the people you
-  follow, or each sport; likes, reposts and quotes, threaded replies, hashtags and trending, game threads, profiles with
-  follows, and direct messages.
+- **Search** across everything: teams, players, UFC fighters, boxing champions, stories and pages; suggestions as you type, every result on Enter.
+- **The Live Desk** (`web/bfs_live.js`): finals written up from ESPN's official box score, and reports with BFS's numbers on the player and his team, both
+  written in the visitor's browser within a minute of happening. Every News page has it and it updates by itself.
+- **How Accurate** (`#s/all/accuracy`): every formula's record on past seasons, on one page (`sports/accuracy.py`).
+- **Quizzes and Pick'em**: Higher or Lower, Guess the Player, Trivia Blitz, the Daily Grid (`web/bfs_quiz.js`) and picks on real games.
 - **Ask BFS**: the site's AI, answering from BFS's own numbers for every sport, conversational and in the visitor's own
   tone.
 - **Phones**: an app layout (theScore-style): sport icons along the top, the sections under them, an app bar at the
-  bottom (Home, Scores, Community, Search, Ask BFS), and every table cut down to what fits the screen.
+  bottom (News, Scores, Favorites, Search), and every table cut down to what fits the screen.
 
 ## How the sports pages stay up to date
 | Workflow | File | When | What it does |
 |---|---|---|---|
 | **Sports data (BFS)** | `sports.yml` | every hour (the timer below, with GitHub's own hourly schedule as a backup) | `python -m sports.build` (ratings, results, schedules, picks for NBA, NHL, MLB, college football and basketball, NFL), `sports.fantasy`, `sports.mma`, `sports.boxing`, `sports.stories`, then `sports.check` checks every file (a file that fails goes back to its last good version) and saves `data/` |
+| **Breaking news** | `breaking.yml` | when ESPN puts out a story (the timer looks every 5 minutes), every 30 minutes regardless; GitHub's schedule every 10 minutes as a backup | `python -m sports.breaking`: reads the headlines and, when several outlets report the same thing, writes the story. Saves only when a story is new or says something new |
 | **Update BFS** | `update.yml` | every 3 hours (timer; GitHub's schedule every 6 hours as a backup) | the NFL fantasy engine (projections, news, prop lines, the page itself) |
 | **Scores, news and lines** | `scores.yml` | every hour (timer; GitHub's schedule every 2 hours as a backup) | NFL final scores and box scores, news, lines |
 
-The timer is a free Cloudflare Worker (`timer/worker.js`, cron every 20 minutes): it starts `sports.yml` at :00,
-`scores.yml` at :20 and `update.yml` at :40 every third hour, staggered so the jobs never wait on each other. GitHub's own
-schedules stay as a backup.
+The timer is a free Cloudflare Worker (`timer/worker.js`, cron every 5 minutes): it starts `sports.yml` at :00, `scores.yml` at :20 and `update.yml` at :40
+every third hour, staggered so those jobs never wait on each other, and `breaking.yml` whenever ESPN has published something in the last few minutes. GitHub's own
+schedules stay as a backup. `breaking.yml` has its own queue: GitHub keeps only one waiting run per queue, so in the shared one it could push out an hourly job. When
+two jobs saved the same file, the hourly job's newer copy wins and the news desk writes its story again on its next pass.
+
+**How fast news gets out.** Finals and single ESPN reports: under a minute, in the browser. Stories built from several outlets: 5 to 10 minutes. Record chases, award
+cases, power rankings and deep dives: with the hourly job.
 
 Sources (all free and public): ESPN's public site and fantasy APIs (scoreboards, standings, rankings, player stats and
 projections, photos, logos), the [sportsdataverse](https://github.com/sportsdataverse/sportsdataverse-data) open data
@@ -58,10 +63,10 @@ site's own list is under Learn > Sources.
 
 ## How the page is put together
 `assemble.py` builds the site from its sources (`template.html`, `web/*.js`, `web/*.css`, `app.css`) and the data. It writes
-`index.html` (the page and its data) and five files named after their own contents (`bfs.<hash>.css`,
-`bfs-sports.<hash>.js`, `bfs-brain.<hash>.js`, `bfs-main.<hash>.js`, `bfs-social.<hash>.js`), so a browser downloads a
+`index.html` (the page and its data) and files named after their own contents (`bfs.<hash>.css`,
+`bfs-sports.<hash>.js`, `bfs-brain.<hash>.js`, `bfs-main.<hash>.js`, `bfs-quiz.<hash>.js`), so a browser downloads a
 script again only when it really changed. The last five builds stay online (`builds.json`) for tabs still open on an older
-page. `check_page.py` checks every build before it goes live. `sw.js` keeps those files, the 3D models and the last page on
+page. `check_page.py` checks every build before it goes live. `sw.js` keeps those files, the pages' 3D objects and the last page on
 the device, so return visits open fast and the site still opens offline.
 
 To try a change without the data job: `BFS_LOCAL=1 python3 assemble.py` writes `local.html`, the whole page from the
@@ -70,9 +75,9 @@ current sources around the data already in `index.html`.
 **3D on the pages.** Every page is words, scores and still pictures first. `web/bfs_ui.js` then adds the depth: the lead story and the page titles
 stand on a small lit stage with the sport's own ball, puck, glove or trophy, cards lean toward the pointer, and scores turn over when they change.
 The object starts as a photograph (`assets3d/ob/*.webp`). On a computer with power to spare `web3d/object.js` puts a real model in its place on the
-one shared canvas; it draws only while something moves, never off the screen, and never under a story or a game. Phones, slow lines, weak
+one shared canvas; it draws only while something moves, never off the screen, and never under a story. Phones, slow lines, weak
 devices and visitors who ask for less motion keep the photograph. Everything was modelled for BFS in Blender (`research/hero_blender.py`,
-`halls.py`, made small by `ob_compress.mjs`). `tests/ob3d.py` checks all of that and `tests/speed.py` measures what a page costs.
+made small by `ob_compress.mjs`). `tests/ob3d.py` checks all of that and `tests/speed.py` measures what a page costs.
 
 ## BFS Power: the formula and how it was tested (`sports/`, `research/`)
 1. **The BFS rating** (`sports/ratings.py`): a ridge regression of every game's margin on the two teams and a home edge,
@@ -132,6 +137,12 @@ votes only, at a quarter, half, three quarters and the end of the season, and th
 predictions. Races for statistical awards (the Rocket Richard and so on) come from the leaderboards. Once a winner is announced
 the page finds it and shows it next to BFS's final list. Each race's page shows how often its No. 1 went on to win.
 
+Each model is the average of eight fixed versions (few or many stats, light or heavy shrinkage, winners only or whole ballots); nothing was picked by looking at the test. Over
+the last ten votes of 25 awards its No. 1 at the end of the season won 169 of 250 (67.6%) and the winner was in its top three 90% of the time.
+
+**Best Season** (`sports/best_season.py`) is a separate list that leaves votes out: it sets each player's numbers against the best seasons at his position (half against history, half
+against his own year). It answers "who is having the best season", the race answers "who will win", and the two can disagree (Jaxon Smith-Njigba in 2026).
+
 Tried and left out: adjusting baseball numbers for the ballpark. Voters don't, and the races called past votes slightly worse with
 it. The rookie race misses mostly on pitchers voters loved for a short, dominant season; eleven other mixes did no better.
 
@@ -144,7 +155,13 @@ odds are the least certain part.
 
 Fantasy projections (`sports/fantasy.py`) blend the season so far, the last 15 days and ESPN's projection with weights
 fit on past seasons (`research/fantasy_bt.py`); MLB before its season uses a Marcel-style projection. UFC ratings
-(`sports/mma.py`) are Elo ratings tuned on 2014–2020 bouts and tested on 2021 onward.
+(`sports/mma.py`, `research/ufc_bt.py`) mix an Elo rating, form, age, reach and, when there is one, the betting line. Tested year by year on 4,261 fights from 2017 on: 67.3%
+right with a line, 60.6% without, and 79.3% on Strong Picks.
+
+## Game picks, betting lines and Strong Picks
+When a game has a line, BFS's chance starts from it and adds only the parts of its own rating that made it better on seasons it was not fitted on (`research/lines_bt.py`;
+`sports/model.py`). Nobody picks three of every four games right in most sports, so BFS marks the ones it can: a **Strong Pick** is a game where BFS is as sure as it was on
+past picks that were right at least 75% of the time (`research/lines_bt.py`, `soccer_strong.py`, `soccer_lines.py`, `ufc_bt.py`). Every season's results are on the How Accurate page.
 
 ## What the articles are allowed to say
 When an article says a number tends to last, or tends to fade, that comes from a measurement. `research/what_lasts.py` splits
@@ -153,89 +170,14 @@ basketball); the results are in `sports/lasts.json`, and `sports/lasts.py` turns
 "with and without him" pieces are run against shuffled seasons and dropped when chance explains them. Nothing here needs
 running again for the site to keep updating; rerun it after a season ends if you want that season counted.
 
-## Setting up the community and the AI (one time)
-- **Community rules**: `firestore.rules` is published in Firebase (Firestore Database > Rules). Publish it again after
-  changing it.
-- **Ask BFS's AI**: `ai/worker.js` runs as the Cloudflare Worker `bff-ai` with a Workers AI binding named `AI`; its address
-  is in `accounts.json` (`"ai"`). It uses GLM-4.7-Flash (see **BFS's AI** below), falls
-  back to other open models if a model is retired, and stops for the day when the free allocation runs out (Ask BFS then
-  gives its quick answers).
+**Record chases and award cases** (`sports/stories_chase.py`, `sports/chase.py`, `sports/records.json`). When a player is on pace for a record, or for the best season in years, BFS
+writes how far he has to go, the pace he needs, the record holder's season game by game beside his, and the chance he gets there (checked on past seasons: of the chases it gave
+about 3 in 4, about 3 in 4 made it). When the Best Season list and the award race disagree, it writes the case for the player voters aren't backing. The all-time records are typed in
+and sourced in `research/records.py`; the next-best seasons come from the data.
 
-## The games
-The 3D games are plain ES modules in `web3d/`, loaded only when a game opens: `core.js` (the stage, players, animation, sound),
-`venue.js` and `ballpark.js` (places), `modes.js` (levels, results, seasons, upgrades; kept on the visitor's device), one file
-per game, `gridiron.js` (the rules and physics of BFS Football, with no graphics, so `tests/drive_sim.mjs` can play thousands of
-drives) and `ballgame.js` (the same for BFS Baseball, `tests/ball_sim.mjs`). Clubs in BFS Baseball live in `web/bfs_ball.js`
-(you bat in the lineup; every season ends with a draft into your farm system).
-The same split holds elsewhere: `street.js` (One on One rules), `rink.js` and `hockey.js` (three-on-three hockey), `pitch.js` and
-`soccer.js` (five-a-side soccer), `ring.js` and `boxing.js` (boxing) with `contender.js` (the boxing career), `season.js` (schedule,
-table and playoffs for the basketball, football, hockey and soccer seasons).
-
-**Your player and your club.** My Player (Play tab, `web/bfs_play.js`) is one player for each sport: name, number, colors, face, build
-and gear (`me.js`, made in the 3D locker room, `locker.js`), upgrades bought with training points from playing, and a record of every
-season (`book.js`). Nothing is for sale. In a season he plays for a club with a real roster: `club.js` holds every club's players, wages, the
-draft, free agents, trades, how players grow and slip, and the awards; `office.js` is its front office; `squad.js` turns a roster into the
-men on the floor. Basketball seasons are real three on three (`trio.js` the rules, `halfcourt.js` the picture, `hands.js` the body and
-the ball), hockey three on three, soccer five a side, football eleven a side. Boxing has a career in place of a season: pick
-each fight, climb the fifteen ranked contenders, win the title and defend it. `tests/club_sim.mjs` runs hundreds of years of it. All of it is kept on the
-visitor's device and, signed in, with the account (the newer save wins).
-
-Physics: `contact.js` gives every player a solid body, so limbs stay out of his own trunk and out of other people, and hands land on
-what they push; `ragdoll.js` makes tackles and falls out of masses, joints and gravity; `flight.js` flies the ball and the puck with drag, spin
-and bounce. Punches in `ring.js` start from the speeds and forces measured on Olympic boxers (Walilko, Viano and Bir, British Journal
-of Sports Medicine, 2005). Recorded movements for each sport are in `assets3d/moves_*.json`, cut from the CMU recordings by
-`research/moves_sports.py` and set on the ground by `research/moves_ground.py`; bodies and uniforms come from `research/player_body.py` and
-`player_gear.py`, and the
-folds in the cloth from a real cloth simulation in Blender (`research/cloth_blender.py`). No foot or knee is ever under the ground: `S.hover()` on a
-running game says how far every player's lower sole is off it, as `S.clipping()` does for bodies.
-
-**Bodies.** Ten men, one for each kind of player: receiver, lineman, guard, center, lightweight, heavyweight, hitter, skater, goalie and soccer player. Each starts from a
-MakeHuman sculpt that `research/player_body.py` shapes until it measures what a man of that height and weight measures in the US Army's ANSUR II survey (athletes a little
-leaner at the waist). `player_gear.py` cuts and drapes his uniform on him in Blender, `player_glb.py` and `body_compress.mjs` pack him into `assets3d/pro_*.glb`. Joints
-only bend as far as a man's do (`joints.js`), and shoulders, hips and forearms twist little by little along the limb.
-
-**Faces.** Fourteen men with photographed skin, eyes, brows, lashes, hair and moving faces (`faces.js`, art from MakeHuman, packed by
-`research/faces.py`, `skin_maps.py`, `hair_build.py` and `faces_pack.mjs`). The people in the stands are drawn from the same men
-(`research/crowd_bake.py`). Outdoor games are played by day, at dusk or under the lights.
-
-**Smooth on every device.** Rules and physics move in steps of the same size whatever the screen does (`clock.js`), so the same play ends the same way
-at 30 pictures a second or 144; `tests/clock_sim.mjs` proves it. `quality.js` measures each picture and takes the graphics down or up one step at a
-time; it touches only what is drawn, never the game. `built.js` prepares the graphics chip before a game appears, `bones.js` moves skeletons cheaply and
-`far.js` draws men far away with fewer points. A computer that was once too slow for the full look is asked again after two days, then after four.
-
-**Moves.** Every game has a skill stick (right stick, I J K L, or a flick on the right half of a phone), a sprint (Q, right trigger, or the thumb past the ring) that costs
-breath, and a body button (F) for leaning, shielding, containing, clinching or bunting. Which way you flick, what you were doing and where the other man is decide what
-happens; nothing is drawn by lot. Moves chain when the next one is a different one and well timed. Poses come from recordings where there is one, and hands reach for what
-they hold or hit. `tests/moves.py` tries them on the keys, on glass and on a pretend controller; each game's rules (`trio.js`, `gridiron.js`, `rink.js`, `pitch.js`, `ring.js`,
-`ballgame.js`) can be played by the thousand without a picture.
-
-**Controllers and pausing.** `pad.js` plays every game and walks every page with an Xbox, PlayStation or ordinary controller: button hints, rumble,
-changing the buttons, two controllers, and a pause when one comes unplugged. `pause.js` stops everything, also when you go to another window.
-Whatever a game has planned for a moment later (`S.after`) waits too. A game online cannot wait, so there the pause screen only covers it.
-
-**What there is to play.** Every sport is one game against the computer, at five levels, and a season with your own club (boxing: a career);
-basketball has a one on one too, and every sport can be played online. Beside them are Flappy Dunk, the quiz games and Pick'em.
-There are no points to earn. A sports game ends in a result and adds to a win-loss record at its level; a win brings a training point,
-and training points only make your own player better in seasons and careers. Upgrades never count in single games or online, where both sides
-are level. The quiz games and Flappy Dunk keep a best score, and the Records page shows the best by any member. Pick'em checks
-your picks when the games finish and keeps your record.
-
-What each game looks to: BFS Football to Madden (pick a play, read the defense, throw from the stick), basketball
-to 2K (hold to rise, let go in the green, crossover and defend), baseball to The Show (put the bat where the ball will be), soccer
-to EA FC, hockey to NHL, and boxing to Fight Night. Teams, names and art are BFS's own. The five difficulty levels change how fast and how
-smart the other side is and how much help the screen gives; every level is open from the start. On phones a thumb stick and buttons
-appear, and the games can be played sideways. `python tests/covers.py` retakes the pictures on the game cards.
-
-## Online play and friends
-`web/bfs_online.js` plays the games against other people: a friend, a six-letter code, or Quick Match with anybody. It needs no server of
-its own: a match is a document in Firestore (`matches`), both players get the same seed so they face the same shots or questions, and
-`firestore.rules` says who may write what. There is no chat, only ready-made reactions. Results count toward a separate online
-ranking. In basketball and hockey both
-play the same club and the better result wins; in football each sets the defense the other has to beat; baseball (two innings) and
-soccer (a penalty shootout) are played live against each other. Boxing is too quick for a database, so there the two devices are joined directly (`web3d/link.js`, a WebRTC data channel). That
-shows each player's device the other's internet address, so both are asked first, every time; the addresses pass through the match
-record encrypted and are wiped once the line is open. If either says no, or no line can be made, both fight the same computer opponent
-and the better fight wins. Each device decides whether its own fighter was hit. The rules are tested in Google's own emulator (`tests/rules.py`), and two browsers play each other in `tests/online.py`.
+## Setting up the AI (one time)
+`ai/worker.js` runs as the Cloudflare Worker `bff-ai` with a Workers AI binding named `AI`; its address is in `accounts.json` (`"ai"`). It uses GLM-4.7-Flash (see **BFS's AI**
+below), falls back to other open models if a model is retired, and stops for the day when the free allocation runs out (Ask BFS then gives its quick answers).
 
 ## Checks
 Every run, `sports/check.py` checks each data file before it is saved: the ranked teams, ranks 1..n in order, BFS Power
@@ -244,9 +186,8 @@ numbers in stories, no NaN anywhere. A file that fails goes back to its last goo
 broken number. `python tests/audit.py` recomputes the site's records, margins, streaks, schedules, tables and pick record from the
 finished games and compares.
 `tests/formulas.py` checks the shown numbers against each other and against the raw games, and `tests/stories.py` reads every
-stored story for the mistakes found so far. For the games, `tests/moments.py` plays the awkward moments (the last shot at 0:00, a controller pulled out
-in the middle of a shot, a pause while something is due), `tests/pad.py` plays all of them with a pretend controller, and `tests/bodies.py` watches
-every body. HANDOFF.md lists every check.
+stored story for the mistakes found so far. `tests/live.py` checks the Live Desk
+and `tests/box.py` the box scores. HANDOFF.md lists every check.
 
 ---
 
@@ -258,17 +199,16 @@ every body. HANDOFF.md lists every check.
 | [nflverse data](https://github.com/nflverse/nflverse-data) | play-by-play, weekly player stats, snap counts, rosters (height, weight, college, draft), depth charts, injury reports, the player table (with ESPN's player ids), and the schedule with final scores and the Vegas spread and total | [CC BY 4.0](https://github.com/nflverse/nflverse-data/blob/master/LICENSE.md), credited on the Sources page |
 | ESPN | weekly projections (one of the four in the projection blend), live scores and box scores during games, player headshots and team logos, league linking for public ESPN leagues | ESPN's public APIs and image server; headshots and logos are shown from ESPN, never copied into this repository ("Photos and logos" in the menu turns them off and shows BFS's own team badges and jerseys) |
 | [Sleeper](https://sleeper.com) | weekly projections (one of the four), the most-added players in the last 24 hours, league linking by username or league ID | Sleeper's public API ([docs](https://docs.sleeper.com)) |
+| [football-data.co.uk](https://www.football-data.co.uk/) | past soccer results with betting lines, used to test and fit how BFS uses a line | free download, read for research only; never copied into this repository |
+| [ultimate_ufc_dataset](https://github.com/shortlikeafox/ultimate_ufc_dataset) | past UFC fights and their betting lines, used to fit and test the UFC picks | public dataset, read for research only |
 | FantasyPros expert consensus, via [DynastyProcess](https://github.com/dynastyprocess/data) | this week's positional ranks (one of the four) and rest-of-season ranks (blended into BFS value) | DynastyProcess collects them and publishes them openly on GitHub |
 | BFS's own models and writing | the projection model, BFS value, trade and waiver calls, prop lines, kickers and defenses, every BFS Original | |
 | Headline links (CBS Sports, Pro Football Talk, RotoBaller, PFF, Sharp Football Analysis) | the News tab | the headline and a link to the publisher's own page only; `BFF_NEWS_LINKS` turns them off |
 | [Tesseract.js](https://github.com/naptha/tesseract.js) 6.0.1 | reading league screenshots in the browser | Apache 2.0 |
 | BFS's AI: [GLM-4.7-Flash](https://huggingface.co/zai-org) (MIT) on Cloudflare Workers AI, or [WebLLM](https://github.com/mlc-ai/web-llm) + Qwen3.5 on the visitor's device | Ask BFS | Apache 2.0 models |
 | [Google Fonts](https://fonts.google.com) | the page's typefaces | open font licenses |
-| [MakeHuman](https://static.makehumancommunity.org/about/license.html) | the bodies, faces, skin, brows and lashes of the players in the 3D games (`research/player_body.py` shapes them, `player_gear.py` dresses them; the hair is BFS's own); the expressions use Mika Suominen's face units | CC0 1.0 |
-| [ANSUR II](https://tools.openlab.psu.edu/publicData/), the US Army's 2012 body survey | how long and how wide the players' bodies are for their height and weight (`web3d/frame_data.js`) | public data of the US government |
 | [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) | many of the players' movements (`research/mocap.py`, `moves_build.py`) | The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. BVH conversion by B. Hahne (cgspeed.com) |
-| [Mixamo](https://www.mixamo.com/) | the players' skeleton and their idle, walk and run | free to use in projects |
-| [three.js](https://threejs.org/) | draws the 3D games | MIT |
+| [three.js](https://threejs.org/) | draws the 3D objects on the pages | MIT |
 | Firebase (optional) | accounts | Google's terms; your own free project |
 
 BFS is not affiliated with the NFL, ESPN, Sleeper, FantasyPros or any team; their names and logos belong to their owners.
@@ -675,10 +615,7 @@ free Google Firebase project that you own:
 2. **Security > Authentication > Get started > Sign-in method:** enable **Email/password**, then **Save**.
 3. **Databases & Storage > Firestore > Create database:** pick a location, choose **production mode**, create it. Open
    its **Rules** tab, replace everything with the contents of `firestore.rules` from this kit, and **Publish**. (These
-   rules let each signed-in person read, save and delete only their own data, and keep the public members features
-   below in line.) Put your own account's id (Authentication > Users > User UID, once you have made an account on your
-   site) in `admin()` in `firestore.rules` and in `accounts.json` as `"admins": ["<your id>"]`, then publish the rules
-   again: that account can approve pictures and review reported posts.
+   rules let each signed-in person read, save and delete only their own data.)
 4. **Project settings** (gear icon) **> General > Your apps > Web app (</>)**: register an app (any nickname, no
    hosting needed) and copy the `firebaseConfig` snippet it shows.
 5. In GitHub: **Settings > Secrets and variables > Actions > Variables > New repository variable**, name it
@@ -686,35 +623,13 @@ free Google Firebase project that you own:
    California if not set) and `BFF_CONTACT` (an email address or link where people can reach you about their data).
 6. Run **Update BFS** once. The account button now offers **Create account** and **Sign in**.
 
-**Members (Nov 2026):** an account has a **username** (3-20 letters, numbers or underscores; swearing, slurs and
-reserved names like "admin" or "BFS" are refused, and one person per name) and a **picture**: one of 16 BFS designs, or
-their own picture (cropped and compressed on their device, up to 60 KB, stored in their profile; it shows to others only
-after the site owner approves it, and changing it takes the approval away). Free Firestore only: no Cloud Storage, no
-server code, no card on file.
-- **Community tab:** everyone reads; a member with a username and a verified email (the site sends the link at sign-up)
-  posts takes, mock trades (attached from the Trade Analyzer, with BFS's fairness call), parlays (attached from the
-  betting slip, with BFS's chances) and lineup questions (with a screenshot). A content filter on the page, repeated in
-  `firestore.rules` so a modified page cannot skip it, allows trash talk about teams and games ("fuck the chargers")
-  but blocks slurs, sexual talk aimed at a person ("im gonna fuck you", also spelled with symbols or spaces), threats,
-  explicit content, hate slogans, phone numbers, email addresses and links to unknown sites. One post every 20 seconds
-  at most; three reports hide a post until the site owner reviews it; the author or the site owner deletes.
-- **Sign-up prompt:** after 5 minutes of use without an account, BFS asks the visitor to create one (or sign in), never
-  in the middle of a game; the prompt cannot be closed without an account. Search engines, ad crawlers and automated browsers never see it, so
-  search listings and ads keep working.
-- Deleting an account removes its profile, username, posts, best scores and online record too. Tested end to end against a
-  stand-in for Firebase (36 checks: sign-up, usernames, pictures, the filter, posting, reports, approvals, the
-  records, the sign-up prompt and deleting an account).
+An account only keeps things: leagues, favorites, settings, quiz bests and the Pick'em record. Until December 28, 2026 the site also had usernames, a community, clubs and online
+games; those are gone (see HANDOFF.md), and deleting an account still erases whatever they had stored (`tests/wipe.py`).
 
 The Firebase web config is not a secret (it is meant to be in web pages); the Firestore rules are what protect the
 data. The free plan allows 50,000 reads and 20,000 writes a day, far more than a personal site needs. People can delete
 their account and its data from the account panel. The Terms of Use and Privacy Policy are a plain-language starting
 point, not legal advice: have a lawyer review them if the site grows.
-
-## No outside timer
-The old site had a Cloudflare Worker (`bff-timer`) that started the data jobs every 15 minutes, because GitHub's own
-schedule can run late. It is retired: live scores now come from ESPN in each visitor's browser, so a late data job only
-delays the projections by a few minutes. If the worker is still in your Cloudflare account, delete it (Workers & Pages >
-bff-timer > Settings > Delete); it only pointed at the disabled repository.
 
 ## Runs by itself all year
 - **Seasons roll over on their own.** `fetch_data.py` reads the NFL schedule to decide the season: in progress, about
@@ -737,7 +652,7 @@ bff-timer > Settings > Delete); it only pointed at the disabled repository.
 - **Prop lines close at kickoff:** a game's lines leave the betting page and Ask BFS the moment it kicks off.
 - **When GitHub runs the schedule late:** GitHub starts scheduled workflows on a best-effort basis and can delay or drop
   runs when it is busy. Nothing breaks (each run catches up on everything since the last), and live scores never wait on
-  it (they come from ESPN in the browser). No outside timer is used (see **No outside timer**).
+  it (they come from ESPN in the browser). The timer at the top of this page starts the jobs on time.
 
 ## Predicted prop lines (`ff_lines.py`)
 BFS predicts where books will post each line, from its own numbers only. These are predictions, not picks: BFS makes

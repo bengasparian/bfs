@@ -3,7 +3,7 @@ roster pages: every rostered player's team, position, jersey number, age, height
 once a day (rosters change, but not by the minute). Conferences and divisions are the leagues' current alignments (below).
     python -m sports.rosters
 """
-import os, json, time, datetime
+import os, json, datetime
 from concurrent.futures import ThreadPoolExecutor
 from . import sources as S
 

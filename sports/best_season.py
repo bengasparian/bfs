@@ -8,7 +8,7 @@ left out on purpose: that is what separates this list from the MVP race. The his
 research/best_season.py; seasons finished since then join by themselves.
 """
 import os, json
-import numpy as np, pandas as pd
+import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__)); TOP = {"TE": 5, "WR": 15, "D": 6, "G": 6}       # how many count as the best at a position: fewer where fewer play it
 F_ = os.path.join(HERE, "best_season.json"); REF = json.load(open(F_)) if os.path.exists(F_) else {}

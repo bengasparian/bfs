@@ -119,7 +119,6 @@ def compute(d, season_games=82, game_min=48):
 
 def combine(P):
     """one row per player: stints combined (minute-weighted rates, summed totals), like Basketball-Reference's "2TM" rows"""
-    w = P.mp
     def agg(x):
         ww = x.mp.sum() or 1
         o = {k: (x[k] * x.mp).sum() / ww for k in ("bpm", "obpm", "dbpm", "position", "role", "usg", "astp", "trbp", "sva")}

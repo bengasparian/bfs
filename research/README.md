@@ -39,6 +39,70 @@ python research/bt_value_eval.py      # writes research/results_value.json and v
 python research/bt_value_v5.py        # writes research/results_value_v5.json
 ```
 
+## Every other sport (`sports/`)
+The rest of this file is the NFL fantasy engine. These scripts fit and test the formulas in `sports/`; each says in its first lines how to run it. The results that visitors see are
+on the site's How Accurate page.
+
+**Game picks and power ratings**
+
+- `bt_power.py`: BFS Power Ratings backtest: does BFS rank teams and pick games better than the usual public methods?
+- `bt_college.py`: College ratings, retuned (college football and men's college basketball).
+- `bt_college_final.py`: The college formulas now in use against the ones they replaced, on 2022 onward (see bt_college.py for how the settings were chosen, on seasons through 2021).
+- `bt_neutral.py`: Should the win-chance formula keep a home constant at neutral sites?
+- `bt_bend.py`: Are BFS's win chances the right size at every level?
+- `bt_carry.py`: How much of an early scoring margin normally carries over?
+- `bt_roster.py`: Does knowing who is on the team make BFS's team ratings better?
+- `nba_avail_bt.py`: Does knowing who is out help predict NBA games?
+- `nhl_avail_bt.py`: Does knowing who is out help predict NHL games?
+- `nhl_shots.py`: NHL: shots on goal predict future results better than goals do over short spans (goals carry a lot of shooting and goaltending luck).
+- `park_bt.py`: Should baseball ratings adjust for the ballpark?
+- `pyth.py`: Pythagorean exponent per sport
+- `combine.py`: Final BFS power model per sport, from the tuned pieces in results_power.json
+- `off_def_split.py`: do offense and defense that add up to BFS Power predict the next week's team scores better than the separate fit?
+- `lines_bt.py`: Do betting lines make BFS's win chances better, and which picks are right at least 75% of the time?
+- `soccer_bt.py`: BFS soccer Power backtest: win, draw and loss chances for the big five European leagues, tested on seasons never used to choose anything.
+- `soccer_strong.py`: How often is BFS's most likely soccer result right, and how sure does it have to be to be right three times in four?
+- `soccer_lines.py`: Do betting lines make BFS's win, draw and loss chances for soccer better?
+- `mls_trust.py`: MLS: are the win chances too sure of themselves?
+- `ufc_bt.py`: The UFC win-chance formula (sports/mma.py)
+- `sim_bt.py`: Do the playoff odds hold up? The site's own simulator (web/bfs_sim.js, run here with node) on past seasons.
+
+**Awards, best seasons and records**
+
+- `award_votes.py`: Builds sports/award_votes.json
+- `awards_fit.py`: Fits and tests the award models of sports/races.py.
+- `best_season.py`: Writes sports/best_season.json (what an ordinary top-ten season looks like at each position, and the best past ones) and checks the list
+- `records.py`: Writes sports/records.json for Record Watch
+- `what_lasts.py`: What lasts? For every number BFS's deep dives lean on, how well a team's first half of a season predicts its second half.
+
+**Player rankings**
+
+- `players_fit.py`: Chooses the player-rating mix for each position in football, baseball, college football and the Premier League, and scores it on later seasons it never saw.
+- `players_worth.py`: Baseball and hockey player rankings
+- `players_price.py`: Premier League player ratings: is a player's fantasy price a better guess about him than the average of his position?
+- `players_nfl_pay.py`: NFL player rankings, checked against what teams paid the same players next.
+- `players_bb.py`: How good is each basketball player?
+- `players_nhl.py`: Builds the hockey player numbers for past seasons and fits the shot-quality model (see sports/players_nhl.py).
+- `players_college_draft.py`: College football player rankings, checked against who the NFL drafted.
+- `players_cfb_moves.py`: College football: does the same player put up more or fewer numbers on a stronger team?
+- `bpm_check.py`: Checks sports/bpm.py against Basketball-Reference's published 2025-26 BPM and VORP (top 38 by VORP, read from https://www.basketball-reference.com/leagues/NBA_2026_advanced.html on 2026-12-14) and pic
+
+**Fantasy**
+
+- `fantasy_bt.py`: How BFS projects a player's fantasy points per game for the rest of a season, tested on real seasons.
+- `fantasy_minutes.py`: Fantasy, NBA and NHL: is it better to project minutes and per-minute production apart?
+- `bt_fade.py`: Does last season stop mattering by ~30% of a season?
+- `bt_format.py`: BFF research: half PPR and standard projections from the PPR projection.
+- `bt_qbvalue.py`: BFF research (Nov 2026): are quarterbacks over-valued in 1-QB leagues?
+- `bt_tevalue.py`: BFF research (Nov 2026): are tight ends under-valued?
+- `bt_toptail.py`: BFF research (Nov 2026): does BFF's model under-project players who keep scoring far above it?
+- `bt_ranges.py`: Do BFS's "80% ranges" for final win totals really hold 80% of the time?
+- `bt_recency.py`: BFF research (Nov 2026): the "recent form" formula a user asked for, tested on rest-of-season order.
+
+**The 3D objects on the pages**
+
+- `hero_blender.py`: The objects at the top of the site's pages, made from nothing in Blender
+
 ## Results (October 2026)
 
 ### Weekly projections

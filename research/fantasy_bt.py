@@ -6,7 +6,7 @@ At five points in each season (15%..75% of the way through), for every player wi
   BFS = (1 - r) * (n*S + k*Pr) / (n + k) + r * L        (k: how many games last season is worth; r: weight on recent form)
 k and r are fit on 2024-2025 and scored on 2026 (never used to fit). Target: points per game over the rest of the season.
     python research/fantasy_bt.py     (box scores from sportsdataverse in BFS_HIST)"""
-import os, sys, json
+import os, json
 import numpy as np, pandas as pd
 from scipy.optimize import minimize
 

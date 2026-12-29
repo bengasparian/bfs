@@ -15,7 +15,7 @@ at that point and the points a game he really scored after it), players projecte
 Each a is chosen on two seasons and scored on the third (leave one season out). Scores: rank correlation within each
 checkpoint and position (all; and the top 24 by the model), mean absolute error.
     python research/bt_toptail.py   -> research/results_toptail.json"""
-import os, json, numpy as np, pandas as pd
+import os, json, numpy as np
 from scipy.stats import spearmanr
 BT = os.path.dirname(os.path.abspath(__file__)); os.chdir(BT)
 src = open('bt_recency.py').read(); ns = {}; exec(src[:src.index("R=pd.DataFrame(rows)")] + "R=pd.DataFrame(rows)\n", ns); R = ns['R']

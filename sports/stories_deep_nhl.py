@@ -10,10 +10,10 @@ From the open NHL box scores (sportsdataverse team, skater and goalie box scores
                     average x league SH%), shots against, finishing (SH% above average x shots), goaltending (SV% above average
                     x shots against). They add up to the margin from goals on shots.
 """
-import math, re, datetime
+import math, datetime
 import numpy as np, pandas as pd
 from .teams import NHL_ABBR
-from .stories_deep import (sg, pc, ordn, rec, plural, cap, fl, nice_date, table, pick, rk_txt, poss_, surname, next_games, to_now, late_box)
+from .stories_deep import (sg, pc, ordn, rec, plural, cap, nice_date, table, pick, poss_, surname, next_games, to_now, late_box)
 from .stories_deep import n1 as _n1
 from .lasts import r as LR, f2, seasons as LN, L as LASTS, shuffle_p, chance
 
@@ -357,7 +357,6 @@ def diagnosis_story(D, T, S, Gd, per, L, t, names, story, NOW, mode):
     G = T[T.team == t].sort_values("date").reset_index(drop=True)
     if len(G) < 12: return None
     N = len(per); sid = f"deep-nhl-diag-{t}-{NOW.strftime('%Y%m%d')}"
-    l10 = factors(G.tail(10))
     rgf = rank(per, t, "gf")[0]; rga = rank(per, t, "ga", False)[0]; rsh = rank(per, t, "share")[0]
     bl = [{"p": f"{tm['Full']} are {m['rec']} (wins, losses, overtime losses), {sg(m['mov'], 2)} goals a game, and {ordn(m['rk'])} in BFS Power. Their last ten: {m['l10']}."},
           {"p": pick(sid + "h", (f"A hockey team can play badly and win for two months, or play well and lose, so the record isn't much of a starting point. The better one is to separate what {tm['short']} control, mostly shots and penalties, "
@@ -426,7 +425,7 @@ def diagnosis_story(D, T, S, Gd, per, L, t, names, story, NOW, mode):
     # coach
     bl.append({"h": "Is it the coach?" if not good else "How much credit does the coach get?"})
     flags, fine = [], []
-    rp = rank(per, t, "pim", False)[0]; rpp = rank(per, t, "ppg")[0]; rpk = rank(per, t, "o_ppg", False)[0]; rfo = rank(per, t, "fo")[0]
+    rp = rank(per, t, "pim", False)[0]; rpp = rank(per, t, "ppg")[0]; rpk = rank(per, t, "o_ppg", False)[0]
     if rp > N * .75: flags.append(f"they take a lot of penalties ({n1(f['pim'])} penalty minutes a game, {ordn(rp)} of {N})")
     elif rp <= N * .25: fine.append(f"they stay out of the box ({ordn(rp)} of {N} in penalty minutes)")
     if rpp > N * .75: flags.append(f"the power play is producing just {n1(f['ppg'], 2)} goals a game ({ordn(rpp)} of {N})")

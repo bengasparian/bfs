@@ -7,7 +7,7 @@
 This file also holds small helpers other parts of the pipeline use (NFL weekly file, ids, name keys).
 """
 import os, json, datetime, unicodedata, re
-import numpy as np, pandas as pd
+import pandas as pd
 from . import sources as S
 
 OUT = os.environ.get("BFS_OUT", "data")
@@ -81,8 +81,6 @@ def nhl():
     if s.empty: return []
     dec = g[g.decision.isin(["W", "L", "O"])].groupby(["team_abbrev", "game_id"]).decision.first().reset_index()
     tp = dec.groupby("team_abbrev").decision.apply(lambda x: ((x == "W").sum() * 2 + (x == "O").sum()) / (2 * len(x))).to_dict()
-    tr = dec.groupby("team_abbrev").decision.apply(lambda x: rec((x == "W").sum(), (x == "L").sum(), (x == "O").sum())).to_dict()
-    tg = max(dec.groupby("team_abbrev").size().max(), 1)
     s = s.assign(t=pd.to_numeric(s.toi.astype(str).str.split(":").str[0], errors="coerce") + pd.to_numeric(s.toi.astype(str).str.split(":").str[1], errors="coerce") / 60)
     sk = s.groupby("player_id").agg(n=("player_name", "last"), team=("team_abbrev", "last"), pos=("position", "last"), gp=("game_id", "nunique"),
                                    pts=("points", "sum"), g=("goals", "sum"), a=("assists", "sum"), pm=("plus_minus", "sum"), t=("t", "mean")).reset_index()

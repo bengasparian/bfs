@@ -9,7 +9,7 @@ is allowed to differ from its rating in a simulated season. Share of teams insid
 College ranges aren't published as projections; their values are scaled from the pro leagues.
     BFS_HIST=<schedules folder> python research/bt_ranges.py nba nhl mlb nfl wnba
 """
-import os, sys, json
+import os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import bt_power as BP

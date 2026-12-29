@@ -196,7 +196,7 @@ def preview_body(D, g, h, a):
     if m:
         hs, as_ = m[4], m[5]; w = m[2] if hs > as_ else m[3]
         bl.append({"p": f"They have met once already this season: {nm(D, w, True)} won {max(hs, as_)}-{min(hs, as_)}{' at home' if w == m[2] else ' away'}." if hs != as_ else f"They have met once already this season, a {hs}-{as_} draw at {nm(D, m[2], True)}."})
-    st = []; top, rel = R.get("top", 4), R.get("rel", 3)
+    st = []; top = R.get("top", 4)
     for t, n in ((h, H), (a, A)):
         x = T[t]; p1, pt, pr = x.get("p1") or 0, x.get("ptop") or 0, x.get("prel") or 0
         if p1 >= .03: st.append(f"{n} win the league in {pc(p1)} of BFS's simulated seasons")
@@ -249,6 +249,6 @@ def soccer_stories(load, story, NOW, ET, last, age_days):
             try:
                 s = fn(lg, D, story, NOW, ET)
                 if s: out.append(s)
-            except Exception as e:
+            except Exception:
                 import traceback; traceback.print_exc()
     return out

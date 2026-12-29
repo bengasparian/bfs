@@ -18,7 +18,6 @@ import numpy as np, pandas as pd
 from scipy.optimize import minimize
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from sports.ratings import fit
 from bt_power import walk, m_bfs
 
 OF = os.environ.get("OPENFOOTBALL", "football.json")

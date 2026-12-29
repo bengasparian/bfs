@@ -312,7 +312,7 @@ def mlb(sp, y, frac=1.0, now=False, G=None):
 
 
 def mlb_cands(sp, k, y, T, P, seen, frac):
-    T = T[T.al == k.startswith("al")].copy(); kk = k[2:]; T["last"] = (P.war / (P.mgp / 162)).reindex(T.index).fillna(0) if P is not None else 0.0; two = (T.pa >= 2 * T.tg) & (T.ip >= .4 * T.tg)
+    T = T[T.al == k.startswith("al")].copy(); kk = k[2:]; T["last"] = (P.war / (P.mgp / 162)).reindex(T.index).fillna(0) if P is not None else 0.0
     if kk == "mvp":
         c = T[(T.pa >= 2.3 * T.tg) | (T.ip >= .8 * T.tg)].nlargest(40, "war").copy(); F = {"war": z(c.war), "bat": z(c.bat), "hr": z(c.hr), "rbi": z(c.rbi), "avg": z(c.avg.where(c.pa >= 2 * c.tg, c.avg.median())), "win": z(c.win), "last": z(c["last"]), "pit": (c.pa < 100 * frac).astype(float)}
     elif kk == "cy":

@@ -1,7 +1,7 @@
 // BFS service worker: lets the site install as an app and still open, with the last scores and data it saw, when the phone
 // is offline, and makes return visits fast. Other sites (ESPN, the account service, news images) are never touched.
 //   - files named after their contents (bfs-main.1a2b3c4d5e.js, art/...): kept and used straight from the phone
-//   - the 3D library and player models: used from the phone at once, refreshed in the background
+//   - the 3D library and the pages' objects: used from the phone at once, refreshed in the background
 //   - everything else (the page, scores, data): the newest from the network first, the saved copy only when offline
 const V = 'bfs-v2';
 const FIXED = /\/(bfs(-[a-z]+)?\.[0-9a-f]{10}\.(js|css)|art\/[0-9a-f]{12}\.\w+)$/, STEADY = /\/(vendor|assets3d|icons)\//;

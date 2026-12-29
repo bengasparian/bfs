@@ -9,7 +9,7 @@
 
 Every download retries, and a copy of the last good file is kept in .cache/, so one failed request never breaks a run.
 """
-import os, io, json, time, gzip, datetime, urllib.request, urllib.parse
+import os, json, time, gzip, urllib.request, urllib.parse
 import pandas as pd
 
 UA = {"User-Agent": "Mozilla/5.0 (compatible; BFS-fan-site/1.0)", "Accept": "application/json,*/*", "Accept-Encoding": "gzip"}

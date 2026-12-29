@@ -21,8 +21,8 @@ points, correlation 0.33 with what happened, against 4.5 and 0.08 for the league
   (the same rule the skill-player projections use).
 
 python ff_kdst.py   (after ff_produce.py: reads ff_data.json, writes its 'kd' block back; a few seconds)"""
-import json, math, os, sys, datetime
-import numpy as np, pandas as pd
+import json, os, sys
+import pandas as pd
 
 KPTS = {'fg0_39': 3, 'fg40_49': 4, 'fg50': 5, 'pat': 1}
 DPTS = {'sack': 1, 'int': 2, 'fr': 2, 'td': 6, 'sfty': 2, 'blk': 2}

@@ -6,7 +6,7 @@ running backs x1.1). Variants: every tight end x m (1.05 to 1.3: all LESS accura
 by value x m with the others x r, scored overall and season by season. Kept: the 3 best x1.1, the others x0.95 (more
 accurate overall on both truths and in 2024 and 2025; 2023 about even).
     BFF_QBV_CACHE=<truths.pkl from bt_qbvalue.py> python research/bt_tevalue.py   -> research/results_tevalue.json"""
-import sys, pickle, json, numpy as np
+import sys, pickle, json
 import os
 BT = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, BT); sys.argv = ['x']
 import bt_qbvalue as Q

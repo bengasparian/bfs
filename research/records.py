@@ -2,7 +2,7 @@
 seasons in BFS's own files, how leaders finished the rest of their season (sports/chase.py), and a check of the chances it gives.
     BFS_CACHE=<season files> python research/records.py"""
 import os, sys, json
-import numpy as np, pandas as pd
+import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import awards_fit as A
 from sports import races as R, chase as Q

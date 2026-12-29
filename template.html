@@ -630,7 +630,7 @@ const photoImg=(ph,cls)=>'';
 // On your own site: email + password accounts with Google Firebase (free plan; switched on by the site owner, see README).
 // On claude.ai: your Claude sign-in is the account, saved with this page's own storage.
 // Everything also stays saved on the device, so the site works the same with or without an account.
-const TERMS_V='2026-12-24',ACC_KEYS=['ff_league','ff_mine','ff_favs','ff_fmt','ff_score','ff_theme','ff_photos','ff_opp','ff_lv','bfs_fav','bfs_lg_nba','bfs_lg_nhl','bfs_lg_mlb'];
+const TERMS_V='2026-12-28',ACC_KEYS=['ff_league','ff_mine','ff_favs','ff_fmt','ff_score','ff_theme','ff_photos','ff_opp','ff_lv','bfs_fav','bfs_lg_nba','bfs_lg_nhl','bfs_lg_mlb'];
 ACC_KEYS.push('bfs_best','bfs_pickrec');      // the quizzes: best scores and the pick record
 // the 3D games are gone (December 2026): what they kept on this device goes too
 try{Object.keys(localStorage).filter(k=>/^bfs(m_|me_|3d|s_|k_|_ball|_gsv|_mesp|_muted|_saved|_ntf_seen)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
@@ -3234,6 +3234,9 @@ function renderSources(){const el=g('srclist');if(!el)return;const NS=((D.headli
  ${row('Fantasy-Premier-League, by vaastav (MIT)','https://github.com/vaastav/Fantasy-Premier-League','Earlier Premier League seasons, used to rate players and to test the ratings.','last season\'s numbers daily; older ones when the ratings are refit')}
  ${row('Chadwick Bureau register (ODC-BY 1.0)','https://github.com/chadwickbureau/register','Baseball players\' names and ids, to join MLB data.','as it changes')}
  ${row('cfbfastR data (sportsdataverse)','https://github.com/sportsdataverse/cfbfastR-data','College football rosters and positions.','daily during the season')}
+ ${row('openfootball (public domain)','https://github.com/openfootball/football.json','Past results of the five big European soccer leagues: the basis of the soccer ratings.','every hour during the season')}
+ ${row('football-data.co.uk','https://www.football-data.co.uk/','Past soccer matches with their betting lines, read once to test and fit how BFS uses a line. None of it is copied to this site.','when the soccer formula is refitted')}
+ ${row('ultimate_ufc_dataset, by shortlikeafox','https://github.com/shortlikeafox/ultimate_ufc_dataset','Past UFC fights with their betting lines, read once to test and fit the UFC picks.','when the UFC formula is refitted')}
  ${row('Award voting records','https://github.com/sumitrodatta/bball-reference-datasets','Past award votes, which the award races learn from. Votes are cast by the leagues\' own panels, the AP and the writers\' associations and published by Sports Reference; BFS read them from open collections by jjrawci (NFL-mvp-model), sumitrodatta (bball-reference-datasets), cdalzell (Lahman baseball database) and cooperross399 (nhl-betting-lab), and from the leagues\' announcements.','after each season')}
  ${row('Wikipedia (CC BY-SA 4.0)','https://en.wikipedia.org/wiki/List_of_current_world_boxing_champions','The current world boxing champions.','every few hours')}
  ${row('Sleeper','https://sleeper.com/','Weekly projections (one of the four in the blend), the most-added players in the last 24 hours, and league import by Sleeper username or league ID.','every 6 hours; league import when you use it')}
@@ -3241,7 +3244,7 @@ function renderSources(){const el=g('srclist');if(!el)return;const NS=((D.headli
  ${row('Tesseract.js (open-source text reading)','https://github.com/naptha/tesseract.js','Reads roster screenshots in your browser when you bring in a league from screenshots. Loaded from jsDelivr only when used; the pictures never leave your device.','only when you use it')}
  ${row('Default league scoring for kickers and defenses','https://help.yahoo.com/kb/SLN6489.html','The most common default scoring for kickers and team defenses (field goals by distance, extra points; sacks, takeaways, return touchdowns, safeties, blocked kicks and points allowed), as Yahoo\'s help page lists it.','fixed rules')}
  ${row('WebLLM and Qwen3.5 (BFS\'s AI, Apache 2.0)','https://github.com/mlc-ai/web-llm','When you download BFS\'s AI: WebLLM runs an open Qwen3.5 model (9B, 4B, 2B or 0.8B, by device) in your browser with WebGPU, downloaded once from jsDelivr, Hugging Face and GitHub. Your questions stay on your device.','when you ask Ask BFS')}
- ${row('Real prop lines (read by hand)','https://www.scoresandodds.com/nfl/props','Samples of the lines sportsbooks posted, read by hand in October 2026 to fit and check BFS\'s predicted lines. BFS never collects sportsbook data automatically.','when the line rules are refit')}
+ ${row('Real prop lines (read by hand)','https://www.scoresandodds.com/nfl/props','Samples of the lines sportsbooks posted, read by hand in October 2026 to fit and check BFS\'s predicted lines. BFS doesn\'t collect prop lines automatically. (The game lines on the site come from ESPN.)','when the line rules are refit')}
  </table></div>
  <h3>The 3D pictures and the page</h3><div class="scroll"><table class="bx srct"><tr><th>Source</th><th>What BFS uses it for</th><th>License</th></tr>
  ${row('three.js','https://threejs.org/','Draws the 3D objects on the front page in your browser.','MIT')}

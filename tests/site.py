@@ -1,5 +1,4 @@
 import re
-import time,json
 from playwright.sync_api import sync_playwright
 fails=[]
 def ok(c,m): print(("PASS " if c else "FAIL ")+m,flush=True); (None if c else fails.append(m))

@@ -40,7 +40,7 @@ function how(s,J){return `<details class="panel bexp"><summary><b>How these rank
  <p><b>What it measures:</b> how good a player is, not his contract, fantasy points or trade value. <b>Right now</b> uses this season in full and earlier seasons with less weight, and pulls players with little playing time toward an ordinary part-timer. An injured star keeps his place and is marked. <b>This season</b> uses ${E(SEAS(s,J.season))} alone.</p>
  <p><b>The list:</b> 1 is the best player in the league. ${ORDER[s]||'Every position is on one scale, so players are compared directly.'}</p>
  ${WHY[s]?WHY[s](J):''}${TESTP(s,J)}</details>`}
-const RB=B.rankTag=(n,t)=>n==null?'<span class="prv t0">–</span>':`<span class="prv ${tier(n)}"${t?` title="${E(t)}"`:''}>${n}</span>`;
+const RB=(n,t)=>n==null?'<span class="prv t0">–</span>':`<span class="prv ${tier(n)}"${t?` title="${E(t)}"`:''}>${n}</span>`;
 function cmpBox(s,J,C){if(!C.length)return '';if(C.length===1)return `<div class="panel prcmp"><p class="bmut">${E(C[0].n)} is picked. Tick one more player to compare them side by side (up to four).</p></div>`;
  const cs=J.cols.map((c,i)=>({...c,i})).filter(c=>C.filter(p=>p.st[c.i]!=null).length>1);
  const row=(lab,vs,f,low,tip)=>{const n=vs.filter(v=>typeof v==='number');const b=n.length>1?(low?Math.min(...n):Math.max(...n)):null;return `<tr><td title="${E(tip||'')}">${E(lab)}</td>${vs.map(v=>`<td class="${v===b&&n.some(x=>x!==b)?'prb':''}">${f(v)}</td>`).join('')}</tr>`};

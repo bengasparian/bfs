@@ -1,7 +1,7 @@
 """The UFC win-chance formula (sports/mma.py): fits it and tests it on ten years of fights, each year predicted only from earlier ones.
 Data: github.com/shortlikeafox/ultimate_ufc_dataset (every UFC fight since March 2010 with ages, reach, height and betting odds).
     UFC=/path/to/ufc-master.csv python research/ufc_bt.py        (writes sports/ufc_model.json; about a minute)"""
-import os, sys, json, datetime
+import os, sys, json
 import numpy as np, pandas as pd
 from scipy.optimize import minimize
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))

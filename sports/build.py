@@ -8,7 +8,7 @@ Everything is walk-forward: each game's odds use only games before it, so the pi
 import os, sys, json, math, time, datetime, traceback
 import numpy as np, pandas as pd
 from . import sources as S
-from .games import from_sdv, from_nflverse, espn_window, merge_espn, current_season, now_t, tdays, T0, ET
+from .games import from_sdv, from_nflverse, espn_window, merge_espn, current_season, now_t, T0, ET
 from .model import Model, add_rest, elo, elo_now, elo_at, off_def, PARAMS
 from .teams import NBA, NHL, NHL_OLD, MLB, logo
 
@@ -513,7 +513,7 @@ if __name__ == "__main__":
     bad = []
     for s in (sys.argv[1:] or SPORTS):
         try: build(s)
-        except Exception as e:
+        except Exception:
             import traceback; traceback.print_exc(); bad.append(s)
     if S.STATS["fail"]: print("source problems:", *S.STATS["fail"][:20], sep="\n  ")
     if bad: print("FAILED:", bad); sys.exit(1)

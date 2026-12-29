@@ -1,7 +1,7 @@
 """Checks sports/bpm.py against Basketball-Reference's published 2025-26 BPM and VORP (top 38 by VORP, read from
 https://www.basketball-reference.com/leagues/NBA_2026_advanced.html on 2026-12-14) and picks BASE, the baseline points
 per true shot attempt that the BPM 2.0 page does not print. Run: BFS_CACHE=... python3 -m research.bpm_check"""
-import sys, os, json, numpy as np, pandas as pd
+import sys, os, json, pandas as pd
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from sports import bpm
 BR = """Nikola Jokić|14.2|10.1|9.2|.670|30.4

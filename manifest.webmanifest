@@ -1,7 +1,7 @@
 {
   "name": "BFS · Best Friend Sports",
   "short_name": "BFS",
-  "description": "Live scores, tested power rankings, award races, fantasy tools and games for every major sport.",
+  "description": "Live scores, tested power rankings, award races, fantasy tools and quizzes for every major sport.",
   "id": "./",
   "start_url": "./#s/all/news",
   "scope": "./",
@@ -9,7 +9,7 @@
   "orientation": "any",
   "background_color": "#070b14",
   "theme_color": "#070b14",
-  "categories": ["sports", "news", "games"],
+  "categories": ["sports", "news"],
   "icons": [
     {"src": "icons/bfs-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
     {"src": "icons/bfs-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
@@ -17,7 +17,7 @@
   ],
   "shortcuts": [
     {"name": "Scores", "url": "./#s/all/scores"},
-    {"name": "Play", "url": "./#s/play/games"},
-    {"name": "Community", "url": "./#community"}
+    {"name": "News", "url": "./#s/all/news"},
+    {"name": "Favorites", "url": "./#s/all/fav"}
   ]
 }

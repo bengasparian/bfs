@@ -8,7 +8,6 @@
   3. Production: goals above what the shots were worth (finishing), first and second assists, power-play scoring, penalties.
   4. Goalies: goals saved above what an average goalie allows on the same shots.
 """
-import os, json
 import numpy as np, pandas as pd
 from scipy.sparse import csr_matrix
 from scipy.sparse.linalg import lsqr
@@ -116,7 +115,7 @@ def season(pbp, sh, box, gbox, coef, lam=5000.0):
     pen = pbp[pbp.event_type.eq("PENALTY") & pbp.season_type.eq("R") & pbp.penalty_minutes.eq(2)]
     k["ptk"] = cnt(pen, "event_player_1_id"); k["pdr"] = cnt(pen, "event_player_2_id")
     k = k.fillna({c: 0 for c in ("ev_t", "xo", "xd", "ixg", "gax", "a1", "a2", "g5", "ppp", "ptk", "pdr")})
-    gid = s.event_goalie_id.fillna(0).astype(int); on = s[s.event_type.ne("MISSED_SHOT")]; gon = on.event_goalie_id.fillna(0).astype(int)
+    gid = s.event_goalie_id.fillna(0).astype(int)
     go = gbox.assign(player_id=gbox.player_id.astype(int)).groupby("player_id").agg(n=("player_name", "last"), tm=("team_abbrev", "last"), gp=("game_id", "nunique"), t=("t", "sum"), sa=("shots_against", "sum"), ga=("goals_against", "sum"))
     go["xga"] = s.groupby(gid).xg.sum(); go["ga_x"] = s.groupby(gid).goal.sum(); go = go[go.xga.notna()]
     go["gsax"] = go.xga * (go.ga_x.sum() / go.xga.sum()) - go.ga_x      # measured against this season's average goalie

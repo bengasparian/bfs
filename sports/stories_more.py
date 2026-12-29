@@ -12,7 +12,7 @@ betting lines); stories.py decides when each is worth publishing.
   conf    college: conference strength
   corr    what wins this season: which box-score factors line up with winning
 """
-import math, hashlib, datetime
+import math, hashlib
 from .model import bend
 import numpy as np, pandas as pd
 
@@ -129,7 +129,6 @@ def sim_story(sport, D, story, now):
         W[c0:c0 + U.shape[0]] = Wc
     W += base
     left = np.zeros(n); np.add.at(left, hi, 1); np.add.at(left, ai, 1)
-    tot = np.array([T[t]["gp"] for t in order]) + left
     q10, q50, q90 = np.percentile(W, [10, 50, 90], axis=0); mean = W.mean(axis=0)
     mx = W.max(axis=1, keepdims=True); best = ((W == mx) / (W == mx).sum(axis=1, keepdims=True)).sum(axis=0) / N
     fav = int(np.argmax(best)); second = int(np.argsort(-best)[1])
@@ -144,7 +143,7 @@ def sim_story(sport, D, story, now):
     if up == fav: ch[up] = 0
     if dn == fav: ch[dn] = 0
     sid = f"{sport}-sim-{D['season']}-w{now.isocalendar()[1]}"
-    u = "wins"; lab = LG(sport, D)
+    lab = LG(sport, D)
     lead_opts = (f"With {int(round(np.mean(left)))} games left for the average team, BFS played out the rest of the {lab} season 10,000 times.",
                  f"How does this end? BFS ran every remaining {lab} game 10,000 times to find out.",
                  f"There are {len(G)} {lab} games left. BFS simulated all of them, 10,000 times over.")
@@ -257,7 +256,7 @@ def quad_story(sport, D, story, now):
 
 # ------------------------------------------------------------------------------------------------ home and road
 def home_story(sport, D, story, now):
-    T = D["teams"]; G = [g for g in D["games"] if g[4] is not None and not g[8]]
+    G = [g for g in D["games"] if g[4] is not None and not g[8]]
     if phase(sport, D) < 0.25 or len(G) < 100: return None
     hm = np.array([g[4] - g[5] for g in G], float); hw = float(np.mean([(g[4] > g[5]) + .5 * (g[4] == g[5]) for g in G]))
     rows = []
@@ -377,7 +376,7 @@ def sched_story(sport, D, story, now):
     L = [(t, x["opp"] / x["n"], x["home"] / x["n"], x["dw"], x["n"]) for t, x in S.items() if x["n"] >= 4]
     if len(L) < 10: return None
     L.sort(key=lambda r: r[3]); hard = L[:4]; easy = L[::-1][:4]
-    u = UNIT[sport]; sid = f"{sport}-sched-{D['season']}-w{now.isocalendar()[1]}"
+    sid = f"{sport}-sched-{D['season']}-w{now.isocalendar()[1]}"
     blocks = [{"p": pick(sid + "l", f"Not all remaining schedules are equal. For every {LG(sport, D)} team, BFS averaged the Power of the opponents still to come and turned the difference into wins: how many more (or fewer) the team should expect than against a league-average slate with the same home games.",
                          f"The standings say where teams are. The schedule says where they are going. Here is the road ahead for every {LG(sport, D)} team, measured in wins.")},
               {"chart": {"type": "cbar", "title": "Wins gained or lost to the remaining schedule", "d": 1,

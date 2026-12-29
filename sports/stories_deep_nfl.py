@@ -19,8 +19,8 @@
 """
 import math, os, datetime
 import numpy as np, pandas as pd
-from .stories_deep import (n1, sg, pc, ordn, rec, plural, cap, nice_date, table, pick, poss_, surname, next_games)
-from .lasts import r as LR, word as lw, f2, seasons as LN
+from .stories_deep import (n1, sg, pc, ordn, rec, plural, cap, table, pick, poss_, next_games)
+from .lasts import r as LR, f2, seasons as LN
 
 NFL_AB = {}   # data/nfl.json uses nflverse abbreviations (LA, WAS), so none are needed
 
@@ -485,7 +485,6 @@ def hidden_story(D, P, O, Dd, LO, LD, nm, story, NOW, used, skip=()):
                      "penalty": "Some of it. Expect them to stay on the same side of average, but closer to it.",
                      "third": "The gap, probably not. Expect the third-down rate and the early-down rate to meet somewhere in the middle.",
                      "explosive_d": f"Partly. The correlation between a defense's first and second half on this number is {f2(LR('nfl', 'd_expl') or 0)} over the last {LN('nfl') or 10} seasons: a real tendency with a lot of noise."}[kind]})
-    good_side = {"fumble": hi, "fourth": hi, "proe": hi, "redzone": hi, "penalty": not hi, "third": hi, "explosive_d": not hi}[kind]
     bl.append({"h": "The good and the bad"})
     bl.append({"p": "**The good:** " + {"fumble": ("those possessions are banked" if hi else "the bounces should start going their way"), "fourth": ("every extra down is another chance to score" if hi else "it can change this Sunday, with no roster move at all"),
                                          "proe": ("they're playing the percentages" if hi else "nothing about the roster has to change to fix it"), "redzone": ("they're cashing in their chances" if hi else "the offense moves the ball; the finishing should follow"),

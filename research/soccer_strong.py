@@ -3,7 +3,7 @@ five leagues: every season's matches are predicted with weights fitted on earlie
     OPENFOOTBALL=<a copy of github.com/openfootball/football.json> python research/soccer_strong.py"""
 import json, os, sys
 from multiprocessing import Pool
-import numpy as np, pandas as pd
+import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import soccer_bt as B
 R = json.load(open(os.path.join(HERE, "results_soccer.json"))); p = R["bfs"]; e = R["elo"]
@@ -27,4 +27,4 @@ if __name__ == "__main__":
     res = {"at": at, "n": len(X), "right": int(X.r.sum()), "all": [int(O.r.sum()), len(O)],
            "by_season": {f"{s - 1}-{s % 100:02d}": [int(a.r.sum()), len(a), int(a[a.m >= at].r.sum()), int((a.m >= at).sum())] for s, a in O.groupby("s")}}
     print(json.dumps(res)); f = os.path.join(HERE, "..", "sports", "params.json"); Q = json.load(open(f)); Q["soccer"]["strong"] = res
-    head = open(f).read(2); json.dump(Q, open(f, "w"), indent=1 if head[1] == "\n" else None, separators=None if head[1] == "\n" else (",", ":"))
+    json.dump(Q, open(f, "w"), indent=1)

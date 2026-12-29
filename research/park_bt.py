@@ -1,6 +1,6 @@
 """Should baseball ratings adjust for the ballpark?   BFS_CACHE=<season files> python research/park_bt.py
 fair test: rate each man on seasons before y with and without the park, then ask which lines up better with his y season in ROAD games only (many parks, so no home park in the answer)"""
-import sys,os,json,numpy as np,pandas as pd;import os.path as P;sys.path.insert(0,P.join(P.dirname(P.abspath(__file__)),'..'))
+import sys,json,numpy as np,pandas as pd;import os.path as P;sys.path.insert(0,P.join(P.dirname(P.abspath(__file__)),'..'))
 from sports import pranks as K,sources as S
 S.STATS.setdefault('fail',[]);M=json.load(open(K.HERE+'/players_model.json'))['mlb'];Y=range(2016,2027);T={}
 L=[]

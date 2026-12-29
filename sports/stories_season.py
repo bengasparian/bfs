@@ -112,7 +112,7 @@ def chase(sport, c, R, D, PR, key=""):
         the_ = "" if (UNIT.get(sport) or "goals") == "goals" and sport != "nhl" else "the "
         out.append({"p": f"{cap(the_ + str(A.get('s') or a['tm']))} have {la} games left. If **{a['n']}** keeps producing at the same rate per team game, {he} finishes with about **{f(fa, 0)}** {what}. To catch {him}, **{b['n']}** would need about {f(need, d)} a game over the {lb} games {the_}{Bt.get('s') or b['tm']} have left; {he} has averaged {f(rate, d)} so far. "
                     + ("That takes a real jump." if up > 1.5 else "That's a step up, not a miracle." if up > 1.15 else "That's close to what " + he + " already does, so this one is open.")})
-    by = {str(p.get("e")): p for p in (PR or {}).get("players") or [] if p.get("e")}; one = {x["k"]: (x.get("n") or x["k"]) for x in (PR or {}).get("groups") or []}
+    by = {str(p.get("e")): p for p in (PR or {}).get("players") or [] if p.get("e")}
     q = [(r_, by[str(r_["id"])]) for r_ in R[:6] if str(r_.get("id")) in by and by[str(r_["id"])].get("rp")]
     if len(q) >= 3:
         top = min(q, key=lambda x: x[1].get("rk") or 9999); lo = max(q, key=lambda x: x[1].get("rk") or 9999)
@@ -271,8 +271,6 @@ def best(sport, R, D, story, NOW):
     def board(L, pos=False):
         ids = [str(p.get("ti") or "") for p in L]
         return {"table": {"cols": ["Rank", "Player", "Team"] + (["In the league"] if pos else ["Position", "At position"]) + ["This season alone"], "rows": [[str(p["rp"] if pos else p["rk"]), p["n"], p["t"]] + ([str(p["rk"])] if pos else [one(p), str(p["rp"])]) + [str(p["rks"]) if p.get("rks") else "–"] for p in L], **({"teams": ids, "tcol": 2} if all(i in T for i in ids) else {}), "hm": [] if pos else [4]}}
-    base = lambda p: p["n"] if sport in SOC else re.sub(r"\s+(Jr\.?|Sr\.?|II|III|IV)$", "", p["n"]).split(" ")[-1]
-    last = lambda p, L: base(p) if sum(base(q) == base(p) for q in L) == 1 else p["n"][0] + ". " + base(p)
     NUMS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"]; wd = lambda i, cap=True: (NUMS[i] if cap else NUMS[i].lower()) if i <= 10 else str(i)
     AND = lambda L: L[0] if len(L) == 1 else ", ".join(L[:-1]) + " and " + L[-1]
     def top():
@@ -364,7 +362,7 @@ def season_stories(load, story, NOW, ET):
             if kk in ("ladder", "movers") and ran(f"{sport}-{kk}", day, 4): continue
             try:
                 s = ladder(sport, D, story, NOW) if kk == "ladder" else movers(sport, D, story, NOW) if kk == "movers" else race(sport, LDS.get(sport), story, NOW, D, pr(sport)) if kk == "race" else best(sport, pr(sport), D, story, NOW) if kk == "best" else awards(sport, LDS.get(sport), story, NOW)
-            except Exception as e:
+            except Exception:
                 import traceback; traceback.print_exc(); s = None
             if s: out.append(s); break
     # soccer: one league each day, taking turns: its scoring or assist race, or (where BFS rates players) its best players

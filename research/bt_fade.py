@@ -4,7 +4,7 @@ already played. F = 0.3 (gone by 30% of the season) and F = 0.5 against today's 
 log loss (lower is better), overall and on games after 30% of each season.
     BFS_HIST=/home/claude/work/hist python research/bt_fade.py nba nfl nhl mlb   (writes research/results_fade.json)"""
 import os, sys, json
-import numpy as np, pandas as pd
+import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import bt_power as BP
 from sports.ratings import fit, PARAMS

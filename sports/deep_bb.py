@@ -173,7 +173,7 @@ def absences(T, P, t, sport, now_date):
     each: (pid, name, kind 'out'|'back', games before, games missed, games since back, first missed date, reason text)"""
     G = games_of(T, t)
     if len(G) < 9: return []
-    gl = list(G.gid); pos = {g: i for i, g in enumerate(gl)}
+    gl = list(G.gid)
     pp = P[P.team == t]
     out = []
     for pid, g in pp.groupby("pid"):
@@ -194,7 +194,6 @@ def absences(T, P, t, sport, now_date):
         if k >= 3 and k <= 25:
             before = seq[first:len(seq) - k]
             if sum(before) >= 6 and sum(before[-5:]) >= 3:
-                gm = gl[len(seq) - k]
                 rs = g[(g.gid.isin(gl[len(seq) - k:])) & g.dnp].reason
                 out.append((pid, g.name.iloc[-1], "out", sum(before), k, 0, G.date.iloc[len(seq) - k], next((r for r in rs if r and "COACH" not in r.upper()), "")))
                 continue

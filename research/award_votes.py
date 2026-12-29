@@ -1,7 +1,7 @@
 """Builds sports/award_votes.json: how past award votes finished, best first, as {sport: {award: {season: [[name, share of the votes], ...]}}}.
 python -I research/award_votes.py <nfl-mvp-model> <bball-reference-datasets> <Lahman> <nhl-betting-lab>   (paths to checkouts of the public repositories
 jjrawci/NFL-mvp-model, sumitrodatta/bball-reference-datasets, cdalzell/Lahman and cooperross399/nhl-betting-lab, which carry the published vote counts)"""
-import sys, os, json, csv, io
+import sys, json, csv, io
 import pandas as pd, pyreadr
 A, B, L, N = sys.argv[1:5]; V = {}
 

@@ -10,7 +10,7 @@ itself and stays put; a missing field is simply not used. Nothing here is guesse
 Writes data/people.json: {"p": [people with their facts], "hl": [single-season stat lines for Higher or Lower]}, and adds
 questions to the trivia bank (sports/trivia.py calls add_questions).
 """
-import json, os, re, sys, time, random
+import json, os, re, time, random
 from concurrent.futures import ThreadPoolExecutor
 from . import sources as S
 from .bios import verify, tname
@@ -124,7 +124,7 @@ def update(src):
         if time.time() > deadline: return k, None
         sp, aid = k.split(":")
         try: return k, bio(sp, aid, refs)
-        except Exception as e: return k, None             # not kept: tried again next run
+        except Exception: return k, None             # not kept: tried again next run
     with ThreadPoolExecutor(8) as ex:
         for k, o in ex.map(one, todo[:1500]):
             if o is not None and o.get("n"): P[k] = o; done += 1

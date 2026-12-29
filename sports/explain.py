@@ -471,7 +471,7 @@ def c_preview(s, D):
 
 
 def c_streak(s, D):
-    sp = s["sport"]; u = unit(sp); basket = sp in ("nba", "wnba", "ncaam"); hockey = sp == "nhl"
+    sp = s["sport"]; basket = sp in ("nba", "wnba", "ncaam"); hockey = sp == "nhl"
     P = ["A streak tells you what happened. The useful question is what it says about what happens next, and for that two things matter more than the wins: "
          f"how big the margins were (blowouts repeat better than close {game(sp)}s) and who the opponents were.",
          "Expected wins: before every game BFS gives each team a win chance. Adding those chances up gives the number of wins BFS expected over the stretch: four games at 60% each "
@@ -494,7 +494,6 @@ def c_streak(s, D):
 
 
 def c_calib(s, D):
-    sp = s["sport"]
     P = ["Picking winners is only half of forecasting. A forecast also says how sure it is, and that part can be checked: of all the games where BFS said 70%, the favorite should "
          "have won about 70%. That property is called calibration. A forecaster that says 90% about everything would pick plenty of winners and still be misleading.",
          "Log loss is the single score that rewards both: it charges a big penalty for confident misses and a small one for cautious misses. Lower is better. A forecaster that knows "
@@ -539,7 +538,6 @@ def c_turn(s, D):
 
 
 def c_sched(s, D):
-    sp = s["sport"]
     P = ["Strength of schedule is not only about what has happened. The games left matter for playoff races, and they are not equal: one team might face the league's best five "
          "times while another plays the bottom teams.",
          "BFS measures the schedule ahead in wins. For every game left it computes the team's win chance against the real opponent (and where the game is played), adds them up, and "
@@ -741,7 +739,6 @@ def talk_dumbbell(c, s, D):
 def talk_bars(c, s, D):
     B = c.get("bars") or []
     if not B: return []
-    sp = s["sport"]; u = unit(sp)
     if s["kind"] in ("race", "sim"):
         B = sorted(B, key=lambda b: -b["v"]); live = [b for b in B if b["v"] >= 5]
         return [f"Only {len(live)} team{'s have' if len(live) != 1 else ' has'} better than a 1-in-20 chance." if len(live) < len(B) else (f"All {len(B)} of them are real contenders: nobody listed is under 1 in 20." if len(B) > 2 else "")]

@@ -18,8 +18,8 @@ def build():
         # the seasons with a betting line where BFS has them, the rest without one
         picks.append({"s": s, "all": a["picked"], "n": a["games"], "strong": g["right"], "sn": g["games"], "at": g["at"], "from": y[0], "to": y[-1], "line": int(full),
                       "own": L["all"]["picked"], "by": [[k, L["by_season"].get(k, L["by_season_no"].get(k)), *((L["strong"]["by_season"].get(k) or L["strong_no"]["by_season"].get(k) or [None, 0]))] for k in y]})
-    x = P[SOC]["strong"]
-    picks.append({"s": SOC, "all": x["all"][0] / x["all"][1], "n": x["all"][1], "strong": x["right"] / x["n"], "sn": x["n"], "at": x["at"], "from": min(x["by_season"]), "to": max(x["by_season"]), "line": 0, "three": 1,
+    x = P[SOC]["lines"]
+    picks.append({"s": SOC, "all": x["all"][0] / x["all"][1], "n": x["all"][1], "strong": x["right"] / x["n"], "sn": x["n"], "at": x["at"], "from": min(x["by_season"]), "to": max(x["by_season"]), "line": 1, "own": P[SOC]["strong"]["all"][0] / P[SOC]["strong"]["all"][1],
                   "by": [[k, v[0] / v[1], v[2] / v[3] if v[3] else None, v[3]] for k, v in sorted(x["by_season"].items())]})
     t = U["test"]; w = t["BFS with the line"]
     picks.append({"s": "mma", "all": w["picked"], "n": w["bouts"], "strong": t["strong"][0] / t["strong"][1], "sn": t["strong"][1], "at": U["strong"], "from": str(t["years"][0]), "to": str(t["years"][1]), "line": 1,

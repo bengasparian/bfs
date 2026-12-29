@@ -10,7 +10,7 @@
 Every number is computed from the league file (data/<sport>.json: final scores and BFS's pregame odds); nothing is estimated
 by hand. Each story explains the model in plain words, then what it says, then what it can't say.
 """
-import json, math, os, datetime
+import json, math, os
 import numpy as np
 
 CARRY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "params.json"))).get("carry", {})

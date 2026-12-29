@@ -26,7 +26,7 @@
 """
 import os, json, math
 import numpy as np
-from .ratings import fit, shrink
+from .ratings import fit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PARAMS = json.load(open(os.path.join(HERE, "params.json")))
@@ -174,7 +174,7 @@ def off_def(g, teams, asof, season, half, carry, lam=3.0):
         rows.append((idx[h], idx[a], hh)); ys.append(hs); ws.append(w)
         rows.append((idx[a], idx[h], -hh)); ys.append(as_); ws.append(w)
     if not rows: return {}, {}
-    m = len(rows); ys = np.array(ys, float); ws = np.array(ws, float)
+    ys = np.array(ys, float); ws = np.array(ws, float)
     # unknowns: off (n), def (n), mu, home
     A = np.zeros((2 * n + 2, 2 * n + 2)); b = np.zeros(2 * n + 2)
     for (o, dd, hh), y, w in zip(rows, ys, ws):

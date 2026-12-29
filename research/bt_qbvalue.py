@@ -13,7 +13,7 @@ Prints the rank correlation and R2 with the truth, the share of 2x-lopsided call
 position's bias (truth minus value-implied truth, % of a top-50 player's truth; negative = valued too high) and the
 QB-vs-others coin flip on near-equal values (50% = unbiased; below 50% = the QB is valued too high).
     python research/bt_qbvalue.py   -> research/results_qbvalue.json"""
-import os, sys, pickle, random, json, numpy as np
+import os, pickle, random, json, numpy as np
 from scipy.stats import spearmanr, norm
 BT = os.path.dirname(os.path.abspath(__file__))
 C = pickle.load(open(os.path.join(BT, 'value_checkpoints_v5.pkl'), 'rb'))
