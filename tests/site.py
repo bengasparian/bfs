@@ -16,7 +16,7 @@ with sync_playwright() as p:
     for g,lg in (("hl","nba"),("gp","nba"),("gr","nhl"),("pick",None)):
         pg.click(f"[data-play='{g}']");pg.wait_for_timeout(700)
         if lg: pg.click(f"[data-ks='{lg}']");pg.wait_for_timeout(300)
-        go=pg.get_by_role("button",name=re.compile("^Play$"))
+        go=pg.get_by_role("button",name=re.compile("^Play( ·|$)"))
         if go.count(): go.last.click()
         pg.wait_for_timeout(2500);t=pg.inner_text("#pgstage");ok(len(t)>60 and not re.search("undefined|NaN|null",t),f"{g}: runs ({t[:60]!r})")
         if g=="hl":

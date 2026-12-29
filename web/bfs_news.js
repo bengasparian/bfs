@@ -217,13 +217,13 @@ B.render.fav=async()=>{const o=FV(),mine=o.t.filter(x=>PICKL.includes(x.split(':
  const lg=st.favl&&PICKL.includes(st.favl)?st.favl:L[0]||'nfl',D=await B.data(lg),q=(st.favq||'').toLowerCase();
  const T=(D&&D.order||[]).map(id=>[id,D.teams[id]]).filter(([,m])=>m&&(!q||(m.n||'').toLowerCase().includes(q))).sort((a,b)=>SP[lg].coll&&!q?0:(a[1].n||'').localeCompare(b[1].n||'')).slice(0,SP[lg].coll&&!q?48:400);
  setTimeout(()=>{const i=$('favq');if(i)i.oninput=()=>{st.favq=i.value;clearTimeout(st.favt);st.favt=setTimeout(()=>B.render.fav().then(h=>{$('hubbody').innerHTML=h;const j=$('favq');j.focus();j.setSelectionRange(j.value.length,j.value.length)}),250)}},0);
- return `${mine.length||o.p.length?'':'<div class="panel favhi"><h3>Follow your teams</h3><p>Pick them below. Their scores, chances and stories then come together on this page, and first on the front page. It is saved on this device, and in your account if you sign in.</p></div>'}
+ return `<div class="bday"><h2>Your favorites</h2><span class="bmut">Scores, chances and stories for the teams and players you follow</span></div>${mine.length||o.p.length?'':'<div class="panel favhi"><h3>Follow your teams</h3><p>Pick them below. Their scores, chances and stories then come together on this page, and first on the front page. It is saved on this device, and in your account if you sign in.</p></div>'}
  ${G.length?`<h3 class="nfh">Games</h3><div class="sglist">${G.map(x=>B.gameCard(x.s,x.g,x.D)).join('')}</div>`:''}
  ${cards?`<h3 class="nfh">Your teams and players</h3><div class="fvgrid">${cards}</div>`:''}
  ${news.length?`<h3 class="nfh">Stories about your teams</h3><div class="nlist">${news.map(x=>B.storyRow(x)).join('')}</div>`:''}
  <h3 class="nfh">Add or remove teams</h3><div class="pills favl">${PICKL.map(s=>`<button type="button" class="${s===lg?'on':''}" onclick="BFS.st.favl='${s}';BFS.st.favq='';BFS.refresh()">${E(SPS(s))}</button>`).join('')}</div>
  <input id="favq" class="favq" type="search" placeholder="Find a team by name" aria-label="Find a team" value="${E(st.favq||'')}">
- <div class="favg">${T.map(([id,m])=>{const k=`${lg}:${id}`,on=favHas('t',k);return `<div class="favt"><a href="#team/${lg}/${E(id)}">${B.logo(m.logo,m.ab)}<span><b>${E(m.s||m.n)}</b><small>${E(m.rec||'')}</small></span></a>${starBtn('t',k,m.n)}</div>`}).join('')||'<p class="bmut">No team by that name.</p>'}</div>${SP[lg].coll&&!q?`<p class="bmut">The top 48 are shown. Type a name to find any other school.</p>`:''}`};
+ <div class="favg">${T.map(([id,m])=>{const k=`${lg}:${id}`;return `<div class="favt"><a href="#team/${lg}/${E(id)}">${B.logo(m.logo,m.ab)}<span><b>${E(m.s||m.n)}</b><small>${E(m.rec||'')}</small></span></a>${starBtn('t',k,m.n)}</div>`}).join('')||'<p class="bmut">No team by that name.</p>'}</div>${SP[lg].coll&&!q?`<p class="bmut">The top 48 are shown. Type a name to find any other school.</p>`:''}`};
 })();
 
 // ---------------------------------------------------------------- customize the home page

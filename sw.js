@@ -3,7 +3,7 @@
 //   - files named after their contents (bfs-main.1a2b3c4d5e.js, art/...): kept and used straight from the phone
 //   - the 3D library and the pages' objects: used from the phone at once, refreshed in the background
 //   - everything else (the page, scores, data): the newest from the network first, the saved copy only when offline
-const V = 'bfs-v2';
+const V = 'bfs-v3';
 const FIXED = /\/(bfs(-[a-z]+)?\.[0-9a-f]{10}\.(js|css)|art\/[0-9a-f]{12}\.\w+)$/, STEADY = /\/(vendor|assets3d|icons)\//;
 const save = (r, res) => { if (res.ok && res.type === 'basic') { const cp = res.clone(); caches.open(V).then(c => c.put(r, cp)).catch(() => {}); } return res; };
 self.addEventListener('install', e => {

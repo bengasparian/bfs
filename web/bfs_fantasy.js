@@ -160,9 +160,9 @@ B.render.flearn=async sport=>{const F=await B.data(sport+'_fantasy');if(!F)retur
  <li><b>Trades:</b> rest-of-season value (points a game × games left) and the category trade-off.</li><li><b>Draft:</b> BFS's board against ESPN's ADP, and a mock draft against AI drafters.</li><li><b>My League:</b> load your ESPN league, Sleeper (NBA) or paste a Yahoo roster.</li></ul></div>`};
 
 // ---------------------------------------------------------------- Leaders & Awards (data/leaders.json: ESPN's leaders, BFS's award races)
-B.render.leaders=async sport=>{const [L,F]=await Promise.all([B.data('leaders'),['nba','nhl','mlb'].includes(sport)?B.data(sport+'_fantasy'):null]);
+B.render.leaders=async sport=>{const L=await B.data('leaders');
  const X=L&&L.sports&&L.sports[sport];if(!X||!(X.cats||[]).length&&!(X.awards||[]).length)return `<div class="panel">Leaders for the ${E(SP[sport].n)} are not available right now.</div>`;
- const FI=new Set(F?F.players.map(p=>String(p.id)):[]);let NF=null;if(sport==='nfl'&&typeof PI!=='undefined'){NF={};Object.values(PI).forEach(p=>{if(p&&p.eid)NF[String(p.eid)]=p.id})}
+ let NF=null;if(sport==='nfl'&&typeof PI!=='undefined'){NF={};Object.values(PI).forEach(p=>{if(p&&p.eid)NF[String(p.eid)]=p.id})}
  // leaders and award races open the player profile; NFL award rows carry the NFL id, so their ESPN id comes from eid
  const link=(id,n,eid)=>{const e=eid||(sport==='nfl'&&typeof PI!=='undefined'&&PI[id]&&PI[id].eid)||(/^\d+$/.test(String(id||''))?id:null);return e?`<a href="#p/${sport}/${E(e)}">${E(n)}</a>`:E(n)};
  const tlink=(tid,tm)=>tid?`<a class="bmut" href="#team/${sport}/${E(tid)}">${E(tm||'')}</a>`:`<span class="bmut">${E(tm||'')}</span>`;

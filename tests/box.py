@@ -31,6 +31,7 @@ with sync_playwright() as p:
             n=g.locator('#bfsovc .tsw button').count();one=vis();first,second=(h,a) if s=='epl' else (a,h)
             ok(n==2 and T[first]['ab']+' P' in one and T[second]['ab']+' P' not in one,f'{nm} {s}: one team at a time ({n} buttons)')
             g.locator('#bfsovc .tsw button').nth(1).click();two=vis();ok(T[second]['ab']+' P' in two and T[first]['ab']+' P' not in two,f'{nm} {s}: the switch shows the other team')
+            g.wait_for_timeout(350);q=g.evaluate("[...document.querySelectorAll('#bfsovc .tsw button')].map(b=>[b.getAttribute('aria-selected'),getComputedStyle(b).backgroundColor])");ok(q[0][0]!='true' and q[1][0]=='true' and q[0][1]!=q[1][1],f'{nm} {s}: the lit button is the team shown {q}')
             w=g.evaluate("[document.querySelector('.bfsovbox').scrollWidth,document.querySelector('.bfsovbox').clientWidth,document.querySelector('.tsw button').clientHeight]");ok(w[0]<=w[1]+1 and w[2]>=44,f'{nm} {s}: fits, and the buttons are big enough {w}')
             g.screenshot(path=f'/tmp/bfs_tests/box_{nm}_{s}.png')
         # live: a new score comes in by itself, the switch and the place stay

@@ -23,8 +23,8 @@ function wireDays(){setTimeout(()=>document.querySelectorAll('#hubbody .bdaynav 
 document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.matches&&d.matches('details.bfold[data-lg]'))(st.fold||(st.fold={}))[d.dataset.lg]=d.open},true);
 B.render.scores=async sport=>{
  if(sport==='all'){
-  st.day=st.day||B.etDay();const day=st.day,list=['nfl','nba','nhl','ncaaf','ncaam','mlb','epl','laliga','bund','seriea','ligue1','ucl','mls','wnba','mma'];
-  const [boards,datas]=await Promise.all([Promise.all(list.map(s=>B.scoreboard(s,day).catch(()=>[]))),Promise.all(list.map(s=>s==='mma'||!SP[s].team?null:B.data(s)))]);
+  st.day=st.day||B.etDay();let lost=0;const day=st.day,list=['nfl','nba','nhl','ncaaf','ncaam','mlb','epl','laliga','bund','seriea','ligue1','ucl','mls','wnba','mma'];
+  const [boards,datas]=await Promise.all([Promise.all(list.map(s=>B.scoreboard(s,day).catch(()=>{lost++;return []}))),Promise.all(list.map(s=>s==='mma'||!SP[s].team?null:B.data(s)))]);
   wireDays();let html=head(day===B.etDay()?`Today · ${E(B.niceDay(day))}`:E(B.niceDay(day)),'Live scores from ESPN · BFS win chances from BFS Power · tap a league to open or close it')+dayNav(day)+'<!--f-->',anyLive=false,n=0,nsec=0;
   list.forEach((s,i)=>{let G=boards[i]||[];if(!G.length)return;const D=datas[i];
    if(SP[s].coll){const top=new Set((D&&D.order||[]).slice(0,s==='ncaam'?40:30));const f=G.filter(g=>g.h&&g.a&&(g.h.rank||g.a.rank||top.has(g.h.id)||top.has(g.a.id)));G=f.length?f:G.slice(0,12)}
@@ -33,7 +33,7 @@ B.render.scores=async sport=>{
    const more=s==='mma'?'events':'scores';
    const lv=G.filter(g=>g.state==='in').length,F=st.fold||(st.fold={}),open=F[s]!=null?F[s]:(lv>0||nsec<2);nsec++;
    html+=`<details class="bsec bfold" data-lg="${s}"${open?' open':''}><summary class="bsech"><h3>${E(SP[s].n)} <small class="bmut">${G.length} game${G.length>1?'s':''}${lv?` · <b class="lv">${lv} live</b>`:''}</small></h3><a class="bmore" href="${s==='nfl'?'#live':`#s/${s}/${more}`}">All ${E(SP[s].s||SP[s].n)} →</a></summary><div class="sglist">${G.slice(0,s==='ncaam'?16:24).map(g=>B.gameCard(s,g,D)).join('')}</div></details>`});
-  html=html.replace('<!--f-->',filtBar());if(!n)html+=`<div class="panel">${st.sf?'No games match that right now.':"No games on ESPN's schedule on this day."}</div>`;
+  html=html.replace('<!--f-->',filtBar());if(!n)html+=`<div class="panel">${lost===list.length?`ESPN's scores did not load. <button class="ghost" onclick="BFS.refresh()">Try again</button>`:st.sf?'No games match that right now.':"No games on ESPN's schedule on this day."}</div>`;
   if(anyLive)live(()=>B.render.scores('all').then(h=>{if(document.body.dataset.tab==='hub'&&st.view==='scores'&&st.sport==='all')$('hubbody').innerHTML=h}));
   return html}
  st.day=st.day||B.etDay();const day=st.day;
@@ -108,7 +108,7 @@ function accBox(sport,D){
  ${a.all&&a.all.n?`<p>This season so far: <b>${a.all.right} of ${a.all.n}</b> games picked right (${a.all.pct}%), log loss ${a.all.ll}. Last 7 days: ${a.d7&&a.d7.n?`${a.d7.right} of ${a.d7.n}`:'no games'}.${a.strong&&a.strong.n?` Strong Picks: <b>${a.strong.right} of ${a.strong.n}</b> (${a.strong.pct}%).`:''}</p>`:''}</details>`}
 B.render.power=async sport=>{
  if(sport==='all'){const L=B.TEAMS;const Ds=await Promise.all(L.map(s=>B.data(s)));
-  return `<div class="bgrid2">${L.map((s,i)=>{const D=Ds[i];if(!D)return '';return `<div class="panel"><h3><a href="#s/${s}/power">${E(SP[s].n)}</a> <small class="bmut">${E(D.slabel)}${D.state==='off'?' final':''}</small></h3><ol class="bmini">${D.order.slice(0,10).map(t=>{const m=D.teams[t];return `<li><a href="#team/${s}/${E(t)}">${tLogo(D,t)}<span>${E(tName(D,t))}</span><small>${E(m.rec)}</small><b>${sg(m.P)}</b></a></li>`}).join('')}</ol><a class="bmore" href="#s/${s}/power">Full rankings →</a></div>`}).join('')}</div>`}
+  return `${head('Power Rankings','The ten best teams in every league, by BFS Power')}<div class="bgrid2">${L.map((s,i)=>{const D=Ds[i];if(!D)return '';return `<div class="panel"><h3><a href="#s/${s}/power">${E(SP[s].n)}</a> <small class="bmut">${E(D.slabel)}${D.state==='off'?' final':''}</small></h3><ol class="bmini">${D.order.slice(0,10).map(t=>{const m=D.teams[t];return `<li><a href="#team/${s}/${E(t)}">${tLogo(D,t)}<span>${E(tName(D,t))}</span><small>${E(m.rec)}</small><b>${sg(m.P)}</b></a></li>`}).join('')}</ol><a class="bmore" href="#s/${s}/power">Full rankings →</a></div>`}).join('')}</div>`}
  const D=await B.data(sport);if(!D)return '<div class="panel">The rankings are not available right now.</div>';
  const ap=D.polls&&(D.polls['AP Top 25']||Object.values(D.polls)[0])||null;
  const confs=[...new Set(D.order.map(t=>D.teams[t].conf).filter(Boolean))].sort();
@@ -155,7 +155,6 @@ B.showGame=async(sport,id,again)=>{
  const tl=t=>t&&D&&D.teams&&D.teams[t.id]?`#team/${sport}/${E(t.id)}`:'';
  let html=`<div class="gmh">${cs.map(x=>{const t=g[x.homeAway==='home'?'h':'a'],L=tl(t);return `<${L?`a href="${L}"`:'div'} class="gmt">${B.logo(t.logo,t.ab,'tlb')}<b>${E(t.n)}</b><small class="bmut">${E(t.rec||'')}</small><span class="gms">${E(x.score??'')}</span></${L?'a':'div'}>`}).join('<div class="gmv">'+E(ty.shortDetail||'')+'</div>')}</div>`;
  // players in the box score open their BFS player page (fantasy data for the NBA, NHL and MLB; the NFL tools for the NFL)
- const F=['nba','nhl','mlb'].includes(sport)?await B.data(sport+'_fantasy'):null,FI=new Set(F?F.players.map(p=>String(p.id)):[]);
  let NF=null;if(sport==='nfl'&&typeof PI!=='undefined'){NF={};Object.values(PI).forEach(p=>{if(p&&p.eid)NF[String(p.eid)]=p.id})}
  const plink=id=>id?`#p/${sport}/${E(id)}`:'';   // box scores open the player profile (the fantasy card is one tap from there)
  const top=html;let S='',BX='',PL='',TS='',MU='';
@@ -238,7 +237,7 @@ const FVIEWS={in:[['rank','Rankings'],['week','This week'],['wire','Waivers'],['
 const T0D=Date.UTC(2000,0,1)/864e5;
 function weekSlate(D){const t0=Date.now()/864e5-T0D,R=((D&&D.rest)||[]).filter(r=>!r[3]&&r[0]>=t0-.2&&r[0]<=t0+7),n={};R.forEach(([,h,a])=>{n[h]=(n[h]||0)+1;n[a]=(n[a]||0)+1});return n}
 function fRow(sport,p,i,right,sub){return `<a class="frow" href="#pl/${sport}/${E(p.id)}"><span class="frk">${i+1}</span>${face(hs(sport,p.id),p.n)}<span class="fn"><b>${E(p.n)}</b><small class="bmut">${E(p.tm||'')} · ${E((p.el&&p.el.length?p.el:[p.pos]).join('/'))}${p.inj?` · <b class="bxl">${E(String(p.inj).replace(/_/g,' ').toLowerCase())}</b>`:''}${sub?' · '+sub:''}</small></span><span class="fv">${right}</span></a>`}
-async function fantasyView(sport,F,v){const D=await B.data(sport),inS=F.mode==='in',P=F.players.filter(p=>p.fp!=null);let html='';
+async function fantasyView(sport,F,v){const D=await B.data(sport),P=F.players.filter(p=>p.fp!=null);let html='';
  const fpl=sport==='nba'?'fantasy points a game':'fantasy points a game';
  if(v==='week'){const n=weekSlate(D),L=P.filter(p=>!/OUT|INJURY_RESERVE/.test(p.inj||'')).map(p=>({p,g:n[String(p.tid)]||0,w:(n[String(p.tid)]||0)*p.fp})).filter(x=>x.g).sort((a,b)=>b.w-a.w).slice(0,100);
   const cnt=Object.values(n);const mx=Math.max(0,...cnt),mn=cnt.length?Math.min(...cnt):0;

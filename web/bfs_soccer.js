@@ -3,7 +3,7 @@
    BFS's win/draw/loss chances and the betting market's for comparison). Data: data/<league>.json from sports/soccer.py
    and ESPN's public API in the browser. */
 (()=>{
-const B=BFS,SP=B.SP,E=BFSC.esc,st=B.st,$=id=>document.getElementById(id);
+const B=BFS,SP=B.SP,E=BFSC.esc,$=id=>document.getElementById(id);
 const sg=BFSC.sgn,pc=p=>p==null?'–':p>0&&p<.005?'<1%':p<1&&p>.995?'>99%':Math.round(p*100)+'%';
 const f2=(v,d=2)=>v==null?'–':BFSC.fmt(v,d);
 const ord=n=>n+(n%100>=11&&n%100<=13?'th':({1:'st',2:'nd',3:'rd'})[n%10]||'th');
@@ -12,7 +12,6 @@ const head=(t,sub)=>`<div class="bday"><h2>${t}</h2>${sub?`<span class="bmut">${
 const tName=(D,id,long)=>{const t=(D&&D.teams||{})[id]||{};return (long?t.n:t.s)||t.n||t.ab||id};
 const tLogo=(D,id)=>{const t=(D&&D.teams||{})[id]||{};return B.logo(t.logo,t.ab)};
 const d0=t=>new Date(t*864e5+Date.UTC(2000,0,1)).toLocaleDateString(undefined,{month:'short',day:'numeric'});
-const face=(src,n)=>`<span class="bface"><img src="${E(src)}" alt="" loading="lazy" onerror="this.remove()"><i>${E((n||'?').split(' ').map(x=>x[0]).slice(0,2).join(''))}</i></span>`;
 const form=s=>`<span class="sform">${[...String(s||'')].map(c=>`<i class="f${c}" title="${c==='W'?'Win':c==='D'?'Draw':'Loss'}">${c}</i>`).join('')}</span>`;
 const isEU=D=>!(D.model&&D.model.mls);
 

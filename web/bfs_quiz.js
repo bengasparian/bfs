@@ -17,7 +17,7 @@ const PART={
  tr:['#eab308','<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/>'],gr:['#ec4899','<path d="M4 4h16v16H4zM9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/><path d="M5.6 6.6l.9.9 1.6-1.8M10.9 12l.9.9 1.6-1.8"/>'],pick:['#14b8a6','<path d="M7 4h10v4a5 5 0 0 1-10 0zM7 5.5H4c0 3 1.2 4.5 3.4 4.8M17 5.5h3c0 3-1.2 4.5-3.4 4.8M12 13v4M8.5 20.5c0-2.2 1.5-3.5 3.5-3.5s3.5 1.3 3.5 3.5z"/>']};
 const bestOf=(g,v)=>g==='hl'?`${Math.round(v/10)} in a row`:String(v);
 B.render.games=async()=>{const best=LS('bfs_best')||{};
- return `<div class="plgrid">${Object.entries(G).map(([id,g])=>{const s=id==='pick'?pickRec():best[id]?bestOf(id,best[id]):'';return `<button class="plcard pc-${id}" type="button" data-play="${id}"><span class="pcart no" style="--sp:${PART[id][0]}"><svg class="big" viewBox="0 0 24 24" aria-hidden="true">${PART[id][1]}</svg></span><b>${E(g.n)}</b><small>${E(g.c)}</small><span class="plft">${g.w?`<i>${E(g.w)}</i>`:''}${s?`<em>${id==='pick'?'Your record':'Your best'}: ${E(s)}</em>`:''}</span></button>`}).join('')}</div>`};
+ return `<div class="bday"><h2>Quizzes & Pick'em</h2><span class="bmut">Test what you know: new puzzles every day</span></div><div class="plgrid">${Object.entries(G).map(([id,g])=>{const s=id==='pick'?pickRec():best[id]?bestOf(id,best[id]):'';return `<button class="plcard pc-${id}" type="button" data-play="${id}"><span class="pcart no" style="--sp:${PART[id][0]}"><svg class="big" viewBox="0 0 24 24" aria-hidden="true">${PART[id][1]}</svg></span><b>${E(g.n)}</b><small>${E(g.c)}</small><span class="plft">${g.w?`<i>${E(g.w)}</i>`:''}${s?`<em>${id==='pick'?'Your record':'Your best'}: ${E(s)}</em>`:''}</span></button>`}).join('')}</div>`};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-play]');if(b)openGame(b.dataset.play)});
 
 // ------------------------------------------------------------------ the quiz screen
@@ -40,14 +40,6 @@ function confetti(){const c=document.createElement('div');c.className='celx ce-c
 // the sports a knowledge game can use: teams come from each sport's data, players from the fantasy data (NFL: the NFL tools)
 const KSP=[['all','All sports'],['nfl','NFL'],['nba','NBA'],['nhl','NHL'],['mlb','MLB'],['soccer','Soccer'],['wnba','WNBA'],['college','College']];
 const PLAYS=['nfl','nba','nhl','mlb'];
-const tsOf1=sp=>sp==='all'?B.TEAMS:sp==='soccer'?B.SOC.filter(x=>x!=='ucl'):sp==='college'?['ncaaf','ncaam']:[sp];
-const tsOf=sp=>[...new Set(String(sp).split(',').flatMap(tsOf1))];
-async function pool(sp='all'){const T=tsOf(sp),SS=String(sp).split(','),PS=SS.includes('all')?PLAYS:PLAYS.filter(k=>SS.includes(k));
- const [Ds,Fs]=await Promise.all([Promise.all(T.map(s=>B.data(s))),Promise.all(PS.filter(s=>s!=='nfl').map(s=>B.data(s+'_fantasy')))]);
- const teams=[];T.forEach((s,i)=>{const D=Ds[i];if(!D||!D.order)return;const coll=B.SP[s].coll;D.order.slice(0,coll?40:99).forEach(t=>{const m=D.teams[t];if(m&&m.n)teams.push({s,id:t,n:m.n,logo:m.logo,m,D})})});
- const players=[];PS.filter(s=>s!=='nfl').forEach((s,i)=>{const F=Fs[i];if(!F)return;F.players.slice(0,200).forEach(p=>players.push(Object.assign({s},p)))});
- if(PS.includes('nfl')&&typeof P!=='undefined')P.filter(p=>p.fpg!=null&&p.g>=3&&['QB','RB','WR','TE'].includes(p.p)).sort((a,b)=>b.fpg-a.fpg).slice(0,200).forEach(p=>players.push({s:'nfl',id:p.id,n:p.n,tm:p.t,pos:p.p,fp:p.fpg,season:{GP:p.g}}));
- return {teams,players,Ds,T,sp}}
 // before a knowledge game: which sport (remembered)
 // the sport picker for the knowledge games: one sport, several (tap to add or remove) or all of them
 function withSport(fn,needPlayers){return (el,done,hud)=>{let inner=null;const L=KSP.filter(([k])=>!needPlayers||k==='all'||PLAYS.includes(k));
@@ -76,6 +68,36 @@ const low=c=>/goals against|earned run|walks plus hits|personal fouls/i.test(c.n
 const R_=w=>(w.rows||[]).slice(0,7).map(x=>x.n);
 const pick3=(L,a,n=3)=>shuffle(L.filter(x=>x!==a)).slice(0,n);
 const uniq=a=>[...new Set(a)];
+// great moments in sports, for the history questions: how hard the year is to place, what, which sport, the day, the story
+const MOMENTS=[
+ [2,'Jackie Robinson debuts','⚾','April 15, 1947','Jackie Robinson plays first base for the Brooklyn Dodgers and breaks Major League Baseball\'s color line.'],
+ [2,'Wilt scores 100','🏀','March 2, 1962','Wilt Chamberlain scores 100 points for the Philadelphia Warriors against the Knicks in Hershey, Pennsylvania, still the NBA record.'],
+ [2,'Namath\'s guarantee','🏈','January 12, 1969','Joe Namath guarantees a win, and the AFL\'s Jets beat the NFL\'s Colts 16-7 in Super Bowl III.'],
+ [2,'Bobby Orr flies','🏒','May 10, 1970','Bobby Orr scores in overtime against St. Louis and flies through the air as the Bruins win the Stanley Cup.'],
+ [2,'The Immaculate Reception','🏈','December 23, 1972','Franco Harris scoops a deflected pass off his shoelaces and scores: Steelers 13, Raiders 7 in the playoffs.'],
+ [2,'Hank Aaron\'s 715th','⚾','April 8, 1974','Hank Aaron homers off Al Downing for No. 715 and passes Babe Ruth as baseball\'s home run king.'],
+ [2,'The Rumble in the Jungle','🥊','October 30, 1974','Muhammad Ali leans on the ropes, lets George Foreman punch himself out, and knocks him out in the eighth round in Kinshasa.'],
+ [3,'The Miracle on Ice','🏒','February 22, 1980','A team of American college players beats the Soviet Union 4-3 at the Lake Placid Olympics.'],
+ [2,'The Catch','🏈','January 10, 1982','Joe Montana throws, Dwight Clark leaps in the back of the end zone, and the 49ers beat Dallas 28-27 to reach the Super Bowl.'],
+ [2,'Gretzky\'s 92','🏒','1981-82 season','Wayne Gretzky scores 92 goals in one season, an NHL record nobody has come close to since.'],
+ [2,'Flutie\'s Hail Mary','🏈','November 23, 1984','Doug Flutie\'s last-second heave finds Gerard Phelan: Boston College 47, Miami 45.'],
+ [3,'The Hand of God and the Goal of the Century','⚽','June 22, 1986','Diego Maradona scores twice in four minutes against England at the World Cup: one with his hand, one past five defenders.'],
+ [2,'Gibson\'s home run','⚾','October 15, 1988','A hobbling Kirk Gibson pinch-hits and homers off Dennis Eckersley to win Game 1 of the World Series for the Dodgers.'],
+ [3,'The Shot','🏀','May 7, 1989','Michael Jordan hangs in the air over Craig Ehlo and hits at the buzzer: Bulls 101, Cavaliers 100.'],
+ [2,'Douglas shocks Tyson','🥊','February 11, 1990','Buster Douglas, a 42-to-1 underdog, knocks out the unbeaten Mike Tyson in the tenth round in Tokyo.'],
+ [2,'Laettner\'s shot','🏀','March 28, 1992','Grant Hill throws the length of the floor, Christian Laettner turns and scores: Duke 104, Kentucky 103 in overtime.'],
+ [2,'The first WNBA dunk','🏀','July 30, 2002','Lisa Leslie of the Los Angeles Sparks dunks on a breakaway against the Miami Sol, the first dunk in WNBA history.'],
+ [3,'The Reverse of the Curse','⚾','October 2004','Down 3-0 to the Yankees, the Red Sox win four straight, the first team in baseball history to come back from 0-3, and go on to win the World Series.'],
+ [2,'Kobe\'s 81','🏀','January 22, 2006','Kobe Bryant scores 81 points against the Toronto Raptors, the second-most in NBA history.'],
+ [3,'The Helmet Catch','🏈','February 3, 2008','David Tyree pins Eli Manning\'s pass to his helmet, and the Giants end the Patriots\' perfect season in Super Bowl XLII.'],
+ [3,'Agüerooooo','⚽','May 13, 2012','At 93:20 Sergio Agüero scores to beat QPR 3-2 and win Manchester City the Premier League on goal difference.'],
+ [3,'Ray Allen\'s corner three','🏀','June 18, 2013','Down three with seconds left in Game 6 of the Finals, Ray Allen backpedals to the corner and ties it; the Heat go on to win the title.'],
+ [3,'The Kick Six','🏈','November 30, 2013','Alabama tries a 57-yard field goal on the last play; Chris Davis catches it short and runs it back 109 yards: Auburn 34, Alabama 28.'],
+ [3,'Butler\'s goal-line pick','🏈','February 1, 2015','Malcolm Butler jumps the route at the 1-yard line and seals the Patriots\' win in Super Bowl XLIX.'],
+ [3,'Holm\'s head kick','🥊','November 2015','Holly Holm knocks out the unbeaten Ronda Rousey with a head kick in the second round at UFC 193 in Melbourne.'],
+ [3,'The Block','🏀','June 19, 2016','LeBron James chases down Andre Iguodala in Game 7 of the Finals; the Cavaliers finish the comeback from 3-1 down.'],
+ [3,'28-3','🏈','February 5, 2017','Down 28-3 in Super Bowl LI, the Patriots score 31 straight points and beat Atlanta 34-28 in the first Super Bowl overtime.'],
+ [3,'Messi\'s World Cup','⚽','December 18, 2022','Argentina and France draw 3-3 in maybe the greatest final ever; Argentina win on penalties and Lionel Messi finally lifts the World Cup.']];
 async function qbank(sp){const LS_=lsOf(sp);const [L,Ds,ADV]=await Promise.all([B.data('leaders'),Promise.all(LS_.map(s=>B.data(s).catch(()=>null))),Promise.all(['nba','nfl','nhl'].filter(s=>LS_.includes(s)).map(s=>B.data('adv_'+s).then(a=>[s,a]).catch(()=>[s,null])))]);
  const Q=[];let TY='';const add=(d,q,a,o,ex,s)=>{o=uniq(o);if(o.length<2||!o.includes(a))return;Q.push({d,q,a,o:shuffle(o),ex,s,ty:TY})};
  LS_.forEach((s,i)=>{const X=L&&L.sports&&L.sports[s],D=Ds[i],lg=LGN[s];
@@ -107,16 +129,16 @@ async function qbank(sp){const LS_=lsOf(sp);const [L,Ds,ADV]=await Promise.all([
    const r=T[Math.floor(Math.random()*Math.min(T.length,20))];if(r.rec){const recs=uniq(T.map(t=>t.rec).filter(x=>x&&x!==r.rec));if(recs.length>=3)add(2,`${r.n}: what is their record?`,r.rec,[r.rec,...shuffle(recs.filter(x=>Math.abs(+String(x).split('-')[0]-+String(r.rec).split('-')[0])<=3)).slice(0,3)],`${r.n}: ${r.rec}`,s)}
    const a=T[Math.floor(Math.random()*Math.min(T.length,16))],b=T[Math.floor(Math.random()*Math.min(T.length,16))];if(a!==b&&a.P!=null&&b.P!=null)add(Math.abs(a.P-b.P)<2?3:2,`Who is better by BFS Power: ${a.n} or ${b.n}?`,a.P>b.P?a.n:b.n,[a.n,b.n],`${a.n} ${sgn(a.P)} · ${b.n} ${sgn(b.P)}`,s)}});
  // advanced stats
- TY='adv';ADV.forEach(([s,A])=>{if(!A||!A.players)return;const P_=Object.values(A.players).filter(p=>p.q);const lg=LGN[s];
+ TY='adv';ADV.forEach(([s,A])=>{if(!A||!A.players)return;const P_=Object.values(A.players).filter(p=>p.q);
   const top=(k,f)=>P_.filter(p=>p.s&&p.s[k]&&(!f||f(p))).sort((a,b)=>b.s[k][0]-a.s[k][0]);
   const ask=(k,label,f,fmtv)=>{const L_=top(k,f);if(L_.length<8)return;add(3,`Who leads ${inLg(s)} in ${label} this season (among regulars)?`,L_[0].n,[L_[0].n,...pick3(L_.slice(1,7).map(p=>p.n))],`${L_[0].n}: ${fmtv(L_[0].s[k][0])}`,s)};
   if(s==='nba'){ask('vorp','VORP (value over a replacement player)',null,v=>v.toFixed(1));ask('bpm','Box Plus/Minus',null,v=>(v>0?'+':'')+v.toFixed(1));ask('ts','true shooting %',null,v=>(100*v).toFixed(1)+'%')}
   if(s==='nfl'){ask('epa_db','EPA per dropback (QBs)',p=>p.pos==='QB',v=>v.toFixed(2));ask('wopr','WOPR (receiver opportunity)',p=>p.pos==='WR'||p.pos==='TE',v=>v.toFixed(2));ask('havoc','BFS havoc plays',p=>['DL','LB','DB'].includes(p.pos),v=>String(v))}
   if(s==='nhl'){ask('p60','points per 60 minutes',p=>p.pos==='F',v=>v.toFixed(2));ask('gsaa','goals saved above average (goalies)',p=>p.pos==='G',v=>v.toFixed(1))}});
- // history: the Moments, by year
+ // history: the great moments, by year
  const SPL=String(sp).split(',');if(SPL.includes('all')||SPL.some(x=>['nfl','nba','nhl','mlb','soccer','wnba','college','mma','boxing'].includes(x))){const SPOF={'🏈':['nfl','college'],'🏀':['nba','wnba','college'],'🏒':['nhl'],'⚾':['mlb'],'⚽':['soccer'],'🥊':['mma','boxing']};
-  TY='hist';MOMENTS.forEach(m=>{const y=+(String(m[4]).match(/(\d{4})$/)||[])[1];if(!y||(!SPL.includes('all')&&!(SPOF[m[3]]||[]).some(x=>SPL.includes(x))))return;
-   const o=uniq([y,...shuffle([y-8,y-5,y-3,y-2,y-1,y+1,y+2,y+3,y+5,y+8]).slice(0,3)]).map(String);add(m[1]>=5000?3:2,`${m[2]}: what year? ${m[5]}`,String(y),o,`${m[2]}: ${m[4]}`,'hist')})}
+  TY='hist';MOMENTS.forEach(m=>{const y=+(String(m[3]).match(/(\d{4})$/)||[])[1];if(!y||(!SPL.includes('all')&&!(SPOF[m[2]]||[]).some(x=>SPL.includes(x))))return;
+   const o=uniq([y,...shuffle([y-8,y-5,y-3,y-2,y-1,y+1,y+2,y+3,y+5,y+8]).slice(0,3)]).map(String);add(m[0],`${m[1]}: what year? ${m[4]}`,String(y),o,`${m[1]}: ${m[3]}`,'hist')})}
  return Q}
 // ten questions: 3 warm-ups, 4 pros, 3 experts, never more than two of one kind and never the same question twice
 // Trivia Blitz mixes this season's numbers with the history bank (data/trivia.json: champions since 1980, World Cups since 1930,
@@ -231,7 +253,7 @@ function GPW(el,done,hud,sp){let alive=true;
 // how long-serving each player who fits is), shown as a ball-knowledge percentage.
 function GRD(el,done,hud,sp){let alive=true;
  (async()=>{const D=await pgData(sp);if(!alive)return;if(!D||!D.grid||D.grid.length<80){card(el,'<p>The Daily Grid for this league is still loading. Try again in a few minutes.</p>');return}
-  const P=D.grid,T=D.teams,day=B.etDay(),R=daySeed('grid|'+day+'|'+sp);const r=()=>R();const pk=a=>a[Math.floor(r()*a.length)];
+  const P=D.grid,T=D.teams,day=B.etDay(),R=daySeed('grid|'+day+'|'+sp);const r=()=>R();
   const cnt={};const bump=(k,lab,fn)=>{(cnt[k]=cnt[k]||{k,lab,fn,n:0}).n++};
   P.forEach(p=>{p.t.forEach(t=>T[t]&&bump('t:'+t,T[t][0],x=>x.t.includes(t)));(p.aw||[]).forEach(a=>bump('aw:'+a,a.replace(/^(AP |NBA |NHL |MLB )/,''),x=>(x.aw||[]).includes(a)));
    (p.led||[]).forEach(a=>bump('led:'+a,`Led the ${LGN[sp]} in ${a}`,x=>(x.led||[]).includes(a)));(p.t5||[]).forEach(a=>bump('t5:'+a,`Top 5 in ${a} in a season`,x=>(x.t5||[]).includes(a)));

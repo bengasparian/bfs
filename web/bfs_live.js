@@ -6,7 +6,7 @@
 (()=>{
 const B=BFS,SP=B.SP,E=BFSC.esc,st=B.st,$=id=>document.getElementById(id);
 const pc=p=>Math.round(p*100)+'%',HOURS={nfl:3.2,ncaaf:3.5,nba:2.4,wnba:2.2,ncaam:2.1,nhl:2.6,mlb:2.9},COLL=s=>!!(SP[s]||{}).coll;
-const the=(s,t)=>COLL(s)||B.isSoc(s)?t.s:'the '+t.s,The=(s,t)=>{const x=the(s,t);return x[0].toUpperCase()+x.slice(1)},poss=n=>n+(/s$/.test(n)?"'":"'s"),are=s=>COLL(s)||B.isSoc(s)?'is':'are';
+const the=(s,t)=>COLL(s)||B.isSoc(s)?t.s:'the '+t.s,The=(s,t)=>{const x=the(s,t);return x[0].toUpperCase()+x.slice(1)},are=s=>COLL(s)||B.isSoc(s)?'is':'are';
 const seed=k=>{let h=7;for(const c of String(k))h=(h*31+c.charCodeAt(0))>>>0;return h},pick=(k,...o)=>o[seed(k)%o.length];
 const list=L=>L.length<2?L.join(''):L.slice(0,-1).join(', ')+' and '+L[L.length-1];
 const ago=t=>{const m=Math.max(1,Math.round((Date.now()-t)/6e4));return m<60?m+'m':m<1440?Math.round(m/60)+'h':Math.round(m/1440)+'d'};
@@ -38,7 +38,7 @@ B.desk=async(sports,req)=>{if(sports)CUR=sports;clearTimeout(T);const mine=()=>$
 
 // ---------------------------------------------------------------- a final, written up
 const page=(sp,k,t,dek,at,body,foot)=>B.ov(`<article class="bart"><div class="bsp">${E((SP[sp]||{}).n||sp)} · ${k}</div><h1>${E(t)}</h1>${dek?`<p class="bdek">${E(dek)}</p>`:''}<div class="bby"><span class="bbyl">BFS</span><span><b>BFS Live Desk</b><small class="bmut">${E(new Date(at).toLocaleString(undefined,k==='Recap'?{month:'long',day:'numeric'}:{month:'long',day:'numeric',hour:'numeric',minute:'2-digit'}))}</small></span></div>${body}<p class="bmut bfoot">${foot}</p></article>`,'story');
-const P=t=>t?`<p>${t}</p>`:'',N=n=>n.toLocaleString('en-US'),num=v=>{const m=String(v??'').replace(/,/g,'').match(/-?[\d.]+/);return m?parseFloat(m[0]):null};
+const P=t=>t?`<p>${t}</p>`:'',num=v=>{const m=String(v??'').replace(/,/g,'').match(/-?[\d.]+/);return m?parseFloat(m[0]):null};
 const KEYS={nba:['FG%','3PT%','Rebounds','Turnovers','Points in Paint','Fast Break Points'],nfl:['Total Yards','Yards per Play','Turnovers','Possession','3rd down efficiency','Sacks-Yards Lost'],nhl:['Shots','Power Play Goals','Power Play Percentage','Hits','Faceoffs Won'],mlb:['H','HR','LOB']};KEYS.wnba=KEYS.ncaam=KEYS.nba;KEYS.ncaaf=KEYS.nfl;
 const PER=(s,i)=>s==='nhl'?['first period','second period','third period'][i]:s==='ncaam'?['first half','second half'][i]:['nba','wnba','nfl','ncaaf'].includes(s)?['first quarter','second quarter','third quarter','fourth quarter'][i]:null;
 // how the score moved: the winner's deepest hole, the lead changes and when the winner went ahead for good
