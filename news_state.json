@@ -28,6 +28,15 @@
    "spec": 0,
    "h": "Jake Ferguson to Miss Rest of Season After Knee Surgery"
   },
+  "00-0038128": {
+   "n": 99,
+   "d": "2026-12-28T22:11:14+00:00",
+   "s": "RotoBaller",
+   "hi": null,
+   "k": "season",
+   "spec": 0,
+   "h": "Malik Willis to Have Core-Muscle Surgery, Out for the Rest of the Season"
+  },
   "00-0038996": {
    "n": 4,
    "d": "2026-12-16T22:06:27+00:00",
@@ -80,13 +89,37 @@
    "d": "2026-12-26T21:34:16+00:00",
    "src": "RotoBaller",
    "wk": 16
+  },
+  "00-0039361": {
+   "s": "Out",
+   "d": "2026-12-28T16:28:41+00:00",
+   "src": "Pro Football Talk",
+   "wk": 17
   }
  },
  "qs": {
+  "ARI": {
+   "pid": "00-0041561",
+   "d": "2026-12-28T21:54:33+00:00",
+   "src": "Pro Football Talk",
+   "wk": 17
+  },
   "ATL": {
    "pid": "00-0035710",
    "d": "2026-12-28T02:37:08+00:00",
    "src": "RotoBaller",
+   "wk": 17
+  },
+  "MIA": {
+   "pid": "00-0040014",
+   "d": "2026-12-28T23:02:19+00:00",
+   "src": "RotoBaller",
+   "wk": 17
+  },
+  "NYJ": {
+   "pid": "00-0030565",
+   "d": "2026-12-28T16:05:03+00:00",
+   "src": "Pro Football Talk",
    "wk": 17
   }
  }
