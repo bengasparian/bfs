@@ -39,7 +39,7 @@ B.render.scores=async sport=>{
  st.day=st.day||B.etDay();const day=st.day;
  const [G,D]=await Promise.all([B.scoreboard(sport,day).catch(e=>({err:e})),B.data(sport)]);
  wireDays();const nav=dayNav(day);
- if(G&&G.err)return nav+`<div class="panel">ESPN's scoreboard did not load (${E(G.err.message)}). <button class="ghost" onclick="BFS.refresh()">Try again</button></div>`;
+ if(G&&G.err)return nav+`<div class="panel">ESPN's scoreboard did not load. <button class="ghost" onclick="BFS.refresh()">Try again</button></div>`;
  let list=G;if(SP[sport].coll&&st.top25!==false){const top=new Set((D&&D.order||[]).slice(0,25));list=G.filter(g=>g.h&&g.a&&(g.h.rank||g.a.rank||top.has(g.h.id)||top.has(g.a.id)))}
  const all0=list.length;list=pickG(sport,list,D);
  const tog=SP[sport].coll?`<div class="pills btog"><button class="${st.top25!==false?'on':''}" onclick="BFSV.top25(true)">Ranked teams</button><button class="${st.top25===false?'on':''}" onclick="BFSV.top25(false)">All ${G.length} games</button></div>`:'';

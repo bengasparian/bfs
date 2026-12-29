@@ -232,12 +232,23 @@ def power_story(sport, D):
                  blocks, team=t1, teams=top[:5], **({"since": last_day(D)} if over else {}))
 
 
+def done(sport, D, t):
+    """has t played its last game of the season? (a lost playoff game or a bowl with nothing after it; no playoffs for it at all). A team waiting to hear
+    who it plays next can count as done for a few days: it only means no streak piece about it until its next game is on the schedule."""
+    if any(t in (g["h"], g["a"]) for g in D.get("next") or []) or any(t in g[1:3] for g in D.get("rest") or []): return False
+    G = [g for g in D["games"] if t in g[2:4]]
+    if not G: return False
+    g = max(G, key=lambda g: g[1]); us, them = (g[4], g[5]) if g[2] == t else (g[5], g[4])
+    if g[7] == 1: return us < them or sport == "ncaaf"
+    return any(x[7] == 1 for x in D["games"]) or (sport == "nfl" and bool(D.get("next")) and len(G) >= 17)
+
+
 def streak_story(sport, D, BX, t, hot):
     T = D["teams"]; m = T[t]; G = [g for g in team_games(D, t) if not (sport == "nfl" and g["post"] and False)]
     if not G: return None
     k = 0
     while k < len(G) and ((G[-1 - k]["m"] > 0) if hot else (G[-1 - k]["m"] < 0)): k += 1
-    if k < (STREAK if hot else SLUMP)[sport]: return None
+    if k < (STREAK if hot else SLUMP)[sport] or done(sport, D, t): return None
     run = G[-k:]; before = G[:-k]; u = UNIT[sport]
     mg = np.mean([g["m"] for g in run]); mg0 = np.mean([g["m"] for g in before]) if before else None
     opp = np.mean([T.get(g["opp"], {}).get("P", 0.0) for g in run])
@@ -389,6 +400,33 @@ def luck_story(sport, D):
                  "Which records are ahead of the play behind them, which are behind it, and how much of that is close games.", blocks, teams=lucky + unlucky)
 
 
+def missing(PB, gid, t):
+    """the regulars who sat out one basketball game: 24 minutes a night, in at least half of the team's games before it, the best scorers first [(name, points a game)]"""
+    if PB is None or not len(PB): return []
+    x = PB[PB.team_id.astype("Int64").astype(str) == str(t)]; g = x[x.game_id.astype("int64").astype(str) == str(gid)]
+    if not len(g): return []                                   # the box score isn't there yet
+    mp = pd.to_numeric(x.minutes, errors="coerce").fillna(0); x = x.assign(mp=mp, pts=pd.to_numeric(x.points, errors="coerce")); g = x.loc[g.index]
+    was = x[(x.game_date.astype(str) < str(g.game_date.iloc[0])) & (x.mp > 0)]; n = was.game_id.nunique()
+    if n < 8 or not (g.mp > 0).any(): return []
+    q = was.groupby("athlete_id").agg(n=("athlete_display_name", "last"), k=("game_id", "nunique"), mp=("mp", "mean"), pts=("pts", "mean"))
+    q = q[(q.mp >= 24) & (q.k >= n / 2) & ~q.index.isin(g[g.mp > 0].athlete_id)].sort_values("pts", ascending=False)
+    # a player traded away isn't missing: his latest game, up to that day, has to be for this team
+    y = PB[PB.athlete_id.isin(q.index) & (PB.game_date.astype(str) <= str(g.game_date.iloc[0])) & (pd.to_numeric(PB.minutes, errors="coerce") > 0)].sort_values("game_date").groupby("athlete_id").team_id.last()
+    return [(z.n, float(z.pts)) for z in q.itertuples() if str(int(y.get(z.Index, -1))) == str(t)]
+
+
+def without_line(sport, D, gid, w, l, PB):
+    """who the two teams played without, for an upset: often the whole story"""
+    A, Z = missing(PB, gid, w), missing(PB, gid, l)
+    say = lambda L: _join_names([f"**{n}** ({p:.1f} points a game)" for n, p in L[:3]])
+    t = f"They did it without {say(A)}. " if A else ""
+    if Z: t += f"{cap1(the(sport) + nm(D, l))} {'was' if sport == 'ncaam' else 'were'} {'also ' if A else ''}missing {say(Z)}."
+    return t.strip()
+
+
+def _join_names(L): return L[0] if len(L) == 1 else " and ".join(L) if len(L) == 2 else ", ".join(L[:-1]) + " and " + L[-1]
+
+
 def upset_story(sport, D, BX=None):
     T = D["teams"]; recent = [g for g in D["games"] if g[1] >= D["asof"] - 3 and g[6] is not None and g[4] is not None and g[4] != g[5]]
     if not recent: return None
@@ -404,6 +442,10 @@ def upset_story(sport, D, BX=None):
               {"chart": {"type": "odds", "title": "BFS win chances before the game", "rows": [{"k": nm(D, w), "v": round(pw, 3), "c": "#" + (T.get(w, {}).get("c") or "888888")},
                                                                                              {"k": nm(D, l), "v": round(1 - pw, 3), "c": "#" + (T.get(l, {}).get("c") or "888888")}]}},
               ]
+    if sport in ("nba", "wnba", "ncaam"):
+        from .deep_bb import PLAYERBOX
+        out_ = without_line(sport, D, gid, w, l, S.sdv(PLAYERBOX[sport], f"player_box_{D['season']}", refresh=True))
+        if out_: blocks.insert(1, {"p": out_})
     if w in T and l in T and T[w]["rk"] < T[l]["rk"]:      # the better-ranked team was the underdog: say why
         M_ = D["model"]; base = X.winp(M_, T[h]["P"], T[a]["P"], neu); base = base if w == h else 1 - base; adj = (w == a and not neu)
         t_ = f"Why was the higher-ranked team the underdog? By today's ratings alone it would have had about a {pct(base, 0)} chance" + (f" on the road" if adj else "") + ". "
@@ -462,6 +504,8 @@ def close_by(sport, u): return f"{CLOSE[sport]} {u} or fewer" if CLOSE[sport] > 
 
 MEND = [   # sentences older stories were published with that were wrong or said nothing (found reading every kind of story on December 23, 2026)
     (("streak", "skid"), None, r"\b1 (goal|run) or fewer", r"one \1"),
+    (("chase",), None, r"over his last one game", "over his last game"),
+    (("news",), None, r"( fantasy points a game) as the team's [A-Z]+\d(\. His current status on the official injury report: (?!questionable))", r"\1\2"),
     (("deep",), None, r"Turnovers is a habit a staff owns, but it doesn't explain a record like this on its own", "Turnovers are a habit a staff owns, but they don't explain a record like this on their own"),
     (("news",), None, r" He hasn't missed a game this season\.", ""),
     (("calib",), None, r"(is (?:2\.[6-9]|[3-9]\.\d) standard errors [^;]+); with (\d+) games that can still be chance\.", r"\1. With \2 games, chance alone almost never misses by that much."),
@@ -575,7 +619,7 @@ def player_stories(sport, F):
         z = d / sd
         k, r = F["model"].get("k"), F["model"].get("r")
         blocks = [{"p": f"**{p['n']}** ({p.get('tm') or ''} {p['pos']}) is averaging **{p['fp_l15']:.1f}** fantasy points a game over the last 15 days "
-                        f"({f"{p['gl']} games, " if p.get("gl") else ""}ESPN's default points scoring), against **{p['fp_s']:.1f}** for the season. That's {abs(d):.1f} {'more' if d > 0 else 'fewer'}. A normal two-week swing for a rostered player is about {sd:.1f}, "
+                        f"({f"{p['gl']} games, " if p.get("gl") else ""}ESPN's default points scoring), against **{p['fp_s']:.1f}** for the season. That's {abs(round(p['fp_l15'], 1) - round(p['fp_s'], 1)):.1f} {'more' if d > 0 else 'fewer'}. A normal two-week swing for a rostered player is about {sd:.1f}, "
                         f"so this one is {'far bigger' if abs(z) >= 3 else 'much bigger' if abs(z) >= 2 else 'bigger'} than usual."},
                   {"chart": {"type": "odds2", "title": "Fantasy points per game", "rows": [{"k": "Season", "v": p["fp_s"]}, {"k": "Last 15 days", "v": p["fp_l15"]},
                                                                                          {"k": "ESPN projection", "v": p.get("fp_e")}, {"k": "BFS projection", "v": p["fp"]}],
@@ -606,7 +650,7 @@ def player_stories(sport, F):
             blocks.append({"p": f"In category leagues he helps most in **{CN.get(hi_['k'], hi_['k'])}** ({ordinal(round(hi_['v']))} percentile) and least in {CN.get(lo_['k'], lo_['k'])} ({ordinal(round(lo_['v']))} percentile). Those are his rest-of-season projections against other rostered players at his position."})
         sid = f"{sport}-form-{'hot' if isHot else 'cold'}-{p['id']}-{NOW.strftime('%Y%W')}"
         out.append(story(sid, sport, "player", pick(sid + "t", f"{'Heating up' if isHot else 'Cooling off'}: {p['n']}", f"{p['n']} is {'on fire' if isHot else 'in a slump'}. Should fantasy managers {'buy' if isHot else 'worry'}?",
-                                                     f"{'Hot' if isHot else 'Cold'} streak check: {p['n']}") , f"{d:+.1f} fantasy points a game over two weeks. Is it real?",
+                                                     f"{'Hot' if isHot else 'Cold'} streak check: {p['n']}") , f"{round(p['fp_l15'], 1) - round(p['fp_s'], 1):+.1f} fantasy points a game over two weeks. Is it real?",
                          blocks, player={"id": p["id"], "n": p["n"], "hs": f"https://a.espncdn.com/i/headshots/{head}/players/full/{p['id']}.png"}))
     return out
 
@@ -626,7 +670,7 @@ def mma_stories(M):
                         f"{A.get('elo', 1500):.0f}) vs **{B.get('n')}** ({B.get('rec') or 'record n/a'}, {B.get('elo', 1500):.0f}). BFS gives {(A if main['p'] >= .5 else B).get('n')} a **{pct(max(main['p'], 1 - main['p']), 0)}** chance."},
                   {"chart": {"type": "fight", "title": "BFS win chance for the first-named fighter, every bout", "rows": rows}},
                   {"p": f"Biggest favorite on the card: {nmf(fav['a']) if fav['p'] >= .5 else nmf(fav['b'])} at {pct(max(fav['p'], 1 - fav['p']), 0)}. "
-                        f"Closest call: {nmf(tight['a'])} vs {nmf(tight['b'])}, {pct(tight['p'], 0)}-{pct(1 - tight['p'], 0)}. "
+                        f"Closest call: {nmf(tight['a'])} vs {nmf(tight['b'])}, {round(100 * tight['p'])}%-{100 - round(100 * tight['p'])}%. "
                         "The chances weigh each fighter's rating, age and size, his last few results, and the betting line once there is one."}]
         if sure: blocks.append({"p": f"Strong Picks: {', '.join(nmf(b['a'] if b['p'] > .5 else b['b']) for b in sure)}. Over ten years of UFC fights, picks this sure were right {pct(M['model']['test']['strong'][0] / M['model']['test']['strong'][1], 0)} of the time."})
         out.append(story(f"mma-preview-{e['id']}", "mma", "preview", f"{e['name']}: BFS picks for every fight", "Win chances from BFS's UFC ratings.", blocks, event=e["id"]))
@@ -861,6 +905,16 @@ def build():
         if drop: print("deep dives dropped:", drop, flush=True)
         new = [s for s in new if s["id"] not in drop]; kept = [s for s in kept if s["id"] not in drop]
     except Exception as e: S.STATS["fail"].append(f"deep check: {e}")
+    # a streak piece that came out after a team's last game (it asks how worried to be about a season that is over) goes
+    over = set(); DD = {}
+    for s in kept:
+        if s["kind"] not in ("streak", "skid") or not s.get("team"): continue
+        try:
+            D = DD.get(s["sport"]) or DD.setdefault(s["sport"], json.load(open(os.path.join(OUT, f"{s['sport']}.json")))); t = str(s["team"])
+            if done(s["sport"], D, t) and datetime.datetime.fromisoformat(s.get("first", s["at"])) > day(max(g[1] for g in D["games"] if t in g[2:4])): over.add(s["id"])
+        except Exception as e: S.STATS["fail"].append(f"streak check: {e}")
+    if over: print("streak pieces dropped, season over:", sorted(over), flush=True)
+    kept = [s for s in kept if s["id"] not in over]
     out = finish(new + kept); allst = out["stories"]
     from collections import Counter
     print(f"stories: {len(new)} written or updated this run ({sum(1 for s in new if s['id'] not in first_of)} new), {len(allst)} kept;",

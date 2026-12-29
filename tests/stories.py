@@ -16,7 +16,29 @@ ok('up to date is not late',not late_box({'games':[GG(D1-2),GG(D1)]},'7',BX))
 ok('a missing box score is late',late_box({'games':[GG(D1),GG(D1+1)]},'7',BX))
 ok('a game not played yet is not late',not late_box({'games':[GG(D1),['x',D1+1,'7','2',None,None,.5,0,0]]},'7',BX))
 ok('a playoff game does not hold it back',not late_box({'games':[GG(D1),GG(D1+1,1)]},'7',BX))
+from sports.explain import enrich
+from sports.stories_news import sidelined
+CH={'sport':'nfl','kind':'chase','blocks':[{'chart':{'type':'line','title':'Receiving yards, game by game','plain':True,'series':[{'name':'A','pts':[[1,90]]},{'name':'B','pts':[[1,80]]}]}},{'learn':{'t':'How to read this chart','fold':True,'p':['Each line adds up yards.']}}]}
+enrich(CH,None,charts_only=True);ok('a record chase counts yards, not wins',len(CH['blocks'])==2 and 'win' not in json.dumps(CH['blocks']))
+ok('an injured starter is not called the fourth back',sidelined({'inj':'Out'}) and sidelined({'inj':'IR'}) and not sidelined({'inj':'Questionable'}) and not sidelined({}))
+# an upset names the regulars who sat it out: not a bench player, not somebody traded away
+def pbox():
+    R=[]
+    for k in range(1,13):
+        d=f'2026-12-{k:02d}'
+        for who,tm,mn,pt in (('Star','1',35,30.),('Role','1',30,10.),('Bench','1',9,3.),('Gone','1' if k<9 else '3',34,20.),('Foe','2',33,25.)):
+            if k==12 and who in('Star','Bench'):mn=None
+            R.append(dict(game_id=k,game_date=d,athlete_id=hash(who)%10**6,athlete_display_name=who,team_id=int(tm),minutes=mn,points=pt if mn else None))
+    return pd.DataFrame(R)
+v=S.missing(pbox(),12,'1');ok('the star who sat out is named, and only he is',v==[('Star',30.0)],v);ok('nobody missing on the other side',S.missing(pbox(),12,'2')==[]);ok('no box score yet, no claim',S.missing(pbox(),99,'1')==[])
 ok('another team is not held back',not late_box({'games':[GG(D1),GG(D1+1)]},'9',BX))
+# a team whose season is over gets no "how worried should it be?" piece; one with a game to come, or a league still in its regular season, does
+row=lambda h,a,hs,as_,post=0,day=9850:['x',day,h,a,hs,as_,.5,post,0]
+ok('a lost bowl ends it',S.done('ncaaf',{'games':[row('1','2',10,20,1)],'next':[]},'1') and S.done('ncaaf',{'games':[row('1','2',10,20,1)],'next':[]},'2'))
+ok('a playoff loss with another game to come does not',not S.done('nba',{'games':[row('1','2',90,99,1)],'next':[{'h':'2','a':'1'}]},'1'))
+ok('a playoff winner waiting for its next opponent is not done',not S.done('nfl',{'games':[row('1','2',20,10,1)],'next':[]},'1'))
+ok('a team that missed the playoffs is',S.done('nba',{'games':[row('3','4',90,99),row('1','2',90,99,1,9860)],'next':[{'h':'2','a':'1'}]},'3'))
+ok('a week off in the regular season is not the end',not S.done('nfl',{'games':[row('3','4',9,24)],'next':[{'h':'1','a':'2'}],'rest':[]},'3'))
 OLD={'id':'t','sport':'nhl','kind':'regress','title':'','dek':'','blocks':[{'p':'The fitted line is: second-half margin = +0.06 + **0.52** × first-half margin. At 0.52, a team that was +10 goals a game early is expected to be about +5.2 later: it keeps'}]}
 S.mend(OLD);ok('no hockey team is ten goals better a game','+1 goal a game early is expected to be about +0.58 later: it keeps' in OLD['blocks'][0]['p'],OLD['blocks'][0]['p'])
 # a preview whose chance isn't what its rating gap alone gives says so, and names what moved it; an early award lead isn't called safe

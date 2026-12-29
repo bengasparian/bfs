@@ -878,3 +878,7 @@ td.prb{font-weight:800;color:var(--c-start)}
 @media (prefers-reduced-motion:reduce){.lddot,.ldr.new{animation:none}}
 /* the How Accurate page: numbers at 75% or better */
 .acok{color:#5ee0a0;font-weight:800}@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .acok{color:#0b7a43}}:root[data-theme="light"] .acok{color:#0b7a43}
+/* on a computer the top bar and the sports menu have their full height from the first paint, before the scripts fill them, so the page under them never jumps */
+@media(min-width:901px){.sportbar{min-height:41px}body.bfs2 .top .in{min-height:56px;box-sizing:border-box}}
+/* the scores ticker only shows in the NFL section: everywhere else the Ask BFS button sits in its normal corner */
+@media(min-width:901px){body:not([data-sport=nfl]) .botfab{bottom:18px}body:not([data-sport=nfl]) .totop{bottom:72px}}

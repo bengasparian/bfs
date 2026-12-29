@@ -84,7 +84,7 @@ def write_chase(sp, y, t, i, L, D, X, story, NOW, full):
         bl.append({"p": f"Will it hold? BFS puts the chance that he finishes above {num(b[0], 1)} at **{pc(x['pb'])}**. Leaders at this point of a season usually keep about {Q.REF[sp][x['s']]['fit'][0] * 100:.0f}% of their pace the rest of the way, and his expected finish is {num(x['exp'], 1)}."
                    + (f" The all-time record is out of reach for anybody: {target_all(x)}." if x.get("rec") else "")})
     else:
-        need = target[0] - x["now"]; needg = need / max(1, left); rate = x["now"] / x["tg"]
+        need = target[0] - x["now"]; needg = (need + (0 if x["d"] else 1)) / max(1, left); rate = x["now"] / x["tg"]
         title = (pick(key, f"{n} needs {num(need + (0 if d else 1), d)} more {u} for the record. {word(left).capitalize()} game{'' if left == 1 else 's'} left", f"{n} is chasing {holdp} record, and the math is close" if .25 < x["pr"] < .75 else f"{poss(n)} run at {holdp} record: what it will take")
                  if rec else f"{n} is on pace for {num(x['pace'], d)} {u}. {holdp.capitalize() if same else holdp} {num(b[0], d)} is the most {since}")
         dek = f"{num(x['now'], d)} {x['label'] if x['s'] != 'dpts' else 'points'} in {x['tg']} team games. {hold} had {num(target[0], d)} in {when}." if not same else f"{num(x['now'], d)} {u} in {x['tg']} team games, ahead of even his own best."
@@ -98,7 +98,7 @@ def write_chase(sp, y, t, i, L, D, X, story, NOW, full):
         a, h = run(mine), run(wk["g"]); g = min(len(a), len(h)); gap = a[g - 1] - h[g - 1]
         bl += [{"h": f"{sur} against {surname(hold)}, game by game"},
                {"p": f"After {len(a)} games played, {sur} has {num(a[-1], d)}. {surname(hold)} had {num(h[g - 1], d)} after {'his first ' if g < len(h) else ''}{g}, so {sur} is " + (f"{num(abs(gap), d)} {u} {'ahead' if gap > 0 else 'behind'}." if abs(gap) >= (.5 if d else 1) else "dead level.")
-                     + (f" What he still has to match: {surname(hold)} finished with {num(sum(wk['g'][g:]), d)} over his last {gms(len(h) - g)}." if len(h) - g in (1, 2, 3, 4) else "")},
+                     + (f" What he still has to match: {surname(hold)} finished with {num(sum(wk['g'][g:]), d)} over his last {gms(len(h) - g) if len(h) - g > 1 else 'game'}." if len(h) - g in (1, 2, 3, 4) else "")},
                {"chart": {"type": "line", "title": f"{x['label'].capitalize()}, game by game", "y": u, "plain": True, "d": d, "xn": 1,
                           "series": [{"name": sur, "color": (D["teams"].get(who.get("tid")) or {}).get("c") or "2b7de9", "pts": [[k + 1, v] for k, v in enumerate(a)]}, {"name": f"{surname(hold)} '{str(target[2])[2:]}", "color": "8a94a6", "pts": [[k + 1, v] for k, v in enumerate(h)]}]}},
                {"learn": {"t": "How to read this chart", "fold": True, "p": [f"Each line adds up one player's {u}, game by game. Left is the first game he played that season, right is the latest. The higher line has more; where the two are level, they had the same total after the same number of games."]}}]

@@ -93,7 +93,7 @@ const OFFF=/\b(arrest\w*|charged|indict\w*|lawsuit|sued|suing|police|jail|assaul
 async function headlines(sport,n=12,fresh=6e5){
  if(HLC[sport]&&Date.now()-HLC[sport].at<fresh)return HLC[sport].v.slice(0,n);
  let v=[],lost=0;
- if(sport==='boxing'){const X=await data('boxing');v=((X&&X.news)||[]).map(x=>({t:x.t,d:x.d,u:x.u,img:x.img,at:x.at,by:x.by,sport}))}
+ if(sport==='boxing'){const X=await data('boxing');v=((X&&X.news)||[]).filter(x=>!/^[\w ]{0,30}(schedule|champions list)$/i.test(x.t)).map(x=>({t:x.t,d:x.d,u:x.u,img:x.img,at:x.at,by:x.by,sport}))}
  else{try{const d=await grab(`https://site.api.espn.com/apis/site/v2/sports/${SP[sport].e}/news?limit=25`,undefined,2);
   v=(d.articles||[]).filter(a=>a.headline&&a.links&&a.links.web&&!OFFF.test(a.headline)).map(a=>({id:a.id||String(a.links.web.href).replace(/\D+/g,' ').trim().split(' ')[0],p:(a.categories||[]).filter(c=>c.type==='athlete'&&c.athleteId).map(c=>({id:c.athleteId})),tm:(a.categories||[]).filter(c=>c.type==='team'&&c.teamId).map(c=>({id:c.teamId,ab:((c.team||{}).abbreviation)||''})),t:a.headline,d:a.description||'',u:a.links.web.href,img:((a.images||[]).find(i=>i.url)||{}).url,at:a.published,by:a.byline||'',sport,type:a.type}))}catch(e){v=[];lost=1}}
  HLC[sport]={at:Date.now()-(lost?57e4:0),v};return v.slice(0,n)}

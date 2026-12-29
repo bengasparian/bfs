@@ -51,6 +51,8 @@ on the site's How Accurate page.
 - `bt_neutral.py`: Should the win-chance formula keep a home constant at neutral sites?
 - `bt_bend.py`: Are BFS's win chances the right size at every level?
 - `bt_early.py`: Are college basketball win chances the right size, above all in November and December? (The other sports passed the same test.)
+- `bt_home.py`: Does a home edge learned from the latest games beat the fixed one? (No.)
+- `bt_titles.py`: Are the title odds too sure of themselves? Every playoff series since 2014 says no.
 - `bt_carry.py`: How much of an early scoring margin normally carries over?
 - `bt_roster.py`: Does knowing who is on the team make BFS's team ratings better?
 - `nba_avail_bt.py`: Does knowing who is out help predict NBA games?

@@ -72,6 +72,7 @@ def how_line(c, s, D):
     S = [x for x in c.get("series") or [] if x.get("pts")]
     if not S: return []
     u = unit(s["sport"]); first = S[0]; d0, v0 = first["pts"][0]; d1, v1 = first["pts"][-1]
+    if s.get("kind") == "chase": return []      # a player's total against the record holder's: the story brings its own guide
     if c.get("plain") and len(S) >= 2:     # running totals: actual wins against the wins BFS expected
         a, e = S[0]["pts"][-1][1], S[1]["pts"][-1][1]
         return ["Left to right is the season, game by game; up and down is a running total of wins. The "

@@ -24,6 +24,8 @@ How everything works is in README.md; how each formula was fitted and tested is 
 ## Tried and not kept
 - Averaging award models was tested against picking the best one: the same score at the end of the season, better in the middle of it. Adjusting baseball numbers for the ballpark made
   the races worse. Offense and defense as parts that add up to BFS Power were tested and not adopted (`research/off_def_split.py`).
+- A home edge that follows the latest games (`research/bt_home.py`) lost to the fixed one in four sports. Making the title odds less sure (`research/bt_titles.py`) lost in all five:
+  a 44% Stanley Cup favorite looks wrong but the past series say the odds are the right size.
 - College files miss games, so college players are left out of all-time record claims.
 
 ## Checks

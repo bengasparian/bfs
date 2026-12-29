@@ -3,6 +3,7 @@ Needs Java and the emulator:  npm i firebase-tools  &&  firebase setup:emulators
     python tests/rules.py [path to cloud-firestore-emulator-*.jar]"""
 import base64, glob, json, os, subprocess, sys, time, urllib.request
 JAR = ([a for a in sys.argv[1:] if a.endswith('.jar')] or sorted(glob.glob(os.path.expanduser("~/.cache/firebase/emulators/cloud-firestore-emulator-*.jar"))) or [None])[-1]
+if not JAR: print('SKIPPED: Google\'s Firestore emulator is not on this computer (see the first lines of this file), so the rules were not tried'); sys.exit(0)
 PORT = 8793; ROOT = f"http://127.0.0.1:{PORT}/v1/projects/bfs/databases/(default)/documents"; NAME = "projects/bfs/databases/(default)/documents/"
 HERE = os.path.dirname(os.path.abspath(__file__)); RULES = os.path.join(HERE, "..", "firestore.rules")
 
