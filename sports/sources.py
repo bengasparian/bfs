@@ -216,3 +216,17 @@ def dump(obj, path):
     tmp = path + ".tmp"
     with open(tmp, "w") as f: json.dump(_clean(obj), f, separators=(",", ":"), allow_nan=False)
     os.replace(tmp, path)
+
+
+_PBP = {}
+def nfl_pbp(season):
+    """the file with every NFL play of a season (nflverse), downloaded once a run; the path, or None"""
+    if season not in _PBP:
+        f = os.path.join(CACHE, f"nflv_pbp_{season}.parquet")
+        if not OFFLINE:
+            try:
+                b = get(f"https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_{season}.parquet", timeout=240)
+                open(f + ".part", "wb").write(b); os.replace(f + ".part", f)
+            except Exception as e: STATS["fail"].append(f"nflverse pbp {season}: {e}")
+        _PBP[season] = f if os.path.exists(f) else None
+    return _PBP[season]

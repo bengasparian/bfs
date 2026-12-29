@@ -42,11 +42,12 @@ def rec(w, l, t=0):
 
 
 # --------------------------------------------------------------------------------------------------------------- NFL
+_WEEK = set()      # seasons downloaded already in this run
 def nfl_week_file(y):
     os.makedirs(S.CACHE, exist_ok=True); f = os.path.join(S.CACHE, f"nflv_stats_player_week_{y}.parquet")
-    if not S.OFFLINE:
+    if not S.OFFLINE and y not in _WEEK:
         try:
-            b = S.get(NFLV.format(y=y), timeout=180); tmp = f + ".part"; open(tmp, "wb").write(b); os.replace(tmp, f)
+            b = S.get(NFLV.format(y=y), timeout=180); tmp = f + ".part"; open(tmp, "wb").write(b); os.replace(tmp, f); _WEEK.add(y)
         except Exception as e:
             S.STATS["fail"].append(f"nflverse week stats {y}: {e}")
     return pd.read_parquet(f) if os.path.exists(f) else None

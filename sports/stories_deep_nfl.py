@@ -26,13 +26,8 @@ NFL_AB = {}   # data/nfl.json uses nflverse abbreviations (LA, WAS), so none are
 
 
 def load(season, S):
-    f = os.path.join(S.CACHE, f"nflv_pbp_{season}.parquet")
-    if not S.OFFLINE:
-        try:
-            b = S.get(f"https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_{season}.parquet", timeout=240)
-            open(f + ".part", "wb").write(b); os.replace(f + ".part", f)
-        except Exception as e: S.STATS["fail"].append(f"nflverse pbp {season}: {e}")
-    if not os.path.exists(f): return None
+    f = S.nfl_pbp(season)
+    if not f: return None
     P = pd.read_parquet(f)
     P = P[P.season_type == "REG"].copy()
     for c in ("posteam", "defteam", "penalty_team", "home_team", "away_team"):

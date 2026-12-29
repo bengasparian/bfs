@@ -277,12 +277,7 @@ def nfl_stories(story, now, recent_days=4):
     d0 = now.date(); y = d0.year if d0.month >= 9 else d0.year - 1
     W = nfl_week_file(y)
     if W is None or W.empty: return []
-    f = os.path.join(S.CACHE, f"nflv_pbp_{y}.parquet")
-    if not S.OFFLINE:
-        try:
-            b = S.get(f"https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_{y}.parquet", timeout=240); open(f + ".part", "wb").write(b); os.replace(f + ".part", f)
-        except Exception as e: S.STATS["fail"].append(f"nflverse pbp {y}: {e}")
-    P = pd.read_parquet(f) if os.path.exists(f) else None
+    f = S.nfl_pbp(y); P = pd.read_parquet(f) if f else None
     if P is None or P.empty: return []
     gd = P.groupby("game_id").agg(date=("game_date", "first"), week=("week", "first"), home=("home_team", "first"), away=("away_team", "first"),
                                  hs=("home_score", "max"), as_=("away_score", "max"))

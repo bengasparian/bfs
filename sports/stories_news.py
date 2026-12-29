@@ -381,11 +381,14 @@ def split(sport, pid, t, who, NOW, S_, D):
     """the team's record and scoring margin in the games he played and the games he missed, this season (with his current team)"""
     try:
         if sport == "nfl":
-            P = pd.read_parquet(os.path.join(S_.CACHE, f"nflv_pbp_{SEASON}.parquet"))
+            from .awards import nfl_week_file
+            f, W = S_.nfl_pbp(SEASON), nfl_week_file(SEASON)
+            if not f or W is None or W.empty: return None
+            P = pd.read_parquet(f)
             P = P[(P.season_type == "REG") & P.play_type.isin(["pass", "run"])]
             from .stories_deep_nfl import NFL_AB
             P["posteam"] = P.posteam.map(lambda x: NFL_AB.get(x, x) if isinstance(x, str) else x)
-            W = pd.read_parquet(os.path.join(S_.CACHE, f"nflv_stats_player_week_{SEASON}.parquet")); W = W[W.season_type == "REG"]
+            W = W[W.season_type == "REG"]
             last = int(W.week.max())                       # weeks after the stats file's last week are unknown, not "missed"
             mine = W[(W.player_id == pid)]; mine_t = mine[mine.team.map(lambda x: NFL_AB.get(x, x)) == t] if "team" in mine else mine
             played = set(int(w) for w in mine_t.week)
