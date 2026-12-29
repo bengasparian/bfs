@@ -428,7 +428,7 @@ def upset_story(sport, D, BX=None):
 def _how_it_happened(sport, D, BX, g, w, l):
     """the box score of one game against each team's own season: what was different that night"""
     if BX is None: return []
-    gid, tt, h, a = g[0], g[1], g[2], g[3]; W_, L_ = the(sport) + nm(D, w), the(sport) + nm(D, l)
+    gid, tt = g[0], g[1]; W_, L_ = the(sport) + nm(D, w), the(sport) + nm(D, l)
     if sport == "nhl":
         dt = day(tt).strftime("%Y-%m-%d"); x = BX[(BX.team == w) & (BX.o_team == l) & (BX.date.astype(str).str[:10] == dt)]
     else: x = BX[(BX.gid == str(gid)) & (BX.team == str(w))]

@@ -111,6 +111,17 @@ def behind(rec, own, before, odd=False):
     return a == tuple(before) and a != tuple(own)
 
 
+def stuck(rec, own, last, opp):
+    """college, during the season: a standings page that has stopped moving for longer than LATE (LSU stood at 12-0 for a week after its 13th
+    win on December 22, 2026). True when the page is exactly BFS's count without the team's last game and the other team's page does count
+    that game. A game that shouldn't count is missing from both pages. `opp`: (the other page's record, BFS's own count for that team)."""
+    f = lambda r: tuple(([int(v) for v in str(r).split("-")] + [0])[:3])
+    try: a, o = f(rec), f(opp[0])
+    except ValueError: return False
+    was = list(own); was["WLT".index(last)] -= 1
+    return a == tuple(was) and o == tuple(opp[1])
+
+
 def odd_records(prev, season):
     """the teams whose record in the last saved file was not simply late: even without that file's last LATE days of games the count was higher"""
     out = set()
@@ -457,6 +468,9 @@ def build(sport):
             for d in range(1, LATE + 1) if s_.get("rec") != rc["rec"] else ():
                 rb = record(cr[cr.t < asof - d], t, sport)
                 if behind(s_.get("rec"), (rc["w"], rc["l"], rc["t"]), (rb["w"], rb["l"], rb["t"]), t in odd): s_ = {**s_, "rec": rc["rec"]}; break
+            if in_season and rc["res"] and s_.get("rec") and s_["rec"] != rc["rec"]:
+                lg = cr[(cr.home == t) | (cr.away == t)].sort_values("t").iloc[-1]; o = lg.away if lg.home == t else lg.home; ro = record(cr, o, sport)
+                if o in st and stuck(s_["rec"], (rc["w"], rc["l"], rc["t"]), rc["res"][-1], (st[o].get("rec"), (ro["w"], ro["l"], ro["t"]))): s_ = {**s_, "rec": rc["rec"]}
         # the league's own standings record wins when the schedule feed disagrees (a suspended game listed twice, an exhibition)
         w_, l_, t_, gp_ = rc["w"], rc["l"], rc["t"], rc["gp"]
         try:

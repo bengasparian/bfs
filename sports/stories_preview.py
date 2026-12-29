@@ -238,7 +238,7 @@ def preview(sport, D, story, BX=None, four=None, F=None, ADV=None):
             B.append({"h": "Shots and saves"})
             B.append({"table": {"cols": ["", A.s, H.s], "rows": [[lab, f"{f(d.at[ka, k])} ({ordn(r.at[ka, k])})", f"{f(d.at[kh, k])} ({ordn(r.at[kh, k])})"] for k, lab, f in
                       (("sf", "Shots a game", n1), ("sa", "Shots allowed", n1), ("ss", "Share of all shots", lambda x: pc(x, 1)), ("sh", "Shooting %", lambda x: pc(x, 1)), ("sv", "Save %", lambda x: pc(x, 1)))]}})
-            s1, s2 = (A, ka, kh) if d.at[ka, "ss"] >= d.at[kh, "ss"] else (H, kh, ka), None; S_, me, ot = s1; O_ = H if S_ is A else A
+            S_, me, ot = (A, ka, kh) if d.at[ka, "ss"] >= d.at[kh, "ss"] else (H, kh, ka); O_ = H if S_ is A else A
             txt = f"{S_.Name} control more of the play: they take {pc(d.at[me, 'ss'], 1)} of the shots in their games, against {pc(d.at[ot, 'ss'], 1)} for {O_.name}. "
             if d.at[ot, "sv"] > d.at[me, "sv"] + .004: txt += f"What evens it out is goaltending, where {O_.name} stop {pc(d.at[ot, 'sv'], 1)} to {poss(S_.name)} {pc(d.at[me, 'sv'], 1)}."; path = "get the better goaltending" if O_ is dog else "win the shot count"
             elif d.at[me, "sv"] > d.at[ot, "sv"] + .004: txt += f"They've had the better goaltending too ({pc(d.at[me, 'sv'], 1)} to {pc(d.at[ot, 'sv'], 1)})."

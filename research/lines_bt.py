@@ -38,7 +38,6 @@ def ml_lines(g):
     """closing moneylines -> the home team's fair chance on the logit scale, matched by day and teams (a doubleheader by order)"""
     tb = {"nhl": NHL, "mlb": MLB}[sp]; nm = {}
     for i, m in tb.items(): nm[m["s"].replace(" ", "").lower()] = i; nm[m["n"].replace(" ", "").lower()] = i; nm[m["ab"].lower()] = i
-    by = {m["ab"]: i for i, m in tb.items()}
     nm.update({"nhl": {"arizonas": "Coyotes", "coyotes": "Coyotes", "phoenix": "Coyotes", "nyislanders": "Islanders", "seattlekraken": "Kraken", "st.louis": "Blues", "tampa": "Lightning", "tampabay": "Lightning", "winnipegjets": "Jets"},
                "mlb": {"indians": "Guardians", "cub": "Cubs", "kan": "Royals", "los": "Dodgers", "sdg": "Padres", "sfo": "Giants", "tam": "Rays"}}[sp])
     fix = lambda x: nm.get(str(x).replace(" ", "").lower()); full = {m["s"]: i for i, m in tb.items()}

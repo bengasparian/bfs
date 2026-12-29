@@ -104,7 +104,7 @@ def run():
             for nm in acc:
                 w = W[nm]; P = [w["X"] * R_[t] + w["Xe"] * R0[t][-1] / 25 + (0 if nm == "base" else float(np.dot([w[c] for c in cols], np.atleast_1d(a[t])))) for t in use]; acc[nm].append(spearmanr(P, m[use]).statistic)
     for nm in acc: out[nm]["rank_acc"] = round(float(np.mean(acc[nm])), 4)
-    al = {}; c0 = {}
+    al = {}
     for c in ex: w = lrn(G, B + c + tail, (G.margin > 0).to_numpy(float)); al[len(c)] = dict(zip(B + c + tail, [round(float(x), 5) for x in w]))
     out["final"] = al[len(ex[0])]; out["final_game"] = al[len(ex[-1])]; out["seasons"] = [TRAIN_TO + 1, LAST]; out["train"] = [ys[1], TRAIN_TO]
     json.dump(out, open(os.path.join(HERE, f"results_roster_{sp}.json"), "w"), indent=1); print(json.dumps(out)); print(sp, round(time.time() - t0), "s")

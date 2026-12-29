@@ -6,7 +6,7 @@ U='http://127.0.0.1:8790/local.html';bad=[]
 def ok(c,m):print(('OK  ' if c else 'BAD ')+m,flush=True);(None if c else bad.append(m))
 data=lambda s:json.load(open(f'data/{s}.json'))
 def summary(s,eid,h,a,state,pts):
-    D=data(s);T=D['teams'];soc='pD' in str((D.get('next') or [{}])[0].keys()) or s=='epl'
+    D=data(s);T=D['teams']
     tm=lambda i:{"id":i,"abbreviation":T[i]['ab'],"displayName":T[i]['n'],"shortDisplayName":T[i].get('s') or T[i]['n'],"logos":[{"href":""}],"color":T[i].get('c')}
     ath=lambda i,k,st:{"athlete":{"id":str(100*k+int(i[:3]) if i.isdigit() else k),"displayName":f"{T[i]['ab']} Player{k}","shortName":f"{T[i]['ab']} P{k}","position":{"abbreviation":"G"}},"starter":st,"didNotPlay":k==9,"reason":"KNEE","stats":[] if k==9 else ["30",str(10+k),"5"]}
     out={"header":{"competitions":[{"date":"2026-12-28T20:00Z","competitors":[{"homeAway":x,"score":str(p),"team":tm(i)} for x,i,p in (("home",h,pts),("away",a,99))],"status":{"type":{"state":state,"shortDetail":state}}}]}}
