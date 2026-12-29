@@ -50,6 +50,7 @@ on the site's How Accurate page.
 - `bt_college_final.py`: The college formulas now in use against the ones they replaced, on 2022 onward (see bt_college.py for how the settings were chosen, on seasons through 2021).
 - `bt_neutral.py`: Should the win-chance formula keep a home constant at neutral sites?
 - `bt_bend.py`: Are BFS's win chances the right size at every level?
+- `bt_early.py`: Are college basketball win chances the right size, above all in November and December? (The other sports passed the same test.)
 - `bt_carry.py`: How much of an early scoring margin normally carries over?
 - `bt_roster.py`: Does knowing who is on the team make BFS's team ratings better?
 - `nba_avail_bt.py`: Does knowing who is out help predict NBA games?

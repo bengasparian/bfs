@@ -53,7 +53,7 @@ def lrn(D, c, y):
 
 
 def run():
-    t0 = time.time(); ys = list(range(FIRST[sp], LAST + 1)); f = os.path.join(S.CACHE, f"bt_roster_{sp}.pkl")
+    t0 = time.time(); ys = list(range(FIRST[sp], LAST + 1))
     with Pool(3) as pool: L = pool.map(season_games, ys)
     if sp == "mlb":
         G = pd.concat([pd.DataFrame({"gid": g.index, "season": y, "t": g.t.values, "home": g.home_team_id.astype(str).values, "away": g.away_team_id.astype(str).values, "margin": (g.home_score - g.away_score).values}) for y, (g, *_) in zip(ys, L)], ignore_index=True)
@@ -85,13 +85,14 @@ def run():
     for nm, c in [("base", [])] + [("roster", x) for x in ex[:1]] + [("game", x) for x in ex[1:]]:
         c = B + c + tail; w = lrn(tr, c, (tr.margin > 0).to_numpy(float)); z = te[c].to_numpy(float) @ w; LL[nm] = np.logaddexp(0, -(2 * y - 1) * z); pr = 1 / (1 + np.exp(-z)); W[nm] = dict(zip(c, w))
         out[nm] = {"logloss": float(LL[nm].mean()), "brier": float(((pr - y) ** 2).mean()), "picked": float(((z > 0) == (y > 0)).mean()), "games": len(y), "w": {k: round(float(v), 5) for k, v in zip(c, w)}}
+    G.to_pickle(os.path.join(S.CACHE, f"bt_games_{sp}.pkl"))      # every game with its parts (research/bt_early.py reads it)
     rng = np.random.default_rng(0)
     for nm in list(LL)[1:]:
         d = LL["base"] - LL[nm]; b = [d[rng.integers(0, len(d), len(d))].mean() for _ in range(2000)]; out[nm]["gain"] = [float(d.mean()), *map(float, np.quantile(b, [.025, .975]))]; out[nm]["by_season"] = {int(s): round(float(d[(te.season == s).values].mean()), 4) for s in sorted(te.season.unique())}
     # the ranking against the rest of the season
     acc = {"base": [], "roster": []}; cols = ex[0]
     for s in range(TRAIN_TO + 1, LAST + 1):
-        gs = G[G.season == s]; start = gs.t.min()
+        gs = G[G.season == s]
         for dd, R_ in CK[s].items():
             rest = gs[gs.t >= dd]; m = pd.concat([rest.set_index("home").margin, -rest.set_index("away").margin]); m = m[m.groupby(level=0).transform("size") >= 5].groupby(level=0).mean(); R0 = {t: h for t, h in ((t, [r for q, r in EH.get(t, []) if q < dd]) for t in m.index) if h}
             if sp == "mlb":

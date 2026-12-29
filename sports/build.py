@@ -99,6 +99,9 @@ def nfl_names(meta):
 LATE = 4      # days the colleges' standings page may run behind the final scores
 
 
+month = lambda t: (T0 + pd.Timedelta(days=float(t))).month
+
+
 def behind(rec, own, before, odd=False):
     """college: the league's standings page can run a few hours behind the final scores (LSU stood at 12-0 there after its 13th win). True
     when the page's record is exactly BFS's own count without the last day's games. `odd`: this team's record already differed from its games
@@ -370,8 +373,8 @@ def build(sport):
             sp = gw.spread[i] if M.lines and "spread" in gw else float("nan")
             neu = bool(gw.neutral[i]); A_, D_ = RO.game(gw.id[i], h_, a_, float(d)) if RO else (0.0, 0.0)
             # a game with a betting line: the line plus the parts of BFS that add to it (what BFS showed before that game)
-            if sp == sp: pre[i] = M.prob_line(sp, x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], xa, A_, D_, neu, n_); lined.add(i)
-            elif RO: pre[i] = M.prob_roster(x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], A_, D_, neu, n_)
+            if sp == sp: pre[i] = M.curve(M.prob_line(sp, x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], xa, A_, D_, neu, n_), month(gw.t[i]), True); lined.add(i)
+            elif RO: pre[i] = M.curve(M.prob_roster(x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], A_, D_, neu, n_), month(gw.t[i]))
             else: pre[i] = M.prob_raw(x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], xa, neu, n_)
     games = []; acc = {"all": [0, 0, 0.0, 0.0], "d7": [0, 0, 0.0, 0.0], "d30": [0, 0, 0.0, 0.0], "strong": [0, 0, 0.0, 0.0]}
     rset = set(ranked)
@@ -413,8 +416,8 @@ def build(sport):
                 X = R.get(h, 0.0) - R.get(a, 0.0) + (0 if neu else hfa); XE = E.get(h, 1500.0) - E.get(a, 1500.0) + (0 if neu else PARAMS[sport]["elo"]["home"])
                 if RO: A_, D_, who = RO.ahead(h, a, u["home"].get("sp"), u["away"].get("sp")); MISS = {**MISS, h: [0.0, who["h"]], a: [0.0, who["a"]]}
                 if sp is not None and sp == sp:
-                    p = M.prob_line(float(sp), X, XE, rh, ra, RA.get(h, 0.0) - RA.get(a, 0.0) + (0 if neu else hfaA) if M.aux_kind == "shots" else 0.0, A_, D_, neu, n_); has_line = True
-                elif RO: p = M.prob_roster(X, XE, rh, ra, A_, D_, neu, n_)
+                    p = M.curve(M.prob_line(float(sp), X, XE, rh, ra, RA.get(h, 0.0) - RA.get(a, 0.0) + (0 if neu else hfaA) if M.aux_kind == "shots" else 0.0, A_, D_, neu, n_), month(u["t"]), True); has_line = True
+                elif RO: p = M.curve(M.prob_roster(X, XE, rh, ra, A_, D_, neu, n_), month(u["t"]))
                 if RO:
                     if D_ and sport == "mlb": starters = {"h": u["home"]["sp"], "a": u["away"]["sp"]}
                 elif not has_line: p = M.prob(P_all[h], P_all[a], M.home_edge(hfa, hfaA, n_), neu, rh, ra)

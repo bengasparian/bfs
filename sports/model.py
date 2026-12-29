@@ -108,7 +108,7 @@ class Model:
         elif self.ro and self.ro["rank"]: self.aux_kind, c = "roster", self.ro["coef"]
         if self.aux_kind: self.a, self.b = c[0], c[1]; self.c = c[2:-2]; self.k = c[-2]; self.d = c[-1]
         else: self.a, self.b = c[0], c[1]; self.c = c[2:-1]; self.d = c[-1]
-        self.s = float(self.p["scale"]); self.d2 = float(P.get("home_early", 0.0)); self.minor = P.get("minor_win"); self.bend = P.get("bend")
+        self.s = float(self.p["scale"]); self.d2 = float(P.get("home_early", 0.0)); self.minor = P.get("minor_win"); self.bend = P.get("bend"); self.fall = P.get("fall")
 
     def power(self, R, E, teams, A=None):
         """BFS Power for `teams` (not yet centred); A = the third rating (shots or market), when the sport has one"""
@@ -142,6 +142,16 @@ class Model:
         c = self.ro["coef"]
         z = c[0] * X + c[1] * Xe / 25.0 + float(np.dot(c[2:4], situ_row(self.sport, rest_h, rest_a))) + c[4] * A + self.ro.get("out", 0.0) * D + (0.0 if neutral else c[5] + self.ro.get("home_early", 0.0) / (max(n, 0) + 3.0))
         return 1.0 / (1.0 + math.exp(-bend(z, self.bend)))
+
+    def curve(self, p, month, line=False):
+        """college basketball: middling favorites win a little less often than the formulas say and heavy ones a little more, most of all in
+        November and December, before the leagues' own games start. One more curve on the odds puts that right (research/bt_early.py). The
+        formula without a line has its own for the whole season (bend) and only needs this one before the new year."""
+        c = (self.lines or {}).get("curve") if line else self.fall
+        w = c and c.get("fall" if month in (11, 12) else "rest")
+        if not w or p is None: return p
+        p = min(max(p, 1e-6), 1 - 1e-6); z = math.log(p / (1 - p))
+        return 1.0 / (1.0 + math.exp(-z * (1 + w[0] + w[1] * min(abs(z), 5.0))))
 
     def prob_line(self, S, X=0.0, Xe=0.0, rest_h=0.0, rest_a=0.0, Xs=0.0, A=0.0, D=0.0, neutral=False, n=0):
         """a game with a betting line (S: + = the home team is favored; points, or the fair chance on the logit scale for hockey and baseball).
