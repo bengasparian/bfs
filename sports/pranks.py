@@ -15,7 +15,7 @@ Overall lists use the same scale: a player is ranked by how far he stands above 
 """
 import os, sys, re, json, math, time, datetime, unicodedata, io, traceback
 import numpy as np, pandas as pd
-from . import sources as S
+from . import sources as S, impact as IP
 
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.environ.get("BFS_OUT", "data")
 MODEL = json.load(open(os.path.join(HERE, "players_model.json")))
@@ -34,7 +34,7 @@ def nk(s):
 def num(d, c): return pd.to_numeric(d[c], errors="coerce").fillna(0) if c in d else pd.Series(0.0, index=d.index)
 
 
-def grab(url, name, fresh=True, csv=False):
+def grab(url, name, fresh=True, csv=False, cols=None):
     """a file from the web, with a cached copy to fall back on (past seasons are fetched once)"""
     f = os.path.join(S.CACHE, name); os.makedirs(S.CACHE, exist_ok=True)
     if not (os.path.exists(f) and (not fresh or S.OFFLINE)):
@@ -43,14 +43,14 @@ def grab(url, name, fresh=True, csv=False):
         except Exception as e:
             S.STATS["fail"].append(f"{name}: {e}")
             if not os.path.exists(f): return None
-    return pd.read_csv(f, low_memory=False) if csv else pd.read_parquet(f)
+    return pd.read_csv(f, low_memory=False) if csv else pd.read_parquet(f, columns=cols)
 
 
 def seasons(sp, cur, table):
     """this season's table made fresh, past seasons' tables kept (they no longer change)"""
     out = []
     for y in range(cur - LAGS, cur + 1):
-        f = os.path.join(S.CACHE, f"{'pr2' if sp == 'nfl' else 'pr1'}_{sp}_{y}.parquet")
+        f = os.path.join(S.CACHE, f"{'pr3' if sp == 'nfl' else 'pr1'}_{sp}_{y}.parquet")
         if y < cur and os.path.exists(f): t = pd.read_parquet(f)
         else:
             t = table(y, y == cur)
@@ -98,6 +98,24 @@ def save_prior(sp, D, cur):
     """for the team ratings (sports/strength.py): what past seasons alone say about every player in this one"""
     m = MODEL[sp]; v, mu = prior_values(sp, level(D, list(m["w"]), cur - 1, m["dec"], m["reg"], m["prior"]), m); now = set(D[D.season == cur].pid)
     json.dump({"season": cur, "mu": mu, "v": {k: x for k, x in v.items() if k in now or sp != "ncaam"}}, open(os.path.join(OUT, f"prior_{sp}.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+
+
+def nhl_so_far(t):
+    """goals added in one season so far (skaters: chances made and stopped at five-on-five, finishing, passing, the power play), and goals saved above expected (goalies)"""
+    t = t.assign(p=t.pid.astype(str)).drop_duplicates("p").set_index("p"); w = MODEL["nhl"]["w"]; s, g = t[t.grp != "G"], t[t.grp == "G"]
+    return {"v": {k: round(float(x), 2) for k, x in (sum(s[c] * q for c, q in w.items()) / 60).items()}, "gs": {k: round(float(x), 2) for k, x in (g.gs60 / 60).items()}}
+
+
+def save_prior_nhl(D, cur):
+    """hockey: goals added per 60 minutes for skaters, goals saved per 60 for goalies, from last seasons only (sports/strength.py)"""
+    v, g, mu = nhl_priors(D, cur - 1); r = lambda x: {k: round(float(y), 4) for k, y in x.items() if y == y}
+    json.dump({"season": cur, "mu": round(mu, 4), "v": r(v), "g": r(g), "now": nhl_so_far(D[D.season == cur])}, open(os.path.join(OUT, "prior_nhl.json"), "w"), separators=(",", ":"))
+
+
+def nhl_priors(D, Y):
+    """levels after season Y: skaters, goalies, and what a skater with little or no past is worth (the average of those with under 400 minutes)"""
+    m = MODEL["nhl"]; s = level(D[D.grp != "G"], list(m["w"]), Y, m["dec"], m["reg"]); v = sum(s[c] * k for c, k in m["w"].items())
+    return v.to_dict(), level(D[D.grp == "G"], ["gs60"], Y, m["g_dec"], m["g_reg"]).gs60.to_dict(), float(v[s.n_eff < 400].mean())
 
 
 def ovr(z): return 72 + 26 * math.tanh(z / 3.2)
@@ -256,7 +274,7 @@ def nhl_table(y, now):
 def nhl(cur):
     M = MODEL["nhl"]
 
-    D = seasons("nhl", cur, nhl_table); gm = {}
+    D = seasons("nhl", cur, nhl_table); save_prior_nhl(D, cur); gm = {}
     for g in ("F", "D"): gm[g] = {"w": M["w"], "dec": M["dec"], "reg": M["reg"], "acc": M["acc"][g]}
     gm["G"] = {"w": {"gs60": 1.0}, "dec": M["g_dec"], "reg": M["g_reg"], "acc": M["acc"]["G"]}
     R, info = rate(D, cur, gm, {"F": 288, "D": 160, "G": 32})
@@ -387,7 +405,9 @@ FGB = ("0_19", "20_29", "30_39", "40_49", "50_59", "60_")
 
 def nfl_people(now=True):
     P = grab(NFLV + "players/players.parquet", "nflv_players.parquet", fresh=now); P = P[P.gsis_id.notna()].drop_duplicates("gsis_id").set_index("gsis_id")
-    g = P.position.map(GR); d = P.position.isin(DEFP); g[d] = P.ngs_position[d].map(NG).fillna(g[d]); return P.assign(grp=g)
+    g = P.position.map(GR); d = P.position.isin(DEFP); n = P.ngs_position.map(NG)
+    n = n.mask(P.position.isin(["CB", "S", "SAF", "FS", "SS", "DB"]) & n.isin(["EDGE", "IDL", "LB"]), g.replace("CB", "S"))      # a safety who often lines up near the line (Derwin James) is still a safety
+    g[d] = n[d].fillna(g[d]); return P.assign(grp=g)
 
 
 def nfl_table(P):
@@ -407,6 +427,12 @@ def nfl_table(P):
                 for c in cs: a[c] = 0.0
                 continue
             q = q[q.game_type == "REG"]; a = a.join(q.assign(pid=q.pfr_player_id.map(pf)).groupby("pid")[cs].sum())
+        # quarterbacks' decisions, charted by hand by FTN since 2022: throws a defender should have caught, and sacks that were his own fault
+        q = grab(f"{NFLV}ftn_charting/ftn_charting_{y}.parquet", f"nflv_ftn_{y}.parquet", now) if y >= 2022 else None; b = grab(f"{NFLV}pbp/play_by_play_{y}.parquet", f"nflv_pbp_{y}.parquet", now, cols=["game_id", "play_id", "season_type", "passer_player_id", "pass_attempt", "sack"]) if q is not None else None
+        for c in ("thr", "iw", "fs"): a[c] = 0.0
+        if b is not None:
+            b = b[(b.season_type == "REG") & (b.pass_attempt == 1) & b.passer_player_id.notna()].merge(q.rename(columns={"nflverse_game_id": "game_id", "nflverse_play_id": "play_id"})[["game_id", "play_id", "is_interception_worthy", "is_qb_fault_sack"]], on=["game_id", "play_id"]); k = b.passer_player_id; sk = b.sack == 1
+            for c, v in (("thr", (~sk).astype(float)), ("iw", -(b.is_interception_worthy.astype(float) * ~sk)), ("fs", -(b.is_qb_fault_sack.astype(float) * sk))): a[c] = v.groupby(k).sum().reindex(a.index).fillna(0.0)
         # how good each team's offense and defense were: expected points per game, in spreads of the league
         e = w.passing_epa.fillna(0) + w.rushing_epa.fillna(0); gt = w.groupby("team").week.nunique(); sc = lambda s: (s - s.mean()) / s.std()
         to = sc(e.groupby(w.team).sum() / gt); td = sc(-e.groupby(w.opponent_team).sum() / gt); a["t_off"] = a.tm.fillna(a.tm2).map(to); a["t_def"] = a.tm.fillna(a.tm2).map(td)
@@ -429,6 +455,7 @@ NFL_STATS = {"QB": ["passing_epa", "rushing_epa", "cp"], "RB": ["v_off", "rushin
              **{g: ["v_off", "receiving_yards", "receiving_first_downs", "brk", "receiving_tds"] for g in ("WR", "TE")},
              **{g: ["def_sacks", "def_pressures", "hit", "tfl", "def_interceptions", "pd", "def_fumbles_forced", "cov", "def_tackles_solo", "nmiss"] for g in ("EDGE", "IDL", "LB", "CB", "S")}}
 nfl_columns = lambda g: ["v"] + ["g_" + c for c in NFL_STATS[g]] + ["shd", "u"]
+nfl_hidden = lambda g: ["ip", "ir"] + (["iw", "fs"] if g == "QB" else [])      # hidden impact on the passing and the running game; a quarterback's decisions (used at the positions where the check on pay got better with them: "hid")
 POS_WEIGHT = .5      # how much the price of a position counts next to how far a player stands above others at it (0: not at all, 1: in full)
 
 
@@ -439,24 +466,60 @@ def nfl_features(D, g, y, m, only=False):
     off = g in ("QB", "RB", "WR", "TE"); d["nmiss"] = -d.def_missed_tackles; d["shd"] = d.op if off else d.dp; d["und"] = (d.t_off if off else d.t_def).fillna(0) * d.shd; d["den"] = d.gp
     for c in NFL_STATS[g]: d["g_" + c] = d[c]
     r = pd.DataFrame({"v": v}).join(level(d, ["shd", "und"], y, .5, 2., {"shd": .25, "und": 0.}, only=only)[["shd", "und"]]).join(level(d, ["g_" + c for c in NFL_STATS[g]], y, .6, 3., only=only).drop(columns=["n_eff", "grp"]))
-    r["u"] = r.und / r.shd.clip(lower=.05); return r
+    r["u"] = r.und / r.shd.clip(lower=.05)
+    if g == "QB" and "thr" in d:
+        d["den"] = d.thr; r = r.join(level(d[d.season >= 2022], ["iw", "fs"], y, .6, 200., only=only)[["iw", "fs"]]) if ((d.thr > 0) & (d.season == y if only else d.season > y - 1 - LAGS)).any() else r.assign(iw=0., fs=0.)
+        for c in ("iw", "fs"): r[c] = r[c].fillna(r[c].mean())
+    return r
 
 
-def nfl_rate(D, cur):
+def nfl_base(D, y):
+    """{player: how far his own numbers put him above the regulars at his position after season y, in spreads}, before anything hidden (sports/impact.py takes it out first)"""
+    o = {}
+    for g, p in MODEL["nfl_pay"].items():
+        d = D[(D.grp == g) & (D.season == y)].set_index("pid").den
+        if not len(d): continue
+        r = nfl_features(D, g, y, MODEL["nfl"][g]); s = ((r[nfl_columns(g)] - p["mu"]) / p["sd"]) @ np.array(p["b"]); t = s.reindex(d.nlargest(NFL_REG[g]).index); o.update(((s - t.mean()) / t.std()).clip(-3.5, 4).to_dict())
+    return o
+
+
+def nfl_impact(D, P, cur, past=2, now=True):
+    """hidden impact after this season's games so far, or None when a file is missing: (players, what a rating is worth on the field, the ratings used)"""
+    pf = P.reset_index().dropna(subset=["pfr_id"]).drop_duplicates("pfr_id").set_index("pfr_id").gsis_id; z = nfl_base(D, cur)
+    def get(u, n, f): return grab(u, n, f, cols=IP.PC if "/pbp/" in u else None)
+    try: r = IP.fit(cur, z, IP.positions(P), pf, get, past=past, now=now)
+    except Exception as e: S.STATS["fail"].append(f"hidden impact: {e}"); r = None
+    return (*r, z) if r else None
+
+
+def nfl_rate(D, cur, imp=None):
     """z: how far a player stands above the regulars at his position (spreads, pulled in where the check against contracts says the data sees less);
     zo adds what the position is worth, for the league-wide list. Mixes: research/players_nfl_pay.py"""
-    N = MODEL["nfl_pay"]; K = MODEL["nfl"]; R, info = rate(D[D.grp == "K"], cur, {"K": K["K"]}, NFL_REG); R["zo"] = R.z; R["zso"] = R.zs; R = [R]
+    N = MODEL["nfl_pay2"] if imp and imp[0] is not None else MODEL["nfl_pay"]; K = MODEL["nfl"]; R, info = rate(D[D.grp == "K"], cur, {"K": K["K"]}, NFL_REG); R["zo"] = R.z; R["zso"] = R.zs; R = [R]
     for g, p in N.items():
-        d = D[D.grp == g]; one = d[d.season == cur].set_index("pid").den; last = d[d.season == cur - 1].set_index("pid").den; F = nfl_columns(g); z = {}
+        d = D[D.grp == g]; one = d[d.season == cur].set_index("pid").den; last = d[d.season == cur - 1].set_index("pid").den; F = nfl_columns(g) + (nfl_hidden(g) if p.get("hid") else []); z = {}
         for only in (False, True):
-            r = nfl_features(D, g, cur, K[g], only); s = ((r[F] - p["mu"]) / p["sd"]) @ np.array(p["b"]); t = s.reindex(one.nlargest(NFL_REG[g]).index); z[only] = (s - t.mean()) / t.std() * p["r"]
+            r = nfl_features(D, g, cur, K[g], only); q = imp and (imp[1] if only and imp[1] is not None else imp[0])
+            if q is not None: r["ip"], r["ir"] = (q[c].reindex(r.index).fillna(0.) for c in ("ip", "ir"))
+            s = ((r[F] - p["mu"]) / p["sd"]) @ np.array(p["b"]); t = s.reindex(one.nlargest(NFL_REG[g]).index); z[only] = (s - t.mean()) / t.std() * p["r"]
         k = pd.DataFrame({"pid": z[False].index, "grp": g, "z": z[False].values, "zs": z[True].reindex(z[False].index).values, "den": one.reindex(z[False].index).fillna(0).values, "last": last.reindex(z[False].index).fillna(0).values})
         k["zo"] = k.z + POS_WEIGHT * p["lev"]; k["zso"] = k.zs + POS_WEIGHT * p["lev"]; R.append(k); info[g] = {"rep": p["r"]}
     return pd.concat(R, ignore_index=True), info
 
 
+def save_lineup(cur, P, H):
+    """for the team ratings (sports/strength.py), the MVP race and the stories: every player's rating and hidden impact (hundredths of a point a play), and what a rating
+    is worth on the field by position. Kept from the last run when the files can't be read"""
+    if not H: return
+    try: on = IP.on_off(cur - 1, IP.positions(P), lambda u, n, f: grab(u, n, f, cols=IP.PC if "/pbp/" in u else None))
+    except Exception as e: S.STATS["fail"].append(f"on and off the field: {e}"); on = {}
+    q, co, z = H; r = lambda x, k: None if x is None or x != x else round(float(x), k)
+    json.dump({"season": cur, "at": datetime.date.today().isoformat(), "co": {f: {g: round(v, 5) for g, v in c.items()} for f, c in co.items()},
+               "p": {i: [P.display_name.get(i), a.pos, r(z.get(i), 2), r(100 * a.ip, 2), r(100 * a.ir, 2), int(a.np + a.nr)] for i, a in q.iterrows()}, "on": {i: v for i, v in on.items() if i in q.index}, "on_season": cur - 1}, open(os.path.join(OUT, "lineup_nfl.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+
+
 def nfl(cur):
-    P = nfl_people(); D = seasons("nfl", cur, nfl_table(P)); D["grp"] = D.pid.map(P.grp).fillna(D.grp); R, info = nfl_rate(D, cur)
+    P = nfl_people(); D = seasons("nfl", cur, nfl_table(P)); D["grp"] = D.pid.map(P.grp).fillna(D.grp); H = nfl_impact(D, P, cur); H1 = nfl_impact(D, P, cur, past=0) if H else None; R, info = nfl_rate(D, cur, (H[0], H1 and H1[0]) if H else None); save_lineup(cur, P, H)
     c = D[D.season == cur].set_index("pid"); a = D.sort_values("season").drop_duplicates("pid", keep="last").set_index("pid"); T = R.join(a[["tm"]], on="pid"); T["n"] = T.pid.map(P.display_name); T["espn"] = T.pid.map(P.espn_id).map(lambda x: None if pd.isna(x) else str(int(float(x))))
     T["tm"] = T.pid.map(P.latest_team).fillna(T.tm); bd = pd.to_datetime(T.pid.map(P.birth_date), errors="coerce"); T["age"] = ((pd.Timestamp.now() - bd).dt.days / 365.25).map(lambda x: None if pd.isna(x) else int(x))
     inj = {}
@@ -472,9 +535,11 @@ def nfl(cur):
     T["rec"] = np.where(isw, g_("receptions"), np.nan); T["yps"] = np.where(isw, g_("receiving_yards") / g_("os").replace(0, np.nan), np.nan)
     for a_, b_ in (("tk", None), ("sk", "def_sacks"), ("prs", "def_pressures"), ("tf", "def_tackles_for_loss"), ("ints", "def_interceptions"), ("pdf", "def_pass_defended"), ("mt", "def_missed_tackles")): T[a_] = np.where(isd, g_(b_) if b_ else g_("def_tackles_solo") + g_("def_tackle_assists"), np.nan)
     T["fg"] = np.where(T.grp == "K", g_("fg_made"), np.nan); T["fga"] = np.where(T.grp == "K", g_("fg_att"), np.nan); T["foe"] = np.where(T.grp == "K", g_("fgoe"), np.nan)
+    T["hid"] = T.pid.map(IP.total(H[0]) * 100) if H else np.nan; T.loc[T.grp == "K", "hid"] = np.nan
     need = T.grp.map({"QB": 13, "K": .8}).fillna(14) * wk; T["sq"] = T.den >= need; T["ok"] = act & (T.sq | ((T.last >= T.grp.map({"QB": 200, "K": 15}).fillna(350)) & (T.out.notna() | (T.den > 0)))); D_ = "EDGE,IDL,LB,CB,S"
     cols = [("gp", "G", "games", 0), ("yds", "YDS", "yards (passing, rushing or receiving)", 0, "QB,RB,WR,TE"), ("tds", "TD", "touchdowns", 0, "QB,RB,WR,TE"), ("int", "INT", "interceptions thrown", 0, "QB"), ("epa", "EPA/PL", "expected points added per play, passing and running", 2, "QB"), ("cpoe", "CPOE", "completion percentage over what his throws should have had", 1, "QB"), ("ypc", "Y/C", "yards per carry", 1, "RB"), ("recy", "REC YDS", "receiving yards", 0, "RB"),
-            ("rec", "REC", "catches", 0, "WR,TE"), ("yps", "Y/SNAP", "receiving yards per snap", 2, "WR,TE"), ("tk", "TKL", "tackles", 0, D_), ("sk", "SACK", "sacks", 1, D_), ("prs", "PRES", "quarterback pressures", 0, D_), ("tf", "TFL", "tackles for loss", 0, D_), ("ints", "INT", "interceptions", 0, D_), ("pdf", "PD", "passes defended", 0, D_), ("mt", "MISS", "missed tackles", 0, D_), ("fg", "FGM", "field goals made", 0, "K"), ("fga", "FGA", "field goals tried", 0, "K"), ("foe", "PTS+", "field-goal points above an average kicker from the same distances", 1, "K")]
+            ("rec", "REC", "catches", 0, "WR,TE"), ("yps", "Y/SNAP", "receiving yards per snap", 2, "WR,TE"), ("tk", "TKL", "tackles", 0, D_), ("sk", "SACK", "sacks", 1, D_), ("prs", "PRES", "quarterback pressures", 0, D_), ("tf", "TFL", "tackles for loss", 0, D_), ("ints", "INT", "interceptions", 0, D_), ("pdf", "PD", "passes defended", 0, D_), ("mt", "MISS", "missed tackles", 0, D_), ("fg", "FGM", "field goals made", 0, "K"), ("fga", "FGA", "field goals tried", 0, "K"), ("foe", "PTS+", "field-goal points above an average kicker from the same distances", 1, "K"),
+            *([("hid", "IMPACT", "hidden impact: points his team gains per 100 plays with him on the field that his own numbers, his teammates' and the opponents' don't explain (double teams he draws, blocks, decoys, runners he holds). Small samples are held near zero, and most players are close to it", 1, "QB,RB,WR,TE," + D_)] if H else [])]
     gr = [("QB", "Quarterbacks"), ("RB", "Running backs"), ("WR", "Wide receivers"), ("TE", "Tight ends"), ("EDGE", "Edge rushers"), ("IDL", "Interior linemen"), ("LB", "Linebackers"), ("CB", "Cornerbacks"), ("S", "Safeties"), ("K", "Kickers")]
     return pack("nfl", T, info, {"season": cur}, gr, cols, [g for g, _ in gr if g != "K"])
 

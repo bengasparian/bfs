@@ -110,8 +110,18 @@ made small by `ob_compress.mjs`). `tests/ob3d.py` checks all of that and `tests/
 5. **Who is playing counts** (`sports/strength.py`, `sports/rosters.py`, `research/bt_roster.py`): in the NBA, WNBA, college
    basketball and MLB each game's chance also uses the players expected to play, how good each one is, and in baseball the
    starting pitchers, the lineup and the bullpen. Tested on five later seasons: NBA log loss 0.616 to 0.605 with who is out,
-   MLB 0.680 to 0.677 with the starters, WNBA 0.607 to 0.597, college basketball 0.535 to 0.533. College football games with a
+   MLB 0.680 to 0.677 with the starters, WNBA 0.607 to 0.597, college basketball 0.535 to 0.533. Since December 29, 2026 a basketball
+   player's level also moves during the season, with his box score and his team's margin while he is on the floor (NBA 0.605 to 0.602),
+   the NHL counts every skater and goalie by his ice time (0.666 to 0.665, in the ranking too), and NFL games without a line yet count
+   the lineup and every player's hidden impact (0.630 to 0.624; `research/bt_lineup.py`). College football games with a
    betting line use it the way the NFL's do (`research/cfb_market.py`).
+
+## What the stats miss (`sports/impact.py`)
+A receiver who draws two defenders opens the run game without touching the ball. BFS measures that from what happens to the whole team while a player is out there, with everybody
+else taken out: in football from every pass and run with the 22 players on the field (`sports/impact.py`, this season from snap shares), in basketball from adjusted plus-minus, in
+hockey from the chances made and given up on every five-on-five shift. It counts only where it won on seasons it was not fitted on: game chances in five leagues, eight award races
+(`research/awards_impact.py`), the NHL ranking, and five NFL positions (`research/players_nfl_pay.py`). Where it lost, it is left out, and the How Accurate page says so.
+`data/lineup_nfl.json` and `data/prior_nhl.json` are written by `sports.pranks` and read by `sports.build` an hour later; without them a sport falls back to its older formula.
 
 ## Player power rankings (`sports/pranks.py`)
 Where each player ranks in his league, 1, 2, 3 and down, overall and at his position. The page never shows a rating, only the rank
@@ -169,6 +179,11 @@ every season since 2016 in half and asks how well each stat in the first half pr
 basketball); the results are in `sports/lasts.json`, and `sports/lasts.py` turns them into words. Streaks, turning points and
 "with and without him" pieces are run against shuffled seasons and dropped when chance explains them. Nothing here needs
 running again for the site to keep updating; rerun it after a season ends if you want that season counted.
+
+**Game breakdowns and the part the stats miss** (`sports/stories_game.py`, `sports/stories_impact.py`). The best games of the last two nights are taken apart play by play (the lead or
+the win chance through the game, the moment it turned, what was different from normal, who did it), up to three a day per league, as soon as the open play-by-play files have them.
+Upset stories use the same breakdown. Once a day the NFL, NBA and NHL each get a piece on a player whose effect on his team isn't in his own numbers. New daily pieces come out one
+by one between 6 a.m. and 4 p.m. Eastern (`slot` in `sports/stories.py`) instead of all at midnight; anything about something that just happened comes out at once.
 
 **Record chases and award cases** (`sports/stories_chase.py`, `sports/chase.py`, `sports/records.json`). When a player is on pace for a record, or for the best season in years, BFS
 writes how far he has to go, the pace he needs, the record holder's season game by game beside his, and the chance he gets there (checked on past seasons: of the chases it gave

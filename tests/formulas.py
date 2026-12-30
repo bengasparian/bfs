@@ -69,4 +69,25 @@ ok('a page stuck for a week, but the opponent has the game',stuck('12-0',(13,0,0
 ok('a vacated win stays vacated',not behind('9-4',(10,4,0),(9,4,0),odd=True) and not behind('9-4',(10,4,0),(10,3,0)))
 g=lambda i,d,a,b:[i,d,'A','B',a,b,.5,0,0];prev=lambda w,l:{'season':1,'asof':100.,'teams':{'A':{'gp':w+l},'B':{'gp':3}},'games':[g('1',10,1,0),g('2',20,1,0),g('3',30,1,0),g('4',99.5,1,0)]}
 ok('a record that was short before is remembered',odd_records(prev(2,0),1)=={'A'});ok('one that was only late is not',odd_records(prev(3,0),1)==set());p2=prev(3,0);p2['games'][3][1]=98.3;ok('nor one a day and a half late',odd_records(p2,1)==set());ok('last season is not used',odd_records(prev(2,0),2)==set())
+# what a player does for his team beyond his own numbers: made-up games where the answer is known
+import numpy as np,pandas as pd
+from sports import impact as IP,races as RC,strength as ST
+rng=np.random.default_rng(3);TM=['A','B','C','D'];ROS={t:{'QB':1,'WR':4,'OL':6,'CB':4,'LB':4,'IDL':3} for t in TM};pos={f'{t}{q}{i}':q for t in TM for q,n in ROS[t].items() for i in range(n)};ON={'QB':1,'WR':3,'OL':5,'CB':3,'LB':3,'IDL':2};hid={'AWR0':.12,'BIDL0':.12};R=[];Q=[]
+for y in (2024,2025):
+    for k in range(4500):
+        o,d=rng.choice(TM,2,replace=False);f=lambda t,off:[x for q,n in ON.items() if (q in IP.OFF)==off for x in rng.choice([f'{t}{q}{i}' for i in range(ROS[t][q])],n,replace=False)];u,v=f(o,True),f(d,False);run=k%2;g=f'{y}_{k//60:02d}_{o}_{d}'
+        R.append((g,k,y,1+k//300,o,d,o,1-run,run,0,0,sum(hid.get(x,0) for x in u)*run*1.-sum(hid.get(x,0) for x in v)*run+rng.normal(0,.6),0,1));Q.append((g,k,';'.join(f'{x:<11}'.replace(' ','_') for x in u),';'.join(f'{x:<11}'.replace(' ','_') for x in v)))
+F={y:pd.DataFrame([r for r in R if r[2]==y],columns=IP.PC) for y in (2024,2025)};FP={y:pd.DataFrame([q for q in Q if q[0][:4]==str(y)],columns=['nflverse_game_id','play_id','offense_players','defense_players']) for y in (2024,2025)}
+get=lambda u,n,f:F.get(int(n[9:13])) if 'pbp' in n else FP.get(int(n[10:14])) if 'part' in n else None
+PO={f'{x:<11}'.replace(' ','_'):q for x,q in pos.items()};z_,co=IP.fit(2026,{x:0. for x in PO},PO,{},get);w=lambda x:f'{x:<11}'.replace(' ','_')
+ok('hidden impact: the receiver who opens the run game is found',z_.ir[z_.pos=='WR'].idxmax()==w('AWR0') and z_.ir[w('AWR0')]>.004,z_.ir.nlargest(3).to_dict());ok('and the lineman who takes on two blockers',z_.ir[z_.pos=='IDL'].idxmax()==w('BIDL0') and z_.ir[w('BIDL0')]>.004);ok('on runs, where it was put',abs(z_.ip[w('AWR0')])<z_.ir[w('AWR0')]/2,z_.ip[w('AWR0')])
+oo=IP.on_off(2025,PO,get);ok('with him and without him, the plain way',w('AWR0') in oo and oo[w('AWR0')][2]>oo[w('AWR0')][3]+4,oo.get(w('AWR0')))
+co1={f:{q:(.05 if q in IP.OFF else -.05) for q in IP.PN} for f in 'pr'};sl={'QB':1,'WR':3};full=IP.unit(['q','a','b','c'],{'q':1.,'a':1.,'b':1.,'c':1.},{'q':'QB','a':'WR','b':'WR','c':'WR'},{'q':1.,'a':1.,'b':0.,'c':0.},{'a':.01},co1,sl);less=IP.unit(['q','b','c'],{'q':1.,'b':1.,'c':1.},{'q':'QB','b':'WR','c':'WR'},{'q':1.,'b':0.,'c':0.},{},co1,sl)
+ok('a lineup without its best receiver is worth less',full[0]-less[0]>0 and abs(full[0]-less[0]-.05*63*(1-IP.UNK))<1e-9 and abs(full[1]-.63)<1e-9,(full,less))
+p=np.array([.5,.3,.2]);q=RC.lift(p,RC.zfill([0.,2.,1.]),.8);ok('award chances after impact still add to one',abs(q.sum()-1)<1e-12 and q[1]>.3 and q[0]<.5,q);ok('no impact numbers, no change',np.allclose(RC.lift(p,RC.zfill([None,None,3.]),.8),p))
+V={'v':{'1':1.,'2':-1.},'g':{'9':.5},'mu':0.};H_=ST.nhl([('2026-10-01',1,'X',{'1':20.,'2':20.},'9',True),('2026-10-03',2,'X',{'2':20.},'9',True)],V)['X'];r_=H_['rows'][0];ok('hockey roster: the star sits, the team is worth less that night',r_[3][0]==0 and abs(r_[4]+5)<1e-9 and r_[3][1]==.5,r_);ok('a game counts only for the ones after it',len(H_['rows'])==1 and H_['now'][0]<0,H_['now'])
+bb=pd.DataFrame({'date':['a','b','c'],'gid':[1,2,3],'tid':[7]*3,'n':['P Q']*3,'pid':[1]*3,'mn':[36.]*3,'gs':[30.]*3,'pm':[10.]*3});b0=ST.bball('nba',bb,({'pq':0.},-2.));b1=ST.bball('nba',bb,({'pq':0.},-2.),{'b':[-3.,.3,.2],'reg':1500});ok('last seasons only: the level stays',b0['7']['now']==0);ok('with this season: it moves, by the minutes played',abs(b1['7']['now']-(108*-3+36*(.3*90+.2*30))/(1500+108))<1e-9 and b1['7']['fixed']==0,b1['7']['now'])
+ok('nothing from the same night goes in',b1['7']['rows'][1][2]==(1500*0+36*-3+36*(.3*30+.2*10))/1536,b1['7']['rows'][1])
+m=Model('nhl');T_=m.power({'a':.2,'b':0.},{'a':1550,'b':1500},['a','b'],{'a':1.,'b':0.},{'a':.3,'b':.1});ok('hockey power and the game chance agree',abs(m.prob(T_['a'],T_['b'],m.home_edge(.05,.4),False,2,2)-m.prob_roster(.25,50+35,2,2,.2,0.,False,0,1.4))<1e-9)
+m=Model('nfl');ok('the NFL ranking stays on results',m.lw==0 and m.aux_kind=='market' and not m.ro['rank'])
 print('ALL OK' if not bad else f'{bad} BAD');sys.exit(bool(bad))

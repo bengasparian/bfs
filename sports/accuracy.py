@@ -31,7 +31,15 @@ def build():
                        "each": [[k, v["1.0"]["no1"], v["1.0"]["top3"], v["1.0"]["n"], v["0.75"]["no1"]] for k, v in T.items()]})
     odds = [{"s": s, "from": v["seasons"][0], "to": v["seasons"][-1], "k": len(v["seasons"]), "n": v["teams"], "at": [[float(f), v["at"][f]["right"], v["at"][f]["wins_mae"], v["at"][f]["pace_mae"]] for f in ("0.25", "0.5", "0.75")]} for s, v in SIM.items()]
     players = [{"s": s, "kind": v["kind"], "pos": [[k, x["r"], x["last"], x["n"], *x["seasons"]] for k, x in v["pos"].items() if x["r"] is not None]} for s, v in PL["tests"].items()]
-    S.dump({"picks": picks, "awards": awards, "cal": A["cal_test"]["1.0"], "odds": odds, "players": players}, os.path.join(OUT, "accuracy.json"))
+    # what a player does that his own numbers don't show: the same tests with and without it
+    R_ = lambda f: load("..", "research", f"results_{f}.json"); games = []
+    for s in ("nba", "wnba", "ncaam"):
+        a, b = R_(f"roster_{s}_fixed"), R_(f"roster_{s}"); k = "game" if "game" in b else "roster"; d = [b[k]["by_season"][y] - a[k]["by_season"][y] for y in b[k]["by_season"]]
+        games.append({"s": s, "n": b[k]["games"], "picked": [a[k]["picked"], b[k]["picked"]], "ll": [round(a[k]["logloss"], 4), round(b[k]["logloss"], 4)], "up": [sum(x > 0 for x in d), len(d)]})
+    for s in ("nhl", "nfl"):
+        o = R_(f"lineup_{s}"); games.append({"s": s, "n": o["game"]["games"], "picked": [o["before"]["picked"], o["game"]["picked"]], "ll": [round(o["before"]["logloss"], 4), round(o["game"]["logloss"], 4)], "up": o["game"]["seasons"]})
+    impact = {"games": games, "awards": R_("awards_impact"), "players": [[k, x["stats"], x["r"], x["years"]] for k, x in PL["tests"]["nfl"]["pos"].items() if x.get("stats")]}
+    S.dump({"impact": impact, "picks": picks, "awards": awards, "cal": A["cal_test"]["1.0"], "odds": odds, "players": players}, os.path.join(OUT, "accuracy.json"))
     print("accuracy:", ", ".join(f"{x['s']} {100 * x['all']:.1f}/{100 * x['strong']:.1f}" for x in picks), flush=True)
 
 

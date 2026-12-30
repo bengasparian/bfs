@@ -103,6 +103,11 @@ def how_line(c, s, D):
 def how_bars(c, s, D):
     B = c.get("bars") or []
     if not B: return []
+    if c.get("flow"):      # one game from start to finish (sports/stories_game.py)
+        hi_, lo_ = max(B, key=lambda b: b["v"]), min(B, key=lambda b: b["v"]); y = str(c.get("y") or "the lead"); what = str(c.get("note") or "").split(". ")[0].rstrip(".")
+        return [f"The game runs from left to right, and each bar is one moment in it: {y}. {what}. The taller the bar, the bigger the edge right then.",
+                f"Worked example: the tallest bar is at {hi_['tip'].split(': ')[0]} ({hi_['tip'].split(': ')[-1]})" + (f", and the lowest at {lo_['tip'].split(': ')[0]} ({lo_['tip'].split(': ')[-1]})" if lo_["v"] < 0 else "") + ". Hover or tap a bar for the moment.",
+                "What to look for: a place where the bars cross the middle line is a change of sides. Bars that keep growing in one direction show where the game got away."]
     if s["kind"] in ("race", "sim") or "%" in str(c.get("y") or ""):
         top = max(B, key=lambda b: b["v"])
         return ["Each bar is one team, and its height is the share of BFS's 10,000 simulated seasons in which that team finished first. Taller is likelier.",
@@ -458,8 +463,8 @@ def c_upset(s, D):
 def c_preview(s, D):
     sp = s["sport"]; u = unit(sp)
     also = {"nba": " It also counts who is on the floor: each regular's level, his minutes, and who is listed as out.", "wnba": " It also counts who is on the floor: each regular's level, her minutes, and who is listed as out.",
-            "ncaam": " It also counts the roster: each player's level from past seasons, weighted by his minutes.", "mlb": " It also counts the lineup, the bullpen and, once they are named, the two starting pitchers.",
-            "ncaaf": " When the game has a betting line, the line goes in too.", "nfl": " When the game has a betting line, the line goes in too.", "nhl": " Regulars listed as out count against their team."}.get(sp, "")
+            "ncaam": " It also counts the roster: each player's level from past seasons and this one, weighted by his minutes.", "mlb": " It also counts the lineup, the bullpen and, once they are named, the two starting pitchers.",
+            "ncaaf": " When the game has a betting line, the line goes in too.", "nfl": " When the game has a betting line, the chance comes from the line. Before that it also counts who can play, player by player.", "nhl": " It also counts the roster: what every skater and goalie has been worth, weighted by his ice time, with regulars listed as out left out."}.get(sp, "")
     P = [f"BFS's chance for a {game(sp)} comes from three things: each team's BFS Power, the home edge, and a formula fitted on past seasons that turns a Power gap into a probability." + also,
          f"The comparison chart puts the two teams side by side on the same {u}-based scales: overall Power, offense and defense. The bigger the gaps, the more one-sided the chance.",
          "How to read a betting line: a point spread like 'DET −8.5' means Detroit is favored by 8.5 and has to win by 9 or more to 'cover'. A moneyline like '−115' means you would "

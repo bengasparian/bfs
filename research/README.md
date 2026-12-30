@@ -55,6 +55,8 @@ on the site's How Accurate page.
 - `bt_titles.py`: Are the title odds too sure of themselves? Every playoff series since 2014 says no.
 - `bt_carry.py`: How much of an early scoring margin normally carries over?
 - `bt_roster.py`: Does knowing who is on the team make BFS's team ratings better?
+- `bt_lineup.py`: Hockey and football: does knowing who is on the team make the chances and the rankings better? (Hockey: both. Football: the chances, not the ranking.)
+- `bt_protection.py`: Baseball: does a great hitter on deck help the man at the plate? (No.)
 - `nba_avail_bt.py`: Does knowing who is out help predict NBA games?
 - `nhl_avail_bt.py`: Does knowing who is out help predict NHL games?
 - `nhl_shots.py`: NHL: shots on goal predict future results better than goals do over short spans (goals carry a lot of shooting and goaltending luck).
@@ -74,6 +76,7 @@ on the site's How Accurate page.
 
 - `award_votes.py`: Builds sports/award_votes.json
 - `awards_fit.py`: Fits and tests the award models of sports/races.py.
+- `awards_impact.py`: Do voters see what a player does for his team beyond his own numbers? The last step of eight award races.
 - `best_season.py`: Writes sports/best_season.json (what an ordinary top-ten season looks like at each position, and the best past ones) and checks the list
 - `records.py`: Writes sports/records.json for Record Watch
 - `what_lasts.py`: What lasts? For every number BFS's deep dives lean on, how well a team's first half of a season predicts its second half.
@@ -84,6 +87,7 @@ on the site's How Accurate page.
 - `players_worth.py`: Baseball and hockey player rankings
 - `players_price.py`: Premier League player ratings: is a player's fantasy price a better guess about him than the average of his position?
 - `players_nfl_pay.py`: NFL player rankings, checked against what teams paid the same players next.
+- `impact_nfl.py`: Does a football player's hidden impact on his teammates say anything about the season after?
 - `players_bb.py`: How good is each basketball player?
 - `players_nhl.py`: Builds the hockey player numbers for past seasons and fits the shot-quality model (see sports/players_nhl.py).
 - `players_college_draft.py`: College football player rankings, checked against who the NFL drafted.

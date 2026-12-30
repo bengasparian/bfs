@@ -452,7 +452,11 @@ def upset_story(sport, D, BX=None):
         if base - pw >= .05: t_ += "The rest came from what BFS knew that day: who was hurt or sitting out, how rested each team was" + (", who was starting on the mound" if sport == "mlb" else ", who was in net" if sport == "nhl" else ", who was playing quarterback" if sport == "nfl" else "") + ", and what the ratings were before this game."
         else: t_ += "Home advantage covers most of the gap." if adj else "The ratings have moved since."
         blocks.append({"p": t_})
-    blocks += _how_it_happened(sport, D, BX, g, w, l)
+    try:
+        from .stories_game import inside
+        how = inside(sport, D, g, story, NOW)      # the whole game, play by play, once its file is out; the box score until then
+    except Exception as e: S.STATS["fail"].append(f"upset {sport}: {e}"); how = []
+    how = how or _how_it_happened(sport, D, BX, g, w, l); blocks += how
     # where it ranks, and what it means for both teams
     allw = sorted(winp(x) for x in D["games"] if x[6] is not None and x[4] is not None and x[4] != x[5]); rk_ = 1 + sum(p_ < pw for p_ in allw)
     blocks.append({"h": "How rare was it?"})
@@ -464,7 +468,7 @@ def upset_story(sport, D, BX=None):
     sid_u = f"{sport}-upset-{gid}"
     return story(sid_u, sport, "upset", (lambda c: pick(sid_u + "t", f"{nm(D, w)} {'beats' if c else 'beat'} {nm(D, l)} as a {pct(pw, 0)} underdog",
                                               f"{nm(D, w)} {'takes' if c else 'take'} down {nm(D, l)}. BFS gave {'it' if c else 'them'} a {pct(pw, 0)} chance", f"{nm(D, w)} {'shocks' if c else 'shock'} {nm(D, l)}: how a {pct(pw, 0)} shot came in"))(sport in ("ncaam", "ncaaf")),
-                 f"The {int(sw)}-{int(sl)} final, what was different in the box score, and where it ranks among this season's upsets.", blocks, teams=[w, l])
+                 f"The {int(sw)}-{int(sl)} final, " + ("how the game went, who did it" if len(how) > 4 else "what was different in the box score" if how else "how rare it was") + ", and where it ranks among this season's upsets.", blocks, teams=[w, l])
 
 
 def _how_it_happened(sport, D, BX, g, w, l):
@@ -710,6 +714,16 @@ COOL = {"close": 9, "poisson": 30, "regress": 20, "sim": 6, "calib": 20, "quad":
 PER_RUN = 2                    # new analysis pieces per sport per run, at most
 
 
+SUBS = ("diagnosis", "game", "unit", "hidden", "impact", "without", "breakout"); SP_ = ("nfl", "nba", "nhl", "ncaam", "ncaaf", "wnba", "mlb", "epl", "laliga", "bund", "seriea", "ligue1", "mls")
+
+
+def slot(s):
+    """the hour (UTC) from which a new daily piece may come out: spread from 6 in the morning to 4 in the afternoon Eastern, a different kind each hour. Everything
+    about something that just happened (a game, an upset, news, a streak) comes out at once. An hour the job skips is made up for by the next one"""
+    if s["sport"] not in SP_ or s["kind"] not in ("deep", "season") or s.get("sub") == "game": return 0
+    i = SP_.index(s["sport"]); return 11 + (2 * i + (3 * SUBS.index(s["sub"]) if s.get("sub") in SUBS else 5)) % 11
+
+
 def build():
     from . import stories_models as M
     old = []
@@ -738,7 +752,7 @@ def build():
         FAN, ADV = opt(f"{sport}_fantasy") if sport in ("nba", "nhl", "mlb", "wnba") else None, opt(f"adv_{sport}")
         quiet = recent_count(sport) < 4                  # a quiet week: analysis comes around sooner
         # event stories: written whenever the event is there (an existing id is just updated)
-        gens = [lambda: power_story(sport, D), lambda: upset_story(sport, D, BX), lambda: PV.preview(sport, D, story, BX, four, FAN, ADV)]
+        gens = [lambda: power_story(sport, D), lambda: upset_story(sport, D, BX), *[lambda: PV.preview(sport, D, story, BX, four, FAN, ADV, but=[s["id"].split("-preview-", 1)[1] for s in new if s["kind"] == "preview" and s["sport"] == sport])] * {"nba": 3, "nhl": 3, "ncaam": 2, "nfl": 3, "ncaaf": 2}.get(sport, 1)]
         for gfn in gens:
             try:
                 s = gfn()
@@ -845,6 +859,24 @@ def build():
         new += chase_stories(load_c, story, NOW, old)
     except Exception as e:
         import traceback; traceback.print_exc(); S.STATS["fail"].append(f"chase stories: {e}")
+    # how a game was won, play by play (sports/stories_game.py): the best ones of the last nights, a few a day per league
+    try:
+        from .stories_game import game_stories
+        def load_g(n):
+            try: return json.load(open(os.path.join(OUT, f"{n}.json")))
+            except Exception: return None
+        new += game_stories(load_g, story, NOW, old + new)
+    except Exception as e:
+        import traceback; traceback.print_exc(); S.STATS["fail"].append(f"game stories: {e}")
+    # what a player does that his stats don't show (sports/stories_impact.py): one long piece a day for the NFL, the NBA and the NHL
+    try:
+        from .stories_impact import impact_stories
+        def load_i(n):
+            try: return json.load(open(os.path.join(OUT, f"{n}.json")))
+            except Exception: return None
+        new += impact_stories(load_i, story, NOW, old)
+    except Exception as e:
+        import traceback; traceback.print_exc(); S.STATS["fail"].append(f"impact stories: {e}")
     # one season piece a day per league in season (standings tiers, stat races, risers and fallers, award ladders)
     try:
         from .stories_season import season_stories
@@ -863,6 +895,8 @@ def build():
         new += news_stories(load_n, story, NOW, S, old)
     except Exception as e:
         import traceback; traceback.print_exc(); S.STATS["fail"].append(f"news stories: {e}")
+    # new long reads and season pieces come out through the day, not all at midnight
+    new = [s for s in new if s["id"] in first_of or NOW.hour >= slot(s)]
     seen = set(); new = [s for s in new if not (s["id"] in seen or seen.add(s["id"]))]
     ids = {s["id"] for s in new}
     cut = (NOW - datetime.timedelta(days=KEEP_DAYS)).isoformat()

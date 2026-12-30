@@ -91,4 +91,10 @@ for s in L:
     for k,a,n in P:
         if (k in (None,s['kind'],s['sport'])) and re.search(a,t):hit.setdefault(n,[]).append(s['id'])
 for _,_,n in P:ok('no story has '+n,n not in hit,hit.get(n,[])[:3])
+# the game breakdowns and the hour a piece comes out
+from sports import stories_game as SG;import pandas as pd
+ok('a play reads clean',SG.play("(1:52) (Shotgun) 8-K.Cousins pass short middle intended for 87-T.Hockenson INTERCEPTED by 52-K.Chaisson [99-X.Y]. The Replay Official reviewed")=='K. Cousins pass short middle intended for T. Hockenson INTERCEPTED by K. Chaisson',SG.play("(1:52) (Shotgun) 8-K.Cousins pass short middle intended for 87-T.Hockenson INTERCEPTED by 52-K.Chaisson [99-X.Y]. The Replay Official reviewed"))
+d=pd.DataFrame([(1,1,11,0,2,0,'a'),(2,1,5,30.,2,3,'b'),(3,4,0,10.,102,100,'c'),(4,5,3,0,104,103,'e')],columns='game_play_number period_number clock_minutes clock_seconds home_score away_score text'.split()).assign(clock_display_value='x');d.loc[0,'clock_minutes']=12;f,q,rg=SG.flow(d,True)
+ok('the score flow keeps time',q==720 and rg==4 and [(round(x[0]),x[1]) for x in f]==[(0,2),(390,-1),(2870,2),(3000,1)],f)
+hrs=[S.slot({'sport':a,'kind':'deep','sub':b}) for a in ('nfl','nba','nhl','ncaam') for b in S.SUBS if b!='game'];ok('daily pieces are spread over the day',min(hrs)>=11 and max(hrs)<=21 and max(hrs.count(h) for h in hrs)<=5,hrs);ok('what just happened comes out at once',S.slot({'sport':'nba','kind':'deep','sub':'game'})==0 and S.slot({'sport':'nba','kind':'upset'})==0)
 print('ALL OK' if not bad else f'{bad} BAD');sys.exit(bool(bad))

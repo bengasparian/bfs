@@ -16,6 +16,17 @@ from sports.model import PARAMS, add_rest, elo, situ_row
 from sports.ratings import fit
 FIRST = {"nba": 2016, "wnba": 2016, "ncaam": 2018, "mlb": 2016}; LAST = 2026; sp = sys.argv[1]; T0 = ST.T0
 TRAIN_TO = 2021
+REG_LIVE = {"nba": 1500, "wnba": 800, "ncaam": 800}      # what last seasons count for against this one, in minutes (0, 400, 800, 1500, 3000 and "never update" were tried; NBA and WNBA: the best on the training seasons)
+
+
+def live_fit(D, L, ys):
+    """this season so far on the scale of the full player rating: level = b0 + b1 x game score per 36 minutes + b2 x his team's margin per 36 with him on the floor"""
+    A, Y, W = [], [], []; w = K.MODEL[sp]["w"]
+    for y, (d, _) in zip(range(FIRST[sp], LAST + 1), L):
+        if y not in ys: continue
+        g = d.assign(k=(d.pid.astype(str) if sp == "ncaam" else d.n.map(K.nk)).values).groupby("k")[["mn", "gs", "pm"]].sum(); q = D[D.season == y].drop_duplicates("pid").set_index("pid"); j = g.join((sum(q[c] * x for c, x in w.items()) / q.den).rename("v"), how="inner"); j = j[j.mn >= 300]
+        A.append(np.c_[np.ones(len(j)), 36 * j.gs / j.mn, 36 * j.pm / j.mn]); Y.append(j.v.to_numpy(float)); W.append(j.mn.to_numpy(float) ** .5)
+    A, Y, W = np.vstack(A), np.concatenate(Y), np.concatenate(W); return {"b": [round(float(x), 4) for x in np.linalg.lstsq(A * W[:, None], Y * W, rcond=None)[0]], "reg": REG_LIVE[sp]}
 
 
 def prior(sp, D, y):
@@ -70,12 +81,14 @@ def run():
             M.games(g, lambda r, H, A, sh, sa: (each(r, H, A, sh, sa), AT.setdefault(("g", y), []).append((r.t, str(r.home_team_id), H, str(r.away_team_id), A))))
         Z = np.array([rows.get(i, (0, 0, 0, 0)) for i in G.gid]); G["lin"], G["pen"], G["rot"], G["d"] = Z.T; ex = [["lin", "pen", "rot"], ["lin", "pen", "rot", "d"]]
     else:
-        D = pd.concat([pd.read_parquet(os.path.join(S.CACHE, f"fit_{sp}_{y}.parquet")) for y in range(FIRST[sp] - (2 if sp != "ncaam" else 1), LAST)], ignore_index=True); D["pid"] = D.pid.astype(str); D["grp"] = "ALL"; A = {}
+        D = pd.concat([pd.read_parquet(os.path.join(S.CACHE, f"fit_{sp}_{y}.parquet")) for y in range(FIRST[sp] - (2 if sp != "ncaam" else 1), LAST + 1)], ignore_index=True); D["pid"] = D.pid.astype(str); D["grp"] = "ALL"; A = {}; LV = live_fit(D, L, range(FIRST[sp], TRAIN_TO + 1)); LIVE = live_fit(D, L, ys)
+        if os.environ.get("FIXED"): LV = LIVE = None      # last seasons' levels only, to see what moving them with this season adds
+        print(sp, "live levels", LV, LIVE, flush=True)
         for y, (d, _) in zip(ys, L):
             if y == ys[0]: continue
-            B = ST.bball(sp, d, prior(sp, D, y))
+            B = ST.bball(sp, d, prior(sp, D, y), LV if y > TRAIN_TO else LIVE)
             for t, b in B.items():
-                for dt, gid, a, aT in b["rows"]: A[gid, t] = (a, aT); AT.setdefault((t, y), []).append(((pd.Timestamp(dt, tz="UTC") - T0).total_seconds() / 86400, a))
+                for dt, gid, a, aT, a0 in b["rows"]: A[gid, t] = (a, aT); AT.setdefault((t, y), []).append(((pd.Timestamp(dt, tz="UTC") - T0).total_seconds() / 86400, a0))
         g = lambda c, i: np.array([(A.get((x, t)) or (None, None))[i] for x, t in zip(G.gid, G[c])], float)
         a = g("home", 0) - g("away", 0); aT = g("home", 1) - g("away", 1); G["a"] = np.nan_to_num(a); G["d"] = np.nan_to_num(aT - a); ex = [["a"]] + ([["a", "d"]] if sp != "ncaam" else [])
     G = G[G.season > ys[0]].copy(); s_ = np.array([situ_row(sp, a, b) for a, b in zip(G.rest_h, G.rest_a)]); G["s1"], G["s2"] = s_.T; G["home1"] = 1.; B = ["X", "Xe", "s1", "s2"]
@@ -107,16 +120,16 @@ def run():
     for nm in acc: out[nm]["rank_acc"] = round(float(np.mean(acc[nm])), 4)
     al = {}
     for c in ex: w = lrn(G, B + c + tail, (G.margin > 0).to_numpy(float)); al[len(c)] = dict(zip(B + c + tail, [round(float(x), 5) for x in w]))
-    out["final"] = al[len(ex[0])]; out["final_game"] = al[len(ex[-1])]; out["seasons"] = [TRAIN_TO + 1, LAST]; out["train"] = [ys[1], TRAIN_TO]
-    json.dump(out, open(os.path.join(HERE, f"results_roster_{sp}.json"), "w"), indent=1); print(json.dumps(out)); print(sp, round(time.time() - t0), "s")
+    out["final"] = al[len(ex[0])]; out["final_game"] = al[len(ex[-1])]; out.update({"live": LIVE} if sp != "mlb" else {}); out["seasons"] = [TRAIN_TO + 1, LAST]; out["train"] = [ys[1], TRAIN_TO]
+    json.dump(out, open(os.path.join(HERE, f"results_roster_{sp}{'_fixed' if os.environ.get('FIXED') else ''}.json"), "w"), indent=1); print(json.dumps(out)); print(sp, round(time.time() - t0), "s")
 
 
 if __name__ == "__main__":
     if sp != "save": run(); sys.exit()
     F = os.path.join(HERE, "..", "sports", "params.json"); P = json.load(open(F))
-    for s in ("nba", "wnba", "ncaam", "mlb"):
+    for s in sys.argv[2:] or ("nba", "wnba", "ncaam", "mlb"):
         o = json.load(open(os.path.join(HERE, f"results_roster_{s}.json"))); g = o["final_game"]; r = lambda x: {k: (round(v, 5) if isinstance(v, float) else v) for k, v in x.items() if k not in ("w", "by_season")}
-        P[s]["roster"] = {"coef": [g["X"], g["Xe"], g["s1"], g["s2"], 1.0 if s == "mlb" else g["a"], g["home1"]], **({"w": [g["lin"], g["pen"], g["rot"]]} if s == "mlb" else {}), **({"out": g["d"]} if "d" in g else {}),
+        P[s]["roster"] = {"coef": [g["X"], g["Xe"], g["s1"], g["s2"], 1.0 if s == "mlb" else g["a"], g["home1"]], **({"w": [g["lin"], g["pen"], g["rot"]]} if s == "mlb" else {}), **({"out": g["d"]} if "d" in g else {}), **({"live": o["live"]} if "live" in o else {}),
                           # "rank": only used in the rankings themselves where that made them better at saying who wins the rest of the season
                           **({"home_early": g["early"]} if "early" in g else {}), "rank": o["roster"]["rank_acc"] > o["base"]["rank_acc"], "test": {"before": r(o["base"]), "roster": r(o["roster"]), **({"game": r(o["game"])} if "game" in o else {})}, "seasons": o["seasons"], "train": o["train"]}
-    json.dump(P, open(F, "w"), indent=1); print({s: P[s]["roster"] for s in ("nba", "wnba", "ncaam", "mlb")})
+    json.dump(P, open(F, "w"), indent=1); print({s: P[s]["roster"] for s in sys.argv[2:] or ("nba", "wnba", "ncaam", "mlb")})

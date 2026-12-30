@@ -139,8 +139,9 @@ def beyond(D, g, sport, tot, H, A, fav):
     if not M.get("s"): return ""
     q = 1 / (1 + float(np.exp(-bend(M["s"] * tot, M.get("bend"))))); p = g["p"]
     if abs(p - q) < .05: return ""
-    more = ["how good each roster has been (player by player)" + (", tonight's starting pitchers" if sport == "mlb" else "")] if M.get("ro") else []
-    if (sport == "ncaaf" and g.get("line")) or (sport == "nfl" and g.get("spread") is not None): more.append("the betting line")
+    lw = (M.get("lines") or {}).get("w") or {}; line_only = bool(g.get("ln")) and not any(lw.get(k) for k in ("a", "d", "lin", "pen", "rot"))
+    more = ["how good each roster has been (player by player)" + (", tonight's starting pitchers" if sport == "mlb" else "")] if M.get("ro") and not line_only else []
+    if (sport == "ncaaf" and g.get("line")) or (sport == "nfl" and g.get("spread") is not None) or line_only: more.append("the betting line")
     if g.get("out") and sport == "nhl": more.append("who's missing")
     if any(M.get("c") or []): more.append("each team's rest")
     if not more: return ""
@@ -151,9 +152,10 @@ def beyond(D, g, sport, tot, H, A, fav):
 
 
 # ------------------------------------------------------------------------------------------------ the preview
-def preview(sport, D, story, BX=None, four=None, F=None, ADV=None):
+def preview(sport, D, story, BX=None, four=None, F=None, ADV=None, but=()):
     T = D["teams"]; big = sport in ("nfl", "ncaaf")
     nx = [g for g in D["next"] if g.get("p") is not None and g["h"] in T and g["a"] in T and g.get("state", "pre") == "pre" and g["t"] <= D["asof"] + (7 if big else 1.2)]
+    nx = [g for g in nx if g["id"] not in but]
     if not nx: return None
     g = max(nx, key=lambda g: T[g["h"]]["P"] + T[g["a"]]["P"] - (30 if UNIT[sport] == "points" else 5) * abs(g["p"] - .5))
     H, A = Side(D, g["h"], sport), Side(D, g["a"], sport); u = UNIT[sport]; neu = bool(g.get("neu")); d2 = 1 if u == "points" else 2; lg = LG[sport]
@@ -196,7 +198,9 @@ def preview(sport, D, story, BX=None, four=None, F=None, ADV=None):
     if neu: t1 += " This one is at a neutral site, so nobody gets a home edge."
     elif h_: t1 += f" {MOTIVE[sport]} is worth about {U(h_) if d2 > 1 or f"{h_:.1f}"[-1] != "0" else f"{h_:.0f} " + (u if round(h_) != 1 else u.rstrip("s"))} to {H.name}, " + (f"which takes it to {U(tot)}." if gap >= .5 * 10 ** (1 - d2) else "and that's the edge." if abs(gap) < .5 * 10 ** (1 - d2) else f"which trims it to {U(tot)}." if tot < 0 else "which is enough to flip it.")
     ko = g.get("out") or {}; koA, koH = ko.get("a") or [], ko.get("h") or []
-    if koA or koH: t1 += " The chance also counts who's newly missing: " + "; ".join(f"{S_.name} without {names(L[:4])}" for S_, L in ((A, koA), (H, koH)) if L) + ". (Players who have been out a while are already reflected in the rating.)"
+    lw = ((D.get("model") or {}).get("lines") or {}).get("w") or {}; inline = bool(g.get("ln")) and not (lw.get("a") or lw.get("d"))      # only the betting line counts here, and it knows who is out
+    if (koA or koH) and inline: t1 += " Who's out: " + "; ".join(f"{S_.name} without {names(L[:4])}" for S_, L in ((A, koA), (H, koH)) if L) + ". The betting line, where BFS's chance starts, already has that in it."
+    elif koA or koH: t1 += " The chance also counts who's newly missing: " + "; ".join(f"{S_.name} without {names(L[:4])}" for S_, L in ((A, koA), (H, koH)) if L) + ". (Players who have been out a while are already reflected in the rating.)"
     why = beyond(D, g, sport, tot, H, A, fav)
     if why: t1 += why
     elif (tot > 0) != (g["p"] > .5) and abs(g["p"] - .5) > .01: t1 += f" With {'injuries and rest' if koA or koH else 'rest'} counted, {fav.name} {fav.v('comes', 'come')} out ahead."
@@ -277,7 +281,7 @@ def preview(sport, D, story, BX=None, four=None, F=None, ADV=None):
     B.append({"p": x})
     if sport == "nfl" and g.get("spread") is not None and not g.get("line"):
         v = float(g["spread"]); B.append({"p": f"BFS's chance also counts the betting spread ({'even' if not v else f'{H.s if v > 0 else A.s} by {n1(abs(v))}'}), which is why it can differ from what the ratings alone would give."})
-    if g.get("line"): B.append({"p": f"The betting line on ESPN: {g['line']}." + (" BFS's chance counts it." if sport == "ncaaf" else " BFS's chance doesn't use it.")})
+    if g.get("line"): B.append({"p": f"The betting line on ESPN: {g['line']}." + (" BFS's chance counts it." if g.get("ln") or sport == "ncaaf" else " BFS's chance doesn't use it.")})
     title = f"{A.s} {at} {H.s}: " + (lead[1] if lead else pick(sid + "t", "what decides it", "the matchup, broken down", "where the edge is"))
     dek = f"BFS has {fav.name} at {pc(pf)}. Where that number comes from, the matchup that matters most, and what {dog.name} {dog.v('needs', 'need')} to go right."
     return story(sid, sport, "preview", title, dek, B, teams=[A.t, H.t], game=g["id"], own=1)

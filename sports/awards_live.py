@@ -182,6 +182,11 @@ def how(sp, k, m, M, fr):
     s = f"BFS studied every vote from {slab(sp, a)} to {slab(sp, b)} and measured what set the winner apart from the other candidates{full}. What counts most at the end of a season: " + ", ".join(top) + "."
     x = {"dpoy": " Box scores see little of shutdown defense, so a corner or a stopper without big numbers can rank too low." if sp in ("nfl", "nba", "wnba") else "", "heisman": " This is the hardest race to call: voters also weigh big moments and storylines no stat sees. BFS settled which stats to use after seeing these seasons, so expect a little less than the test shows.",
          "roy": " Rookie status comes from the games BFS has on file." if sp in ("nba", "wnba", "mlb") else "", "calder": " Rookies must be under 26 on Sept. 15; BFS checks birthdays on the team rosters.", "mip": " Second-year players and veterans of seven or more seasons rarely win it, and a season above a player's own career best counts for more than a bounce back."}.get(m, "")
+    q = M.get("imp")
+    if q: s += (" On top of that comes " + {"d_adj_rapm": "how much better his team defends with him on the floor, his teammates' part taken out (adjusted plus-minus), which sees the shots nobody takes against him", "adj_rapm": "how much better his team does with him on the floor, his teammates' part taken out (adjusted plus-minus)",
+                "bpm": "box plus-minus, one number for everything he does", "v": "the goals he added over the season: the chances his team made and gave up because he was on the ice, plus finishing, passing and the power play", "gs": "goals saved above what an average goalie would have stopped on the same shots",
+                "hid": "his hidden impact: how much better his team's passes and runs go with him on the field once everybody's own numbers are taken out"}[q["c"]]
+                + f". On {q['n']} past votes, each called without knowing it, the No. 1 was right {q['no1'][1]} times with it and {q['no1'][0]} without{', and the winners were given better chances' if q['no1'][0] == q['no1'][1] else ''}. It counts more as the season goes on.")
     return s + " A win chance is a player's share of all the candidates' strength, and it already includes how much can still change this season." + x + sure(fr)
 
 
@@ -189,6 +194,21 @@ def sure(fr):
     """how often leaders BFS was this sure about went on to win, over every award"""
     near = min(R.FR, key=lambda f: abs(f - fr)); T = MODEL["cal_test"][str(near)]; n = sum(t[2] for t in T)
     return f" Checked on {n} past votes {WHEN[near]} the season: " + ", ".join(f"leaders BFS gave about {round(a * 100)}% won {round(b * 100)}% of the time" for a, b, _ in T) + "."
+
+
+IMP = {"d_adj_rapm": "impact on team defense", "adj_rapm": "impact on his team", "bpm": "all-round impact", "v": "impact at both ends", "gs": "goals saved above expected", "hid": "impact beyond his own stats"}
+
+
+def impact_now(sp, y):
+    """{stat: {player: number}} for the season y (sports/races.py bball_impact, sports/pranks.py); {} when it isn't there: the races then run without this step"""
+    try:
+        if sp in ("nba", "wnba"): return R.bball_impact(sp, y, now=y == season(sp)) or {}
+        J = load({"nhl": "prior_nhl", "nfl": "lineup_nfl"}.get(sp, "")) or {}
+        if J.get("season") != y: return {}
+        if sp == "nhl": return J.get("now") or {}
+        from .impact import MIX
+        return {"hid": {i: MIX["p"] * p[3] + MIX["r"] * p[4] for i, p in J["p"].items()}}
+    except Exception as e: S.STATS["fail"].append(f"award impact {sp}: {type(e).__name__}: {e}"); return {}
 
 
 def races(sp, W):
@@ -204,7 +224,7 @@ def races(sp, W):
         big = T.index[(T.pa > 60) | (T.ip > 15)]; N = mlb_names(list(big)); T = T[T.index.isin(big)].assign(n=lambda t: t.index.map(lambda i: N.get(str(i), "")))
     if sp == "nhl": seen = seen | too_old(T, y)
     best = R.bball_past([past(sp, x) for x in range(max(2002, y - 14), y)]) if sp == "nba" else None                # each player's number of seasons and his best one (Most Improved)
-    ident = who(sp); out = []; hist = []
+    ident = who(sp); out = []; hist = []; I = impact_now(sp, y) if any("imp" in (MODEL[sp].get(m) or {}) for _, m, _ in AWARDS[sp]) else {}
     if not over and fr >= .35:                                                   # where the race stood earlier this season
         for f in np.arange(.25, fr - .04, max(.1, (fr - .25) / 5)):
             t = R.TABLE[sp](sp, y, float(f) if sp == "nfl" else float(f) / fr)
@@ -221,13 +241,19 @@ def races(sp, W):
             if m == "mip": t["yrs"] = best.yrs.reindex(t.index).fillna(0); t["best"] = best.best.reindex(t.index)
             c, F = R.CANDS[sp](sp, k, y, t, P, seen, f, **({"P2": P2} if sp == "nfl" else {}))
             if c is None or len(c) < 5: return None, None, None, None
-            p, w = R.chances(F.fillna(0), M, f, MODEL.get("cal")); return c, F.fillna(0), p, w
+            p, w = R.chances(F.fillna(0), M, f, MODEL.get("cal")); F = F.fillna(0); q = M.get("imp")
+            if q and I.get(q["c"]):      # a last step: what he does for his team beyond his own numbers, counted by the share of the season played (research/awards_impact.py)
+                from .pranks import nk
+                x = R.zfill([I[q["c"]].get(nk(a) if sp in ("nba", "wnba") else str(i) if sp == "nfl" else str(int(i))) for a, i in zip(c.n, c.index)])
+                p = pd.Series(R.lift(p.reindex(c.index), x, q["b"] * f), c.index); F = F.assign(_imp=x); w = {**dict(w), "_imp": q["b"] * f}
+            return c, F, p, w
         try:
             c, F, p, w = cands(T, fr)
             if c is None: continue
             past_p = [(f, x[2]) for f, x in ((f, cands(t, f)) for f, t in hist) if x[2] is not None]; early = fr < .2; rows = []
             for i in p.sort_values(ascending=False).index[:10]:
                 r = c.loc[i]; q = float(p[i]); parts = {}
+                if "_imp" in F: parts[IMP[M["imp"]["c"]]] = float(F.at[i, "_imp"] * w["_imp"])
                 for a in F.columns:                                              # numbers that say the same thing in words (two ways to look at a team's record) count together
                     if a in LAB and a not in ("idx", "era") and a not in R.FREE - {"prev"}: parts[LAB[a]] = parts.get(LAB[a], 0) + float(F.at[i, a] * w[a])
                 parts = sorted(parts.items(), key=lambda x: -x[1])

@@ -17,7 +17,13 @@ How everything works is in README.md; how each formula was fitted and tested is 
 - **Articles.** Record chases and award cases (`sports/stories_chase.py`). News stories count only headlines that name the player and are about the subject; the latest report leads.
 - **Fast news.** The Live Desk in the browser (`web/bfs_live.js`) and `breaking.yml` (`sports/breaking.py`), started by the timer worker when ESPN publishes something.
 
+- **What the stats miss** (December 29, 2026, at the owner's request): the effect a player has on everybody else (double teams drawn, blocks, spacing), measured in `sports/impact.py`
+  and used only where it won on unseen seasons: game chances (NBA, WNBA, men's college basketball, NHL, NFL without a line), the NHL power ranking, eight award races and five NFL
+  positions. The How Accurate page has the before and after. Two safeties (Derwin James, Nick Emmanwori) had been ranked as edge rushers; fixed in `nfl_people`.
+- **More articles, longer ones**: game breakdowns, hidden-impact pieces, up to three previews a day in busy leagues, plays and goals in the big-game pieces, and daily pieces spread over the day.
+
 ## Left to do
+- When nflverse publishes who was on the field in 2026 (about February 2027) the football numbers pick it up by themselves; `research/players_nfl_pay.py` and `awards_impact.py` can be rerun then.
 - The owner's own steps are in WAITING_FOR_BEN.md (database rules, the timer worker).
 - The UFC job reads betting lines and birthdays from ESPN's core API. That host can't be reached from a cloud session, so its first real check is the log of the Sports data job.
 
@@ -26,6 +32,10 @@ How everything works is in README.md; how each formula was fitted and tested is 
   the races worse. Offense and defense as parts that add up to BFS Power were tested and not adopted (`research/off_def_split.py`).
 - A home edge that follows the latest games (`research/bt_home.py`) lost to the fixed one in four sports. Making the title odds less sure (`research/bt_titles.py`) lost in all five:
   a 44% Stanley Cup favorite looks wrong but the past series say the odds are the right size.
+- Hidden impact was tested and left out of: the NFL power ranking (28 of 56 checkpoints, a coin flip), NBA and WNBA MVP, Sixth Man, WNBA defender, Hart, Calder, the NFL's OPOY, DPOY and
+  OROY, and the order of tight ends, edge rushers, corners and safeties. In-season player levels made the NBA and WNBA rankings worse at calling the rest of a season, so those use last
+  seasons' levels. A baseball hitter gets nothing from a great one on deck (`research/bt_protection.py`). Stacked boxes, separation, contested catches and yards over expected added
+  nothing to the NFL order. A ranking of offensive linemen matched pay (.66) but put durable players above the best ones, so it isn't published.
 - College files miss games, so college players are left out of all-time record claims.
 
 ## Checks

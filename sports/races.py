@@ -370,6 +370,28 @@ EXTRA = {("nfl", "mvp"): ["qint", "qrush", "seed", "winq", "epag", "prev", "qtot
 CANDS = {"nba": bball_cands, "wnba": bball_cands, "ncaam": bball_cands, "nfl": nfl_cands, "nhl": nhl_cands, "mlb": mlb_cands, "ncaaf": cfb_cands}
 
 
+# ---------------------------------------------------------------- the last step: what a player does for his team beyond his own numbers (research/awards_impact.py)
+def bball_impact(sp, y, now=False):
+    """{stat: {name key: number}}: adjusted plus-minus, its defensive half and box plus-minus of one regular season; None when the file isn't there"""
+    from .pranks import nk
+    d = S.sdv(f"{sp}_player_impact", f"{sp}_player_impact_{y}", refresh=now)
+    if d is None or not len(d): return None
+    d = d[d.season_type.eq("Regular Season")].sort_values("min"); d = d.assign(k=d.player_name.map(nk)).drop_duplicates("k", keep="last").set_index("k")
+    return {c: {k: float(v) for k, v in d[c].items() if v == v} for c in ("adj_rapm", "d_adj_rapm", "bpm")}
+
+
+def zfill(v):
+    """how far each number stands from the others, in spreads; a player without one is counted as average"""
+    v = np.array([np.nan if x is None else x for x in v], float)
+    if np.isfinite(v).sum() < 3: return np.zeros(len(v))
+    return np.nan_to_num((v - np.nanmean(v)) / (np.nanstd(v) or 1))
+
+
+def lift(p, x, b):
+    """the chances after impact: each one times e^(b x), shared out again so they add up to 1"""
+    s = np.log(np.maximum(np.asarray(p, float), 1e-9)) + b * np.asarray(x, float); e = np.exp(s - s.max()); return e / e.sum()
+
+
 def chances(F, model, frac, cal=None):
     """win chances for a table of features; the weights sit between those learned at the nearest two points of the season"""
     f = min(1.0, max(FR[0], frac)); i = max(j for j, x in enumerate(FR) if x <= f); u = 0 if FR[i] == f else (f - FR[i]) / (FR[i + 1] - FR[i])

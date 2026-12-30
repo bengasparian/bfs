@@ -186,6 +186,27 @@ def bb_write(sport, r, C, H, best, since, story):
 
 
 # ------------------------------------------------------------------------------------------------ hockey
+def season_bars(name, what, games, unit_=None):
+    """his season, game by game, with this game marked: [(label, value, is it this game)]"""
+    v = [x for _, x, me in games if not me]; me = next(x for _, x, m in games if m); hi = sum(x >= me for x in v)
+    out = [{"h": "Where it sits in his season"}, {"chart": {"type": "bars", "title": f"{name}: {what}, game by game", "y": what, "bars": [{"x": k, "v": float(x), "hi": bool(m)} for k, x, m in games[-24:]], "note": "The highlighted bar is this game."}}]
+    if len(v) >= 3: out.append({"p": f"In his other {len(v)} games this season he has averaged {sum(v) / len(v):.1f} {what}" + (", and he hadn't reached this number once." if not hi else f", and he has been here before: {plural(hi, 'other game')} with at least as many.")})
+    return out
+
+
+def goals_table(K, gid, pid, name):
+    """how each of a skater's goals went in: when, from where, a man up or not, and how often such a shot is a goal"""
+    d = K[(K.game_id == int(gid)) & (K.event_type == "GOAL") & (K.event_player_1_id == float(pid)) & (K.period_type.astype(str) != "SHOOTOUT")].sort_values("game_seconds") if K is not None else []
+    if not len(d): return []
+    rows = []
+    for g in d.itertuples():
+        st = str(g.strength_state or "").split("v"); up = int(st[0]) - int(st[1]) if len(st) == 2 and all(x.isdigit() for x in st) else 0
+        rows.append([f"{ {1: '1st', 2: '2nd', 3: '3rd'}.get(int(g.period), 'OT')} {g.period_time}", "empty net" if g.empty_net is True else "power play" if up > 0 else "short-handed" if up < 0 else "even strength", str(g.shot_type or "shot").replace("-", " "), f"{g.shot_distance:.0f} ft" if g.shot_distance == g.shot_distance else "–", str(g.event_player_2_name) if isinstance(g.event_player_2_name, str) and g.event_player_2_type == "Assist" else "unassisted", f"{100 * g.xg:.0f}%" if g.xg == g.xg else "–"])
+    x = float(d.xg.sum()); q = d[~d.empty_net.fillna(False).astype(bool)]
+    return [{"h": "How they went in"}, {"table": {"cols": ["When", "Situation", "Shot", "From", "Set up by", "Chance"], "rows": rows}},
+            {"p": f"**Chance** is how often a shot like that goes in, by where it came from, the angle and what happened just before. Added up, his goals were worth {x:.1f} of a goal. " + ("Those are shots that are supposed to go in more often than most, so he got himself to the right places." if len(q) and q.xg.mean() >= .15 else "Shots like these mostly stay out. On another night with the same looks he might have scored once, or not at all.") + (f" {'One' if len(d) - len(q) == 1 else str(len(d) - len(q))} of them went into an empty net." if len(q) < len(d) else "")}]
+
+
 def nhl_stories(story, now, recent_days=3):
     d0 = now.date(); y = d0.year + 1 if d0.month >= 9 else d0.year
     mins = lambda t: pd.to_numeric(t.astype(str).str.split(":").str[0], errors="coerce").fillna(0) + pd.to_numeric(t.astype(str).str.split(":").str[1], errors="coerce").fillna(0) / 60
@@ -249,6 +270,10 @@ def nhl_stories(story, now, recent_days=3):
         if len(sea) >= 3:
             blocks.append({"p": f"Before this game he had {int(sea.goals.sum())} goals and {int(sea.points.sum())} points in {plural(len(sea), 'game')} this season "
                                 f"({sea.points.mean():.2f} points a game)."})
+        try: blocks += goals_table(S.sdv("nhl_pbp_lite", f"play_by_play_lite_{y}"), r.game_id, r.player_id, name) if r.goals >= 2 else []
+        except Exception as e: S.STATS["fail"].append(f"goals table {r.game_id}: {e}")
+        lb = lambda d: nice_date(d).split(" ")[0][:3] + " " + str(pd.Timestamp(d).day)
+        if len(sea) >= 3: blocks += season_bars(name, "points", [(lb(q.game_date), q.points, False) for q in sea.sort_values("day").itertuples()] + [(lb(r.game_date), r.points, True)])
         T = {"hat": [f"Hat trick: {name} scores {int(r.goals)}", f"{name} fills the net with {int(r.goals)} goals", f"Hats on the ice for {name}"],
              "pts": [f"{name}'s {int(r.points)}-point night", f"{int(r.points)} points: {name} runs the show"]}[k]
         st = story(sid, "nhl", "perf", pick(sid, *T), f"{int(r.goals)} G, {int(r.assists)} A. {('Only ' + format(c, ',') + ' ' + what + ' since ' + since + '.' if c <= 200 else f'It happens about once in every {round((HS_.t >= 10).sum() / c):,} skater games.') if c > 1 else 'Nobody else has done it since ' + since + '.'}", blocks, **({"player": pl} if pl else {}))
@@ -390,6 +415,18 @@ def nfl_write(r, best, gid, gg, PP, E, NFL_AB, H, story):
                                                                                 (r.def_pass_defended, "pass defended", "passes defended")]) + f" in Week {int(r.week)} against the {opp}; the {tm} {res}."})
             tiles = [["Sacks", f"{r.def_sacks:g}", ""], ["QB hits", str(int(r.def_qb_hits)), ""], ["INT", str(int(r.def_interceptions)), ""], ["Passes defended", str(int(r.def_pass_defended)), ""]]
     if tiles: blocks.insert(1, {"stats": tiles})
+    # the plays themselves, and his season
+    try:
+        from .stories_game import play
+        cols = [c for c in ("interception_player_id", "sack_player_id", "half_sack_1_player_id", "half_sack_2_player_id") if c in PP] if k in ("sack", "int") else ["receiver_player_id", "rusher_player_id"] if pos != "QB" else []
+        m = pd.concat([PP[c] == r.player_id for c in cols], axis=1).any(axis=1) if cols else None
+        if m is not None and m.any() and "desc" in PP:
+            X = PP[m].assign(w=lambda x: x.epa.fillna(0) * (-1 if k in ("sack", "int") else 1)); X = X.reindex(X.w.abs().sort_values(ascending=False).index).head(6).sort_values("play_id"); q_ = {1: "1st", 2: "2nd", 3: "3rd", 4: "4th", 5: "OT"}
+            blocks += [{"h": "The plays"}, {"table": {"cols": ["When", "What happened", "Worth (points)"], "rows": [[f"{q_.get(int(x.qtr), 'OT')} {str(x.time).lstrip('0')}", play(x.desc), f"{x.w:+.1f}"] for x in X.itertuples()]}},
+                       {"p": f"**Worth** is expected points added: how much each play changed what his team could expect to score or give up. Together these {'plays' if len(X) > 1 else 'was'} {'were' if len(X) > 1 else ''} worth {X.w.sum():+.1f} points.".replace("  ", " ")}]
+        me = H[(H.player_id == r.player_id) & (H.season == r.season)].sort_values("week"); col, lab = {"sack": ("def_sacks", "sacks"), "int": ("def_interceptions", "interceptions"), "ryd": ("rushing_yards", "rushing yards"), "rtd": ("rushing_yards", "rushing yards"), "recyd": ("receiving_yards", "receiving yards"), "rec": ("receptions", "catches")}.get(k, ("passing_yards", "passing yards"))
+        if len(me) >= 4: blocks += season_bars(name, lab, [(f"W{int(w)}", float(v), int(w) == int(r.week)) for w, v in zip(me.week, me[col])])
+    except Exception as e: S.STATS["fail"].append(f"plays {gid} {r.player_id}: {e}")
     popn, popw = ((H.attempts >= 20).sum(), "quarterback games with 20+ passes") if k in ("acc", "ptd", "pyd", "clean") else \
         ((H.carries >= 10).sum(), "games with 10+ carries") if k == "ryd" else ((H.carries + H.targets >= 10).sum(), "games with 10+ touches or targets") if k == "rtd" else \
         ((H.targets >= 4).sum(), "games with 4+ targets") if k in ("recyd", "rec") else ((H.def_tackles_solo + H.def_tackle_assists + H.def_sacks + H.def_pass_defended >= 1).sum(), "defensive player-games")

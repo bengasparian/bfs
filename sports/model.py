@@ -104,16 +104,18 @@ class Model:
         #   games' closing point spreads). Its weight k comes from the same logistic fit as a, b, c, d.
         self.aux = None; self.aux_kind = None; self.k = 0.0; self.lines = P.get("lines")
         if sport == "nhl" and P.get("shots"): self.aux, self.aux_kind, c = P["shots"]["rating"], "shots", P["shots"]["coef"]
-        elif sport == "nfl" and P.get("market"): self.aux, self.aux_kind, c = P["market"]["rating"], "market", P["market"]["with_rating"]
-        elif self.ro and self.ro["rank"]: self.aux_kind, c = "roster", self.ro["coef"]
+        if sport == "nhl" and self.ro and self.aux: c = [*self.ro["coef"][:4], self.ro["xs"], self.ro["coef"][5]]      # with who is on the team (research/bt_lineup.py)
+        self.lw = 1.0 if sport == "nhl" and self.ro and self.ro["rank"] else 0.0
+        if sport == "nfl" and P.get("market"): self.aux, self.aux_kind, c = P["market"]["rating"], "market", P["market"]["with_rating"]
+        elif sport != "nhl" and self.ro and self.ro["rank"]: self.aux_kind, c = "roster", self.ro["coef"]
         if self.aux_kind: self.a, self.b = c[0], c[1]; self.c = c[2:-2]; self.k = c[-2]; self.d = c[-1]
         else: self.a, self.b = c[0], c[1]; self.c = c[2:-1]; self.d = c[-1]
         self.s = float(self.p["scale"]); self.d2 = float(P.get("home_early", 0.0)); self.minor = P.get("minor_win"); self.bend = P.get("bend"); self.fall = P.get("fall")
 
-    def power(self, R, E, teams, A=None):
-        """BFS Power for `teams` (not yet centred); A = the third rating (shots or market), when the sport has one"""
-        A = A or {}
-        return {t: (self.a * R.get(t, 0.0) + self.b * (E.get(t, 1500.0) - 1500.0) / 25.0 + self.k * A.get(t, 0.0)) / self.s for t in teams}
+    def power(self, R, E, teams, A=None, L=None):
+        """BFS Power for `teams` (not yet centred); A = the third rating (shots or market), when the sport has one; L = the roster rating next to it (hockey)"""
+        A = A or {}; L = L if self.lw and L is not None else {}
+        return {t: (self.a * R.get(t, 0.0) + self.b * (E.get(t, 1500.0) - 1500.0) / 25.0 + self.k * A.get(t, 0.0) + self.lw * L.get(t, 0.0)) / self.s for t in teams}
 
     def early(self, n):
         """the extra home edge early in a college season, on the logit scale (n = the fewer of the two teams' games so far)"""
@@ -137,10 +139,10 @@ class Model:
         z = self.a * X + self.b * Xe / 25.0 + self.k * Xa + float(np.dot(self.c, situ_row(self.sport, rest_h, rest_a))) + (0.0 if neutral else self.d + self.early(n))
         return 1.0 / (1.0 + math.exp(-bend(z, self.bend)))
 
-    def prob_roster(self, X, Xe, rest_h, rest_a, A, D=0.0, neutral=False, n=0):
-        """with the roster gap A and tonight's part D (regulars out, or the starting pitchers)"""
+    def prob_roster(self, X, Xe, rest_h, rest_a, A, D=0.0, neutral=False, n=0, Xs=0.0):
+        """with the roster gap A and tonight's part D (regulars out, or the starting pitchers); Xs = the gap in shots (hockey) or in the market rating (football)"""
         c = self.ro["coef"]
-        z = c[0] * X + c[1] * Xe / 25.0 + float(np.dot(c[2:4], situ_row(self.sport, rest_h, rest_a))) + c[4] * A + self.ro.get("out", 0.0) * D + (0.0 if neutral else c[5] + self.ro.get("home_early", 0.0) / (max(n, 0) + 3.0))
+        z = c[0] * X + c[1] * Xe / 25.0 + self.ro.get("xs", 0.0) * Xs + sum(a * b for a, b in zip(c[2:4], situ_row(self.sport, rest_h, rest_a))) + c[4] * A + self.ro.get("out", 0.0) * D + (0.0 if neutral else c[5] + self.ro.get("home_early", 0.0) / (max(n, 0) + 3.0))
         return 1.0 / (1.0 + math.exp(-bend(z, self.bend)))
 
     def curve(self, p, month, line=False):

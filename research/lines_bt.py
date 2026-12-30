@@ -3,7 +3,7 @@
 Every game of the last ten seasons that has a line is predicted from what was known that morning: BFS's ratings (sports/ratings.py),
 Elo, rest, who is on the team (sports/strength.py), and the line. The weights for a season are fitted on the OTHER seasons, never on it.
     BFS_CACHE=<folder> BFS_LINES=<folder> python research/lines_bt.py nba|wnba|ncaam|mlb|nhl|nfl|ncaaf      (writes research/results_lines_<sport>.json)
-    python research/lines_bt.py save                                       (puts the weights and the tables into sports/params.json)
+    python research/lines_bt.py save [sports]                                    (puts the weights and the tables into sports/params.json)
 BFS_LINES holds the past lines, which are used only for this test and are not part of the site:
     sp_<sport>_<season>.parquet: the spread column of the open play-by-play files (sportsdataverse: nba, wnba, ncaam)
     <sport>_main.json: closing moneylines 2011-2021 (github.com/flancast90/sportsbookreview-scraper); mlb_2125.json: 2021-2025 (github.com/ArnavSaraogi/mlb-odds-scraper)
@@ -93,12 +93,19 @@ def roster(G):
         with Pool(3) as p: Y = p.map(ST.mlb_games, range(2016, LAST[sp] + 1))
         for g in Y: M.games(g, lambda r, H, A, sh, sa: rows.__setitem__(f"mlb{r.Index}", (H[0] - A[0], H[1] - A[1], H[2] - A[2], (sh - H[2]) - (sa - A[2]))))
         Z = np.array([rows.get(i, (np.nan,) * 4) for i in G.id]); return dict(zip(("lin", "pen", "rot", "d"), Z.T))
+    if sp == "nhl":
+        D = pd.concat([pd.read_parquet(os.path.join(S.CACHE, f"fit_{sp}_{y}.parquet")) for y in range(2015, LAST[sp])], ignore_index=True); D["pid"] = D.pid.astype(str); A = {}
+        for y in range(2016, LAST[sp] + 1):
+            v, g, mu = K.nhl_priors(D, y - 1)
+            for b in ST.nhl(ST.nhl_games(y), {"v": v, "g": g, "mu": mu}).values():
+                for dt, gid, home, (a, ga), o in b["rows"]: A[f"nhl{gid}", home] = (a, o, ga)
+        Z = np.array([[(A.get((i, True)) or (np.nan,) * 3)[j] - (A.get((i, False)) or (np.nan,) * 3)[j] for j in range(3)] for i in G.id]); return dict(zip(("a", "d", "ga"), Z.T))
     y0 = 2017 if sp != "ncaam" else 2018; ys = range(y0, LAST[sp] + 1); m = K.MODEL[sp]; A = {}
     D = pd.concat([pd.read_parquet(os.path.join(S.CACHE, f"fit_{sp}_{y}.parquet")) for y in range(y0 - (3 if sp != "ncaam" else 2), LAST[sp])], ignore_index=True); D["pid"] = D.pid.astype(str); D["grp"] = "ALL"
     for y in ys:
-        s = K.level(D, list(m["w"]), y - 1, m["dec"], m["reg"], m["prior"]); B = ST.bball(sp, RC.bball_games(sp, y), K.prior_values(sp, s, m))
+        s = K.level(D, list(m["w"]), y - 1, m["dec"], m["reg"], m["prior"]); B = ST.bball(sp, RC.bball_games(sp, y), K.prior_values(sp, s, m), PARAMS[sp]["roster"].get("live"))
         for t, b in B.items():
-            for dt, gid, a, aT in b["rows"]: A[str(gid), t] = (a, aT)
+            for dt, gid, a, aT, a0 in b["rows"]: A[str(gid), t] = (a, aT)
     g = lambda c, i: np.array([(A.get((x, t)) or (None, None))[i] for x, t in zip(G.id, G[c])], float)
     a = g("home", 0) - g("away", 0); return {"a": a, "d": np.nan_to_num(g("home", 1) - g("away", 1) - a)}
 
@@ -121,7 +128,7 @@ def frame():
     n = {}; r = []
     for s, h, a in zip(G.season, G.home, G.away): k = n.setdefault(s, {}); r.append(1 / (min(k.get(h, 0), k.get(a, 0)) + 3)); k[h] = k.get(h, 0) + 1; k[a] = k.get(a, 0) + 1
     G["early"] = np.array(r) * G.home1
-    if sp in ("nba", "wnba", "ncaam", "mlb"):
+    if sp in ("nba", "wnba", "ncaam", "mlb", "nhl"):
         for k, v in roster(G).items(): G[k] = v
     return G[G.X.notna()]
 
@@ -134,7 +141,7 @@ def lr(A, y, l=1e-5, pos=()):
 
 def loso(D, c, only=None):
     """each season scored with weights fitted on the other seasons (a rating or a line can't count against a team)"""
-    z = np.full(len(D), np.nan); y = (D.margin > 0).to_numpy(float); A = D[c].to_numpy(float); pos = [i for i, k in enumerate(c) if k in ("X", "Xe", "Xm", "Xs", "S", "a", "lin", "pen", "rot", "d")]
+    z = np.full(len(D), np.nan); y = (D.margin > 0).to_numpy(float); A = D[c].to_numpy(float); pos = [i for i, k in enumerate(c) if k in ("X", "Xe", "Xm", "Xs", "S", "a", "lin", "pen", "rot", "d", "ga")]
     for s in D.season.unique(): m = (D.season == s).to_numpy(); z[m] = A[m] @ lr(A[~m], y[~m], pos=pos)
     return z, lr(A, y, pos=pos)
 
@@ -157,12 +164,12 @@ def run():
 
 
 def test(G):
-    G = G[G.season > LAST[sp] - 10 - (sp != "nfl")]; rs = {"nba": ["a", "d"], "wnba": ["a", "d"], "ncaam": ["a"], "mlb": ["lin", "pen", "rot", "d"]}.get(sp, []); B = ["X", "Xe", "s1"] + (["s2"] if sp not in ("nfl", "ncaaf") else []); T = ["home1"] + (["early"] if sp in ("ncaam", "ncaaf") else [])
+    G = G[G.season > LAST[sp] - 10 - (sp != "nfl")]; rs = {"nba": ["a", "d"], "wnba": ["a", "d"], "ncaam": ["a"], "mlb": ["lin", "pen", "rot", "d"], "nhl": ["a", "d", "ga"]}.get(sp, []); B = ["X", "Xe", "s1"] + (["s2"] if sp not in ("nfl", "ncaaf") else []); T = ["home1"] + (["early"] if sp in ("ncaam", "ncaaf") else [])
     sh = ["Xs"] if sp == "nhl" else []; G = G.dropna(subset=B + rs + sh); D = G[G.S.notna() & G.Xm.notna()]; out = {"all": {}, "line": {}}; Z = {}
     for nm, c in (("ratings", B + sh + T), ("site", B + sh + rs + T)): z, w = loso(G, c); out["all"][nm] = {**score(z, (G.margin > 0).to_numpy(float)), "w": dict(zip(c, w.round(5)))}
     out["all"]["strong"] = strong(z, (G.margin > 0).to_numpy(float), G.season.to_numpy()); out["all"]["by_season"] = {int(s): score(z[(G.season == s).to_numpy()], (G.margin[G.season == s] > 0).to_numpy(float))["picked"] for s in G.season.unique()}
     y = (D.margin > 0).to_numpy(float)
-    for nm, c in (("site", B + sh + rs + T), ("site + market rating", B + sh + rs + ["Xm"] + T), ("line", ["S"] + T), ("ratings + line", ["X", "S"] + T), ("site + line", B + sh + rs + ["S"] + T), ("X d line", ["X"] + [k for k in rs if k in ("a", "d", "rot")] + ["S"] + T)):
+    for nm, c in (("site", B + sh + rs + T), ("site + market rating", B + sh + rs + ["Xm"] + T), ("line", ["S"] + T), ("ratings + line", ["X", "S"] + T), ("site + line", B + sh + rs + ["S"] + T), ("X d line", ["X"] + [k for k in rs if k in ("a", "d", "rot", "ga")] + ["S"] + T)):
         z, w = loso(D, c); Z[nm] = z; out["line"][nm] = {**score(z, y), "w": dict(zip(c, w.round(5)))}
     ll = {k: np.logaddexp(0, -(2 * y - 1) * z) for k, z in Z.items()}; rng = np.random.default_rng(0)
     for a, b in (("site", "site + line"), ("line", "site + line"), ("line", "ratings + line"), ("site", "site + market rating")):
@@ -176,12 +183,12 @@ def save():
     """sports/params.json, "lines": the weights used when a game has a line (the best scorer of the tests above; the line alone where nothing beat it),
     the win chance from which a pick is a Strong Pick, with and without a line, and the results"""
     F = os.path.join(HERE, "..", "sports", "params.json"); P = json.load(open(F)); r = lambda x: {k: v for k, v in x.items() if k != "w"}
-    for s in ("nfl", "ncaaf", "nba", "wnba", "ncaam", "nhl", "mlb"):
+    for s in sys.argv[2:] or ("nfl", "ncaaf", "nba", "wnba", "ncaam", "nhl", "mlb"):
         o = json.load(open(os.path.join(HERE, f"results_lines_{s}.json"))); w = o["line"][o["best"]]["w"]
         P[s]["lines"] = {"kind": "ml" if s in ("nhl", "mlb") else "spread", "w": {k: round(v, 5) for k, v in w.items() if abs(v) > 1e-5}, "strong": o["line"]["strong"], "strong_no": o["all"]["strong"], "seasons": o["seasons"],
                          "test": {"none": r(o["line"]["site"]), "line": r(o["line"]["line"]), "bfs": r(o["line"][o["best"]])}, "all": r(o["all"]["site"]), "by_season": o["line"]["by_season"], "by_season_no": o["all"]["by_season"]}
         P[s].get("market", {}).pop("with_spread", None)
-    json.dump(P, open(F, "w"), indent=1); print({s: (P[s]["lines"]["w"], P[s]["lines"]["strong"]["at"], P[s]["lines"]["strong_no"]["at"]) for s in P if "lines" in P[s]})
+    json.dump(P, open(F, "w"), indent=1); print({s: (P[s]["lines"]["w"], P[s]["lines"]["strong"]["at"], P[s]["lines"]["strong_no"]["at"]) for s in P if "strong_no" in (P[s].get("lines") or {})})
 
 
 if __name__ == "__main__" and sp == "save": save()

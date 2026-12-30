@@ -183,12 +183,28 @@ def aux_games(sport, g_done, season):
 def out_now(sport):
     """the players listed as out, by team id: ESPN's fantasy data (NBA) or its injury report (WNBA)"""
     if sport == "wnba": return S.injuries("wnba")
+    if sport == "nhl": return nhl_out()
     if sport != "nba": return {}
     try: F = json.load(open(os.path.join(os.environ.get("BFS_OUT", "data"), "nba_fantasy.json")))["players"]
     except Exception: return S.injuries("nba")
     o = {}
     for p in F:
         if str(p.get("inj") or "").upper() in ("OUT", "INJURY_RESERVE", "SUSPENSION"): o.setdefault(str(p.get("tid")), []).append(p["n"])
+    return o
+
+
+def nhl_out():
+    """the skaters ESPN lists as out, by team id: {the league's player id: name}"""
+    try: F = json.load(open(os.path.join(os.environ.get("BFS_OUT", "data"), "nhl_fantasy.json")))
+    except Exception: return {}
+    out = {str(p["id"]): p for p in F.get("players", []) if p.get("grp") != "g" and str(p.get("inj") or "").upper() in ("OUT", "INJURY_RESERVE", "SUSPENSION")}; o = {}
+    s = S.sdv("nhl_skater_boxscores", f"skater_box_{current_season('nhl')}") if out else None
+    if s is None or s.empty: return o
+    from .advanced import nhl_ids
+    look = nhl_ids()
+    for r in s.sort_values("game_date").drop_duplicates("player_id", keep="last").itertuples():
+        e = look(r.player_name, r.team_abbrev)
+        if e and str(e) in out: o.setdefault(str(out[str(e)].get("tid")), {})[str(int(r.player_id))] = out[str(e)]["n"]
     return o
 
 
@@ -328,8 +344,8 @@ def build(sport):
         if RO is None: M = Model(sport, roster=False); print(f"{sport}: no roster rating this time", flush=True)
     GA = aux_games(sport, g_done, season) if M.aux else None
     aux = lambda d: (RO.at(d), 0.0) if M.aux_kind == "roster" else M.aux_ratings(GA, teams_all, d, season)
-    RA, hfaA = aux(asof)
-    P_all = M.power(R, E, teams_all, RA)
+    RA, hfaA = aux(asof); who_on = lambda d: RO.at(d) if RO and M.lw else None
+    P_all = M.power(R, E, teams_all, RA, who_on(asof))
     mu = float(np.mean([P_all[t] for t in ranked])) if ranked else 0.0
     P_all = {t: v - mu for t, v in P_all.items()}
     P = {t: P_all[t] for t in ranked}
@@ -346,7 +362,7 @@ def build(sport):
         Rd, _ = M.ratings(g_fit, teams_all, d, season)
         Ed = elo_at(EH, d, start, PARAMS[sport]["elo"]["revert"])
         Ad, _ = aux(d)
-        Pd = M.power(Rd, Ed, ranked, Ad); mud = float(np.mean(list(Pd.values()))) if Pd else 0.0
+        Pd = M.power(Rd, Ed, ranked, Ad, who_on(d)); mud = float(np.mean(list(Pd.values()))) if Pd else 0.0
         Pd = {t: v - mud for t, v in Pd.items()}; snap[d] = Pd      # 0 = the average team that week, like the rankings themselves
         day = (T0 + pd.Timedelta(days=float(d))).tz_convert(ET).strftime("%Y-%m-%d")
         for t in ranked: hist[t].append([day, r1(Pd[t], 2)])
@@ -374,7 +390,7 @@ def build(sport):
             neu = bool(gw.neutral[i]); A_, D_ = RO.game(gw.id[i], h_, a_, float(d)) if RO else (0.0, 0.0)
             # a game with a betting line: the line plus the parts of BFS that add to it (what BFS showed before that game)
             if sp == sp: pre[i] = M.curve(M.prob_line(sp, x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], xa, A_, D_, neu, n_), month(gw.t[i]), True); lined.add(i)
-            elif RO: pre[i] = M.curve(M.prob_roster(x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], A_, D_, neu, n_), month(gw.t[i]))
+            elif RO: pre[i] = M.curve(M.prob_roster(x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], A_, D_, neu, n_, xa if M.aux else 0.0), month(gw.t[i]))
             else: pre[i] = M.prob_raw(x, gw.Xe[i], gw.rest_h[i], gw.rest_a[i], xa, neu, n_)
     games = []; acc = {"all": [0, 0, 0.0, 0.0], "d7": [0, 0, 0.0, 0.0], "d30": [0, 0, 0.0, 0.0], "strong": [0, 0, 0.0, 0.0]}
     rset = set(ranked)
@@ -401,7 +417,7 @@ def build(sport):
         allg = pd.concat([g_done[["t", "home", "away"]].assign(k=-1), U], ignore_index=True)
         allg = add_rest(allg)
         rest = {int(k): (rh, ra) for k, rh, ra in zip(allg.k, allg.rest_h, allg.rest_a) if k >= 0}
-        KM, MISS = nhl_missing(cur) if sport == "nhl" else (None, {})
+        KM, MISS = nhl_missing(cur) if sport == "nhl" and not RO else (None, {})      # without the roster rating: the simpler count of who is out
         for j, u in enumerate(sorted(ups, key=lambda x: x["t"])):
             h, a = u["home"]["id"], u["away"]["id"]; starters = None; has_line = False
             if M.minor and (h in rk_set) != (a in rk_set): p = M.minor if h in rk_set else 1 - M.minor
@@ -414,10 +430,10 @@ def build(sport):
                     else: sp = LL.get(h, a, u["t"])      # under way, or ESPN shows no line right now: the last one seen before the start
                 neu = u.get("neutral", False); n_ = min(played.get(h, 0), played.get(a, 0)); A_ = D_ = 0.0
                 X = R.get(h, 0.0) - R.get(a, 0.0) + (0 if neu else hfa); XE = E.get(h, 1500.0) - E.get(a, 1500.0) + (0 if neu else PARAMS[sport]["elo"]["home"])
-                if RO: A_, D_, who = RO.ahead(h, a, u["home"].get("sp"), u["away"].get("sp")); MISS = {**MISS, h: [0.0, who["h"]], a: [0.0, who["a"]]}
+                if RO: A_, D_, who = RO.ahead(h, a, u["home"].get("sp"), u["away"].get("sp"), u.get("week")); MISS = {**MISS, h: [0.0, who["h"]], a: [0.0, who["a"]]}
                 if sp is not None and sp == sp:
                     p = M.curve(M.prob_line(float(sp), X, XE, rh, ra, RA.get(h, 0.0) - RA.get(a, 0.0) + (0 if neu else hfaA) if M.aux_kind == "shots" else 0.0, A_, D_, neu, n_), month(u["t"]), True); has_line = True
-                elif RO: p = M.curve(M.prob_roster(X, XE, rh, ra, A_, D_, neu, n_), month(u["t"]))
+                elif RO: p = M.curve(M.prob_roster(X, XE, rh, ra, A_, D_, neu, n_, RA.get(h, 0.0) - RA.get(a, 0.0) + (0 if neu else hfaA) if M.aux else 0.0), month(u["t"]))
                 if RO:
                     if D_ and sport == "mlb": starters = {"h": u["home"]["sp"], "a": u["away"]["sp"]}
                 elif not has_line: p = M.prob(P_all[h], P_all[a], M.home_edge(hfa, hfaA, n_), neu, rh, ra)
