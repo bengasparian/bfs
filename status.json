@@ -1,10 +1,10 @@
 {
- "date": "2026-12-30",
+ "date": "2026-12-31",
  "failing_since": null,
- "last_good": "2026-12-30",
+ "last_good": "2026-12-31",
  "ok": true,
  "season": {
-  "asof": "2026-12-30",
+  "asof": "2026-12-31",
   "phase": "season",
   "schedule": true,
   "season": 2026
